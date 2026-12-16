@@ -1,0 +1,35 @@
+{
+  "name": "stark",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.11 <25"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @stark/shared && npm run build -w @stark/kiosk && npm run build -w @stark/enrollment && npm run build -w @stark/admin && npm run build -w @stark/server",
+    "start": "node apps/server/dist/index.js",
+    "typecheck": "npm run build -w @stark/shared && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "npm run build -w @stark/shared && npm run build -w @stark/server && node --test tests/server.test.mjs",
+    "test:integration": "node --test tests/postgres.test.mjs",
+    "test:e2e": "playwright test",
+    "check:bundle": "node scripts/check-bundle.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.17.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4"
+  }
+}
