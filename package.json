@@ -11,9 +11,9 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run db:generate && npm run build -w @stark/shared && npm run build -w @stark/kiosk && npm run build -w @stark/enrollment && npm run build -w @stark/admin && npm run build -w @stark/server",
+    "build": "npm run db:generate && npm run build -w @stark/shared && npm run build -w @stark/kiosk && npm run build -w @stark/enrollment && npm run build -w @stark/admin && npm run build -w @stark/server && node scripts/package-web.mjs",
     "start": "node apps/server/dist/index.js",
-    "typecheck": "npm run db:generate && npm run build -w @stark/shared && npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run db:generate && npm run build -w @stark/shared && npm run typecheck --workspaces --if-present && tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext --resolveJsonModule --allowImportingTsExtensions module.ts prisma.config.ts",
     "lint": "eslint .",
     "test": "npm run db:generate && npm run build -w @stark/shared && npm run build -w @stark/server && node --test tests/server.test.mjs",
     "test:integration": "node --test tests/postgres.test.mjs tests/prisma.test.mjs",
@@ -26,6 +26,9 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
+    "@prisma/composer": "0.43.0",
+    "@prisma/composer-prisma-cloud": "0.43.0",
+    "@prisma/orm-postgres": "8.0.0-rc.28",
     "@types/express": "5.0.6",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
@@ -35,7 +38,6 @@
     "prisma": "8.0.0-rc.43",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0",
-    "vite": "8.4.4",
-    "@prisma/orm-postgres": "8.0.0-rc.28"
+    "vite": "8.4.4"
   }
 }

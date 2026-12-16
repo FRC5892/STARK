@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+
+assert.equal(process.env.DEPLOY_OUTCOME, 'succeeded', 'Prisma did not deploy (check connection and credentials)');
+const urls = Object.values(JSON.parse(process.env.DEPLOY_URLS || '{}'));
+assert.equal(urls.length, 1, 'Expected exactly one public service');
+const origin = new URL(process.env.DEPLOY_URL || urls[0]);
+assert.equal(origin.protocol, 'https:');
+assert.ok(origin.hostname.endsWith('.prisma.build'), 'Expected provider-issued HTTPS URL');
+assert.ok(!origin.username && !origin.password && !origin.port);
+assert.equal(origin.pathname, '/');
+const expected = process.env.STARK_VERSION;
+assert.match(expected ?? '', /^[a-f0-9]{40}$/);
+
+async function get(path) {
+  const response = await fetch(new URL(path, origin), {
+    signal: AbortSignal.timeout(10000),
+    redirect: 'error',
+    cache: 'no-store',
+  });
+  assert.equal(response.status, 200, path + ' did not return HTTP 200');
+  return response;
+}
+
+for (let attempt = 1; ; attempt++) {
+  try {
+    const res = await get('/api/v1/health');
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    const health = await res.json();
+    assert.deepEqual(health, { service: 'stark', status: 'ready', version: expected });
+    for (const path of ['/kiosk/', '/enrollment/', '/admin/']) {
+      const html = await get(path);
+      assert.match(html.headers.get('content-type') ?? '', /text\/html/);
+      const asset = (await html.text()).match(/src="([^"]+\.js)"/)?.[1];
+      assert.ok(asset?.startsWith(path + 'assets/'), 'Missing frontend bundle: ' + path);
+      const js = await get(asset);
+      assert.match(js.headers.get('content-type') ?? '', /javascript/);
+    }
+    console.log('Verified current release, database readiness and three frontend bundles: ' + origin.origin);
+    break;
+  } catch (error) {
+    if (attempt >= 12) throw error;
+    console.log('Deployment not ready, retry ' + attempt);
+    await new Promise(resolve => setTimeout(resolve, 5000));
+  }
+}

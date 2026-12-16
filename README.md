@@ -22,4 +22,4 @@ The documentation baseline precedes application scaffolding. Hosting and runtime
 
 ## Local development
 
-See [Development setup](docs/DEVELOPMENT.md) and [hosting feasibility](docs/HOSTING_FEASIBILITY.md). No production deploy is configured yet.
+See [Development setup](docs/DEVELOPMENT.md) and [hosting feasibility](docs/HOSTING_FEASIBILITY.md). See [deployment setup](docs/DEPLOYMENT.md) for the CI-gated synthetic-only deployment; hosted deployment remains unverified.

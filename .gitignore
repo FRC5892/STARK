@@ -48,3 +48,6 @@ generated/prisma/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Prisma Composer local build and state artifacts
+.prisma-composer/

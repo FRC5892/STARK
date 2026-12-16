@@ -6,3 +6,5 @@
 !.env.example
 playwright-report
 test-results
+
+.prisma-composer
