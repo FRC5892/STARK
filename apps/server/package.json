@@ -8,8 +8,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@prisma/composer": "0.43.0",
-    "@prisma/composer-prisma-cloud": "0.43.0",
+    "@prisma/composer": "0.41.3",
+    "@prisma/composer-prisma-cloud": "0.41.3",
     "@prisma/orm-postgres": "8.0.0-rc.28",
     "@stark/shared": "0.1.0",
     "express": "5.3.0",

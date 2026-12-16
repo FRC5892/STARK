@@ -4,7 +4,7 @@ Status: deployment configuration under validation; no hosted release, real roste
 
 ## Design
 
-- One Prisma Compute service (`stark.web`) and one Prisma Postgres database, defined in `module.ts`. Composer applies the reviewed on-disk migration chain to the emitted contract before releasing the dependent service. Do not use schema push or run migrations in request handling.
+- One Prisma Compute service (`majestic-lime-chipmunk.web`) and one Prisma Postgres database, defined in `module.mjs`. Composer applies the reviewed on-disk migration chain to the emitted contract before releasing the dependent service. Do not use schema push or run migrations in request handling.
 - One portable Express server, with thin entry points for Node/Docker and Compute. The regular Node app continues to read DATABASE_URL; Compute obtains its bound database URL and port from the service declaration. Both use the same Prisma 8 runtime and pool settings. Build packages static frontend assets into the server output rather than relying on files outside that artifact.
 - Composer tooling is pinned to 0.43.0 alongside the existing Prisma 8 RC CLI/runtime. Compute runs deployed Node-compatible code using Bun; CI tests the Node version and Composer packaging, but actual hosted runtime must be validated.
 - The CI workflow deploy job requires all verification steps to succeed, only runs on main (push or manually dispatched from main), and is disabled unless STARK_DEPLOY_ENABLED is true. A serialized deploy refuses an outdated main revision. No preview deployment jobs are defined. The GitHub integration may still represent Git branch metadata.
