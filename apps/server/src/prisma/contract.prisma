@@ -1,0 +1,16 @@
+// use prisma-8
+
+model Student {
+  id             Uuid     @id @onCreate(uuid())
+  externalId     String   @unique @map("external_id")
+  firstName      String   @map("first_name")
+  lastName       String   @map("last_name")
+  preferredName  String?  @map("preferred_name")
+  graduationYear Int?     @map("graduation_year")
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@check(expression: sql`external_id ~ '^[0-9]+$'`, name: "students_external_id_numeric")
+  @@map("students")
+}
