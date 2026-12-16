@@ -1,0 +1,9 @@
+:root { font-family: system-ui, sans-serif; background: #101820; color: #f5f7fa; }
+body { margin: 0; }
+main { box-sizing: border-box; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; padding: clamp(1rem, 5vw, 3rem); }
+header { font-size: 1.5rem; font-weight: 700; letter-spacing: .03em; }
+header span, footer { color: #bbc8d4; }
+section { align-self: center; text-align: center; max-width: 36rem; margin: auto; }
+h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin: 0 0 1rem; }
+p { font-size: 1.15rem; line-height: 1.5; }
+footer { font-size: .875rem; }

@@ -1,0 +1,38 @@
+import express from 'express';
+import helmet from 'helmet';
+import { resolve } from 'node:path';
+import { readinessSchema } from '@stark/shared';
+
+export interface AppOptions {
+  checkDatabase: () => Promise<void>;
+  version: string;
+  assetsRoot: string;
+}
+
+export function createApp({ checkDatabase, version, assetsRoot }: AppOptions) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(helmet());
+  app.get('/api/v1/health', async (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    let ready = true;
+    try { await checkDatabase(); } catch { ready = false; }
+    const body = readinessSchema.parse({ service: 'stark', status: ready ? 'ready' : 'unavailable', version });
+    res.status(ready ? 200 : 503).json(body);
+  });
+  app.use('/api', (_req, res) => {
+    res.set('Cache-Control', 'no-store').status(404).json({ error: 'not_found' });
+  });
+  for (const name of ['kiosk', 'enrollment', 'admin']) {
+    const dir = resolve(assetsRoot, name, 'dist');
+    app.use('/' + name, express.static(dir, {
+      index: 'index.html',
+      setHeaders(res, path) {
+        res.setHeader('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    }));
+  }
+  app.get('/', (_req, res) => res.redirect(302, '/kiosk/'));
+  app.use((_req, res) => res.status(404).type('text').send('Not found'));
+  return app;
+}

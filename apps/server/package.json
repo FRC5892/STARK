@@ -1,0 +1,16 @@
+{
+  "name": "@stark/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@stark/shared": "0.1.0",
+    "express": "5.3.0",
+    "helmet": "8.3.1",
+    "pg": "8.23.1"
+  }
+}
