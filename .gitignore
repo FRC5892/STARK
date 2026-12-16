@@ -1,0 +1,50 @@
+# Node.js dependencies and package manager caches
+node_modules/
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/install-state.gz
+
+# TypeScript, React, and Vite build output
+*.tsbuildinfo
+dist/
+dist-ssr/
+build/
+.vite/
+.vite-temp/
+*.local
+
+# Monorepo and test caches
+.turbo/
+.nx/cache/
+.cache/
+.eslintcache
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Prisma local databases and generated client
+# Keep schema files and migrations under version control.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+generated/prisma/
+.prisma/
+
+# Logs, editors, and OS metadata
+*.log
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
