@@ -5,7 +5,7 @@ import { join, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { assemble } from '@prisma/composer/node/control';
 import service from '../apps/server/src/compute-service.ts';
-import '../module.ts';
+import '../module.mjs';
 
 const cwd = await mkdtemp(join(tmpdir(), 'stark-compute-'));
 try {
