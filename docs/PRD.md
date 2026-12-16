@@ -1,0 +1,528 @@
+**STARK**
+
+S.T.A.R.K. — Student Time and Attendance Record Keeping
+
+Product Requirements Document (PRD)
+
+Version 2.2 \| December 14, 2026
+
+Revision 2.2: Preferred Prisma hosting, merge-to-production deployment and efficiency through simplicity; retains prior functional requirements.
+
+**Naming conventions:** STARK is the application brand; FRC5892/STARK is the GitHub repository; @stark is the npm workspace namespace. User-facing interfaces are STARK Kiosk, STARK Admin and STARK Enrollment.
+
+# 1. Executive summary
+
+Build a low-maintenance, cloud-hosted attendance and participation-hours system for an FRC team serving up to approximately 100 students, with room to grow. Students use existing school-issued ID barcodes where available; students from other schools receive team-generated numeric IDs and may use custom barcode cards.
+
+The Raspberry Pi acts only as a browser-based kiosk. The centrally hosted application supports rapid scanning, automatic check-in/check-out, a live checked-in list, administrator review of forgotten checkouts, auditable adjustments and season/date-range reporting. An authorized iPhone browser may serve as a backup kiosk. Public QR/mobile attendance is deferred.
+
+The system's most important integrity rule is that properly checked-out sessions can count automatically, while sessions missing a checkout remain pending and contribute zero approved hours until a mentor reviews them.
+
+# 2. Goals and success criteria
+
+- Make attendance fast enough for many students to scan one after another at the start of a meeting.
+
+- Use existing barcode scanners and school ID numbers without requiring special scanner drivers.
+
+- Support students who do not have a school-issued ID through custom numeric IDs and optional printable barcode cards.
+
+- Require no software deployment or database maintenance on the Raspberry Pi.
+
+- Provide mentors and school administrators with a practical web-based administration and reporting interface.
+
+- Protect competition-eligibility calculations from inflated hours caused by forgotten check-outs.
+
+- Preserve original scan history and a complete audit trail for manual approvals and corrections.
+
+- Support multiple registered kiosks but only one active kiosk at a time, including emergency mobile failover.
+
+Success measures: a student can scan and move on without navigating forms; the next student can scan immediately; missing check-outs are clearly surfaced; only approved hours count toward eligibility reports; and authorized staff can export student and attendance data.
+
+# 3. Users and roles
+
+| **User / role**          | **Needs and permissions**                                                                                                                                                                                             |
+|--------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Student                  | Uses barcode or numeric ID at a registered physical kiosk. No student account.                                                                                                                                        |
+| Mentor                   | Full team operations: roster, attendance, corrections/reversals, individual and bulk approvals, reports/exports, attendance audit, reporting periods, thresholds and period display selection. No secondary approval. |
+| System administrator     | All mentor permissions plus user/role management, kiosk registration/revocation and behavior settings, system configuration and security audit logs.                                                                  |
+| Kiosk device             | Registered device; active kiosk submits scans and reads live list, standby reconciles its own requests; no administration.                                                                                            |
+| Future QR/mobile visitor | Deferred; no login, limited confirmation only, no live list or reports.                                                                                                                                               |
+
+# 4. Scope
+
+## In scope for the initial release
+
+- Hosted web application with responsive kiosk and administration interfaces.
+
+- Student directory with unique numeric IDs, official and preferred names, active status and optional graduation year.
+
+- CSV roster import and export; support for a roster sourced from Google Sheets by exporting it to CSV initially.
+
+- Rapid barcode scanning and manual numeric ID entry.
+
+- Automatic check-in/check-out state handling, multiple sessions per student per calendar day, and cross-day unresolved-session handling.
+
+- Registered, supervised kiosk only: barcode and manual numeric entry, including a mobile backup kiosk; live checked-in list. No public attendance submission endpoint; temporary public enrollment is separate.
+
+- Mentor review queue for missing check-outs, including individual and bulk hour approvals.
+
+- Named overlapping reporting periods, arbitrary date ranges and configurable participation-hour thresholds.
+
+- Audit history, persistent request recovery, single-active-kiosk failover, and downloadable attendance data.
+
+## Out of scope / later enhancements
+
+- Direct integration with a school student information system unless a supported interface is identified.
+
+- Student self-service accounts or student-facing attendance dashboards.
+
+- Complex eligibility rules beyond a common optional hour threshold per reporting period; public progress lookup and separate kiosk lookup mode.
+
+- Complex meeting scheduling: a meeting is defined as a calendar day, not a separately configured event.
+
+- Public QR/mobile attendance, simultaneous active kiosks and full offline-first processing are deferred; retain source-aware data and concurrency-safe design.
+
+# 5. Core attendance model and business rules
+
+A meeting is a calendar day in the team's configured local timezone. The team typically meets three to four times per week. A student may have multiple attendance intervals on the same day; all intervals belong to that day's meeting.
+
+| **Scenario**                                                           | **Required behavior**                                                                                                                     |
+|------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
+| **First scan for a student on the current day**                        | Create a check-in event and open an attendance session.                                                                                   |
+| **Next scan while the student has an open session on the current day** | Create a checkout event and close that session.                                                                                           |
+| **Further scans that day**                                             | Alternate between opening and closing sessions, allowing multiple intervals.                                                              |
+| **Rapid duplicate scan**                                               | Ignore or safely reject duplicate submissions within a configurable short interval; do not create extra sessions.                         |
+| **Student has an unresolved open session from a prior calendar day**   | Show a warning that prior hours are pending and will not count until approved. Still allow a new check-in for the current day.            |
+| **Prior-day unresolved session**                                       | Do not silently close it at midnight or use the new day's scan as its checkout. Keep it pending for mentor review.                        |
+| **Properly checked-out session**                                       | Count its elapsed time as normal approved participation time, subject to any future team policy.                                          |
+| **Missing checkout**                                                   | Keep the session unresolved/pending. Credit zero approved hours until a mentor approves hours.                                            |
+| **Manual correction or approval**                                      | Preserve original events and record who changed/approved the hours, when, the original value, the approved value, and any reason or note. |
+
+# 6. Kiosk experience and throughput
+
+The kiosk is always available at an HTTPS URL, but attendance and live-list access require a registered device credential. Registration persists across browser and Pi restarts and can be revoked. No local roster database, attendance engine or application deployment is required; browser IndexedDB stores only unresolved submission requests for recovery.
+
+## Barcode and numeric entry
+
+- The existing handheld USB barcode scanner operates as a keyboard wedge: the numeric ID is entered into the focused input and submitted using the scanner’s Enter suffix. Preserve leading zeros. No camera or image decoding is required.
+
+- Manual numeric entry is available for students without a barcode: physical keypad on the Pi and native numeric keyboard on the iPhone. Both use the shared input and attendance request handler.
+
+- After a successful scan, the input is immediately ready for the next student; no confirmation button or page reload is required.
+
+- Show a brief, high-visibility confirmation with student name, action (CHECKED IN / CHECKED OUT), and timestamp.
+
+- Provide distinct feedback for unknown IDs, inactive students, duplicate scans, network failures, and prior-day pending attendance.
+
+- Use configurable confirmation duration and optional distinct sounds for check-in, check-out, and errors.
+
+- Automatically recover input focus after each scan and after transient UI updates.
+
+- Display the current checked-in list and count, using preferred first name when provided. Refresh automatically and adapt columns for large meetings. Never display hours or rankings in the persistent list.
+
+Manual entry requires a read-only identity lookup and explicit confirmation of the displayed name and proposed check-in/out before submission. Cancel or timeout records no attendance. Revalidate identity and action on submission; changed state requires renewed confirmation.
+
+Use one text input with numeric input mode; no custom keypad. Configure a scanner prefix if supported; otherwise use explicit manual mode and never bypass confirmation for ambiguous input. A new recognized scan cancels an unconfirmed manual entry. Proposed confirmation timeout: 15 seconds.
+
+## Individual checkout progress
+
+- After successful checkout only, briefly show the student’s own approved hours, target, remaining hours, progress bar and requirement-met status for selected active reporting periods. Each display element is configurable. No rankings, relative hours, percentiles or comparisons.
+
+- A new scan immediately replaces the confirmation; the input remains ready. Return automatically to the standard kiosk display after a configurable duration (proposed default: five seconds). No separate View My Hours mode, public progress page or student authentication.
+
+## Physical installation
+
+Use the existing Raspberry Pi 3B+ (minimum supported hardware), monitor, handheld USB barcode scanner, physical numeric keypad and Wi-Fi. The Pi runs a browser only. Automatically launch Chromium in full-screen kiosk mode after boot and power recovery, retain credentials and disable screen sleep. Proposed physical installation guidance: passive 3D-printed scanner stand, keypad holder, ventilated Pi/monitor mount and cable strain relief as appropriate. Hands-free scanning depends on scanner capability; PETG is suggested, not required. No custom electronics or firmware. Document setup and replacement steps; confirm scanner model and mounting dimensions before designing parts.
+
+## Deferred QR/mobile attendance (not in initial release)
+
+Future release: fixed, reusable QR URL; mobile-friendly numeric ID entry; no student account; optional remember-ID stored locally with ability to change it; one-tap submission after initial entry. Use the same attendance engine, confirmations and prior-day warnings. No rotating QR, location logging or network restrictions. Record QR/mobile source on every event independently. Public mobile access must never reveal the live list, count, roster, reports or history; return only minimal confirmation. Rate-limit submissions and invalid-ID attempts, accounting for shared school networks. Accept the trust-first residual risk of ID sharing. Revisit location auditing only if abuse warrants it and school approval is obtained.
+
+## Single active kiosk and future expansion
+
+Multiple registered devices are allowed, including a Raspberry Pi and an iPhone backup. Exactly one may be active for new scans at any time (zero during setup or maintenance). System administrators explicitly switch the active kiosk; standby credentials remain valid. Concurrent active kiosks and offline conflict reconciliation are deferred.
+
+## Emergency mobile kiosk
+
+- A system administrator may pre-register an iPhone or other compatible browser as a standby kiosk using the existing pairing workflow. Support cellular or Wi-Fi connectivity, responsive portrait layout, native numeric keyboard, submit action, confirmations and current checked-in names/count when active. No native app is required.
+
+- Support a handheld USB HID keyboard scanner on the iPhone if compatibility testing succeeds, using a suitable data adapter if needed. Manual numeric entry is the required fallback. Camera and webcam barcode scanning are excluded from project scope, including planned future enhancements; no camera permissions, decoding libraries or camera settings. Guided Access is optional. Keep human administration and kiosk credentials isolated; separate web origins remain a proposed approach.
+
+- The administration portal shows registered devices, active/standby/revoked state, current activation, last seen and explicit switch confirmation. Switching back to a previous device creates a new activation; it does not reuse the old activation ID.
+
+## Network connectivity and request recovery
+
+Launch is online-only. Wi-Fi is generally reliable, with occasional captive portals handled by the team. Check actual backend reachability, validate expected API responses, detect unexpected redirects or HTML responses, and reconnect automatically. Never show or play success until the backend confirms the transaction.
+
+- If already offline, reject new scans locally with a clear unavailable message. Do not accumulate new offline attendance events. If connectivity fails during submission, retain the original request and show “Attendance unconfirmed — saved for retry.”
+
+- Persist a UUID and immutable request payload in IndexedDB before dispatch. Include numeric ID, originating kiosk identity, server-issued activation ID and device scan timestamp. Recover pending requests after browser/Pi restart and retry automatically when connected. Remove local pending data only after a definitive server outcome; minimize retained student data.
+
+- A repeat scan for a student with an unresolved request retries the same UUID, not a new toggle. Other students may scan independently while connected. Serialize unresolved requests per student; late responses must not replace a newer student’s on-screen confirmation.
+
+- Distinguish confirmed, unconfirmed and explicitly rejected outcomes. A timeout is never a rejection. Show pending count and reconnection status; do not represent stale live-list data as current.
+
+## Proposed kiosk defaults
+
+Configurable confirmation duration: 5 seconds; duplicate cooldown: 5 seconds per student; adaptive live-list refresh (5 seconds during active attendance); distinct audible feedback enabled; checkout progress enabled; automatic reconnection enabled. These defaults remain subject to usability testing. List names alphabetically; next scan replaces the confirmation immediately. Audio setup must account for browser autoplay restrictions.
+
+# 7. Missing-checkout approval and hour policy
+
+The team intentionally uses mentor approval as an incentive for students to check out. Students who check out correctly receive accurate elapsed-time credit. A forgotten checkout is not automatically estimated from the next scan or from midnight; it remains pending until reviewed.
+
+## Individual approval
+
+- Provide a dedicated pending-approval queue showing student, meeting date, check-in time, and unresolved status.
+
+- A mentor reviews the student's claimed participation and enters the number of hours to credit. The quick-selection range should be 1–8 hours.
+
+- Store the mentor-approved hour amount separately from raw scan timestamps. Where the student's claimed amount is captured, retain it separately from the approved amount.
+
+- Approval does not need to invent or enter an exact checkout timestamp; the policy is to approve a number of hours.
+
+## Bulk approval
+
+- Allow mentors to select multiple pending sessions and apply one approved-hours value to all selected sessions.
+
+- Provide a fast one-hour bulk approval option for routine cleanup after mentors remind students to check out.
+
+- Require an explicit confirmation before applying a bulk action and show the number of sessions/students affected.
+
+- Record the approving mentor, timestamp, chosen hours, affected sessions, and that the action was a bulk approval.
+
+## Counting rules
+
+- Pending sessions contribute zero approved hours.
+
+- Correctly checked-out sessions contribute exact elapsed time automatically; sum unrounded durations and display hours to two decimal places. Use unrounded totals for threshold comparisons.
+
+- Mentor-approved missing-checkout sessions contribute the approved number of hours, not an inferred elapsed duration.
+
+- Reports distinguish normal elapsed hours, mentor-approved/manual hours, unresolved session counts (not estimated hours), and total approved hours.
+
+- Approval must not erase or rewrite original scan events. Reversal or later correction must create another auditable adjustment.
+
+## Attendance corrections
+
+- Support missed check-ins, missed checkouts, missing sessions, accidental scans, incorrect timestamps, wrong student IDs, revised approved hours, direct hour adjustments and voiding invalid records. Reassignment and edits preserve the original event and source; effective values are represented by auditable adjustments.
+
+- Routine individual and bulk approvals automatically record their reason and type. Manual corrections require a predefined reason; notes are optional except for Other. Reasons include missed check-in/out, accidental scan, incorrect ID or timestamp, revised hours, invalid attendance and Other.
+
+- Record administrator identity, timestamp, affected student/session, original and corrected values, reason and optional notes. Reversal creates a new adjustment; voided records remain in history but contribute no hours. Prevent double credit and inconsistent effective sessions.
+
+# 8. Administration and reporting
+
+## Student roster
+
+- Import CSV with column mapping for numeric ID, first/last name, preferred name, graduation year and active status.
+
+- Preview additions, updates, unchanged rows and conflicts before committing. Match existing students by numeric ID; flag duplicates and invalid rows. Leave students absent from the CSV unchanged.
+
+- Generate unique team numeric IDs for students without school-issued IDs.
+
+- Provide searchable, sortable, filterable roster with quick editing of names and other fields; bulk activation/deactivation. Preserve attendance history when names or IDs change using a permanent internal student key. No routine permanent deletion.
+
+- Export the roster to CSV.
+
+- Provide manual add-student and ID replacement workflows with uniqueness validation; audit roster changes.
+
+## Self-service enrollment (initial release)
+
+Mentors create named temporary enrollment sessions with unique random QR URLs, configurable expiry (proposed 24 hours), early closure, and concurrent sessions. Students use their own phones without accounts. QR enrollment is independent of attendance kiosk activation.
+
+Collect numeric student ID, first and last name, optional preferred name and graduation year; allow requests for team-generated IDs. Do not collect school affiliation anywhere, including CSVs.
+
+Automatically activate new nonconflicting IDs. Identical existing active records require no change. Existing record edits, inactive reactivation, suspected duplicates and generated ID requests require mentor review. Never overwrite existing records automatically. Mentors can approve, edit and approve, or reject, with side-by-side changes and audit history.
+
+Public responses disclose no existing roster details; rate-limit submissions, validate fields, and prevent duplicate creation atomically. Mentors monitor submissions and review exceptions even after closure. Enrollment cannot submit attendance or retrieve hours.
+
+## Admin dashboard
+
+- Today’s attendance and currently checked-in students; registered physical kiosks also show a live list and count, refreshed automatically.
+
+- Pending missing-checkout count and direct access to review.
+
+- Student directory and individual attendance history.
+
+- Named reporting-period totals, arbitrary date-range reports and threshold progress.
+
+- Manual adjustment and approval audit history.
+
+- Import/export tools; system configuration is restricted to system administrators.
+
+## Required reports
+
+- Student participation report: normal approved hours, mentor-approved/manual hours, unresolved session count, total approved hours, and meeting/session counts.
+
+- Reporting-period report: student totals, optional target, remaining hours and requirement-met status; sortable and filterable by administrators. Preserve access to historical periods.
+
+- Date-range report: same metrics for any selected start and end dates.
+
+- Exception report: unresolved sessions and students with repeated missed check-outs.
+
+- Audit report: original check-in and checkout sources independently, kiosk ID, approvals and adjustments, actor, timestamp, affected student/session, previous/new values and reason/type. Filter by source and include source fields in CSV exports.
+
+- CSV export for all major reports; Excel-compatible output is acceptable.
+
+## Reporting periods and thresholds
+
+- Mentors and system administrators create named periods with inclusive start/end dates in team timezone and an optional common hour target. Periods may overlap (e.g., school year and competition season); attendance is independent of periods and never reset. All students share the same target for a given period.
+
+- Mentors and system administrators explicitly select periods for kiosk display and configure display order. Only selected periods active on the current local date appear; completed targets remain visible until the period ends. One to three visible periods is a suggested usability guideline.
+
+- Count only approved hours toward targets. Show individual totals, remaining hours (minimum zero) and met status. Administrators may compare, sort, filter and export student progress; no relative comparisons on student-facing screens. Thresholds are participation-hour indicators, not a complete competition eligibility determination.
+
+- Audit changes to reporting periods, thresholds and display selection with actor, time and previous/new values. Recalculate progress from existing attendance without rewriting attendance records.
+
+- Daily attendance reports and historical named periods remain accessible; arbitrary date-range reports work across period boundaries.
+
+# 9. Technical architecture
+
+Use a single production application and managed PostgreSQL database. Local development and hardware testing use Docker Compose with synthetic data; no hosted staging environment. GitHub Actions checks gate automatic deployment from main.
+
+| **Layer**          | **Preferred approach / requirement**                                                                                                                                                     |
+|--------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Hosting**        | One production application; HTTPS; no hosted staging.                                                                                                                                    |
+| **Deployment**     | GitHub automatic deployment after required CI checks; Docker Compose locally.                                                                                                            |
+| **Frontend**       | React + Vite; React Admin open-source mentor portal; separate lightweight kiosk bundle.                                                                                                  |
+| **Backend**        | TypeScript / Express REST API; server-side attendance rules.                                                                                                                             |
+| **Database**       | Managed PostgreSQL with Prisma ORM and reviewed versioned migrations.                                                                                                                    |
+| **Authentication** | Google OAuth with approved email allowlist; fixed mentor and system administrator roles; backend named permissions.                                                                      |
+| **Kiosk access**   | One-time pairing; persistent opaque device credential, hashed server-side, no scheduled expiration; restricted and immediately revocable.                                                |
+| **Import/export**  | CSV import and CSV/Excel-compatible exports.                                                                                                                                             |
+| **Time handling**  | Store timestamps consistently (UTC recommended); calculate calendar-day boundaries in configured team timezone.                                                                          |
+| **Reliability**    | Database backups, server-side validation, transaction-safe attendance changes, and clear offline/network error feedback. Online-only launch with persistent unresolved request recovery. |
+
+Minimize total code ownership, not package count alone. Prefer mature open-source frameworks and packaged components over handwritten generic functionality; avoid overlapping dependencies and paid library features. Keep kiosk bundles independent of administrative libraries. Detailed implementation choices are maintained in the companion [Technical Design Document v0.6](ARCHITECTURE.md); versions and integrations require validation.
+
+## Idempotent scan transaction contract
+
+A barcode request expresses a toggle; manual requests bind the confirmed identity and proposed action. The server determines the action from authoritative attendance state. Commit the request outcome and attendance event/session transition atomically in one database transaction. Enforce a unique request UUID, bind it to its original payload and authenticated kiosk, and reject mismatched reuse. Concurrent retries must wait for or retrieve the same committed outcome.
+
+On retry, look up the original request before evaluating current attendance state or duplicate cooldown. If already committed, return the original action, timestamp and outcome without toggling again. If no outcome exists and the transaction failed or never arrived, process only if still eligible. If from a previous activation, stale, crossing a meeting-day boundary, or potentially conflicting with intervening administrative changes, record a review-required outcome without changing attendance. Administrators resolve it through audited corrections. The exact staleness threshold and conflict detection policy remain implementation decisions.
+
+## Kiosk failover and transaction reconciliation
+
+- Each scan request retains its original UUID, authenticated kiosk ID, server-issued activation ID, device scan time and server receipt time. Bind the immutable payload to the originating device and activation; derive device identity from authentication, not a browser-supplied ID. Validate activation ownership server-side.
+
+- Serialize activation changes with attendance transactions so a scan either commits under the old active activation before the switch or is handled as a delayed request afterward. Enforce at most one active activation at the database level.
+
+- For a previously committed request, return its original outcome without toggling, even after failover. For an unseen request from the current active activation, apply normal eligibility and staleness rules. For an unseen request from a closed activation, record review-required without changing attendance. Repeated review requests return the existing review status. Revoked credentials cannot authenticate.
+
+- Standby kiosks may reconcile outstanding requests from their own previous activations but cannot create new attendance transitions. A client cannot prove an unseen request was actually scanned before failover; treat its reported timestamp as untrusted evidence and rate-limit reconciliation. Never reissue a pending request under another kiosk or activation.
+
+- Mentor review shows student, originating kiosk, activation, device-reported scan time, server receipt time, reason and relevant attendance history. Intended action remains undetermined until reviewed. Mentors may record an effective check-in or checkout, correct attendance or dismiss the request with an audited reason; preserve the original request and prevent duplicate credit.
+
+- The server cannot discover requests that never reached it while the original device remains offline. Preserve local pending requests across standby transitions and authentication failures; authorized recovery for revoked devices remains an implementation decision.
+
+## Offline-first extension boundary
+
+Keep kiosk UI, request persistence, transport and attendance domain logic separate. Use a versioned API, immutable events, stable UUIDs, kiosk identifiers, device occurrence and server receipt timestamps. Server time remains authoritative at launch; device time is diagnostic and helps identify stale requests, not automatic backdated credit. Future offline-first work may optionally add a service worker for offline startup, cached roster and totals, local attendance processing, persistent outbox, batch synchronization and reconciliation. These are not launch deliverables. Future local data protection and clock/order conflict handling require explicit design.
+
+# 10. Data model (initial proposal)
+
+| **Entity**                      | **Key fields / purpose**                                                                                                                                                                                                                                            |
+|---------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Student**                     | Permanent internal ID, unique numeric student ID, official first/last name, optional preferred name, optional graduation year, active status, timestamps.                                                                                                           |
+| **AttendanceEvent**             | Immutable ID, student, event type, server timestamp, meeting-day key, source (kiosk barcode/manual, future QR/mobile, admin), kiosk ID if applicable, admin actor if applicable, idempotency key. Device occurrence and server receipt timestamps where applicable. |
+| **AttendanceSession**           | ID, student, meeting date, check-in event, optional checkout event, status (open/closed/pending/approved), calculated elapsed duration where applicable.                                                                                                            |
+| **HourApproval / Adjustment**   | ID, session, claimed hours if recorded, approved hours, approval type (individual/bulk/correction), mentor identity, timestamp, reason/note, superseded adjustment reference if applicable.                                                                         |
+| **AdminUser**                   | Stable Google identity, approved email, name, active status, role (MENTOR or SYSTEM_ADMIN); retain identity for audit.                                                                                                                                              |
+| **KioskDevice**                 | ID, label, credential hash, active status, registration/revocation actor and time, last seen. Multiple registered devices; separate activation history and revocation.                                                                                              |
+| ReportingPeriod / Configuration | Named reporting periods with inclusive dates, optional common target, kiosk visibility and display order; separate team timezone, duplicate-scan interval and display configuration.                                                                                |
+| ScanRequest                     | Unique UUID, immutable submitted ID/payload, kiosk ID, activation ID, device scan time, server receipt time, terminal outcome (check-in/out, rejection or review required), linked event/session and original response. Atomic with attendance transition.          |
+| KioskActivation                 | Server-generated ID, kiosk ID, opened/closed timestamps, activating/closing actor, reason; at most one open activation. Scan requests reference original activation.                                                                                                |
+
+The exact schema may change during implementation. The key design constraint is preserving raw attendance events independently from derived sessions and approved participation-hour totals.
+
+# 11. Security, privacy, and auditability
+
+- Use HTTPS for all public traffic.
+
+- Require Google authentication and an approved email allowlist for human users; no self-registration. Fixed roles: MENTOR and SYSTEM_ADMIN. System administrators inherit all mentor permissions and alone manage access and technical settings. Enforce named permissions on every backend operation; hiding UI controls is not authorization. No custom roles or approval hierarchy.
+
+- Separate revocable kiosk credentials from human credentials. Only the active kiosk may submit new scans and retrieve live names/count and checkout progress. Authenticated standby kiosks may reconcile their own pending requests and retrieve original outcomes; no new attendance toggles or live-list access. No anonymous attendance submission.
+
+- Do not expose roster browsing, reports or historical attendance through kiosk or future public mobile interfaces. Only the active kiosk and authenticated mentors/system administrators may retrieve the current checked-in list. Individual threshold progress is returned only for the student completing checkout; no separate lookup endpoint.
+
+- Validate and normalize numeric IDs; avoid exposing unnecessary student information on shared screens.
+
+- Use database backups and document a restore procedure.
+
+- Keep an audit trail for manual approvals, corrections, roster edits, imports and administrative changes. Preserve immutable original events; record corrections as separate adjustments. Store source independently for check-in and checkout: kiosk barcode, kiosk manual, future QR/mobile, or administrator-entered event. Record originating kiosk ID when applicable and administrator identity for manual actions.
+
+- Use transaction-safe updates and idempotency protection to handle repeated or simultaneous scans.
+
+- Define data retention and access policies with the school/team before production use, especially because student information is involved.
+
+## Human access management
+
+- System administrators add, deactivate and assign roles to authorized Google accounts without deployment. Deactivation or role changes take effect on subsequent authenticated requests, including existing sessions. Preserve historical actor identities and audit every access/role change.
+
+- Allow multiple system administrators; prevent demotion or deactivation of the last active system administrator, including concurrent changes. Mentors may independently perform retroactive corrections, reversals and bulk approvals; no system administrator approval is required.
+
+- Mentors manage reporting periods, thresholds, display selection and order. Only system administrators configure kiosk behavior (timing, sound, duplicate protection and technical settings), register/revoke devices, manage users and view security logs.
+
+## Kiosk registration and credential lifecycle
+
+- Unregistered kiosk opens the hosted setup page and obtains a temporary, single-use pairing code valid for 10 minutes. A system administrator signs in on a separate device, enters the code and assigns a kiosk name. Bind the pairing to the initiating browser; rate-limit attempts and prevent replay. Never enter human administrator credentials on the Pi.
+
+- Issue a cryptographically random opaque token in a persistent Secure, HttpOnly, SameSite=Strict cookie over HTTPS. Store only its hash server-side; validate registration, revocation and activation permissions on every kiosk API request. Protect state-changing requests against cross-site submission. Do not expose credentials in URLs or logs.
+
+- Device credentials have no scheduled server-side expiration or mandatory rotation. Transparently renew browser cookie lifetime during authenticated operation as needed. Reboot, deployment and network recovery require no human sign-in when the cookie remains intact. Clearing browser data requires pairing again.
+
+- Registration and activation are independent. Registering a backup does not revoke or deactivate the current kiosk. System administrators explicitly switch active devices in an atomic operation; every activation receives a new server-generated ID. Revocation is effective on subsequent requests; return revoked kiosks to setup. Retain original kiosk IDs and audit registration, activation, switching and revocation.
+
+- Show device name, active/standby/revoked status, registration and last-seen time in system administration; allow rename, activate, switch and revoke. Do not silently discard unconfirmed scan requests on authentication failure or revocation. Preserve them for authorized recovery or audited mentor review; never blindly resubmit under a replacement identity.
+
+- Device credentials establish possession, not physical location or hardware identity. Hardware certificates, IP restrictions, GPS and mutual TLS are not required. Future offline authorization and revocation policy are deferred.
+
+# 12. Non-functional requirements
+
+- Fast response: successful kiosk scans should be acknowledged quickly enough to sustain a line of students; target a typical response under one second under normal connectivity.
+
+- Availability: hosted service should be available whenever the team meets; kiosk should clearly indicate when it cannot reach the server.
+
+- Usability: kiosk interface must be readable from a standing position at a monitor and usable without a mouse.
+
+- Compatibility: Chromium on Raspberry Pi 3B+ (1 GB RAM), standard USB keyboard-emulating handheld scanners and responsive Safari on iPhone for authorized backup kiosk operation. Keep the frontend lightweight with minimal animations and background processing. No camera processing or decoding dependencies. Public mobile QR attendance is deferred.
+
+- Scale: support at least 100 active students with modest growth; one active kiosk at launch.
+
+- Maintainability: no kiosk-side application deployment; centralized configuration and server-side logic.
+
+- Correctness: attendance transitions and request outcomes must be atomic; retries must not cause a second toggle.
+
+# 13. Open decisions / items to confirm during implementation
+
+- Confirm the team's official timezone (assumed to be the team's local timezone; likely America/Chicago, but must be configurable and verified).
+
+- Confirm kiosk timing, sound and duplicate-scan defaults through usability testing; confirm stale-request threshold, conflict detection and review workflow. Online-only recovery and single active kiosk with registered standby devices are agreed.
+
+- Confirm whether the 1–8 hour approval selector uses whole hours only or allows fractional hours.
+
+- Confirm whether claimed hours are entered by the mentor as the approval amount or captured separately before the mentor selects the approved amount.
+
+- Confirm detailed correction UI and validation (including overlapping sessions and void/reversal behavior); correction reasons and audit policy are agreed.
+
+- Confirm initial approved Google accounts, initial system administrator bootstrap and account recovery process.
+
+- Confirm practical pairing and API rate limits, browser cookie renewal interval and revoked-device pending-request recovery procedure. Pairing workflow and non-expiring server credentials are agreed; QR/mobile is deferred. Test the existing handheld scanner on iPhone with a compatible data adapter if needed, including power, leading zeros and Enter suffix; manual numeric entry is required regardless of the result.
+
+- Confirm retention period and who is authorized to access student attendance records.
+
+- Confirm actual reporting-period names, dates, targets and display selections with administrators; periods may overlap.
+
+# 14. Phased delivery plan
+
+| **Phase**                     | **Deliverables**                                                                                                                                                                                                                      |
+|-------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 1\. Foundation                | First validate Prisma hosting, PostgreSQL, custom domain, CI-gated merge deployment and migrations; then establish workspaces, frontend shells, local development and hardware performance baseline before attendance implementation. |
+| 2\. Authentication            | Google login, fixed roles, pairing, activation and revocation.                                                                                                                                                                        |
+| 3\. Roster                    | Student management, generated IDs, CSV preview/import/export.                                                                                                                                                                         |
+| 4\. Attendance engine         | Atomic transactions, duplicate suppression, manual confirmation, retries and integration tests.                                                                                                                                       |
+| 5\. Kiosk                     | Scanner, live presence, checkout progress, network recovery and iPhone failover.                                                                                                                                                      |
+| 6\. Enrollment                | Temporary QR sessions, automatic enrollment, exception review.                                                                                                                                                                        |
+| 7\. Attendance administration | Approvals, bulk operations, corrections, reversals and audit.                                                                                                                                                                         |
+| 8\. Reporting                 | Overlapping periods, thresholds, dashboards and CSV exports.                                                                                                                                                                          |
+| 9\. Production readiness      | Hardware tests, security review, backups, recovery and documentation.                                                                                                                                                                 |
+
+# 15. Acceptance criteria
+
+- A student with a school barcode can scan and be checked in without clicking a submit button.
+
+- A student without a barcode can enter a numeric ID, confirm identity and intended action, and check in/out.
+
+- After a successful scan, the kiosk is ready for the next student without a page reload or manual reset.
+
+- A second scan during an open same-day session checks the student out; subsequent scans can start additional same-day sessions.
+
+- A prior-day unresolved session triggers a clear warning but does not block a new day's check-in.
+
+- An unresolved session contributes zero approved hours until mentor approval.
+
+- A mentor can approve a pending session with a value from 1–8 hours.
+
+- A mentor can apply a common one-hour approval to multiple selected pending sessions in one confirmed bulk action.
+
+- All approvals and corrections retain an audit record and do not delete original scan events.
+
+- Reports distinguish elapsed approved hours, mentor-approved/manual hours, unresolved session counts and total approved hours.
+
+- Roster import detects duplicate numeric IDs and provides actionable validation feedback.
+
+- Concurrent retries cannot create contradictory attendance states; unauthorized devices cannot submit attendance or retrieve the live list.
+
+- An administrator can export roster, attendance, and report data in a spreadsheet-compatible format.
+
+- Verify name and ID corrections preserve attendance history; CSV preview handles additions, updates and conflicts. Verify event source and kiosk ID are retained independently for each check-in/out and exported. Verify no anonymous attendance submission or attendance QR route is enabled; enrollment is separate.
+
+- The Raspberry Pi requires only a browser and network access; application updates happen centrally through the hosted deployment.
+
+- Verify overlapping periods independently count the same eligible sessions, exact unrounded totals determine threshold status, and unresolved sessions contribute zero.
+
+- Verify checkout-only individual progress, active-period selection, configurable display, immediate next-scan replacement and absence of rankings or public progress lookup.
+
+- Verify manual corrections require a reason, routine approvals generate one automatically, Other requires notes, and reversal/void preserves original records.
+
+- Test lost response after commit: same UUID returns original check-in/out even after attendance state changes; no second event. Test simultaneous identical requests, mismatched UUID reuse, failure before commit and request never received.
+
+- Test persistent pending requests across reload/reboot, repeated same-student scans, independent other-student scans, automatic reconnect and captive portal responses. Verify offline-before-scan rejects new submissions and no success feedback occurs without confirmation.
+
+- Test delayed requests crossing midnight or conflicting with intervening changes: committed outcomes replay; uncommitted ambiguous requests enter audited review without toggling. Verify stale live-list indication and no late confirmation overwrites a newer scan.
+
+- Verify mentors can manage roster, approvals, corrections/reversals, reporting periods, thresholds and display selection without secondary approval; deny user, device and technical configuration APIs. Verify system administrators inherit mentor permissions.
+
+- Verify deactivation and role changes affect existing sessions, last-admin protection is atomic, and role/policy changes are audited.
+
+- Verify pairing expires after 10 minutes, is single-use and requires system administrator authorization. Test token persistence across reboot/deployment, cookie renewal, immediate revocation, explicit failover confirmation, one active device and denied access to human-only APIs. Verify pending requests survive authentication failures.
+
+- Test iPhone backup registration, manual entry over cellular/Wi-Fi, switch to standby and back without re-pairing; verify one active activation and denied standby new scans/live-list access. Test handheld USB scanner compatibility on iPhone; if unsupported, document manual entry fallback. Verify Pi 3B+ operation for a full meeting without browser restarts, rapid scanning and typical confirmation under one second. Verify no camera permission requests or decoding dependencies.
+
+- Test failover racing with a scan commit, replay of committed requests from old activations, unseen delayed requests routed to mentor review, mismatched kiosk/activation identity, repeat review requests and revoked credentials. Verify audited mentor resolution and no duplicate hours.
+
+Test manual confirmation cancellation, expiry and changed attendance state; ambiguous scanner input must require confirmation.
+
+Test enrollment expiry/closure, simultaneous submissions of the same ID, automatic activation, unchanged records, pending edits/reactivation, generated IDs, mentor approval audit and absence of public roster disclosure.
+
+# Appendix A. Terminology
+
+| **Term**                  | **Meaning**                                                                                                          |
+|---------------------------|----------------------------------------------------------------------------------------------------------------------|
+| **Meeting**               | One calendar day in the configured team timezone.                                                                    |
+| **Attendance event**      | An immutable record of a scan/check-in/check-out action.                                                             |
+| **Attendance session**    | An interval beginning with check-in and ending with checkout, or remaining unresolved.                               |
+| **Pending session**       | A session missing checkout; it has no approved hours until reviewed.                                                 |
+| **Normal approved hours** | Exact elapsed time from a properly closed session; round only for display.                                           |
+| **Mentor-approved hours** | A number of hours explicitly approved by a mentor for a missing-checkout session.                                    |
+| **Kiosk**                 | Registered browser-based station, including authorized mobile backup; only the active device submits new attendance. |
+
+# Appendix B. Implementation baseline
+
+The approved implementation uses one private GitHub repository (team ownership recommended), npm workspaces, one Express application and one production deployment. API contracts are versioned under /api/v1; standard React Admin CRUD is used where appropriate, with explicit commands for audited operations. Generate OpenAPI documentation from Zod schemas wherever practical. Maintain PRD, technical design, setup, deployment, operations and AI coding instructions alongside code. Phase 1 must establish a tested, deployable foundation before attendance features are implemented. The private team-owned GitHub repository FRC5892/STARK has been initialized; no deployment has been created.
+
+# Appendix C. Performance, connectivity and hosting
+
+## Lightweight kiosk requirements
+
+Use separate kiosk, enrollment and admin entry bundles. Kiosk uses React, native CSS, system fonts and small SVG assets; no React Admin, MUI, camera processing, analytics, service worker or background sync. Include a web manifest and standalone display preference where supported. Use browser caching for versioned static assets; revalidate HTML and never HTTP-cache sensitive API responses.
+
+## Connectivity and offline behavior
+
+Actual STARK API reachability and database readiness determine availability; browser online/offline events are hints. Distinguish connecting, online, offline/unreachable, service unavailable and unauthorized/standby. Reuse normal presence requests as connectivity checks. While disconnected, keep the loaded UI, local clock, last presence snapshot marked stale with timestamp, pending count and recovery controls. Clear sensitive display on known revocation. No new attendance, identity lookup, hours lookup, enrollment or administrative changes offline. Fresh startup offline is not guaranteed. Preserve in-flight requests in IndexedDB and retry the same UUID after recovery; never show success without server confirmation.
+
+## Proposed performance acceptance targets
+
+On Pi 3B+ with warm backend and healthy network: compressed initial JS ≤100 KB, CSS ≤10 KB, cached startup ≤500 ms, typical scan acknowledgement ≤500 ms (existing under-one-second target retained), idle CPU ≤2% using a documented measurement method. These are targets, not measured results. Phase 1 establishes bundle checks and hardware baseline; attendance latency tested when implemented.
+
+## Hosting and operations
+
+Prefer Prisma Compute + Prisma Postgres as a single-provider production platform, starting free and upgrading to a low-cost paid plan as needed. Heroku is the fallback. Single-provider operation and automatic deployment on merge to main take priority over free hosting. Use a team-owned custom domain and managed HTTPS. Target \$10–15/month as a planning budget, not a fixed price or hard cap. Validate runtime compatibility, quotas, cold starts, team ownership, school privacy approval and backup restoration before committing. Daily encrypted backups to separate school-approved storage; test restoration and monitor failures. No artificial keep-alive traffic.
+
+## Deployment and efficiency requirements
+
+Every merge to protected main automatically deploys after required CI checks, with automated migrations and release health verification. No manual release steps. Kiosk detects new versions through existing responses and reloads only when no scan or confirmation is in progress and pending requests are safely persisted. Preserve device pairing. No service worker or extra version polling.
+
+Efficiency through simplicity: minimize unnecessary network requests, SQL operations, data transfer and client processing where practical. Prefer framework-native capabilities, efficient queries, request consolidation and standard browser caching. Correctness, security, reliability and maintainability take precedence over marginal savings. Do not introduce disproportionate complexity or additional infrastructure solely to reduce usage.
+
+Phase 1 measures request and SQL operation counts, presence refresh cost, projected monthly usage, cold starts and Pi resource consumption. Attendance transaction metrics are measured when the engine is implemented. Establish numerical usage budgets from measured results, not arbitrary query limits.
