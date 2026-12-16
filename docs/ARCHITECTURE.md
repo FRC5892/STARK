@@ -1,0 +1,200 @@
+S.T.A.R.K. — Student Time and Attendance Record Keeping
+
+Technical Design Document \| v0.6 \| December 14, 2026
+
+Architecture baseline • Companion to PRD v2.2 • Implementation not yet validated
+
+**Naming conventions:** STARK is the application brand; FRC5892/STARK is the GitHub repository; @stark is the npm workspace namespace. User-facing interfaces are STARK Kiosk, STARK Admin and STARK Enrollment.
+
+# 1. Architecture
+
+One repository, one deployable Express application, one managed PostgreSQL database. Vite builds separate lightweight React kiosk/enrollment and React Admin portal bundles; Express serves static assets and versioned REST endpoints. No Next.js, SSR, Redis, separate worker or hosted staging. Validate provider runtime compatibility; retain standard Node.js execution locally and on fallback hosting.
+
+Separate attendance rules from transport and persistence. The server is authoritative; Prisma handles ordinary data access, with parameterized SQL where locking or reporting requires it.
+
+# 2. Selected stack
+
+| Frontend           | React, Vite, TypeScript                                                                        |
+|--------------------|------------------------------------------------------------------------------------------------|
+| Mentor portal      | React Admin open source, Material UI, ra-data-simple-rest                                      |
+| Server / data      | Express, Prisma, PostgreSQL, Zod                                                               |
+| Human identity     | Passport.js Google OAuth strategy; express-session, connect-pg-simple                          |
+| Kiosk recovery     | Dexie.js / IndexedDB; native Fetch                                                             |
+| Utilities          | Luxon, Papa Parse, Helmet, express-rate-limit, Pino                                            |
+| Testing / delivery | Node test runner, Playwright, npm workspaces, Docker Compose, GitHub Actions, portable hosting |
+
+# 3. Maintenance policy
+
+Prefer packaged open-source functionality over handwritten generic code. No commercial library features; avoid redundant frameworks. Pin stable versions with lockfile, use npm ci, document direct runtime dependencies and gate Dependabot updates with tests.
+
+# 4. Security and API boundaries
+
+Google identity must be verified and matched to an approved account; verify email and bind stable provider identity. PostgreSQL-backed human sessions survive restarts; check active account and permissions on each protected request. Kiosk tokens are separate, opaque, hashed at rest and revocable. Pairing and activation follow the PRD.
+
+Use secure cookies, CSRF protection for mutations, rate limits, input validation and redacted structured logs. React Admin permissions are presentation only. Standard REST resources follow simple-rest conventions; approvals, corrections and activation use explicit command endpoints. No generic attendance deletion or unaudited mutation.
+
+# 5. Attendance and recovery
+
+Persist scan UUID and payload in IndexedDB before sending. Atomic server transaction validates credential, activation and request identity, determines toggle and commits outcome with attendance event. Retries return the original result; stale or prior-activation uncommitted requests enter review. No new offline scans at launch.
+
+Use UTC timestamps and exact elapsed durations; Luxon handles local calendar boundaries. America/Chicago is proposed, pending confirmation. Keep raw events immutable and corrections auditable. The logical schema and transaction protocol below are proposed, not implemented.
+
+# 6. Development and deployment
+
+Docker Compose starts app and matching PostgreSQL major version, applies migrations and seeds synthetic data. Support trusted local HTTPS for physical kiosk tests; development authentication must be unavailable in production.
+
+GitHub protected main requires lint, type checks, unit tests, real PostgreSQL integration tests, Playwright and production build. Automatic deployment runs reviewed migrations in a controlled pre-release step; health checks follow release. Prefer backward-compatible migrations; app rollback does not undo schema changes. Configure managed backups and test restoration.
+
+# 7. Validation and next decisions
+
+Validate exact stable dependency versions, Google strategy and session integration, React Admin API conventions, hosting plan and deployment gating. Test scanner compatibility on iPhone and kiosk performance on Pi 3B+. No camera scanning.
+
+Next: Phase 1 repository scaffolding and deployment pipeline. Validate schema and locking with PostgreSQL integration tests. Resolve retention, bootstrap/recovery, stale request threshold and timezone before production.
+
+# 8. Logical data model
+
+Student: permanent UUID, unique numeric string ID, first/last name, optional preferred name and graduation year, active flag and timestamps. No school field or School entity. No Meeting or standalone participation credit entity.
+
+AttendanceSession: student FK, local meetingDate (DATE), nullable effective check-in/out, creditedMilliseconds (BigInt), OPEN/COMPLETED/MANUALLY_APPROVED/VOIDED status. Prior-day OPEN is pending; zero credit until approval. Manual approval need not invent checkout time.
+
+AttendanceEvent: immutable original student/session, check-in/out type, occurrence and recording timestamps, source, input method, request and activation references, optional mentor actor. AttendanceAdjustment: append-only before/after snapshots, reason, notes, actor and time; encode BigInt explicitly in JSON. Reports query effective sessions, not reconstructed event streams.
+
+ScanRequest: UUID, authenticated device/activation, immutable payload, device timestamp, receipt time, terminal outcome and original response; separate audited review resolution. ReportingPeriod: inclusive dates, optional target milliseconds, kiosk visibility/order. Supporting entities: User, UserSession, KioskDevice, KioskActivation, KioskPairing, SystemSettings, AuditLog.
+
+Constraints: unique external ID and request UUID; partial unique OPEN session per student/day and open activation globally; foreign keys, restricted deletes, nonnegative duration, ordered timestamps and reporting dates. Use reviewed SQL migrations for constraints Prisma cannot express. No cached totals.
+
+# 9. Atomic transaction and manual confirmation
+
+Authenticate device and check revocation. Under a shared PostgreSQL transaction-level lock, revalidate authorization, replay existing request only if payload and ownership match, then validate activation, freshness and student. Use the same lock for activation changes and conflicting mentor mutations. Commit session, event and immutable outcome together; acknowledge only after commit.
+
+Use server time for accepted attendance and local meeting day; device time is diagnostic. Suppress distinct accidental scans per student (proposed five seconds). Same-day OPEN closes; otherwise create a new session, leaving earlier OPEN sessions pending. Retry original UUID after unknown outcome; never create a second toggle. Proposed 60-second stale threshold; ambiguous uncommitted retries, cross-day or old activation go to review. If no trustworthy evidence rules out intervening changes, review rather than toggle.
+
+Manual lookup returns minimal identity and proposed action plus short-lived server-bound confirmation token. Bind student, device, activation, meeting date and relevant state version; revalidate on confirmation and require fresh confirmation if changed. Replay committed requests before checking token expiry. No custom keypad; native numeric keyboard, physical keypad, scanner prefix or explicit manual mode. Unknown input must not bypass confirmation.
+
+Persist pending UUID and payload in IndexedDB before send; same-student repeat retries pending request, other students independent. No new offline transactions. Standby may replay committed results; old uncommitted requests enter review; revoked device denied, local pending retained. Test lost response, concurrent retries, rollback, midnight/DST, manual state changes and failover races.
+
+# 10. Self-service enrollment
+
+EnrollmentSession: UUID, hashed random URL token, name, creator, expiry, closed timestamp. EnrollmentSubmission: session FK, submitted fields, request ID, review status, matched student if applicable, reviewer/time and decision. No school affiliation. Use a small open-source QR generator; validate exact dependency before adoption.
+
+Public enrollment page accepts only enrollment submissions; no roster reads, attendance or progress. Validate token and expiry server-side, rate-limit and redact logs; avoid token leakage via referrer or analytics. No student authentication. Mentor-only session management and review. Multiple sessions may be open.
+
+Atomically create and activate new nonconflicting student; unique ID constraint and transaction prevent concurrent duplicate creation. Identical active records are no-op; existing edits, inactive records, suspected duplicate names and generated ID requests enter review. Recheck conflicts at approval, preserve permanent student identity and attendance history, audit decisions. Public response must not reveal existing record values; use generic confirmation for duplicate/unchanged cases as needed to limit enumeration.
+
+Proposed defaults: 24-hour session, 15-second manual confirmation, five-second duplicate window, 60-second stale threshold, whole-hour 1–8 approval selector. Confirm timezone, retention, bootstrap/recovery, scanner prefix and exact conflict detection before production. Test concurrent enrollment, closed/expired tokens, unauthorized access and approval races.
+
+# 11. REST API contract
+
+All paths below are relative to /api/v1. Endpoint names are the approved design baseline; exact payloads and status codes remain implementation work. Enforce authorization on the server, validate with Zod, disable caching of sensitive responses and use consistent machine-readable errors. Generate OpenAPI from Zod wherever practical; protect documentation exposing internal operations.
+
+## Human authentication
+
+GET /auth/google; GET /auth/google/callback; GET /auth/me; POST /auth/logout
+
+## Device pairing and attendance
+
+POST /kiosk/pairing; GET /kiosk/pairing/status; GET /kiosk/config; POST /kiosk/identify; POST /kiosk/scan; GET /kiosk/presence; GET /kiosk/health
+
+## Public enrollment
+
+GET and POST /enroll/:token
+
+## Mentor resources
+
+/students (list, create, edit); /attendance-sessions (list, view); /reporting-periods and /enrollment-sessions (list, create, edit); /enrollment-submissions and /audit-logs (list, view). Standard resource IDs, sorting, filtering and pagination follow ra-data-simple-rest.
+
+## Mentor commands (POST)
+
+/students/import/preview; /students/import/commit; /students/generate-id; /students/bulk-status; /attendance/approve; /attendance/bulk-approve; /attendance/correct; /attendance/void; /attendance/reverse-adjustment; /attendance/manual-session; /attendance/review-request; /enrollment-sessions/:id/close; /enrollment-submissions/:id/review
+
+## Reports (GET)
+
+/reports/dashboard; /reports/hours; /reports/daily; /reports/exceptions; /reports/export
+
+## System administration
+
+GET/POST /admin/users; PATCH /admin/users/:id; GET /admin/kiosks; POST /admin/kiosks/pair; POST /admin/kiosks/:id/activate; POST /admin/kiosks/:id/revoke; GET/PATCH /admin/settings; GET /admin/security-logs
+
+Pairing endpoints use a short-lived pairing credential; enrollment endpoints use only the temporary enrollment token. Kiosk endpoints require device authorization except initial pairing and minimal connectivity probe. Standby access is limited to configuration and reconciliation as specified above. Human mutations require session authorization and CSRF protection. No generic attendance mutation or delete. Scan responses preserve original outcomes; manual confirmation binds identity and intended action. Enrollment responses never expose existing roster values. Idempotency and audit apply to sensitive retryable commands.
+
+# 12. Repository and delivery
+
+apps/server — Express API, business logic and static hosting
+
+apps/admin — React Admin and MUI
+
+apps/kiosk — Lightweight React kiosk and enrollment UI
+
+packages/shared — Shared Zod schemas, types and pure attendance rules
+
+prisma — Schema, migrations and synthetic seed
+
+tests — Integration and Playwright e2e tests
+
+docs — PRD.md, ARCHITECTURE.md, DEVELOPMENT.md, DEPLOYMENT.md, KIOSK_SETUP.md, OPERATIONS.md
+
+.github — CI workflows and Dependabot
+
+Root — AGENTS.md, README.md, package.json, package-lock.json, compose.yaml, Procfile, .env.example, .gitignore
+
+One repository, npm workspaces and one deployable modular monolith. AGENTS.md records architecture, coding conventions, testing, security boundaries and dependency policy. Keep documentation synchronized with implementation. The private team-owned GitHub repository FRC5892/STARK has been initialized.
+
+# 13. Implementation roadmap
+
+1\. Foundation — First validate Prisma hosting and merge-to-production pipeline; then establish workspaces, TypeScript, Express health endpoint, frontend shells, Prisma/PostgreSQL, Docker Compose, CI and portable hosting configuration.
+
+2\. Authentication — Google login, fixed roles, pairing, activation and revocation.
+
+3\. Roster — Student management, generated IDs, CSV preview/import/export.
+
+4\. Attendance engine — Atomic transactions, duplicate suppression, manual confirmation, retries and integration tests.
+
+5\. Kiosk — Scanner, live presence, checkout progress, network recovery and iPhone failover.
+
+6\. Enrollment — Temporary QR sessions, automatic enrollment, exception review.
+
+7\. Attendance administration — Approvals, bulk operations, corrections, reversals and audit.
+
+8\. Reporting — Overlapping periods, thresholds, dashboards and CSV exports.
+
+9\. Production readiness — Hardware tests, security review, backups, recovery and documentation.
+
+Phase 1 exit criteria: clean install, local migration and seed, readiness endpoint, all three frontend shells, passing CI, verified merge-triggered deployment and migration, custom domain HTTPS, Google OAuth and persistent sessions, PostgreSQL transaction/locking tests, backup/restore and Pi performance baseline. No real student data in development. Exact versions and provider compatibility remain unvalidated. Repository access and the initial commit have been verified.
+
+# 14. Lightweight frontend and connectivity
+
+## Frontend build and cache policy
+
+Vite emits separate kiosk, enrollment and admin entry bundles; kiosk excludes React Admin/MUI and enrollment code. Use native CSS, system fonts, SVG, compressed responses, minimal rendering and no third-party runtime assets. Manifest with standalone preference and icons; no service worker, background sync or offline shell. Serve hashed static assets with Cache-Control: public, max-age=31536000, immutable; HTML with no-cache; sensitive APIs with no-store. Retain old assets during deployment where practical or recover from missing chunks via controlled reload without losing pending requests.
+
+## ConnectivityManager
+
+Use one lightweight manager per loaded kiosk. Browser online/offline events trigger reassessment; actual same-origin API responses are authoritative. Presence success establishes application/database readiness; otherwise use a minimal health/readiness endpoint with expected JSON marker and database check. Reject unexpected redirects, HTML and invalid response shapes; use bounded request timeout. Distinguish connecting, online, unreachable, service unavailable (e.g. 503), and unauthorized/standby (401/403 or explicit activation state). Do not treat authentication errors as network failure. No redundant heartbeat during successful polling.
+
+## Scheduling and recovery
+
+Proposed presence polling: 5 s with students present, 30 s when empty, 60 s after extended inactivity, then suspend when idle and no pending requests; resume on interaction or network event. Before accepting a scan after idle suspension, verify readiness and activation. Hidden tabs pause presence polling but may reconcile pending requests while running; browser suspension may delay recovery. One presence/probe in flight, cancel obsolete requests. Retry failures with jittered exponential backoff 2, 4, 8, 16, 30, 60 s capped at 60 s; reset on success. No busy loops, WebSockets or artificial keep-alives.
+
+## Offline boundary and privacy
+
+Loaded UI and local clock continue; retain last presence only in memory with stale label and last successful timestamp; clear on known revocation or local meeting-date rollover. No offline roster, new attendance queue, identity lookup, hours, enrollment or admin mutations. Persist only in-flight UUID/payload in Dexie before dispatch; recover after reload once app is reachable. Same student retries same UUID; other students independent when online. Reconcile before allowing another toggle for that student. Definitive outcomes clear pending data; revoked credentials preserve unresolved data for authorized recovery. Fresh offline launch not guaranteed.
+
+## Performance validation
+
+Proposed compressed initial kiosk JS ≤100 KB and CSS ≤10 KB; cached startup ≤500 ms, typical warm scan acknowledgement ≤500 ms, idle CPU ≤2% (document process scope, sampling window and CPU normalization). CI checks bundle sizes; physical Pi 3B+ measures startup, memory, CPU and scan latency. Test captive portal HTML/redirect, database outage, hosting cold start, inactive/revoked device, network loss before/during submission, restart and idle wake. Targets are unvalidated.
+
+# 15. Provider-neutral deployment
+
+Preferred platform: Prisma Compute + Prisma Postgres, initially free with a paid upgrade path; Heroku is fallback. Single-provider hosting and CI-gated automatic deployment on merge to main are mandatory selection priorities. Target \$10–15/month as a planning budget, not a guaranteed ceiling. Validate current pricing, quotas, runtime compatibility (including Express, Passport and sessions), cold starts, team ownership and privacy approval. Use team-owned domain, managed HTTPS, environment configuration, standard Node commands and PostgreSQL connection URL. Isolate provider-specific deployment configuration; prefer short-lived OIDC credentials where supported. Automate migrations in a controlled release step, never per request. Verify readiness after release; serialize deployments and use backward-compatible migrations. Daily encrypted independent backups to school-approved storage; validate scheduling, monitor failures and test restoration. Document rollback and DNS cutover. No artificial keep-alives.
+
+# 16. Efficient requests and database access
+
+Efficiency through simplicity: minimize unnecessary network requests, SQL operations, data transfer and client processing where practical. Prefer framework-native capabilities, efficient queries, request consolidation and standard browser caching. Correctness, security, reliability and maintainability take precedence over marginal savings. Do not introduce disproportionate complexity or additional infrastructure solely to reduce usage.
+
+Consolidate related response data when useful: presence, activation/configuration version and application version; include updated presence and checkout progress in scan responses where efficient. Avoid redundant follow-up requests and overlapping polls. Preserve immutable idempotent scan outcomes; do not treat replayed presence as fresh.
+
+Use Prisma projections, relation queries, batching and PostgreSQL aggregation; avoid N+1 patterns. Index common filters and joins based on actual query plans. Prefer ORM-native queries unless correctness or measured performance justifies parameterized SQL. Do not add Redis, complex cache synchronization, WebSockets or denormalization solely for savings. Never weaken authorization revocation or transactional guarantees.
+
+Kiosk version updates: detect release version in existing responses; defer reload during scan/manual confirmation and until pending requests are persisted. Preserve pairing and reconcile pending requests after reload. Avoid extra version polling and service workers.
+
+Measure HTTP requests and SQL statements per scan and presence refresh, including authentication and transaction overhead. Establish baseline in Phase 1 for available endpoints and later for attendance; monitor monthly projected usage, latency and Pi CPU/memory. Set usage budgets after measurement. Do not log student IDs or sensitive payloads in metrics.

@@ -10,3 +10,12 @@ STARK is an attendance management system for two FIRST Robotics Competition (FRC
 ## Development status
 
 The repository has been initialized. Application development has not yet started.
+
+## Project documentation
+
+- [Product Requirements Document (v2.2)](docs/PRD.md)
+- [Technical Design Document (v0.6)](docs/ARCHITECTURE.md)
+- [Phase 1 foundation plan](docs/FOUNDATION.md)
+- [Contributor and coding agent instructions](AGENTS.md)
+
+The documentation baseline precedes application scaffolding. Hosting and runtime compatibility remain to be validated.
