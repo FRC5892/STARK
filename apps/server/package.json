@@ -11,6 +11,7 @@
     "@stark/shared": "0.1.0",
     "express": "5.3.0",
     "helmet": "8.3.1",
-    "pg": "8.23.1"
+    "pg": "8.23.1",
+    "@prisma/orm-postgres": "8.0.0-rc.28"
   }
 }

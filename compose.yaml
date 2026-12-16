@@ -14,6 +14,14 @@ services:
       retries: 20
     volumes:
       - stark-db:/var/lib/postgresql/data
+  migrate:
+    build: .
+    command: ["npm", "run", "db:migrate"]
+    environment:
+      DATABASE_URL: postgresql://stark:local-only@db:5432/stark
+    depends_on:
+      db:
+        condition: service_healthy
   app:
     build: .
     environment:
@@ -22,7 +30,7 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 volumes:
   stark-db:

@@ -47,3 +47,7 @@ If root packaging, migration/transaction behavior, cold-start reliability, cost,
 - https://www.prisma.io/docs/postgres/database/connecting-to-your-database
 - https://www.prisma.io/pricing
 - https://www.prisma.io/docs/compute/pricing
+
+## Owner decision — December 15, 2026
+
+Use Prisma 8 natively for all STARK persistence and migrations, including its release candidate during development, with synthetic data only. This supersedes the stable-version default for Prisma specifically. Pin the CLI and compatible PostgreSQL ORM packages in the lockfile; prove the migration, transaction and runtime behavior in CI before validating a hosted deployment. Production use and real student records remain gated on provider compatibility, security, backup/restore and school approval.

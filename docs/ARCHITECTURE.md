@@ -17,7 +17,7 @@ Separate attendance rules from transport and persistence. The server is authorit
 | Frontend           | React, Vite, TypeScript                                                                        |
 |--------------------|------------------------------------------------------------------------------------------------|
 | Mentor portal      | React Admin open source, Material UI, ra-data-simple-rest                                      |
-| Server / data      | Express, Prisma, PostgreSQL, Zod                                                               |
+| Server / data      | Express, Prisma 8, PostgreSQL, Zod                                                               |
 | Human identity     | Passport.js Google OAuth strategy; express-session, connect-pg-simple                          |
 | Kiosk recovery     | Dexie.js / IndexedDB; native Fetch                                                             |
 | Utilities          | Luxon, Papa Parse, Helmet, express-rate-limit, Pino                                            |
@@ -127,7 +127,7 @@ apps/kiosk — Lightweight React kiosk and enrollment UI
 
 packages/shared — Shared Zod schemas, types and pure attendance rules
 
-prisma — Schema, migrations and synthetic seed
+apps/server/src/prisma — Prisma 8 contract and emitted artifacts; migrations/ — reviewed migration plans and snapshots
 
 tests — Integration and Playwright e2e tests
 
@@ -198,3 +198,7 @@ Use Prisma projections, relation queries, batching and PostgreSQL aggregation; a
 Kiosk version updates: detect release version in existing responses; defer reload during scan/manual confirmation and until pending requests are persisted. Preserve pairing and reconcile pending requests after reload. Avoid extra version polling and service workers.
 
 Measure HTTP requests and SQL statements per scan and presence refresh, including authentication and transaction overhead. Establish baseline in Phase 1 for available endpoints and later for attendance; monitor monthly projected usage, latency and Pi CPU/memory. Set usage budgets after measurement. Do not log student IDs or sensitive payloads in metrics.
+
+## Approved implementation decision (2026-12-15)
+
+Prisma 8 is the single ORM and migration system throughout STARK, not a temporary provider experiment. Pin compatible CLI and PostgreSQL ORM release-candidate versions explicitly; use the native Prisma 8 data contract, generated JSON and types, and reviewed migration plans. Commit contract artifacts and migrations and verify them in CI. Do not introduce Prisma 7 client APIs. PostgreSQL remains the portable database; parameterized raw SQL through Prisma is permitted where advisory locks or constraints require it. Validate release candidates using synthetic data only; provider deployment, eligibility correctness, security, school approval, and operational readiness remain mandatory before real student data.
