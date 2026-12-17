@@ -167,3 +167,52 @@ test('kiosk automatically polls through approval and activation with accessible 
   expect(checks).toBe(previousChecks);
   expect(navigations).toBe(1);
 });
+
+test('a continuously running kiosk picks up deployments and retries stale HTML without interaction',async({page})=>{
+  test.skip(build==='local','Requires the versioned CI build');
+  await page.clock.install();
+  let deployed=false,navigations=0,checks=0,probes=0;
+  page.on('request',request=>{if(isDocumentNavigation(page,request))navigations++;});
+  await page.route('**/api/v1/kiosk/status',route=>{
+    checks++;
+    return route.fulfill({headers:{'x-stark-version':deployed?nextVersion:build},json:{status:'active',device:{label:'Synthetic Pi',activation:{id:'activation'}}}});
+  });
+  await page.route('**/api/v1/version',route=>{
+    probes++;
+    return route.fulfill({headers,json:{version:nextVersion}});
+  });
+  await page.goto('/kiosk/');
+  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await page.clock.fastForward(4*60_000);
+  expect(checks).toBe(1);
+  await page.clock.fastForward(61_000);
+  await expect.poll(()=>checks).toBe(2);
+  await expect(page.getByRole('button',{name:'Reload app'})).toBeEnabled();
+  expect(navigations).toBe(1);
+  expect(probes).toBe(0);
+  deployed=true;
+  // No clicks, focus events, or explicit refreshes after initial navigation.
+  await page.clock.fastForward(5*60_000+1000);
+  await expect(page.getByText(/Update available/)).toBeVisible();
+  await page.clock.fastForward(2000);
+  await expect.poll(()=>navigations).toBe(2);
+  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  // The test server still serves the original bundle, simulating stale HTML
+  // during a rollout. Avoid a loop, but allow another unattended attempt.
+  await page.clock.fastForward(60_000);
+  await expect(page.getByText(/Update available/)).toBeVisible();
+  await page.clock.fastForward(2000);
+  expect(navigations).toBe(2);
+  expect(probes).toBe(1);
+  const previousChecks=checks;
+  await page.clock.fastForward(5*60_000);
+  await expect.poll(()=>checks).toBeGreaterThan(previousChecks);
+  await expect(page.getByRole('button',{name:'Reload app'})).toBeEnabled();
+  await page.clock.fastForward(2000);
+  await expect.poll(()=>navigations).toBe(3);
+  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await page.clock.fastForward(60_000);
+  await page.clock.fastForward(2000);
+  expect(navigations).toBe(3);
+  expect(probes).toBe(2);
+});

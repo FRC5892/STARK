@@ -5,6 +5,7 @@ const build = __STARK_BUILD_VERSION__;
 let available = '';
 let mutations = 0;
 let timer: number | undefined;
+const reloadCooldownMs = 5 * 60_000;
 const listeners = new Set<() => void>();
 
 export function currentUpdate() { return available; }
@@ -37,9 +38,13 @@ async function applyUpdate() {
   if (busy() || dirty() || editing()) { scheduleUpdate(); return; }
   const target = available;
   const key = 'stark-auto-reload:' + build + ':' + target;
-  // If a rolling deployment or stale HTML returns the same old bundle, do
-  // not reload it endlessly. No automatic reload if storage is unavailable.
-  try { if (sessionStorage.getItem(key)) return; } catch { return; }
+  // If a rolling deployment or stale HTML returns the same old bundle,
+  // retry after a cooldown instead of getting stuck or reloading continuously.
+  // No automatic reload if storage is unavailable.
+  try {
+    const previous = Number(sessionStorage.getItem(key));
+    if (previous > 0 && Date.now() - previous < reloadCooldownMs) return;
+  } catch { return; }
   verifying = true;
   try {
     // One last no-DB probe only when about to reload. Do not discard the
@@ -51,7 +56,7 @@ async function applyUpdate() {
       scheduleUpdate();
       return;
     }
-    sessionStorage.setItem(key,'1');
+    sessionStorage.setItem(key,String(Date.now()));
     location.reload();
   } catch { /* Retry only after normal API activity reports the update again. */ }
   finally { verifying = false; }
