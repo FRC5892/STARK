@@ -1,5 +1,6 @@
 import { useEffect,useState, type FormEvent } from 'react';
 import './staff.css';
+import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
   revokedAt:string|null;activation:{id:string;openedAt:string}|null};
@@ -13,7 +14,7 @@ const messages:Record<string,string> = {
   rate_limited:'Too many attempts. Wait a minute and try again.',
 };
 async function api<T>(path='',method='GET',body?:unknown):Promise<T> {
-  const response=await fetch('/api/v1/admin/kiosks'+path,{method,cache:'no-store',credentials:'same-origin',
+  const response=await appFetch('/api/v1/admin/kiosks'+path,{method,cache:'no-store',credentials:'same-origin',
     ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
   if(response.status===401||response.status===403) {location.reload();throw new Error('Access ended.');}
   const data=await response.json().catch(()=>({}));
@@ -24,7 +25,7 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
   const [name,setName]=useState(device.label);
   useEffect(()=>setName(device.label),[device.label]);
   const disabled=busy||device.status==='revoked';
-  return <li className="staff-card">
+  return <li className="staff-card" data-reload-dirty={name !== device.label}>
     <div className="staff-identity"><strong>{device.label}</strong><small>{device.status==='active'?'Active kiosk':device.status==='revoked'?'Revoked':'Standby'}</small><small>Registered {new Date(device.registeredAt).toLocaleString()}</small>{device.activation&&<small>Activated {new Date(device.activation.openedAt).toLocaleString()}</small>}</div>
     <div className="staff-status"><small>Last seen</small>{device.lastSeenAt?new Date(device.lastSeenAt).toLocaleString():'Not connected yet'}</div>
     {device.status!=='revoked'&&<>
@@ -45,14 +46,14 @@ export function KioskManagement(){
   async function refresh(){setData(await api<Devices>());setLoaded(true);}
   async function run(action:()=>Promise<void>){setBusy(true);setError('');setNotice('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Request failed.');}finally{setBusy(false);}}
   function toggle(){if(expanded){setExpanded(false);setLogs(null);}else{setExpanded(true);void run(refresh);}}
-  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');setNotice('Kiosk approved. Finish pairing on the kiosk; it starts in standby.');await refresh();});}
+  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');setNotice('Kiosk approved. The kiosk will finish pairing automatically; it starts in standby.');await refresh();});}
   function command(device:Device,action:'activate'|'deactivate'|'revoke'){
     const description=action==='activate'?'Activate '+device.label+'? Any current active kiosk will become standby.':action==='deactivate'?'Deactivate '+device.label+'? No kiosk will be active.':'Revoke '+device.label+'? This device will need to be paired again.';
     if(!window.confirm(description))return;
     void run(async()=>{await api('/'+device.id+'/'+action,'POST',{expectedActivationId:data.activeActivationId});await refresh();setNotice('Kiosk updated.');});
   }
   function rename(device:Device,name:string){void run(async()=>{await api('/'+device.id,'PATCH',{label:name});await refresh();setNotice('Kiosk renamed.');});}
-  return <section className="staff" aria-label="Kiosk devices">
+  return <section className="staff" aria-label="Kiosk devices" data-reload-busy={busy} data-reload-dirty={!!code || !!label}>
     <div className="staff-audit">
       <button className="staff-audit-toggle" onClick={toggle} aria-expanded={expanded} aria-controls={expanded?'kiosk-management':undefined}><span>{expanded?'Hide kiosk devices':'Manage kiosk devices'}</span><span className="staff-audit-chevron" aria-hidden="true"/></button>
       {expanded&&<div className="staff-audit-section" id="kiosk-management">

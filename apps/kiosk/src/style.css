@@ -20,3 +20,9 @@ section button:focus-visible { outline:3px solid var(--stark-accent-dark); outli
 .pair-code small { color:#bbc8d4; }
 .pair-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.75rem; }
 [role=alert] { color:#ffb4bd; }
+
+.kiosk-heading { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:.5rem 1rem; }
+.reload-action { font:inherit; min-height:44px; max-width:100%; border:1px solid #8295ab; border-radius:6px; padding:.5rem .75rem; background:#1c2938; color:#f5f7fa; font-weight:600; cursor:pointer; }
+.reload-action:disabled { opacity:.65; cursor:default; }
+.reload-action:focus-visible { outline:3px solid var(--stark-accent-dark); outline-offset:3px; }
+.update-message { flex-basis:100%; margin:0; font-size:1rem; color:#bbc8d4; }

@@ -1,0 +1,116 @@
+import { test,expect } from '@playwright/test';
+
+const actor={id:'owner',email:'synthetic-admin@gmail.com',role:'SYSTEM_ADMIN',displayName:'Synthetic Admin',active:true,bound:true};
+const build=process.env.STARK_VERSION ?? 'local';
+const nextVersion='next-synthetic-release';
+const headers={'x-stark-version':nextVersion};
+
+test('both Home Screen apps offer a full reload without browser chrome',async({page})=>{
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:{status:'unpaired'}}));
+  for(const path of ['/admin/','/kiosk/']){
+    await page.goto(path);
+    const reload=page.getByRole('button',{name:'Reload app'});
+    await expect(reload).toBeEnabled();
+    const navigation=page.waitForEvent('framenavigated',frame=>frame===page.mainFrame());
+    await reload.click();
+    await navigation;
+    await expect(reload).toBeVisible();
+  }
+});
+
+test('resuming kiosk completes an approved pairing and refreshes activation without reloading',async({page})=>{
+  await page.clock.install();
+  let approved=false,active=false,claimed=false;
+  let navigations=0;
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:!claimed?{status:'unpaired'}:{status:active?'active':'standby',device:{label:'Synthetic Pi',activation:active?{id:'activation'}:null}}}));
+  await page.route('**/api/v1/kiosk/pair/start',route=>route.fulfill({json:{code:'ABC123DE45',expiresAt:new Date(Date.now()+600000).toISOString()}}));
+  await page.route('**/api/v1/kiosk/pair/claim',route=>{claimed=approved;return route.fulfill({json:{pending:!claimed}});});
+  await page.goto('/kiosk/');
+  await page.getByRole('button',{name:'Generate pairing code'}).click();
+  await expect(page.getByText('ABC123DE45')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Reload app'})).toBeDisabled();
+  await page.getByRole('button',{name:'Finish pairing'}).click();
+  await expect(page.getByText('Waiting for administrator approval.')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Finish pairing'})).toBeEnabled();
+  approved=true;
+  await page.clock.fastForward(2000);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  active=true;
+  await page.clock.fastForward(2000);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  expect(navigations).toBe(1);
+});
+
+test('admin detects a deployment on resume, waits for unsaved edits, then reloads only once',async({page})=>{
+  test.skip(build==='local','Requires the versioned CI build');
+  await page.clock.install();
+  let next=false,navigations=0,probes=0;
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:actor},headers:{'x-stark-version':next?nextVersion:build}}));
+  await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[actor]}}));
+  await page.route('**/api/v1/version',route=>{probes++;return route.fulfill({json:{version:next?nextVersion:build},headers:{'x-stark-version':next?nextVersion:build}});});
+  await page.goto('/admin/');
+  const email=page.getByLabel('Google email');
+  await email.fill('unsaved@example.com');
+  await email.blur();
+  next=true;
+  await page.clock.fastForward(2000);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText(/Update available/)).toBeVisible();
+  await page.clock.fastForward(3000);
+  expect(navigations).toBe(1);
+  await expect(email).toHaveValue('unsaved@example.com');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await page.getByRole('button',{name:'Reload app'}).click();
+  await expect(email).toHaveValue('unsaved@example.com');
+  await email.fill('');
+  await email.blur();
+  await page.clock.fastForward(2000);
+  await expect.poll(()=>navigations).toBe(2);
+  await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+  await page.clock.fastForward(5000);
+  expect(navigations).toBe(2);
+  expect(probes).toBeGreaterThanOrEqual(2);
+});
+
+test('kiosk waits for pairing before accepting an automatic update',async({page})=>{
+  test.skip(build==='local','Requires the versioned CI build');
+  await page.clock.install();
+  let approved=false,paired=false,navigations=0;
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:paired?{status:'standby',device:{label:'Synthetic Pi',activation:null}}:{status:'unpaired'}}));
+  await page.route('**/api/v1/kiosk/pair/start',route=>route.fulfill({headers,json:{code:'ABC123DE45',expiresAt:new Date(Date.now()+600000).toISOString()}}));
+  await page.route('**/api/v1/kiosk/pair/claim',route=>{paired=approved;return route.fulfill({headers,json:{pending:!approved}});});
+  await page.route('**/api/v1/version',route=>route.fulfill({headers,json:{version:nextVersion}}));
+  await page.goto('/kiosk/');
+  await page.getByRole('button',{name:'Generate pairing code'}).click();
+  await expect(page.getByText(/Update available/)).toBeVisible();
+  await page.clock.fastForward(3000);
+  expect(navigations).toBe(1);
+  await expect(page.getByText('ABC123DE45')).toBeVisible();
+  approved=true;
+  await page.getByRole('button',{name:'Finish pairing'}).click();
+  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  await page.clock.fastForward(2000);
+  await expect.poll(()=>navigations).toBe(2);
+  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+});
+
+test('automatic updates retain the loaded kiosk if the server cannot be reached',async({page})=>{
+  test.skip(build==='local','Requires the versioned CI build');
+  await page.clock.install();
+  let navigations=0,probes=0;
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({headers,json:{status:'unpaired'}}));
+  await page.route('**/api/v1/version',route=>{probes++;return route.abort('internetdisconnected');});
+  await page.goto('/kiosk/');
+  await expect(page.getByText(/Update available/)).toBeVisible();
+  await page.clock.fastForward(5000);
+  await expect.poll(()=>probes).toBeGreaterThan(0);
+  expect(navigations).toBe(1);
+  await expect(page.getByRole('heading',{name:'STARK Kiosk'})).toBeVisible();
+});

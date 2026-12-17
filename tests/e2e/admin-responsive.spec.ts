@@ -169,6 +169,8 @@ for (const colorScheme of ['light','dark'] as const) {
     await expect(action).toHaveCSS('background-color','rgb(255, 121, 0)');
     await expect(action).toHaveCSS('color','rgb(24, 37, 54)');
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('button',{name:'Reload app'})).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(action).toBeFocused();
     await expect(action).toHaveCSS('outline-color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
     await expect(action).toHaveCSS('outline-width','3px');

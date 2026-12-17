@@ -365,7 +365,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 ## Kiosk registration and credential lifecycle
 
-- Unregistered kiosk opens the hosted setup page and obtains a temporary, single-use pairing code valid for 10 minutes. A system administrator signs in on a separate device, enters the code and assigns a kiosk name. Bind the pairing to the initiating browser; rate-limit attempts and prevent replay. Never enter human administrator credentials on the Pi.
+- Unregistered kiosk opens the hosted setup page and obtains a temporary, single-use pairing code valid for 10 minutes. A system administrator signs in on a separate device, enters the code and assigns a kiosk name. Bind the pairing to the initiating browser; rate-limit attempts and prevent replay. Once a code has been generated, complete pairing automatically when the browser receives administrator approval through its existing status cycle or resumes from another app. Keep an immediate manual Finish pairing option. Upon registration, activation remains a separate system-administrator action; refresh status on resume without a page reload. Never enter human administrator credentials on the Pi.
 
 - Issue a cryptographically random opaque token in a persistent Secure, HttpOnly, SameSite=Strict cookie over HTTPS. Store only its hash server-side; validate registration, revocation and activation permissions on every kiosk API request. Protect state-changing requests against cross-site submission. Do not expose credentials in URLs or logs.
 
@@ -521,7 +521,7 @@ Prefer Prisma Compute + Prisma Postgres as a single-provider production platform
 
 ## Deployment and efficiency requirements
 
-Every merge to protected main automatically deploys after required CI checks, with automated migrations and release health verification. No manual release steps. Kiosk detects new versions through existing responses and reloads only when no scan or confirmation is in progress and pending requests are safely persisted. Preserve device pairing. No service worker or extra version polling.
+Every merge to protected main automatically deploys after required CI checks, with automated migrations and release health verification. No manual release steps. STARK Admin and STARK Kiosk offer a Reload app action for Home Screen launches. Detect new deployments through existing API responses; admin additionally checks when resumed and infrequently while visible. Kiosk uses existing status/attendance responses, not a new polling loop. Automatically reload only while connected and idle, never during pairing, unsaved edits, a scan, confirmation or in-flight mutation; pending attendance requests must be safely persisted before reload. Verify the server is reachable before reloading and prevent reload loops. Preserve device pairing. No service worker or extra kiosk version polling.
 
 Efficiency through simplicity: minimize unnecessary network requests, SQL operations, data transfer and client processing where practical. Prefer framework-native capabilities, efficient queries, request consolidation and standard browser caching. Correctness, security, reliability and maintainability take precedence over marginal savings. Do not introduce disproportionate complexity or additional infrastructure solely to reduce usage.
 

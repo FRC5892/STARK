@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import './staff.css';
+import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 type Role = 'MENTOR' | 'SYSTEM_ADMIN';
 type StaffUser = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
@@ -15,7 +16,7 @@ const messages:Record<string,string> = {
 };
 
 async function api<T>(path:string, method='GET', body?:unknown):Promise<T> {
-  const response = await fetch('/api/v1/admin/'+path, {method, credentials:'same-origin', cache:'no-store',
+  const response = await appFetch('/api/v1/admin/'+path, {method, credentials:'same-origin', cache:'no-store',
     ...(body === undefined ? {} : {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
   if (response.status === 401 || response.status === 403) {
     // Refresh the authenticated shell and discard privileged data.
@@ -33,7 +34,7 @@ function StaffRow({user, ownId, busy, save}:{user:StaffUser;ownId:string;busy:bo
   const [active,setActive] = useState(user.active);
   useEffect(()=>{setRole(user.role);setActive(user.active);},[user.role,user.active]);
   const changed = role !== user.role || active !== user.active;
-  return <li className="staff-card">
+  return <li className="staff-card" data-reload-dirty={changed}>
     <div className="staff-identity"><strong>{user.displayName || user.email}</strong>{user.displayName && <small>{user.email}</small>}{user.id===ownId && <small>You</small>}</div>
     <div className="staff-status"><small>Status</small>{!user.active?'Disabled':user.bound?'Active':'Awaiting first sign-in'}</div>
     <label className="staff-label">Role<select aria-label={'Role for '+user.email} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
@@ -92,7 +93,7 @@ export function StaffManagement({ownId}:{ownId:string}) {
     {notice && <p role="status">{notice}</p>}
   </>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
-  return <section className="staff">
+  return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
     <header className="staff-intro"><h2>Staff access</h2>
       <p>Approve a Google email and assign a role. No invitation email is sent. Mentors manage team operations; system administrators also manage access and kiosks.</p></header>
     <div className="staff-workspace">

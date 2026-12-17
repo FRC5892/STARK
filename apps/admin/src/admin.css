@@ -103,3 +103,5 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 @media (min-width: 600px) {
   .admin-heading { align-items: flex-start; flex-direction: row; }
 }
+
+.admin-heading-actions { display:flex; flex-wrap:wrap; gap:var(--admin-space-2); align-items:center; }

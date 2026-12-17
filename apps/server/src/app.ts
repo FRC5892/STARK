@@ -14,6 +14,9 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
+  app.use('/api/v1', (_req, res, next) => { res.set('X-STARK-Version', version); next(); });
+  // Lightweight release probe: no session, no database query.
+  app.get('/api/v1/version', (_req, res) => res.set('Cache-Control', 'no-store').json({ version }));
   app.get('/api/v1/health', async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     let ready = true;
