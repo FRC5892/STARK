@@ -27,3 +27,7 @@
 - No actual Google credentials or interactive Google sign-in are part of CI; test the real callback, secure cookie handling and restart behavior after deploy.
 
 Sources: https://developers.google.com/identity/protocols/oauth2/web-server ; https://developers.google.com/identity/gsi/web/guides/verify-google-id-token ; https://www.prisma.io/docs/composer/deploying.
+
+## First live sign-in and additional staff
+
+On December 17, 2026, the owner confirmed the first Google sign-in and system administrator bootstrap succeeded at the custom domain. Additional staff management is implemented through the staff access screen; authorize approved Google addresses and make sure they can sign in before changing an existing administrator. In External / Testing mode, add the intended accounts in Google's test-user list too. Access is not an email invitation, and no API or UI allows replacing a bound email or Google subject. Keep at least two signed-in system administrators before relying on self-service recovery. A complete loss of all approved Google accounts still requires a separately reviewed recovery procedure.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Admin } from 'react-admin';
+import { StaffManagement } from './staff.js';
 import simpleRestProvider from 'ra-data-simple-rest';
 
 interface HumanUser {
@@ -41,7 +42,7 @@ function AuthHome() {
     finally { setPending(false); }
   }
 
-  return <main style={{padding:24, maxWidth:640, margin:'auto'}}>
+  return <main style={{padding:24, maxWidth:1100, margin:'auto'}}>
     {state.status === 'loading' ? <p role="status">Checking sign-in…</p> :
       state.status === 'unavailable' ? <><h1>Administration unavailable</h1><p>Sign-in is not configured or is temporarily unavailable.</p></> :
       state.status === 'wrong-origin' ? <><h1>STARK Admin</h1><a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a></> :
@@ -51,7 +52,8 @@ function AuthHome() {
       state.status === 'signed-in' ? <><h1>STARK Admin</h1><p>Signed in as {state.user.displayName || state.user.email}</p>
         <p>{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</p>
         <button type="button" disabled={pending} onClick={() => void signOut()}>{pending ? 'Signing out…' : 'Sign out'}</button>
-        <p>Attendance and roster tools are not yet available.</p></> : null}
+        <p>Attendance and roster tools are not yet available.</p>
+        {state.user.role === 'SYSTEM_ADMIN' && <StaffManagement ownId={state.user.id}/>}</> : null}
     {error && <p role="alert">{error}</p>}
   </main>;
 }

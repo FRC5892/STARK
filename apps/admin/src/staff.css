@@ -1,0 +1,16 @@
+.staff { margin-top: 2rem; color: #202a36; font-family: system-ui,sans-serif; }
+.staff h2 { margin: 0 0 .5rem; }
+.staff p { line-height: 1.5; }
+.staff-form { display:flex; flex-wrap:wrap; gap:1rem; align-items:end; padding:1rem; background:#f1f5f9; border-radius:8px; }
+.staff-form label { display:grid; gap:.35rem; font-size:.875rem; font-weight:600; flex:1; min-width:190px; }
+.staff input:not([type=checkbox]), .staff select, .staff button { font:inherit; padding:.6rem .75rem; border:1px solid #9baaba; border-radius:5px; background:white; color:#172536; }
+.staff button { cursor:pointer; font-weight:600; }
+.staff button[type=submit] { background:#1d4d79; color:white; border-color:#1d4d79; }
+.staff button:disabled { opacity:.5; cursor:default; }
+.staff-scroll { overflow-x:auto; margin-bottom:1rem; }
+.staff table { border-collapse:collapse; width:100%; text-align:left; font-size:.875rem; }
+.staff th, .staff td { padding:.65rem; border-bottom:1px solid #dbe2ea; white-space:nowrap; }
+.staff th { background:#f1f5f9; }
+.staff small { display:block; color:#536477; }
+.staff-toolbar { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-top:1rem; }
+.staff-error { color:#a22222; }

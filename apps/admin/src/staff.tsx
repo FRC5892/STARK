@@ -1,0 +1,112 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import './staff.css';
+
+type Role = 'MENTOR' | 'SYSTEM_ADMIN';
+type StaffUser = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
+type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
+
+const messages:Record<string,string> = {
+  already_exists:'An account with this email already exists.',
+  last_admin:'Keep at least one active administrator who has signed in.',
+  invalid_input:'Check the email address and role.',
+  forbidden:'You no longer have permission to manage staff.',
+  not_authenticated:'Your session has ended. Sign in again.',
+  not_found:'This account was not found.',
+};
+
+async function api<T>(path:string, method='GET', body?:unknown):Promise<T> {
+  const response = await fetch('/api/v1/admin/'+path, {method, credentials:'same-origin', cache:'no-store',
+    ...(body === undefined ? {} : {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
+  if (response.status === 401 || response.status === 403) {
+    // Refresh the authenticated shell and discard privileged data.
+    location.reload();
+  }
+  if (!response.ok) {
+    const result = await response.json().catch(()=>({}));
+    throw new Error(messages[result.error] || 'Request failed. Please retry.');
+  }
+  return await response.json() as T;
+}
+
+function StaffRow({user, ownId, busy, save}:{user:StaffUser;ownId:string;busy:boolean;save:(id:string,role:Role,active:boolean)=>void}) {
+  const [role,setRole] = useState(user.role);
+  const [active,setActive] = useState(user.active);
+  useEffect(()=>{setRole(user.role);setActive(user.active);},[user.role,user.active]);
+  const changed = role !== user.role || active !== user.active;
+  return <tr>
+    <td><strong>{user.displayName || user.email}</strong>{user.displayName && <small>{user.email}</small>}{user.id===ownId && <small>You</small>}</td>
+    <td>{!user.active?'Disabled':user.bound?'Active':'Awaiting first sign-in'}</td>
+    <td><select aria-label={'Role for '+user.email} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
+      <option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></td>
+    <td><label><input type="checkbox" checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)}/> Enabled</label></td>
+    <td><button type="button" disabled={busy||!changed} onClick={()=>{
+      if (window.confirm('Save access changes for '+user.email+'?')) save(user.id,role,active);
+    }}>Save</button></td>
+  </tr>;
+}
+
+export function StaffManagement({ownId}:{ownId:string}) {
+  const [users,setUsers] = useState<StaffUser[]>([]);
+  const [logs,setLogs] = useState<Audit[]>([]);
+  const [showLogs,setShowLogs] = useState(false);
+  const [email,setEmail] = useState('');
+  const [role,setRole] = useState<Role>('MENTOR');
+  const [busy,setBusy] = useState(true);
+  const [error,setError] = useState('');
+  const [notice,setNotice] = useState('');
+  const [loaded,setLoaded] = useState(false);
+  async function refresh() {
+    const data=await api<{users:StaffUser[]}>('users');setUsers(data.users);setLoaded(true);
+    if (showLogs) setLogs((await api<{logs:Audit[]}>('security-logs')).logs);
+  }
+  useEffect(()=>{
+    let cancelled=false;
+    api<{users:StaffUser[]}>('users').then(data=>{if(!cancelled){setUsers(data.users);setLoaded(true);}})
+      .catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setBusy(false);});
+    return ()=>{cancelled=true;};
+  },[]);
+  async function run(action:()=>Promise<void>) {
+    setBusy(true);setError('');setNotice('');
+    try {await action();}
+    catch(e){setError(e instanceof Error?e.message:'Request failed.');}
+    finally{setBusy(false);}
+  }
+  function add(e:FormEvent) {
+    e.preventDefault();
+    void run(async()=>{
+      await api('users','POST',{email,role});setEmail('');setRole('MENTOR');
+      setNotice('Account approved. They can sign in with Google once permitted by Google OAuth.');
+      await refresh();
+    });
+  }
+  function save(id:string,role:Role,active:boolean) {
+    void run(async()=>{
+      await api('users/'+id,'PATCH',{role,active});
+      if(id===ownId){location.reload();return;}
+      setNotice('Access updated.');await refresh();
+    });
+  }
+  const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
+  return <section className="staff">
+    <h2>Staff access</h2>
+    <p>Approve a Google email and assign a role. No invitation email is sent. Mentors manage team operations; system administrators also manage access and kiosks.</p>
+    <form onSubmit={add} className="staff-form">
+      <label>Google email<input type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
+      <label>Role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
+      <button type="submit" disabled={busy||!loaded}>Approve account</button>
+    </form>
+    {error && <p role="alert" className="staff-error">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+    <div className="staff-toolbar"><h3>Accounts</h3><button disabled={busy} onClick={()=>void run(refresh)}>Refresh</button></div>
+    {loaded ? <div className="staff-scroll"><table><thead><tr><th>Account</th><th>Status</th><th>Role</th><th>Access</th><th>Changes</th></tr></thead>
+      <tbody>{users.map(u=><StaffRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</tbody></table></div> : <p>{busy?'Loading accounts…':'Accounts unavailable.'}</p>}
+    <button type="button" disabled={busy} onClick={()=>void run(async()=>{
+      if(showLogs){setShowLogs(false);setLogs([]);return;}
+      setLogs((await api<{logs:Audit[]}>('security-logs')).logs);setShowLogs(true);
+    })}>{showLogs?'Hide security audit':'View security audit'}</button>
+    {showLogs && <><h3>Recent security activity</h3><p>Latest 100 entries, displayed in your local time.</p>
+      <div className="staff-scroll"><table><thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Account</th></tr></thead>
+        <tbody>{logs.map(log=><tr key={log.id}><td>{new Date(log.occurredAt).toLocaleString()}</td><td>{log.action.toLowerCase().replaceAll('_',' ')}</td><td>{name(log.actorId)}</td><td>{name(log.targetUserId)}</td></tr>)}</tbody>
+      </table></div></>}
+  </section>;
+}

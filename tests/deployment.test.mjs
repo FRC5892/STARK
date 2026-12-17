@@ -15,8 +15,8 @@ globalThis.fetch = async (url, options) => {
     const stale = process.env.TEST_STALE === 'true' && url.origin === '${canonical}';
     return new Response(JSON.stringify({service:'stark',status:'ready',version:stale ? 'old' : '${version}'}), {headers:{'cache-control':'no-store'}});
   }
-  if (path === '/api/v1/auth/me') {
-    return new Response(JSON.stringify({error:'not_authenticated'}), {status:401, headers:{'cache-control':'no-store'}});
+  if (path === '/api/v1/auth/me' || path.startsWith('/api/v1/admin/')) {
+    return new Response(JSON.stringify({error:'not_authenticated'}), {status:process.env.TEST_OPEN_STAFF === 'true' && path.startsWith('/api/v1/admin/') ? 200 : 401, headers:{'cache-control':'no-store'}});
   }
   if (path.endsWith('/')) {
     return new Response('<script src="' + path + 'assets/app.js"></script>', {headers:{'content-type':'text/html'}});
@@ -54,4 +54,10 @@ test('release verifier rejects stale custom domain deployment', () => {
   const result = verify({TEST_STALE: 'true'});
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /old/);
+});
+
+test('release verifier rejects public staff access', () => {
+  const result = verify({TEST_OPEN_STAFF:'true'});
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Staff data must deny unauthenticated access/);
 });
