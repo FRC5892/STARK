@@ -54,6 +54,7 @@ export function StaffManagement({ownId}:{ownId:string}) {
   const [busy,setBusy] = useState(true);
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
+  const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'audit'>('accounts');
   const [loaded,setLoaded] = useState(false);
   async function refresh() {
     const data=await api<{users:StaffUser[]}>('users');setUsers(data.users);setLoaded(true);
@@ -65,49 +66,57 @@ export function StaffManagement({ownId}:{ownId:string}) {
       .catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setBusy(false);});
     return ()=>{cancelled=true;};
   },[]);
-  async function run(action:()=>Promise<void>) {
-    setBusy(true);setError('');setNotice('');
+  async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
+    setFeedbackArea(area);setBusy(true);setError('');setNotice('');
     try {await action();}
     catch(e){setError(e instanceof Error?e.message:'Request failed.');}
     finally{setBusy(false);}
   }
   function add(e:FormEvent) {
     e.preventDefault();
-    void run(async()=>{
+    void run('approve',async()=>{
       await api('users','POST',{email,role});setEmail('');setRole('MENTOR');
       setNotice('Account approved. They can sign in with Google once permitted by Google OAuth.');
       await refresh();
     });
   }
   function save(id:string,role:Role,active:boolean) {
-    void run(async()=>{
+    void run('accounts',async()=>{
       await api('users/'+id,'PATCH',{role,active});
       if(id===ownId){location.reload();return;}
       setNotice('Access updated.');await refresh();
     });
   }
+  const feedback=(area:typeof feedbackArea)=>feedbackArea===area && <>
+    {error && <p role="alert" className="staff-error">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+  </>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff">
     <header className="staff-intro"><h2>Staff access</h2>
       <p>Approve a Google email and assign a role. No invitation email is sent. Mentors manage team operations; system administrators also manage access and kiosks.</p></header>
-    <div className="staff-approve">
+    <div className="staff-workspace">
+    <section className="staff-approve" aria-labelledby="staff-approve-heading">
+      <div className="staff-toolbar"><h3 id="staff-approve-heading">New staff</h3></div>
       <form onSubmit={add} className="staff-form">
         <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
         <label className="staff-label">Role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
         <button type="submit" disabled={busy||!loaded}>Approve account</button>
       </form>
-      {error && <p role="alert" className="staff-error">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
-    </div>
+      {feedback('approve')}
+    </section>
     <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
-      <div className="staff-toolbar"><h3 id="staff-accounts-heading">Accounts</h3><button disabled={busy} onClick={()=>void run(refresh)}>Refresh</button></div>
+      <div className="staff-toolbar"><h3 id="staff-accounts-heading">Accounts</h3><button disabled={busy} onClick={()=>void run('accounts',refresh)}>Refresh</button></div>
+      {feedback('accounts')}
       {loaded ? <ul className="staff-list" aria-label="Staff accounts">{users.map(u=><StaffRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading accounts…':'Accounts unavailable.'}</p>}
     </section>
+    </div>
     <div className="staff-audit">
-      <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run(async()=>{
+      <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
         if(showLogs){setShowLogs(false);setLogs([]);return;}
         setLogs((await api<{logs:Audit[]}>('security-logs')).logs);setShowLogs(true);
       })}><span className="staff-audit-label">{showLogs?'Hide security audit':'View security audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/></button>
+      {feedbackArea==='audit' && error && <div className="staff-audit-feedback">{feedback('audit')}</div>}
       {showLogs && <section className="staff-audit-section" id="staff-security-audit" aria-labelledby="staff-audit-heading"><header className="staff-audit-heading"><h3 id="staff-audit-heading">Recent security activity</h3><p>Latest 100 entries, displayed in your local time.</p></header>
         <ul className="staff-list staff-audit-list" aria-label="Security audit">{logs.map(log=><li key={log.id}><dl className="staff-audit-row"><div><dt>Time</dt><dd>{new Date(log.occurredAt).toLocaleString()}</dd></div><div><dt>Action</dt><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></div><div><dt>Actor</dt><dd>{name(log.actorId)}</dd></div><div><dt>Account</dt><dd>{name(log.targetUserId)}</dd></div></dl></li>)}</ul></section>}
     </div>

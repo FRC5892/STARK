@@ -31,7 +31,7 @@ async function assertReadable(page:Page) {
   for(const c of contrast) expect(c.ratio,c.tag+' '+c.text).toBeGreaterThanOrEqual(4.5);
 }
 for(const colorScheme of ['light','dark'] as const) {
-  for(const width of [320,390,768,1280]) {
+  for(const width of [320,390,768,951,1280]) {
     test(`admin uses readable ${colorScheme} layout at ${width}px`,async ({page})=>{
       await page.setViewportSize({width,height:844});
       await page.emulateMedia({colorScheme});
@@ -130,9 +130,11 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
           theme:[...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')].find(meta=>!meta.media||matchMedia(meta.media).matches)?.content,
           rootWidth:root.getBoundingClientRect().width,
           shellWidth:shell.getBoundingClientRect().width,
-          scrollWidth:document.documentElement.scrollWidth
+          scrollWidth:document.documentElement.scrollWidth,
+          columns:getComputedStyle(document.querySelector('.staff-workspace')!).gridTemplateColumns.split(' ').length,
+          sideBySide:Math.abs(document.querySelector('.staff-approve')!.getBoundingClientRect().top-document.querySelector('.staff-accounts')!.getBoundingClientRect().top)<1
         };
-      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width});
+      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:width===951?2:1,sideBySide:width===951});
     }
   }
 });

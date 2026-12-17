@@ -3,15 +3,24 @@
   display: grid;
   grid-template-columns: minmax(0,1fr);
   gap: var(--admin-space-6);
+  container: staff-layout / inline-size;
 }
 .staff-intro, .staff-audit-heading { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--admin-space-2); }
-.staff-approve { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--admin-space-2); }
-.staff-accounts { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--admin-space-3); }
+.staff-workspace {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  align-items: start;
+  gap: var(--admin-space-6);
+}
+.staff-approve { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--admin-space-3); }
+.staff-accounts { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--admin-space-3); container: staff-accounts / inline-size; }
 .admin-shell .staff-intro h2,
 .admin-shell .staff-intro p,
 .admin-shell .staff-approve p,
 .admin-shell .staff-audit-heading p,
-.admin-shell .staff-accounts > p { margin: 0; }
+.admin-shell .staff-accounts > p,
+.admin-shell .staff-audit-feedback p { margin: 0; }
+.staff-audit-feedback { padding: var(--admin-space-4); }
 .staff-audit-section {
   /* The disclosure is a separate section, not part of the button label. */
   padding: var(--admin-space-6) var(--admin-space-4) var(--admin-space-4);
@@ -31,7 +40,7 @@
 }
 .staff-label { display: grid; gap: var(--admin-space-2); min-width: 0; font-weight: 600; font-size: 1rem; }
 .staff-label input, .staff-label select { width: 100%; min-width: 0; }
-.staff-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--admin-space-3); margin: 0; }
+.staff-toolbar { min-height: 44px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--admin-space-3); margin: 0; }
 .staff-list { list-style: none; display: grid; gap: var(--admin-space-3); padding: 0; margin: 0; }
 .staff-card {
   display: grid;
@@ -98,13 +107,24 @@
 .staff-audit-toggle[aria-expanded=true] .staff-audit-chevron {
   transform: rotate(180deg);
 }
-@media (min-width: 481px) {
+/* Reflow by the available content width, not the device name or orientation.
+   This picks up the Duo inner landscape display and wide desktop windows. */
+@container staff-layout (min-width: 448px) {
   .staff-audit-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-@media (min-width: 1050px) {
-  .staff-form { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) auto; }
-  .staff-card { grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr) minmax(0,1fr) auto auto; align-items: center; }
-  .staff-identity, .staff-status, .staff-card .staff-label { grid-column: auto; }
-  .staff-card button { width: auto; }
+@container staff-layout (min-width: 780px) {
+  .staff-workspace { grid-template-columns: minmax(250px,1fr) minmax(0,2fr); }
   .staff-audit-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+/* Account cards adapt to their own column rather than the full screen width. */
+@container staff-accounts (min-width: 480px) {
+  .staff-card {
+    grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,.7fr);
+    align-items: end;
+  }
+  .staff-identity { grid-column: 1 / 3; align-self: start; }
+  .staff-status { grid-column: 3; align-self: start; }
+  .staff-card .staff-label { grid-column: 1; }
+  .staff-enabled { grid-column: 2; }
+  .staff-card button { grid-column: 3; }
 }
