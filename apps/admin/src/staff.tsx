@@ -95,17 +95,15 @@ export function StaffManagement({ownId}:{ownId:string}) {
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
     <header className="staff-intro"><h2>Staff access</h2>
-      <p>Approve a Google email and assign a role. No invitation email is sent. Mentors manage team operations; system administrators also manage access and kiosks.</p></header>
+      <p>Mentors manage team operations; system administrators also manage access and kiosks.</p></header>
     <div className="staff-workspace">
-    <section className="staff-approve" aria-labelledby="staff-approve-heading">
-      <div className="staff-toolbar"><h3 id="staff-approve-heading">New staff</h3></div>
-      <form onSubmit={add} className="staff-form stark-panel">
+    <form onSubmit={add} className="staff-approve staff-form stark-panel" aria-labelledby="staff-approve-heading">
+        <div className="staff-intro"><h3 id="staff-approve-heading">Add staff</h3><p>Approve a Google email and assign a role. No invitation email is sent.</p></div>
         <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
         <label className="staff-label">Role<select data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
         <button type="submit" disabled={busy||!loaded}>Approve account</button>
-      </form>
-      {feedback('approve')}
-    </section>
+        {feedback('approve')}
+    </form>
     <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
       <div className="staff-toolbar"><h3 id="staff-accounts-heading">Accounts</h3><button disabled={busy} onClick={()=>void run('accounts',refresh)}>Refresh</button></div>
       {feedback('accounts')}

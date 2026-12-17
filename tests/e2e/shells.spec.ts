@@ -26,8 +26,10 @@ test('staff access screen is restricted to admins and supports approvals', async
   });
   await page.goto('/admin/');
   await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
-  await page.getByLabel('Google email').fill('synthetic-mentor@gmail.com');
-  await page.getByRole('button',{name:'Approve account'}).click();
+  const addStaff=page.getByRole('form',{name:'Add staff'});
+  await expect(addStaff.getByRole('heading',{name:'Add staff'})).toBeVisible();
+  await addStaff.getByLabel('Google email').fill('synthetic-mentor@gmail.com');
+  await addStaff.getByRole('button',{name:'Approve account'}).click();
   await expect(page.getByText('Awaiting first sign-in')).toBeVisible();
   await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
@@ -85,7 +87,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   const kiosksTab=page.getByRole('button',{name:'Kiosks',exact:true});
   await kiosksTab.click();
   await expect(kiosksTab).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('heading',{name:'Add kiosk'})).toBeVisible();
+  await expect(page.getByRole('form',{name:'Add kiosk'}).getByRole('heading',{name:'Add kiosk'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Registered kiosks'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Staff access'})).toHaveCount(0);
   await expect(page.getByText('No registered kiosks.')).toBeVisible();
