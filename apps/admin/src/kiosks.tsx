@@ -69,7 +69,7 @@ export function KioskManagement(){
       <h2>Kiosks</h2>
       <p>Pair the same kiosk page on any approved browser. Only one device can be active at a time.</p>
     </div>
-    <div className="kiosk-workspace">
+    <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         <div className="staff-toolbar"><h3>Registered kiosks</h3><button disabled={busy} onClick={()=>void run(refresh)}>Refresh devices</button></div>
         {feedback('list')}

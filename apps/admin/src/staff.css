@@ -1,5 +1,5 @@
 .staff {
-  margin-top: var(--stark-space-8);
+  margin-top: 0;
   display: grid;
   grid-template-columns: minmax(0,1fr);
   gap: var(--stark-space-6);
@@ -12,7 +12,7 @@
   align-items: start;
   gap: var(--stark-space-6);
 }
-.staff-approve { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--stark-space-3); }
+.staff-workspace > .staff-form { order:-1; min-width:0; }
 .staff-accounts { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--stark-space-3); container: staff-accounts / inline-size; }
 .admin-shell .staff-intro h2,
 .admin-shell .staff-intro p,
@@ -96,8 +96,11 @@
 @container staff-layout (min-width: 448px) {
   .staff-audit-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+@container staff-layout (min-width: 720px) {
+  .staff-workspace { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .staff-workspace > .staff-form { order:0; }
+}
 @container staff-layout (min-width: 780px) {
-  .staff-workspace { grid-template-columns: minmax(250px,1fr) minmax(0,2fr); }
   .staff-audit-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 /* Account cards adapt to their own column rather than the full screen width. */

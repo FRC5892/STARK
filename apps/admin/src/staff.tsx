@@ -97,6 +97,11 @@ export function StaffManagement({ownId}:{ownId:string}) {
     <header className="staff-intro"><h2>Staff access</h2>
       <p>Mentors manage team operations; system administrators also manage access and kiosks.</p></header>
     <div className="staff-workspace">
+    <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
+      <div className="staff-toolbar"><h3 id="staff-accounts-heading">Accounts</h3><button disabled={busy} onClick={()=>void run('accounts',refresh)}>Refresh</button></div>
+      {feedback('accounts')}
+      {loaded ? <ul className="staff-list" aria-label="Staff accounts">{users.map(u=><StaffRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading accounts…':'Accounts unavailable.'}</p>}
+    </section>
     <form onSubmit={add} className="staff-approve staff-form stark-panel" aria-labelledby="staff-approve-heading">
         <div className="staff-intro"><h3 id="staff-approve-heading">Add staff</h3><p>Approve a Google email and assign a role. No invitation email is sent.</p></div>
         <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
@@ -104,11 +109,6 @@ export function StaffManagement({ownId}:{ownId:string}) {
         <button type="submit" disabled={busy||!loaded}>Approve account</button>
         {feedback('approve')}
     </form>
-    <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
-      <div className="staff-toolbar"><h3 id="staff-accounts-heading">Accounts</h3><button disabled={busy} onClick={()=>void run('accounts',refresh)}>Refresh</button></div>
-      {feedback('accounts')}
-      {loaded ? <ul className="staff-list" aria-label="Staff accounts">{users.map(u=><StaffRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading accounts…':'Accounts unavailable.'}</p>}
-    </section>
     </div>
     <div className="staff-audit stark-panel">
       <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
