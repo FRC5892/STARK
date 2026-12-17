@@ -14,3 +14,44 @@ model Student {
   @@check(expression: sql`external_id ~ '^[0-9]+$'`, name: "students_external_id_numeric")
   @@map("students")
 }
+
+// Approved human accounts only. Google subject is bound on first verified login.
+model User {
+  id            Uuid     @id @onCreate(uuid())
+  email         String   @unique
+  googleSubject String?  @unique @map("google_subject")
+  displayName   String?  @map("display_name")
+  role          String
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  auditActions  SecurityAudit[] @relation("AuditActor")
+  auditTargets  SecurityAudit[] @relation("AuditTarget")
+
+  @@check(expression: sql`role IN ('MENTOR', 'SYSTEM_ADMIN')`, name: "users_fixed_role")
+  @@check(expression: sql`email = lower(btrim(email)) AND length(email) > 0`, name: "users_normalized_email")
+  @@map("users")
+}
+
+// Durable initialization marker: no second bootstrap, even if an admin is disabled.
+model AuthBootstrap {
+  id        String   @id
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@check(expression: sql`id = 'initial-admin'`, name: "auth_bootstrap_singleton")
+  @@map("auth_bootstrap")
+}
+
+// Append-only security audit entries. Actor/target IDs are retained for review.
+model SecurityAudit {
+  id           Uuid     @id @onCreate(uuid())
+  actorId      Uuid     @map("actor_id")
+  targetUserId Uuid     @map("target_user_id")
+  actor        User @relation("AuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  target       User @relation("AuditTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  action       String
+  occurredAt   DateTime @default(now()) @map("occurred_at")
+
+  @@map("security_audit")
+}
