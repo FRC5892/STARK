@@ -46,7 +46,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
   await page.getByRole('button',{name:'Generate pairing code'}).click();
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await page.getByRole('button',{name:'Finish pairing'}).click();
+  await page.getByRole('button',{name:'Check approval'}).click();
   await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
   state='active';
   await page.getByRole('button',{name:'Refresh status'}).click();

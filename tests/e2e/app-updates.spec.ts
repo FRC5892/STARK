@@ -31,9 +31,9 @@ test('resuming kiosk completes an approved pairing and refreshes activation with
   await page.getByRole('button',{name:'Generate pairing code'}).click();
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   await expect(page.getByRole('button',{name:'Reload app'})).toBeDisabled();
-  await page.getByRole('button',{name:'Finish pairing'}).click();
+  await page.getByRole('button',{name:'Check approval'}).click();
   await expect(page.getByText('Waiting for administrator approval.')).toBeVisible();
-  await expect(page.getByRole('button',{name:'Finish pairing'})).toBeEnabled();
+  await expect(page.getByRole('button',{name:'Check approval'})).toBeEnabled();
   approved=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -99,7 +99,7 @@ test('kiosk waits for pairing before accepting an automatic update',async({page}
   expect(navigations).toBe(1);
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   approved=true;
-  await page.getByRole('button',{name:'Finish pairing'}).click();
+  await page.getByRole('button',{name:'Check approval'}).click();
   await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);
@@ -119,4 +119,40 @@ test('automatic updates retain the loaded kiosk if the server cannot be reached'
   await expect.poll(()=>probes).toBeGreaterThan(0);
   expect(navigations).toBe(1);
   await expect(page.getByRole('heading',{name:'STARK Kiosk'})).toBeVisible();
+});
+
+test('kiosk automatically polls through approval and activation with accessible waiting indicators',async({page})=>{
+  await page.clock.install();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  let approved=false,active=false,claimed=false,navigations=0,claims=0,checks=0;
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  await page.route('**/api/v1/kiosk/status',route=>{
+    checks++;
+    return route.fulfill({json:!claimed?{status:'unpaired'}:{status:active?'active':'standby',device:{label:'Synthetic Pi',activation:active?{id:'activation'}:null}}});
+  });
+  await page.route('**/api/v1/kiosk/pair/start',route=>route.fulfill({json:{code:'ABC123DE45',expiresAt:new Date(Date.now()+600000).toISOString()}}));
+  await page.route('**/api/v1/kiosk/pair/claim',route=>{
+    claims++;claimed=approved;
+    return route.fulfill({json:{pending:!approved}});
+  });
+  await page.goto('/kiosk/');
+  await page.getByRole('button',{name:'Generate pairing code'}).click();
+  const pending=page.getByRole('status').filter({hasText:'Waiting for administrator approval.'});
+  await expect(pending.locator('.stark-spinner')).toBeVisible();
+  await expect(pending.locator('.stark-spinner')).toHaveCSS('animation-name','none');
+  await page.clock.fastForward(6000);
+  await expect.poll(()=>claims).toBeGreaterThan(0);
+  await expect(page.getByRole('button',{name:'Check approval'})).toBeEnabled();
+  approved=true;
+  await page.clock.fastForward(6000);
+  const standby=page.getByRole('status').filter({hasText:'Standby · waiting for activation'});
+  await expect(standby.locator('.stark-spinner')).toBeVisible();
+  active=true;
+  await page.clock.fastForward(6000);
+  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await expect(page.locator('.stark-spinner')).toHaveCount(0);
+  const previousChecks=checks;
+  await page.clock.fastForward(6000);
+  expect(checks).toBe(previousChecks);
+  expect(navigations).toBe(1);
 });

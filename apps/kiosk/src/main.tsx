@@ -19,7 +19,8 @@ async function api<T>(path:string,method='GET'):Promise<T>{
 }
 function Kiosk(){
   const [status,setStatus]=useState<Status|null>(null);
-  const [pair,setPair]=useState<Pair|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [pair,setPair]=useState<Pair|null>(null),[error,setError]=useState('');
+  const [fastStandby,setFastStandby]=useState(false);
   const [busy,setBusy]=useState(false),[checking,setChecking]=useState(true);
   const update=useSyncExternalStore(subscribeToUpdate,currentUpdate);
   const pairRef=useRef<Pair|null>(null),inFlight=useRef(false);
@@ -38,7 +39,7 @@ function Kiosk(){
       else {
         try{
           const result=await api<{pending:boolean}>('pair/claim','POST');
-          if(result.pending){setNotice('Waiting for administrator approval.');return;}
+          if(result.pending)return;
           rememberPair(null);
         }catch(e){
           if(e instanceof ApiError&&e.status===409){rememberPair(null);expired=true;}
@@ -46,7 +47,6 @@ function Kiosk(){
         }
       }
     }
-    setNotice('');
     try{
       const result=await api<Status>('status');
       setStatus(result);
@@ -56,30 +56,41 @@ function Kiosk(){
   }),[run,rememberPair]);
   useEffect(()=>{
     void refresh();
-    const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},30_000);
-    const unsubscribe=onResume(()=>void refresh());
-    return()=>{clearInterval(timer);unsubscribe();};
+    return onResume(()=>void refresh());
   },[refresh]);
+  const deviceStatus=status?.status;
+  useEffect(()=>{
+    if(deviceStatus!=='standby'){setFastStandby(false);return;}
+    // Fast feedback when activating a just-paired or newly standby kiosk,
+    // without keeping a long-running standby device at the faster rate.
+    setFastStandby(true);
+    const timer=window.setTimeout(()=>setFastStandby(false),120_000);
+    return()=>clearTimeout(timer);
+  },[deviceStatus]);
+  const pollInterval=pair||(deviceStatus==='standby'&&fastStandby)?5_000:30_000;
+  useEffect(()=>{
+    const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},pollInterval);
+    return()=>clearInterval(timer);
+  },[refresh,pollInterval]);
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
     <div className="stark-heading-actions"><button disabled={busy||!!pair} onClick={()=>reloadApp()}>Reload app</button></div>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
     </header>
     <section><h2 className="kiosk-task-title">Attendance kiosk</h2>
-      {checking?<p role="status">Checking kiosk authorization…</p>:status?.status==='active'||status?.status==='standby'?<>
-        <h3 className="kiosk-device-title">{status.device.label}</h3><p role="status" className={status.status==='active'?'stark-success':'stark-warning'}>{status.status==='active'?'Active kiosk':'Standby · waiting for activation'}</p>
-        <p>Attendance scanning will be enabled in a later release.</p>
+      {checking?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:status?.status==='active'||status?.status==='standby'?<>
+        <h3 className="kiosk-device-title">{status.device.label}</h3><p role="status" className={status.status==='active'?'stark-success':'stark-warning stark-pending'}>{status.status==='active'?'Active kiosk':<><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</>}</p>
+        {status.status==='active'?<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>}
         <button disabled={busy} onClick={()=>void refresh()}>Refresh status</button>
       </>:<>
         <p className="stark-warning">Setup required</p>
         {status?.status==='unpaired'&&<>
           <p>Pair this browser with a system administrator. No staff sign-in is needed on the kiosk.</p>
-          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><small>Pairing completes automatically after approval. You can also check now.</small></div>}
-          <div className="pair-actions"><button className={pair?undefined:'stark-primary'} disabled={busy} onClick={()=>void run(async()=>{rememberPair(await api<Pair>('pair/start','POST'));setNotice('Waiting for administrator approval.');})}>{pair?'Refresh pairing code':'Generate pairing code'}</button>
-          {pair&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Finish pairing</button>}</div>
+          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Waiting to retry approval.':'Waiting for administrator approval.'}</p><small>Once approved, the kiosk will wait for activation automatically.</small></div>}
+          <div className="pair-actions">{pair?<button disabled={busy} onClick={()=>void refresh()}>Check approval</button>:<button className="stark-primary" disabled={busy} onClick={()=>void run(async()=>rememberPair(await api<Pair>('pair/start','POST')))}>Generate pairing code</button>}</div>
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}
       </>}
-      {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+      {error&&<p role="alert">{error}</p>}
     </section>
     <footer>Student Time and Attendance Record Keeping</footer></main>;
 }
