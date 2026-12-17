@@ -72,8 +72,14 @@ test('kiosk remains dark under light preference while other pages follow it',asy
 });
 
 test('kiosk header badge follows activation and removes green on a failed status check',async({page})=>{
-  let state:'active'|'standby'|'unavailable'='active';
-  await page.route('**/api/v1/kiosk/status',route=>state==='unavailable'?route.fulfill({status:503,json:{error:'unavailable'}}):route.fulfill({json:{status:state,device:{label:'Synthetic Pi',activation:state==='active'?{id:'activation'}:null}}}));
+  let state:'active'|'standby'|'unavailable'|'portal'|'invalid'|'network'='active';
+  await page.route('**/api/v1/kiosk/status',route=>{
+    if(state==='unavailable')return route.fulfill({status:503,json:{error:'unavailable'}});
+    if(state==='portal')return route.fulfill({contentType:'text/html',body:'<h1>Wi-Fi sign in</h1>'});
+    if(state==='invalid')return route.fulfill({json:{status:'active'}});
+    if(state==='network')return route.abort('internetdisconnected');
+    return route.fulfill({json:{status:state,device:{label:'Synthetic Pi',activation:state==='active'?{id:'activation'}:null}}});
+  });
   await page.goto('/kiosk/');
   const badge=page.getByRole('status',{name:'Kiosk activation status'});
   await expect(badge).toHaveText('Active');
@@ -85,4 +91,40 @@ test('kiosk header badge follows activation and removes green on a failed status
   await page.getByRole('button',{name:'Refresh status'}).click();
   await expect(badge).toHaveText('Unavailable');
   await expect(badge).toHaveCSS('background-color','rgb(255, 180, 189)');
+  for(const failure of ['portal','invalid','network'] as const) {
+    state=failure;
+    await page.getByRole('button',{name:'Retry connection'}).click();
+    await expect(page.getByRole('button',{name:'Retry connection'})).toBeEnabled();
+    await expect(badge).toHaveText('Offline');
+    await expect(page.getByRole('button',{name:'Reload app'})).toBeDisabled();
+  }
+  state='active';
+  await page.getByRole('button',{name:'Retry connection'}).click();
+  await expect(badge).toHaveText('Active');
+});
+
+test('kiosk immediately goes offline and verifies STARK before becoming active on reconnect',async({page})=>{
+  await page.clock.install();
+  let requests=0;
+  let release!:()=>void;
+  const reconnect=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/v1/kiosk/status',async route=>{
+    requests++;
+    if(requests>1)await reconnect;
+    await route.fulfill({json:{status:'active',device:{label:'Synthetic Pi',activation:{id:'activation'}}}});
+  });
+  await page.goto('/kiosk/');
+  const badge=page.getByRole('status',{name:'Kiosk activation status'});
+  await expect(badge).toHaveText('Active');
+  await page.context().setOffline(true);
+  await expect(badge).toHaveText('Offline');
+  await expect(page.getByRole('button',{name:'Reload app'})).toBeDisabled();
+  await page.clock.fastForward(5*60_000+1000);
+  expect(requests).toBe(1);
+  await page.context().setOffline(false);
+  await expect(badge).toHaveText('Checking');
+  await expect.poll(()=>requests).toBe(2);
+  release();
+  await expect(badge).toHaveText('Active');
+  expect(requests).toBe(2);
 });
