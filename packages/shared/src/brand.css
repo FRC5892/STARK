@@ -6,3 +6,13 @@
   --stark-accent-light: #9e3b00;
   --stark-accent-dark: #ff7900;
 }
+
+/* All STARK app titles use the same typography, independent of page layout. */
+.stark-page-title {
+  font-family: system-ui, sans-serif;
+  font-size: clamp(1.65rem, 4vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: normal;
+  margin: 0 0 .5rem;
+}

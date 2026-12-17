@@ -33,10 +33,10 @@ function Kiosk(){
     return()=>{cancelled=true;clearInterval(timer);window.removeEventListener('online',check);};
   },[version]);
   async function run(action:()=>Promise<void>){setBusy(true);setError('');setNotice('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Request failed.');}finally{setBusy(false);}}
-  return <main><header><span className="stark-brand">STARK</span> <span>· Kiosk</span></header>
-    <section><h1>Attendance kiosk</h1>
+  return <main><header><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1></header>
+    <section><h2>Attendance kiosk</h2>
       {checking?<p role="status">Checking kiosk authorization…</p>:status?.status==='active'||status?.status==='standby'?<>
-        <h2>{status.device.label}</h2><p role="status">{status.status==='active'?'Active kiosk':'Standby · waiting for activation'}</p>
+        <h3>{status.device.label}</h3><p role="status">{status.status==='active'?'Active kiosk':'Standby · waiting for activation'}</p>
         <p>Attendance scanning will be enabled in a later release.</p>
         <button onClick={()=>setVersion(n=>n+1)}>Refresh status</button>
       </>:<>
