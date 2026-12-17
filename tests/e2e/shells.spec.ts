@@ -6,8 +6,27 @@ test('kiosk, enrollment and admin shells load independently', async ({ page }) =
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Unavailable');
   await page.goto('/enrollment/');
   await expect(page.getByRole('heading', { name: 'Enrollment unavailable' })).toBeVisible();
-  await page.goto('/admin/');
+  let releaseSessionCheck!: () => void;
+  const sessionCheck = new Promise<void>(resolve => { releaseSessionCheck = resolve; });
+  await page.route('**/api/v1/auth/me', async route => {
+    await sessionCheck;
+    await route.fallback();
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const signInStatus = page.getByRole('status').filter({ hasText: 'Checking sign-in…' });
+  try {
+    await page.goto('/admin/');
+    await expect(signInStatus).toBeVisible();
+    const spinner = signInStatus.locator('[aria-hidden="true"]');
+    await expect(spinner).toHaveCSS('animation-name', 'stark-spin');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(spinner).toHaveCSS('animation-name', 'none');
+    await expect(signInStatus).toBeVisible();
+  } finally {
+    releaseSessionCheck();
+  }
   await expect(page.getByRole('heading', { name: 'Administration unavailable' })).toBeVisible();
+  await expect(signInStatus).toHaveCount(0);
 });
 
 test('Admins screen is restricted to system administrators and supports approvals', async ({page})=>{

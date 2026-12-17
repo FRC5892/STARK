@@ -52,3 +52,14 @@ html {
   color:var(--stark-accent);
 }
 .stark-ui .admin-nav button:focus-visible { outline-offset:-4px; }
+
+.stark-ui .admin-sign-in-status {
+  justify-content: flex-start;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  gap: var(--stark-space-3);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.admin-sign-in-status .stark-spinner { color: var(--stark-accent); }
