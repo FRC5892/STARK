@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('kiosk, enrollment and admin shells load independently', async ({ page }) => {
   await page.goto('/kiosk/');
   await expect(page.getByRole('heading', { name: 'Attendance kiosk' })).toBeVisible();
-  await expect(page.getByText('Setup required')).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Unavailable');
   await page.goto('/enrollment/');
   await expect(page.getByRole('heading', { name: 'Enrollment unavailable' })).toBeVisible();
   await page.goto('/admin/');
@@ -50,7 +50,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
   await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
   state='active';
   await page.getByRole('button',{name:'Refresh status'}).click();
-  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
   await page.setViewportSize({width:900,height:500});
   await expect(page.getByRole('heading',{name:'Attendance kiosk'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(900);
