@@ -3,16 +3,16 @@ import './staff.css';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 type Role = 'MENTOR' | 'SYSTEM_ADMIN';
-type StaffUser = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
+type AdminAccount = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
 
 const messages:Record<string,string> = {
-  already_exists:'An account with this email already exists.',
-  last_admin:'Keep at least one active administrator who has signed in.',
+  already_exists:'An admin account with this email already exists.',
+  last_admin:'Keep at least one active system administrator who has signed in.',
   invalid_input:'Check the email address and role.',
-  forbidden:'You no longer have permission to manage staff.',
+  forbidden:'You no longer have permission to manage admin accounts.',
   not_authenticated:'Your session has ended. Sign in again.',
-  not_found:'This account was not found.',
+  not_found:'This admin account was not found.',
 };
 
 async function api<T>(path:string, method='GET', body?:unknown):Promise<T> {
@@ -29,7 +29,7 @@ async function api<T>(path:string, method='GET', body?:unknown):Promise<T> {
   return await response.json() as T;
 }
 
-function StaffRow({user, ownId, busy, save}:{user:StaffUser;ownId:string;busy:boolean;save:(id:string,role:Role,active:boolean)=>void}) {
+function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:string;busy:boolean;save:(id:string,role:Role,active:boolean)=>void}) {
   const [role,setRole] = useState(user.role);
   const [active,setActive] = useState(user.active);
   useEffect(()=>{setRole(user.role);setActive(user.active);},[user.role,user.active]);
@@ -46,8 +46,8 @@ function StaffRow({user, ownId, busy, save}:{user:StaffUser;ownId:string;busy:bo
   </li>;
 }
 
-export function StaffManagement({ownId}:{ownId:string}) {
-  const [users,setUsers] = useState<StaffUser[]>([]);
+export function AdminAccountsManagement({ownId}:{ownId:string}) {
+  const [users,setUsers] = useState<AdminAccount[]>([]);
   const [logs,setLogs] = useState<Audit[]>([]);
   const [showLogs,setShowLogs] = useState(false);
   const [email,setEmail] = useState('');
@@ -58,12 +58,12 @@ export function StaffManagement({ownId}:{ownId:string}) {
   const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'audit'>('accounts');
   const [loaded,setLoaded] = useState(false);
   async function refresh() {
-    const data=await api<{users:StaffUser[]}>('users');setUsers(data.users);setLoaded(true);
+    const data=await api<{users:AdminAccount[]}>('users');setUsers(data.users);setLoaded(true);
     if (showLogs) setLogs((await api<{logs:Audit[]}>('security-logs')).logs);
   }
   useEffect(()=>{
     let cancelled=false;
-    api<{users:StaffUser[]}>('users').then(data=>{if(!cancelled){setUsers(data.users);setLoaded(true);}})
+    api<{users:AdminAccount[]}>('users').then(data=>{if(!cancelled){setUsers(data.users);setLoaded(true);}})
       .catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setBusy(false);});
     return ()=>{cancelled=true;};
   },[]);
@@ -77,7 +77,7 @@ export function StaffManagement({ownId}:{ownId:string}) {
     e.preventDefault();
     void run('approve',async()=>{
       await api('users','POST',{email,role});setEmail('');setRole('MENTOR');
-      setNotice('Account approved. They can sign in with Google once permitted by Google OAuth.');
+      setNotice('Admin account approved. They can sign in with Google once permitted by Google OAuth.');
       await refresh();
     });
   }
@@ -94,19 +94,19 @@ export function StaffManagement({ownId}:{ownId:string}) {
   </>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
-    <header className="staff-intro"><h2>Staff access</h2>
-      <p>Mentors manage team operations; system administrators also manage access and kiosks.</p></header>
+    <header className="staff-intro"><h2>Admins</h2>
+      <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p></header>
     <div className="staff-workspace">
     <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
-      <div className="staff-toolbar"><h3 id="staff-accounts-heading">Accounts</h3><button disabled={busy} onClick={()=>void run('accounts',refresh)}>Refresh</button></div>
+      <div className="staff-toolbar"><h3 id="staff-accounts-heading">Admin accounts</h3><button disabled={busy} onClick={()=>void run('accounts',refresh)}>Refresh</button></div>
       {feedback('accounts')}
-      {loaded ? <ul className="staff-list" aria-label="Staff accounts">{users.map(u=><StaffRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading accounts…':'Accounts unavailable.'}</p>}
+      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
     </section>
     <form onSubmit={add} className="staff-approve staff-form stark-panel" aria-labelledby="staff-approve-heading">
-        <div className="staff-intro"><h3 id="staff-approve-heading">Add staff</h3><p>Approve a Google email and assign a role. No invitation email is sent.</p></div>
+        <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Approve a Google email and assign a role. No invitation email is sent.</p></div>
         <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
         <label className="staff-label">Role<select data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
-        <button type="submit" disabled={busy||!loaded}>Approve account</button>
+        <button type="submit" disabled={busy||!loaded}>Approve admin</button>
         {feedback('approve')}
     </form>
     </div>

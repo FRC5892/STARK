@@ -93,7 +93,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await email.blur();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);
-  await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
   await expect(page.locator('html')).not.toHaveAttribute('data-reload-test-document','original');
   await page.clock.fastForward(5000);
   expect(navigations).toBe(2);

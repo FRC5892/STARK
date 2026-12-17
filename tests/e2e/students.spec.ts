@@ -27,7 +27,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.route('**/api/v1/admin/students/synthetic-student/audit',route=>route.fulfill({json:{logs:[{id:'audit',action:'UPDATED',actor:'Synthetic Mentor',occurredAt:updatedAt,before:student,after:students[0]}]}}));
   await page.goto('/admin/');
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Settings'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Admins'})).toHaveCount(0);
   await page.getByLabel('Search students').fill('000123');
   await page.getByRole('button',{name:'Edit Test Student (000123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');

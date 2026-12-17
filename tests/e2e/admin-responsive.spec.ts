@@ -46,7 +46,7 @@ for(const colorScheme of ['light','dark'] as const) {
       });
       await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
       await page.goto('/admin/');
-      await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+      await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
       const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
       const logoutBox=await page.getByRole('button',{name:'Sign out'}).boundingBox();
@@ -128,7 +128,7 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
   await page.goto('/admin/');
-  await expect(page.getByRole('list',{name:'Staff accounts'})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
   // Duo viewport changes (outer, inner, landscape and back) without reloading.
   for(const scheme of ['dark','light'] as const) {
