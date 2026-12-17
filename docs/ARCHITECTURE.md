@@ -167,6 +167,10 @@ Phase 1 exit criteria: clean install, local migration and seed, readiness endpoi
 
 Vite emits separate kiosk, enrollment and admin entry bundles; kiosk excludes React Admin/MUI and enrollment code. Use native CSS, system fonts, SVG, compressed responses, minimal rendering and no third-party runtime assets. Manifest with standalone preference and icons; no service worker, background sync or offline shell. Serve hashed static assets with Cache-Control: public, max-age=31536000, immutable; HTML with no-cache; sensitive APIs with no-store. Retain old assets during deployment where practical or recover from missing chunks via controlled reload without losing pending requests.
 
+## One responsive kiosk interface
+
+Use a single kiosk route and lightweight Vite entry bundle for the Pi and authorized mobile browsers. Apply responsive CSS to adapt scan input, native numeric keyboard and touch submit, confirmations, presence and network/recovery controls to narrow portrait and landscape widths. Share all runtime state, API calls, pairing, activation, authorization and idempotent recovery paths; no separate phone kiosk route, bundle, feature flag, or device-specific attendance workflow. The Pi remains the primary optimization target and phones are emergency alternatives. Device registration identifies a browser instance, not a distinct application. Test the same route at mobile and monitor widths, and verify handheld scanner throughput on the physical Pi and manual entry on iPhone.
+
 ## ConnectivityManager
 
 Use one lightweight manager per loaded kiosk. Browser online/offline events trigger reassessment; actual same-origin API responses are authoritative. Presence success establishes application/database readiness; otherwise use a minimal health/readiness endpoint with expected JSON marker and database check. Reject unexpected redirects, HTML and invalid response shapes; use bounded request timeout. Distinguish connecting, online, unreachable, service unavailable (e.g. 503), and unauthorized/standby (401/403 or explicit activation state). Do not treat authentication errors as network failure. No redundant heartbeat during successful polling.
