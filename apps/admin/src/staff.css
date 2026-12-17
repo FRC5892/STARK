@@ -86,17 +86,17 @@
   border-bottom: 1px solid var(--admin-divider);
 }
 .staff-audit-chevron {
-  width: 9px;
-  height: 9px;
-  flex: 0 0 9px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg);
-  margin: 0 var(--admin-space-1) var(--admin-space-1) 0;
+  /* Center the visible chevron in its own symmetric box. No state-specific offsets. */
+  width: 16px;
+  height: 10px;
+  flex: 0 0 16px;
+  align-self: center;
+  background: currentColor;
+  clip-path: polygon(0 20%, 12.5% 0, 50% 60%, 87.5% 0, 100% 20%, 50% 100%);
+  transform-origin: center;
 }
 .staff-audit-toggle[aria-expanded=true] .staff-audit-chevron {
-  transform: rotate(225deg);
-  margin: var(--admin-space-1) var(--admin-space-1) 0 0;
+  transform: rotate(180deg);
 }
 @media (min-width: 481px) {
   .staff-audit-row { grid-template-columns: repeat(2,minmax(0,1fr)); }

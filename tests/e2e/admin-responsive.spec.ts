@@ -53,9 +53,18 @@ for(const colorScheme of ['light','dark'] as const) {
       page.once('dialog',dialog=>dialog.accept());
       await page.getByRole('button',{name:'Save access for '+mentor.email}).click();
       await expect(page.getByText('Access updated.')).toBeVisible();
+      async function assertChevronAlignment() {
+        const label=await page.locator('.staff-audit-label').boundingBox();
+        const icon=await page.locator('.staff-audit-chevron').boundingBox();
+        expect(label && icon).toBeTruthy();
+        expect(Math.abs(label!.y+label!.height/2-icon!.y-icon!.height/2)).toBeLessThanOrEqual(1);
+        expect(icon!.x).toBeGreaterThan(label!.x+label!.width);
+      }
+      await assertChevronAlignment();
       await page.getByRole('button',{name:'View security audit'}).click();
       const auditList=page.getByRole('list',{name:'Security audit'});
       await expect(auditList).toBeVisible();
+      await assertChevronAlignment();
       const toggle=page.getByRole('button',{name:'Hide security audit'});
       const heading=page.getByRole('heading',{name:'Recent security activity'});
       const panel=page.locator('.staff-audit');
@@ -84,6 +93,7 @@ for(const colorScheme of ['light','dark'] as const) {
       await toggle.click();
       await expect(heading).toHaveCount(0);
       await expect(page.getByRole('button',{name:'View security audit'})).toHaveAttribute('aria-expanded','false');
+      await assertChevronAlignment();
     });
   }
 }
