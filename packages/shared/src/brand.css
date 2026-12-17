@@ -131,6 +131,19 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   border-color: var(--stark-divider);
   cursor: default;
 }
+/* Low-emphasis maintenance actions retain a full-size touch target. */
+.stark-ui button.stark-icon-button {
+  display:inline-grid;
+  place-items:center;
+  width:var(--stark-control-height);
+  height:var(--stark-control-height);
+  padding:0;
+  background:transparent;
+  border-color:transparent;
+  color:var(--stark-muted);
+}
+.stark-ui button.stark-icon-button:hover:not(:disabled) { background:var(--stark-subtle); }
+.stark-ui button.stark-icon-button:disabled { opacity:.55; }
 .stark-ui :is(button, input, select, a):focus-visible {
   outline: 3px solid var(--stark-accent);
   outline-offset: 2px;
