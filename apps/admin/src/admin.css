@@ -1,0 +1,79 @@
+:root {
+  color-scheme: light;
+  --admin-bg: #f4f6f9;
+  --admin-surface: #ffffff;
+  --admin-subtle: #eaf0f6;
+  --admin-fg: #182536;
+  --admin-muted: #46586c;
+  --admin-border: #728398;
+  --admin-divider: #c2cdd9;
+  --admin-primary: #174f82;
+  --admin-on-primary: #ffffff;
+  --admin-link: #174f82;
+  --admin-error: #a21e2d;
+  --admin-focus: #1c65b0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --admin-bg: #111923;
+    --admin-surface: #1c2938;
+    --admin-subtle: #243548;
+    --admin-fg: #f1f5fa;
+    --admin-muted: #c2cfdd;
+    --admin-border: #8295ab;
+    --admin-divider: #43556b;
+    --admin-primary: #a9d4ff;
+    --admin-on-primary: #142c43;
+    --admin-link: #a9d4ff;
+    --admin-error: #ffb4bd;
+    --admin-focus: #a9d4ff;
+  }
+}
+html, body, #root { margin: 0; min-height: 100%; background: var(--admin-bg); color: var(--admin-fg); }
+#root { min-height: 100vh; min-height: 100dvh; }
+.admin-shell {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1120px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--admin-bg);
+  color: var(--admin-fg);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.admin-shell *, .admin-shell *::before, .admin-shell *::after { box-sizing: border-box; }
+.admin-shell h1 { font-size: clamp(1.65rem, 4vw, 2.25rem); margin: 0 0 .5rem; line-height: 1.2; }
+.admin-shell h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
+.admin-shell h3 { font-size: 1.1rem; margin: 0; }
+.admin-shell p { margin: .5rem 0 1rem; }
+.admin-shell a { color: var(--admin-link); }
+.admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select, .admin-shell .admin-action {
+  min-height: 44px;
+  max-width: 100%;
+  font: inherit;
+  border: 1px solid var(--admin-border);
+  background: var(--admin-surface);
+  color: var(--admin-fg);
+  padding: .6rem .8rem;
+  border-radius: 6px;
+}
+.admin-shell button, .admin-shell .admin-action { font-weight: 600; cursor: pointer; }
+.admin-shell .admin-action { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.admin-shell button[type=submit], .admin-shell .admin-action {
+  background: var(--admin-primary); color: var(--admin-on-primary); border-color: var(--admin-primary);
+}
+.admin-shell button:disabled { background: var(--admin-subtle); color: var(--admin-muted); border-color: var(--admin-divider); cursor: default; }
+.admin-shell :is(button, input, select, a):focus-visible { outline: 3px solid var(--admin-focus); outline-offset: 2px; }
+.admin-shell [role=alert] { color: var(--admin-error); }
+.admin-heading { display: flex; flex-direction: column; flex-wrap: wrap; align-items: stretch; justify-content: space-between; gap: 1rem; }
+.admin-heading > div { min-width: 0; }
+.admin-heading p { margin: 0; color: var(--admin-muted); }
+.admin-heading button { flex-shrink: 0; align-self: flex-start; }
+@media (min-width: 600px) {
+  .admin-heading { align-items: flex-start; flex-direction: row; }
+}

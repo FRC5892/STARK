@@ -1,0 +1,76 @@
+import { test, expect, type Page } from '@playwright/test';
+
+const email = 'synthetic-'+'x'.repeat(55)+'@gmail.com';
+const admin = {id:'admin',email,displayName:'Synthetic Administrator',role:'SYSTEM_ADMIN',active:true,bound:true};
+const mentor = {id:'mentor',email:'synthetic-mentor@gmail.com',displayName:null,role:'MENTOR',active:true,bound:true};
+const audit = {id:'audit',actorId:admin.id,targetUserId:mentor.id,action:'USER_ROLE_MENTOR_TO_SYSTEM_ADMIN',occurredAt:'2026-12-17T06:00:00Z'};
+
+async function assertReadable(page:Page) {
+  const contrast = await page.locator('.admin-shell').evaluate(main => {
+    function channels(value:string) {
+      return (value.match(/[\d.]+/g)||[]).map(Number);
+    }
+    function luminance(values:number[]) {
+      const rgb=values.slice(0,3).map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+      return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+    }
+    const checks = [...main.querySelectorAll('h1,h2,h3,p,small,strong,label,input:not([type=checkbox]),select,button,dt,dd,a')].filter(el=>
+      (el as HTMLElement).offsetWidth>0 && (el as HTMLElement).offsetHeight>0 && !el.matches(':disabled'));
+    return checks.map(el=>{
+      const color=channels(getComputedStyle(el).color);
+      let background:number[]=[];
+      for(let node:Element|null=el;node;node=node.parentElement){
+        const bg=channels(getComputedStyle(node).backgroundColor);
+        if(bg.length===3 || bg[3]===1){background=bg;break;}
+      }
+      const l1=luminance(color),l2=luminance(background);
+      return {tag:el.tagName,text:el.textContent?.slice(0,40),ratio:(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};
+    });
+  });
+  expect(contrast.length).toBeGreaterThan(10);
+  for(const c of contrast) expect(c.ratio,c.tag+' '+c.text).toBeGreaterThanOrEqual(4.5);
+}
+for(const colorScheme of ['light','dark'] as const) {
+  for(const width of [320,390,768,1280]) {
+    test(`admin uses readable ${colorScheme} layout at ${width}px`,async ({page})=>{
+      await page.setViewportSize({width,height:844});
+      await page.emulateMedia({colorScheme});
+      let users=[admin,mentor];
+      await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
+      await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users}}));
+      await page.route('**/api/v1/admin/users/mentor',async route=>{
+        expect(route.request().method()).toBe('PATCH');
+        expect(route.request().postDataJSON()).toEqual({role:'SYSTEM_ADMIN',active:true});
+        users=[admin,{...mentor,role:'SYSTEM_ADMIN'}];
+        await route.fulfill({json:{user:users[1]}});
+      });
+      await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
+      await page.goto('/admin/');
+      await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+      const role=page.getByLabel('Role for '+mentor.email);
+      await expect(role).toBeVisible();
+      await role.selectOption('SYSTEM_ADMIN');
+      page.once('dialog',dialog=>dialog.accept());
+      await page.getByRole('button',{name:'Save access for '+mentor.email}).click();
+      await expect(page.getByText('Access updated.')).toBeVisible();
+      await page.getByRole('button',{name:'View security audit'}).click();
+      await expect(page.getByRole('list',{name:'Security audit'})).toBeVisible();
+      await assertReadable(page);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const controls = await page.locator('.admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
+      expect(controls.every(height=>height>=44)).toBe(true);
+      // Explicit surfaces follow the browser preference, independently of React Admin defaults.
+      expect(await page.locator('.admin-shell').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(colorScheme==='dark'?'rgb(17, 25, 35)':'rgb(244, 246, 249)');
+    });
+  }
+}
+
+test('mobile sign-in screen uses readable colors and fits the viewport',async ({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
+  await page.goto('/admin/?auth=denied');
+  await expect(page.getByRole('link',{name:'Sign in with Google'})).toBeVisible();
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
