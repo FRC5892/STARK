@@ -14,7 +14,7 @@
 .admin-shell .staff-accounts > p { margin: 0; }
 .staff-audit-section {
   /* The disclosure is a separate section, not part of the button label. */
-  margin-top: var(--admin-space-6);
+  padding: var(--admin-space-6) var(--admin-space-4) var(--admin-space-4);
   display: grid;
   grid-template-columns: minmax(0,1fr);
   gap: var(--admin-space-4);
@@ -63,10 +63,43 @@
 .staff-audit-row div { min-width: 0; }
 .staff-audit-row dt { color: var(--admin-muted); font-size: .875rem; }
 .staff-audit-row dd { margin: var(--admin-space-1) 0 0; overflow-wrap: anywhere; }
-.staff-audit-toggle { width: 100%; }
+.staff-audit {
+  border: 1px solid var(--admin-divider);
+  background: var(--admin-surface);
+  border-radius: 10px;
+  min-width: 0;
+}
+.admin-shell .staff-audit-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-space-3);
+  text-align: left;
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  background: var(--admin-subtle);
+  padding: var(--admin-space-3) var(--admin-space-4);
+}
+.admin-shell .staff-audit-toggle[aria-expanded=true] {
+  border-radius: 9px 9px 0 0;
+  border-bottom: 1px solid var(--admin-divider);
+}
+.staff-audit-chevron {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  margin: 0 var(--admin-space-1) var(--admin-space-1) 0;
+}
+.staff-audit-toggle[aria-expanded=true] .staff-audit-chevron {
+  transform: rotate(225deg);
+  margin: var(--admin-space-1) var(--admin-space-1) 0 0;
+}
 @media (min-width: 481px) {
   .staff-audit-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .staff-audit-toggle { width: auto; }
 }
 @media (min-width: 1050px) {
   .staff-form { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) auto; }

@@ -58,6 +58,16 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(auditList).toBeVisible();
       const toggle=page.getByRole('button',{name:'Hide security audit'});
       const heading=page.getByRole('heading',{name:'Recent security activity'});
+      const panel=page.locator('.staff-audit');
+      // The full-width header and revealed content belong to the same visible panel.
+      await expect(panel.getByRole('button',{name:'Hide security audit'})).toBeVisible();
+      await expect(panel.getByRole('region',{name:'Recent security activity'})).toBeVisible();
+      expect(await panel.evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('1px');
+      const panelBounds=await panel.boundingBox();
+      const headerBounds=await toggle.boundingBox();
+      expect(panelBounds && headerBounds).toBeTruthy();
+      expect(Math.abs(panelBounds!.width-headerBounds!.width-2)).toBeLessThanOrEqual(1);
+      expect(headerBounds!.y-panelBounds!.y).toBeCloseTo(1,0);
       const description=page.getByText('Latest 100 entries, displayed in your local time.');
       const bounds=await Promise.all([toggle.boundingBox(),heading.boundingBox(),description.boundingBox(),auditList.boundingBox()]);
       const [trigger,title,copy,list]=bounds;
