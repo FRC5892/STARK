@@ -1,0 +1,8 @@
+/* STARK brand palette. Use the exact logo orange for fills; use the
+   contrast-adjusted accent for foregrounds and focus rings on light surfaces. */
+:root {
+  --stark-orange: #ff7900;
+  --stark-on-orange: #182536;
+  --stark-accent-light: #9e3b00;
+  --stark-accent-dark: #ff7900;
+}

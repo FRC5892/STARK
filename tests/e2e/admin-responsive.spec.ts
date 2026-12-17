@@ -14,7 +14,7 @@ async function assertReadable(page:Page) {
       const rgb=values.slice(0,3).map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
       return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
     }
-    const checks = [...main.querySelectorAll('h1,h2,h3,p,small,strong,label,input:not([type=checkbox]),select,button,dt,dd,a')].filter(el=>
+    const checks = [...main.querySelectorAll('h1,h2,h3,p,small,strong,label,input:not([type=checkbox]),select,button,dt,dd,a,.stark-brand')].filter(el=>
       (el as HTMLElement).offsetWidth>0 && (el as HTMLElement).offsetHeight>0 && !el.matches(':disabled'));
     return checks.map(el=>{
       const color=channels(getComputedStyle(el).color);
@@ -154,3 +154,24 @@ test('admin advertises a correctly sized Home Screen icon and favicon',async({pa
     expect(data.readUInt32BE(20)).toBe(size);
   }
 });
+
+for (const colorScheme of ['light','dark'] as const) {
+  test(`STARK accents remain readable in ${colorScheme} mode`,async({page})=>{
+    await page.emulateMedia({colorScheme});
+    await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
+    await page.goto('/admin/');
+    const brand=page.locator('.stark-brand');
+    const action=page.getByRole('link',{name:'Sign in with Google'});
+    await expect(brand).toHaveCSS('color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
+    await expect(action).toHaveCSS('background-color','rgb(255, 121, 0)');
+    await expect(action).toHaveCSS('color','rgb(24, 37, 54)');
+    await page.keyboard.press('Tab');
+    await expect(action).toBeFocused();
+    await expect(action).toHaveCSS('outline-color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
+    await expect(action).toHaveCSS('outline-width','3px');
+    await page.goto('/kiosk/');
+    await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(255, 121, 0)');
+    await page.goto('/enrollment/');
+    await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(158, 59, 0)');
+  });
+}
