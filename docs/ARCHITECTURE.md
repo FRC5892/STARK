@@ -53,7 +53,9 @@ Next: Phase 1 repository scaffolding and deployment pipeline. Validate schema an
 
 # 8. Logical data model
 
-Student: permanent UUID, unique numeric string ID, first/last name, optional preferred name and graduation year, active flag and timestamps. No school field or School entity. No Meeting or standalone participation credit entity.
+Student: permanent UUID, unique numeric string ID, first/last name, optional preferred name and graduation year, active flag and timestamps. No school field, arbitrary student metadata, or School entity. No Meeting or standalone participation credit entity.
+
+StudentAudit: append-only per-student records with actor UUID, student UUID, timestamp, action and JSON before/after field snapshots. Student writes and audit inserts are one transaction. Serialize roster writers with the staff authorization lock (5892, 6245) and revalidate the actor within it; future enrollment must use the same lock and coordinate with attendance state. Reject stale edit timestamps and duplicate numeric strings. GET/POST /api/v1/admin/students, PATCH /api/v1/admin/students/:id, GET /api/v1/admin/students/:id/audit (latest 100), human roster permission and exact Origin for mutations. No public or kiosk roster reads. For the expected ~100 students load the roster once, filter/sort in memory and update locally after confirmed saves; no extra request per search keystroke. Do not store roster in browser persistent storage.
 
 AttendanceSession: student FK, local meetingDate (DATE), nullable effective check-in/out, creditedMilliseconds (BigInt), OPEN/COMPLETED/MANUALLY_APPROVED/VOIDED status. Prior-day OPEN is pending; zero credit until approval. Manual approval need not invent checkout time.
 

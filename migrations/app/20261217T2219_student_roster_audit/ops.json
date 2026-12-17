@@ -1,0 +1,299 @@
+[
+  {
+    "id": "table.student_audit",
+    "label": "Create table \"student_audit\"",
+    "summary": "Creates table \"student_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "student_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"student_audit\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"student_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"student_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"student_audit\"",
+        "sql": "CREATE TABLE \"public\".\"student_audit\" (\n  \"action\" text NOT NULL,\n  \"actor_id\" uuid NOT NULL,\n  \"after\" json NOT NULL,\n  \"before\" json,\n  \"id\" uuid NOT NULL,\n  \"occurred_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"student_id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"student_audit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"student_audit\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"student_audit\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.student_audit.student_audit_actor_id_idx_69a2164d",
+    "label": "Create index \"student_audit_actor_id_idx_69a2164d\" on \"student_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "student_audit_actor_id_idx_69a2164d",
+        "table": "student_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"student_audit_actor_id_idx_69a2164d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"student_audit_actor_id_idx_69a2164d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"student_audit_actor_id_idx_69a2164d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"student_audit_actor_id_idx_69a2164d\"",
+        "sql": "CREATE INDEX \"student_audit_actor_id_idx_69a2164d\" ON \"public\".\"student_audit\" (\"actor_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"student_audit_actor_id_idx_69a2164d\" exists on \"student_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"student_audit_actor_id_idx_69a2164d\"",
+          "i",
+          "I",
+          "\"public\".\"student_audit\"",
+          "btree",
+          "[\"actor_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.student_audit.student_audit_student_id_idx_dcf4f5c9",
+    "label": "Create index \"student_audit_student_id_idx_dcf4f5c9\" on \"student_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "student_audit_student_id_idx_dcf4f5c9",
+        "table": "student_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"student_audit_student_id_idx_dcf4f5c9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"student_audit_student_id_idx_dcf4f5c9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"student_audit_student_id_idx_dcf4f5c9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"student_audit_student_id_idx_dcf4f5c9\"",
+        "sql": "CREATE INDEX \"student_audit_student_id_idx_dcf4f5c9\" ON \"public\".\"student_audit\" (\"student_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"student_audit_student_id_idx_dcf4f5c9\" exists on \"student_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"student_audit_student_id_idx_dcf4f5c9\"",
+          "i",
+          "I",
+          "\"public\".\"student_audit\"",
+          "btree",
+          "[\"student_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.student_audit.student_audit_student_id_occurred_at_idx_df1e259a",
+    "label": "Create index \"student_audit_student_id_occurred_at_idx_df1e259a\" on \"student_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "student_audit_student_id_occurred_at_idx_df1e259a",
+        "table": "student_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"student_audit_student_id_occurred_at_idx_df1e259a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"student_audit_student_id_occurred_at_idx_df1e259a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"student_audit_student_id_occurred_at_idx_df1e259a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"student_audit_student_id_occurred_at_idx_df1e259a\"",
+        "sql": "CREATE INDEX \"student_audit_student_id_occurred_at_idx_df1e259a\" ON \"public\".\"student_audit\" (\"student_id\", \"occurred_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"student_audit_student_id_occurred_at_idx_df1e259a\" exists on \"student_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"student_audit_student_id_occurred_at_idx_df1e259a\"",
+          "i",
+          "I",
+          "\"public\".\"student_audit\"",
+          "btree",
+          "[\"student_id\",\"occurred_at\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.student_audit.student_audit_actor_id_fkey",
+    "label": "Add foreign key \"student_audit_actor_id_fkey\" on \"student_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "student_audit_actor_id_fkey",
+        "table": "student_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"student_audit_actor_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "student_audit_actor_id_fkey",
+          "public",
+          "\"public\".\"student_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"student_audit_actor_id_fkey\" on \"student_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"student_audit_actor_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"student_audit\"\nADD CONSTRAINT \"student_audit_actor_id_fkey\"\nFOREIGN KEY (\"actor_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"student_audit_actor_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "student_audit_actor_id_fkey",
+          "public",
+          "\"public\".\"student_audit\"",
+          "f",
+          "[\"actor_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.student_audit.student_audit_student_id_fkey",
+    "label": "Add foreign key \"student_audit_student_id_fkey\" on \"student_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "student_audit_student_id_fkey",
+        "table": "student_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"student_audit_student_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "student_audit_student_id_fkey",
+          "public",
+          "\"public\".\"student_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"student_audit_student_id_fkey\" on \"student_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"student_audit_student_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"student_audit\"\nADD CONSTRAINT \"student_audit_student_id_fkey\"\nFOREIGN KEY (\"student_id\")\nREFERENCES \"public\".\"students\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"student_audit_student_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "student_audit_student_id_fkey",
+          "public",
+          "\"public\".\"student_audit\"",
+          "f",
+          "[\"student_id\"]",
+          "\"public\".\"students\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]
