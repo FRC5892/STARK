@@ -31,7 +31,7 @@ async function assertReadable(page:Page) {
   for(const c of contrast) expect(c.ratio,c.tag+' '+c.text).toBeGreaterThanOrEqual(4.5);
 }
 for(const colorScheme of ['light','dark'] as const) {
-  for(const width of [320,390,768,1280]) {
+  for(const width of [320,390,768,951,1280]) {
     test(`admin uses readable ${colorScheme} layout at ${width}px`,async ({page})=>{
       await page.setViewportSize({width,height:844});
       await page.emulateMedia({colorScheme});
@@ -106,4 +106,51 @@ test('mobile sign-in screen uses readable colors and fits the viewport',async ({
   await expect(page.getByRole('link',{name:'Sign in with Google'})).toBeVisible();
   await expect(page.getByRole('alert')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('admin document canvas and Home Screen metadata follow theme and viewport changes',async({page})=>{
+  await page.setViewportSize({width:382,height:618});
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
+  await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
+  await page.goto('/admin/');
+  await expect(page.getByRole('list',{name:'Staff accounts'})).toBeVisible();
+  await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
+  // Duo viewport changes (outer, inner, landscape and back) without reloading.
+  for(const scheme of ['dark','light'] as const) {
+    await page.emulateMedia({colorScheme:scheme});
+    const color=scheme==='dark'?'rgb(17, 25, 35)':'rgb(244, 246, 249)';
+    const hex=scheme==='dark'?'#111923':'#f4f6f9';
+    for(const width of [382,669,951,385,382]) {
+      await page.setViewportSize({width,height:width===951?585:867});
+      await expect.poll(()=>page.evaluate(()=>{
+        const shell=document.querySelector('.admin-shell')!;
+        const root=document.getElementById('root')!;
+        return {
+          backgrounds:[document.documentElement,document.body,root,shell].map(el=>getComputedStyle(el).backgroundColor),
+          theme:[...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')].find(meta=>!meta.media||matchMedia(meta.media).matches)?.content,
+          rootWidth:root.getBoundingClientRect().width,
+          shellWidth:shell.getBoundingClientRect().width,
+          scrollWidth:document.documentElement.scrollWidth,
+          columns:getComputedStyle(document.querySelector('.staff-workspace')!).gridTemplateColumns.split(' ').length,
+          sideBySide:Math.abs(document.querySelector('.staff-approve')!.getBoundingClientRect().top-document.querySelector('.staff-accounts')!.getBoundingClientRect().top)<1
+        };
+      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:width===951?2:1,sideBySide:width===951});
+    }
+  }
+});
+
+test('admin advertises a correctly sized Home Screen icon and favicon',async({page})=>{
+  await page.goto('/admin/');
+  for(const [rel,size,path] of [['apple-touch-icon',180,'/admin/apple-touch-icon.png'],['icon',32,'/admin/favicon.png']] as const){
+    const link=page.locator('link[rel="'+rel+'"]');
+    await expect(link).toHaveAttribute('href',path);
+    await expect(link).toHaveAttribute('sizes',size+'x'+size);
+    const response=await page.request.get(path);
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toContain('image/png');
+    const data=await response.body();
+    expect(data.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+    expect(data.readUInt32BE(16)).toBe(size);
+    expect(data.readUInt32BE(20)).toBe(size);
+  }
 });
