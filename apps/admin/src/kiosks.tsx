@@ -1,7 +1,7 @@
-import { useEffect,useState, type FormEvent } from 'react';
+import { useEffect,useRef,useState, type FormEvent } from 'react';
 import './staff.css';
 import './kiosks.css';
-import { appFetch } from '../../../packages/shared/src/browser-update.js';
+import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
   revokedAt:string|null;activation:{id:string;openedAt:string}|null};
@@ -46,6 +46,10 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
 }
 export function KioskManagement(){
   const [data,setData]=useState<Devices>({devices:[],activeActivationId:null});
+  const [showAdd,setShowAdd]=useState(false);
+  const addRef=useRef<HTMLFormElement>(null);
+  useEffect(()=>{if(showAdd)addRef.current?.scrollIntoView({block:'nearest'});},[showAdd]);
+  const kioskUrl=new URL('/kiosk/',location.origin).href;
   const [code,setCode]=useState(''),[label,setLabel]=useState('');
   const [busy,setBusy]=useState(true),[loaded,setLoaded]=useState(false);
   const [error,setError]=useState(''),[notice,setNotice]=useState('');
@@ -54,6 +58,11 @@ export function KioskManagement(){
   async function refresh(){setData(await api<Devices>());setLoaded(true);}
   async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'='list'){setFeedbackArea(area);setBusy(true);setError('');setNotice('');try{await action();}catch(e){setError(e instanceof Error?e.message:'Request failed.');}finally{setBusy(false);}}
   useEffect(()=>{void run(refresh);},[]);
+  function closeAdd(){
+    if(!canLeaveDraft())return;
+    setCode('');setLabel('');setShowAdd(false);
+    if(feedbackArea==='pair'){setError('');setNotice('');}
+  }
   function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');setNotice('Kiosk approved. Activate it when ready; the kiosk updates automatically.');await refresh();},'pair');}
   function command(device:Device,action:'activate'|'deactivate'|'revoke'){
     const description=action==='activate'?'Activate '+device.label+'? Any current active kiosk will become standby.':action==='deactivate'?'Deactivate '+device.label+'? No kiosk will be active.':'Revoke '+device.label+'? This device will need to be paired again.';
@@ -66,8 +75,8 @@ export function KioskManagement(){
   }
   return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={busy} data-reload-dirty={!!code || !!label}>
     <div className="staff-intro">
-      <h2>Kiosks</h2>
-      <p>Pair the same kiosk page on any approved browser. Only one device can be active at a time.</p>
+      <div className="staff-toolbar"><h2>Kiosks</h2><button type="button" className="stark-primary" aria-expanded={showAdd} aria-controls={showAdd?'kiosk-add-form':undefined} disabled={busy} onClick={()=>showAdd?addRef.current?.scrollIntoView({block:'nearest'}):setShowAdd(true)}>Add kiosk</button></div>
+      <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
     </div>
     <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
@@ -75,13 +84,13 @@ export function KioskManagement(){
         {feedback('list')}
         {!loaded?<p>{busy?'Loading devices…':'Device list unavailable.'}</p>:data.devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{data.devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename}/>)}</ul>}
       </section>
-      <form className="staff-form stark-panel kiosk-pair-form" aria-labelledby="kiosk-add-heading" onSubmit={pair}>
+      {showAdd&&<form ref={addRef} id="kiosk-add-form" className="staff-form stark-panel kiosk-pair-form" aria-labelledby="kiosk-add-heading" onSubmit={pair}>
         <div className="staff-intro"><h3 id="kiosk-add-heading">Add kiosk</h3><p>Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes.</p></div>
         <label className="staff-label">Pairing code<input data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/></label>
         <label className="staff-label">Kiosk name<input data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/></label>
-        <button type="submit" disabled={busy||!loaded}>Approve kiosk</button>
+        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>Approve kiosk</button></div>
         {feedback('pair')}
-      </form>
+      </form>}
     </div>
     <div className="staff-audit stark-panel">
       <button type="button" className="staff-audit-toggle" aria-expanded={logs!==null} aria-controls="kiosk-audit-content" disabled={busy} onClick={()=>logs?setLogs(null):void run(async()=>setLogs((await api<{logs:Audit[]}>('/audit')).logs),'audit')}>
