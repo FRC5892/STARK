@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import './staff.css';
-import { appFetch } from '../../../packages/shared/src/browser-update.js';
+import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
 type Role = 'MENTOR' | 'SYSTEM_ADMIN';
 type AdminAccount = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
@@ -50,6 +50,9 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const [users,setUsers] = useState<AdminAccount[]>([]);
   const [logs,setLogs] = useState<Audit[]>([]);
   const [showLogs,setShowLogs] = useState(false);
+  const [showAdd,setShowAdd] = useState(false);
+  const addRef=useRef<HTMLFormElement>(null);
+  useEffect(()=>{if(showAdd)addRef.current?.scrollIntoView({block:'nearest'});},[showAdd]);
   const [email,setEmail] = useState('');
   const [role,setRole] = useState<Role>('MENTOR');
   const [busy,setBusy] = useState(true);
@@ -73,6 +76,11 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     catch(e){setError(e instanceof Error?e.message:'Request failed.');}
     finally{setBusy(false);}
   }
+  function closeAdd() {
+    if(!canLeaveDraft())return;
+    setEmail('');setRole('MENTOR');setShowAdd(false);
+    if(feedbackArea==='approve'){setError('');setNotice('');}
+  }
   function add(e:FormEvent) {
     e.preventDefault();
     void run('approve',async()=>{
@@ -94,7 +102,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   </>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
-    <header className="staff-intro"><h2>Admins</h2>
+    <header className="staff-intro"><div className="staff-toolbar"><h2>Admins</h2><button type="button" className="stark-primary" aria-expanded={showAdd} aria-controls={showAdd?'admin-add-form':undefined} disabled={busy} onClick={()=>showAdd?addRef.current?.scrollIntoView({block:'nearest'}):setShowAdd(true)}>Add admin</button></div>
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p></header>
     <div className="staff-workspace">
     <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
@@ -102,13 +110,13 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       {feedback('accounts')}
       {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
     </section>
-    <form onSubmit={add} className="staff-approve staff-form stark-panel" aria-labelledby="staff-approve-heading">
+    {showAdd&&<form ref={addRef} id="admin-add-form" onSubmit={add} className="staff-approve staff-form stark-panel" aria-labelledby="staff-approve-heading">
         <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Approve a Google email and assign a role. No invitation email is sent.</p></div>
         <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
         <label className="staff-label">Role<select data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
-        <button type="submit" disabled={busy||!loaded}>Approve admin</button>
+        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>Approve admin</button></div>
         {feedback('approve')}
-    </form>
+    </form>}
     </div>
     <div className="staff-audit stark-panel">
       <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
