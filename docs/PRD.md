@@ -14,7 +14,7 @@ Revision 2.2: Preferred Prisma hosting, merge-to-production deployment and effic
 
 Build a low-maintenance, cloud-hosted attendance and participation-hours system for an FRC team serving up to approximately 100 students, with room to grow. Students use existing school-issued ID barcodes where available; students from other schools receive team-generated numeric IDs and may use custom barcode cards.
 
-The Raspberry Pi acts only as a browser-based kiosk. The centrally hosted application supports rapid scanning, automatic check-in/check-out, a live checked-in list, administrator review of forgotten checkouts, auditable adjustments and season/date-range reporting. An authorized iPhone browser may serve as a backup kiosk. Public QR/mobile attendance is deferred.
+The Raspberry Pi acts only as a browser-based kiosk. The centrally hosted application supports rapid scanning, automatic check-in/check-out, a live checked-in list, administrator review of forgotten checkouts, auditable adjustments and season/date-range reporting. The same responsive kiosk interface can run on an authorized iPhone or another compatible mobile browser in an emergency. Public QR/mobile attendance is deferred.
 
 The system's most important integrity rule is that properly checked-out sessions can count automatically, while sessions missing a checkout remain pending and contribute zero approved hours until a mentor reviews them.
 
@@ -62,7 +62,7 @@ Success measures: a student can scan and move on without navigating forms; the n
 
 - Automatic check-in/check-out state handling, multiple sessions per student per calendar day, and cross-day unresolved-session handling.
 
-- Registered, supervised kiosk only: barcode and manual numeric entry, including a mobile backup kiosk; live checked-in list. No public attendance submission endpoint; temporary public enrollment is separate.
+- Registered, supervised kiosk only: barcode and manual numeric entry, including the same kiosk interface on a registered mobile browser; live checked-in list. No public attendance submission endpoint; temporary public enrollment is separate.
 
 - Mentor review queue for missing check-outs, including individual and bulk hour approvals.
 
@@ -142,9 +142,9 @@ Future release: fixed, reusable QR URL; mobile-friendly numeric ID entry; no stu
 
 Multiple registered devices are allowed, including a Raspberry Pi and an iPhone backup. Exactly one may be active for new scans at any time (zero during setup or maintenance). System administrators explicitly switch the active kiosk; standby credentials remain valid. Concurrent active kiosks and offline conflict reconciliation are deferred.
 
-## Emergency mobile kiosk
+## Responsive kiosk on mobile devices
 
-- A system administrator may pre-register an iPhone or other compatible browser as a standby kiosk using the existing pairing workflow. Support cellular or Wi-Fi connectivity, responsive portrait layout, native numeric keyboard, submit action, confirmations and current checked-in names/count when active. No native app is required.
+- A system administrator may pre-register an iPhone or other compatible browser as a standby kiosk using the existing pairing workflow. Use the same kiosk URL, frontend bundle, input/request flow, pairing, activation, permissions and recovery behavior as on the Raspberry Pi; mobile is a responsive layout of the existing kiosk, not a separate kiosk product, page, or device mode. Support cellular or Wi-Fi, native numeric keyboard and touch submission, readable confirmations and current checked-in names/count when active. Prioritize the Pi monitor and rapid handheld scans; adapt the same UI to narrow portrait and landscape widths without horizontal page scrolling, keeping all essential actions reachable. No native app is required.
 
 - Support a handheld USB HID keyboard scanner on the iPhone if compatibility testing succeeds, using a suitable data adapter if needed. Manual numeric entry is the required fallback. Camera and webcam barcode scanning are excluded from project scope, including planned future enhancements; no camera permissions, decoding libraries or camera settings. Guided Access is optional. Keep human administration and kiosk credentials isolated; separate web origins remain a proposed approach.
 
@@ -477,7 +477,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Verify pairing expires after 10 minutes, is single-use and requires system administrator authorization. Test token persistence across reboot/deployment, cookie renewal, immediate revocation, explicit failover confirmation, one active device and denied access to human-only APIs. Verify pending requests survive authentication failures.
 
-- Test iPhone backup registration, manual entry over cellular/Wi-Fi, switch to standby and back without re-pairing; verify one active activation and denied standby new scans/live-list access. Test handheld USB scanner compatibility on iPhone; if unsupported, document manual entry fallback. Verify Pi 3B+ operation for a full meeting without browser restarts, rapid scanning and typical confirmation under one second. Verify no camera permission requests or decoding dependencies.
+- Test the same kiosk URL and interface on Pi and iPhone, including mobile portrait/landscape, accessible numeric entry and submission, readable confirmations/presence, no horizontal overflow, registration over cellular/Wi-Fi and switching to standby and back without re-pairing; verify one active activation and denied standby new scans/live-list access. Test handheld USB scanner compatibility on iPhone; if unsupported, document manual entry fallback. Verify Pi 3B+ operation for a full meeting without browser restarts, rapid scanning and typical confirmation under one second. Verify no camera permission requests or decoding dependencies.
 
 - Test failover racing with a scan commit, replay of committed requests from old activations, unseen delayed requests routed to mentor review, mismatched kiosk/activation identity, repeat review requests and revoked credentials. Verify audited mentor resolution and no duplicate hours.
 
