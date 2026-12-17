@@ -64,6 +64,9 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await page.route('**/api/v1/version',route=>{probes++;return route.fulfill({json:{version:next?nextVersion:build},headers:{'x-stark-version':next?nextVersion:build}});});
   await page.goto('/admin/');
   const email=page.getByLabel('Google email');
+  // Wait for the initial staff fetch to enable the form before typing. Unlike
+  // fill(), pressSequentially() does not wait for editability.
+  await expect(email).toBeEditable();
   await email.pressSequentially('unsaved@example.com');
   await expect(email).toHaveValue('unsaved@example.com');
   await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','true');
