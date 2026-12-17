@@ -37,8 +37,16 @@
     --admin-focus: #a9d4ff;
   }
 }
-html, body, #root { margin: 0; min-height: 100%; background: var(--admin-bg); color: var(--admin-fg); }
-#root { min-height: 100vh; min-height: 100dvh; }
+/* Paint the document canvas and body (including Safari's sampled chrome color).
+   The html body selector wins over React Admin / MUI's global body baseline. */
+html, html body, #root {
+  margin: 0;
+  min-height: 100%;
+  width: 100%;
+  background-color: var(--admin-bg);
+  color: var(--admin-fg);
+}
+html body, #root { min-height: 100vh; min-height: 100dvh; }
 .admin-shell {
   box-sizing: border-box;
   width: 100%;
@@ -46,7 +54,14 @@ html, body, #root { margin: 0; min-height: 100%; background: var(--admin-bg); co
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: clamp(var(--admin-space-4), 3vw, var(--admin-space-8));
+  --admin-gutter: clamp(var(--admin-space-4), 3vw, var(--admin-space-8));
+  padding: var(--admin-gutter);
+  /* Respect all four safe-area insets when the browser allows edge-to-edge drawing.
+     No hard-coded screen widths; OS-reserved viewport regions stay outside the page. */
+  padding-top: max(var(--admin-gutter), env(safe-area-inset-top, 0px));
+  padding-right: max(var(--admin-gutter), env(safe-area-inset-right, 0px));
+  padding-bottom: max(var(--admin-gutter), env(safe-area-inset-bottom, 0px));
+  padding-left: max(var(--admin-gutter), env(safe-area-inset-left, 0px));
   background: var(--admin-bg);
   color: var(--admin-fg);
   font-family: system-ui, sans-serif;

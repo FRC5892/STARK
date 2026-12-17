@@ -107,3 +107,32 @@ test('mobile sign-in screen uses readable colors and fits the viewport',async ({
   await expect(page.getByRole('alert')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('admin document canvas and Home Screen metadata follow theme and viewport changes',async({page})=>{
+  await page.setViewportSize({width:382,height:618});
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
+  await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
+  await page.goto('/admin/');
+  await expect(page.getByRole('list',{name:'Staff accounts'})).toBeVisible();
+  await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
+  // Duo viewport changes (outer, inner, landscape and back) without reloading.
+  for(const scheme of ['dark','light'] as const) {
+    await page.emulateMedia({colorScheme:scheme});
+    const color=scheme==='dark'?'rgb(17, 25, 35)':'rgb(244, 246, 249)';
+    const hex=scheme==='dark'?'#111923':'#f4f6f9';
+    for(const width of [382,669,951,385,382]) {
+      await page.setViewportSize({width,height:width===951?585:867});
+      await expect.poll(()=>page.evaluate(()=>{
+        const shell=document.querySelector('.admin-shell')!;
+        const root=document.getElementById('root')!;
+        return {
+          backgrounds:[document.documentElement,document.body,root,shell].map(el=>getComputedStyle(el).backgroundColor),
+          theme:[...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')].find(meta=>!meta.media||matchMedia(meta.media).matches)?.content,
+          rootWidth:root.getBoundingClientRect().width,
+          shellWidth:shell.getBoundingClientRect().width,
+          scrollWidth:document.documentElement.scrollWidth
+        };
+      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width});
+    }
+  }
+});
