@@ -31,9 +31,13 @@ test('staff access screen is restricted to admins and supports approvals', async
   await expect(page.getByText('Awaiting first sign-in')).toBeVisible();
   await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
-  await page.reload();
+  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Staff access'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Kiosks',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+  await expect(page.getByLabel('Pairing code')).toHaveCount(0);
 });
 
 test('one kiosk route supports mobile pairing, standby and activation',async({page})=>{
@@ -75,7 +79,15 @@ test('administrator can pair and explicitly activate from mobile device manageme
     return route.fulfill({json:{ok:true}});
   });
   await page.goto('/admin/');
-  await page.getByRole('button',{name:'Manage kiosk devices'}).click();
+  await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+  await expect(page.getByLabel('Pairing code')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Refresh',exact:true})).toBeEnabled();
+  const kiosksTab=page.getByRole('button',{name:'Kiosks',exact:true});
+  await kiosksTab.click();
+  await expect(kiosksTab).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('heading',{name:'Add kiosk'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Registered kiosks'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Staff access'})).toHaveCount(0);
   await expect(page.getByText('No registered kiosks.')).toBeVisible();
   await page.getByLabel('Pairing code').fill('ABC123DE45');
   await page.getByLabel('Kiosk name',{exact:true}).fill('Synthetic Pi');
@@ -84,5 +96,12 @@ test('administrator can pair and explicitly activate from mobile device manageme
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Activate',exact:true}).click();
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({width:951,height:600});
+  await expect.poll(async()=>{
+    const list=await page.locator('.kiosk-list-area').boundingBox();
+    const form=await page.locator('.kiosk-pair-form').boundingBox();
+    return !!list&&!!form&&form.x>=list.x+list.width;
+  }).toBe(true);
+  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
 });

@@ -1,0 +1,32 @@
+.kiosk-management { margin-top:0; }
+.admin-shell .kiosk-management p { margin:0; }
+.kiosk-workspace {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--stark-space-6);
+  align-items:start;
+}
+.kiosk-pair-form { order:-1; min-width:0; }
+.kiosk-card {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:var(--stark-space-4);
+}
+.kiosk-card-header {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:start;
+  justify-content:space-between;
+  gap:var(--stark-space-2);
+}
+.kiosk-card-header > div { flex:1 1 140px; min-width:0; }
+.kiosk-rename { display:grid; grid-template-columns:minmax(0,1fr); align-items:end; gap:var(--stark-space-2); }
+.kiosk-actions { display:flex; flex-wrap:wrap; gap:var(--stark-space-2); }
+.kiosk-actions button { flex:1 1 auto; }
+@container staff-layout (min-width:720px) {
+  .kiosk-workspace { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .kiosk-pair-form { order:0; }
+}
+@container staff-accounts (min-width:340px) {
+  .kiosk-rename { grid-template-columns:minmax(0,1fr) auto; }
+}
