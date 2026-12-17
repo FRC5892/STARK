@@ -22,4 +22,4 @@ The documentation baseline precedes application scaffolding. Hosting and release
 
 ## Local development
 
-See [Development setup](docs/DEVELOPMENT.md) and [hosting feasibility](docs/HOSTING_FEASIBILITY.md). See [deployment setup](docs/DEPLOYMENT.md) for the CI-gated synthetic-only deployment; the renamed-project release remains to be verified.
+See [Development setup](docs/DEVELOPMENT.md) and [hosting feasibility](docs/HOSTING_FEASIBILITY.md). See [deployment setup](docs/DEPLOYMENT.md) for the CI-gated synthetic-only deployment; the deployment recovery after the failed project rename remains to be verified.
