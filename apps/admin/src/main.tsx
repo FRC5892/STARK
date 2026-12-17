@@ -46,11 +46,11 @@ function AuthHome() {
   return <main className="admin-shell">
     {state.status === 'loading' ? <p role="status">Checking sign-in…</p> :
       state.status === 'unavailable' ? <><h1>Administration unavailable</h1><p>Sign-in is not configured or is temporarily unavailable.</p></> :
-      state.status === 'wrong-origin' ? <><h1>STARK Admin</h1><a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a></> :
-      state.status === 'signed-out' ? <><h1>STARK Admin</h1><p>Sign in with your approved Google account.</p>
+      state.status === 'wrong-origin' ? <><h1><span className="stark-brand">STARK</span> Admin</h1><a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a></> :
+      state.status === 'signed-out' ? <><h1><span className="stark-brand">STARK</span> Admin</h1><p>Sign in with your approved Google account.</p>
         {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
         <a className="admin-action" href="/api/v1/auth/google">Sign in with Google</a></> :
-      state.status === 'signed-in' ? <><header className="admin-heading"><div><h1>STARK Admin</h1><p>Signed in as {state.user.displayName || state.user.email}</p>
+      state.status === 'signed-in' ? <><header className="admin-heading"><div><h1><span className="stark-brand">STARK</span> Admin</h1><p>Signed in as {state.user.displayName || state.user.email}</p>
         <p>{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</p></div>
         <button type="button" disabled={pending} onClick={() => void signOut()}>{pending ? 'Signing out…' : 'Sign out'}</button></header>
         <p>Attendance and roster tools are not yet available.</p>

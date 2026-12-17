@@ -1,3 +1,5 @@
+@import "../../../packages/shared/src/brand.css";
+
 :root {
   color-scheme: light;
   /* A shared 4px-based spacing scale for mobile-first vertical rhythm. */
@@ -14,11 +16,12 @@
   --admin-muted: #46586c;
   --admin-border: #728398;
   --admin-divider: #c2cdd9;
-  --admin-primary: #174f82;
-  --admin-on-primary: #ffffff;
+  --admin-primary: var(--stark-orange);
+  --admin-on-primary: var(--stark-on-orange);
   --admin-link: #174f82;
   --admin-error: #a21e2d;
-  --admin-focus: #1c65b0;
+  --admin-focus: var(--stark-accent-light);
+  --admin-accent: var(--stark-accent-light);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -30,11 +33,12 @@
     --admin-muted: #c2cfdd;
     --admin-border: #8295ab;
     --admin-divider: #43556b;
-    --admin-primary: #a9d4ff;
-    --admin-on-primary: #142c43;
+    --admin-primary: var(--stark-orange);
+    --admin-on-primary: var(--stark-on-orange);
     --admin-link: #a9d4ff;
     --admin-error: #ffb4bd;
-    --admin-focus: #a9d4ff;
+    --admin-focus: var(--stark-accent-dark);
+    --admin-accent: var(--stark-accent-dark);
   }
 }
 /* Paint the document canvas and body (including Safari's sampled chrome color).
@@ -74,6 +78,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 .admin-shell h3 { font-size: 1.1rem; margin: 0; }
 .admin-shell p { margin: var(--admin-space-2) 0 var(--admin-space-4); }
 .admin-shell a { color: var(--admin-link); }
+.admin-shell .stark-brand { color: var(--admin-accent); }
 .admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select, .admin-shell .admin-action {
   min-height: 44px;
   max-width: 100%;
@@ -87,7 +92,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 .admin-shell button, .admin-shell .admin-action { font-weight: 600; cursor: pointer; }
 .admin-shell .admin-action { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .admin-shell button[type=submit], .admin-shell .admin-action {
-  background: var(--admin-primary); color: var(--admin-on-primary); border-color: var(--admin-primary);
+  background: var(--admin-primary); color: var(--admin-on-primary); border-color: var(--admin-accent);
 }
 .admin-shell button:disabled { background: var(--admin-subtle); color: var(--admin-muted); border-color: var(--admin-divider); cursor: default; }
 .admin-shell :is(button, input, select, a):focus-visible { outline: 3px solid var(--admin-focus); outline-offset: 2px; }
