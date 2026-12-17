@@ -97,6 +97,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.getByRole('button',{name:'Activate',exact:true}).click();
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // A long device-management page must scroll its heading out of view while
+  // keeping the section tabs reachable, without exact pixel assertions.
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  await expect(page.getByRole('heading',{name:'STARK Admin',exact:true})).not.toBeInViewport();
+  await expect(page.getByRole('navigation',{name:'Admin navigation'})).toBeInViewport({ratio:0.9});
   await page.setViewportSize({width:951,height:600});
   await expect.poll(async()=>{
     const list=await page.locator('.kiosk-list-area').boundingBox();
