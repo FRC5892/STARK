@@ -1,53 +1,105 @@
-.staff { margin-top: 2rem; }
+.staff {
+  margin-top: var(--admin-space-8);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--admin-space-6);
+}
+.staff-intro, .staff-audit-heading { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--admin-space-2); }
+.staff-approve { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--admin-space-2); }
+.staff-accounts { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--admin-space-3); }
+.admin-shell .staff-intro h2,
+.admin-shell .staff-intro p,
+.admin-shell .staff-approve p,
+.admin-shell .staff-audit-heading p,
+.admin-shell .staff-accounts > p { margin: 0; }
+.staff-audit-section {
+  /* The disclosure is a separate section, not part of the button label. */
+  padding: var(--admin-space-6) var(--admin-space-4) var(--admin-space-4);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--admin-space-4);
+}
 .staff-form {
   display: grid;
   grid-template-columns: minmax(0,1fr);
   align-items: end;
-  gap: 1rem;
-  padding: 1rem;
+  gap: var(--admin-space-4);
+  padding: var(--admin-space-4);
   background: var(--admin-surface);
   border: 1px solid var(--admin-divider);
   border-radius: 10px;
 }
-.staff-label { display: grid; gap: .35rem; min-width: 0; font-weight: 600; font-size: 1rem; }
+.staff-label { display: grid; gap: var(--admin-space-2); min-width: 0; font-weight: 600; font-size: 1rem; }
 .staff-label input, .staff-label select { width: 100%; min-width: 0; }
-.staff-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 .75rem; }
-.staff-list { list-style: none; display: grid; gap: .75rem; padding: 0; margin: 0 0 1rem; }
+.staff-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--admin-space-3); margin: 0; }
+.staff-list { list-style: none; display: grid; gap: var(--admin-space-3); padding: 0; margin: 0; }
 .staff-card {
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(0,1fr);
   align-items: start;
-  gap: .85rem;
+  gap: var(--admin-space-4);
   border: 1px solid var(--admin-divider);
   background: var(--admin-surface);
   border-radius: 10px;
-  padding: 1rem;
+  padding: var(--admin-space-4);
   min-width: 0;
 }
 .staff-identity, .staff-status, .staff-card .staff-label { grid-column: 1 / -1; }
 .staff-identity, .staff-status { min-width: 0; overflow-wrap: anywhere; }
 .staff small { display: block; color: var(--admin-muted); font-size: .875rem; }
-.staff-enabled { display: flex; align-items: center; gap: .5rem; min-height: 44px; cursor: pointer; }
+.staff-enabled { display: flex; align-items: center; gap: var(--admin-space-2); min-height: 44px; cursor: pointer; }
 .staff-enabled input { width: 1.25rem; height: 1.25rem; accent-color: var(--admin-primary); }
 .staff-card button { align-self: end; width:100%; }
-.staff-audit-list { margin-top: 1rem; }
 .staff-audit-row {
   display: grid;
   grid-template-columns: minmax(0,1fr);
   margin: 0;
-  gap: .75rem;
+  gap: var(--admin-space-3);
   background: var(--admin-surface);
   border: 1px solid var(--admin-divider);
   border-radius: 10px;
-  padding: 1rem;
+  padding: var(--admin-space-4);
 }
 .staff-audit-row div { min-width: 0; }
 .staff-audit-row dt { color: var(--admin-muted); font-size: .875rem; }
-.staff-audit-row dd { margin: .15rem 0 0; overflow-wrap: anywhere; }
-.staff-audit-toggle { width: 100%; }
+.staff-audit-row dd { margin: var(--admin-space-1) 0 0; overflow-wrap: anywhere; }
+.staff-audit {
+  border: 1px solid var(--admin-divider);
+  background: var(--admin-surface);
+  border-radius: 10px;
+  min-width: 0;
+}
+.admin-shell .staff-audit-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-space-3);
+  text-align: left;
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  background: var(--admin-subtle);
+  padding: var(--admin-space-3) var(--admin-space-4);
+}
+.admin-shell .staff-audit-toggle[aria-expanded=true] {
+  border-radius: 9px 9px 0 0;
+  border-bottom: 1px solid var(--admin-divider);
+}
+.staff-audit-chevron {
+  /* Center the visible chevron in its own symmetric box. No state-specific offsets. */
+  width: 16px;
+  height: 10px;
+  flex: 0 0 16px;
+  align-self: center;
+  background: currentColor;
+  clip-path: polygon(0 20%, 12.5% 0, 50% 60%, 87.5% 0, 100% 20%, 50% 100%);
+  transform-origin: center;
+}
+.staff-audit-toggle[aria-expanded=true] .staff-audit-chevron {
+  transform: rotate(180deg);
+}
 @media (min-width: 481px) {
   .staff-audit-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .staff-audit-toggle { width: auto; }
 }
 @media (min-width: 1050px) {
   .staff-form { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) auto; }
