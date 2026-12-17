@@ -15,14 +15,20 @@ interface HumanUser {
   role: 'MENTOR' | 'SYSTEM_ADMIN';
 }
 
+type AdminView = 'students' | 'kiosks' | 'settings';
+
 type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-origin' } |
   { status: 'signed-in'; user: HumanUser };
 
 function AuthHome() {
   const [state, setState] = useState<AuthState>({status:'loading'});
   const [error, setError] = useState('');
-  const [view, setView] = useState(new URLSearchParams(location.search).get('view') === 'students' ? 'students' : 'settings');
-  function navigate(next: 'students'|'settings') {
+  const [view, setView] = useState<AdminView>(() => {
+    const requested=new URLSearchParams(location.search).get('view');
+    return requested==='students'||requested==='kiosks'?requested:'settings';
+  });
+  function navigate(next: AdminView) {
+    if (next===view) return;
     if (!canLeaveDraft()) return;
     const url = new URL(location.href);
     url.searchParams.set('view',next);
@@ -99,9 +105,12 @@ function AuthHome() {
       state.status === 'signed-in' ? <>
         <nav className="admin-nav" aria-label="Admin navigation">
           <button type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</button>
-          {state.user.role==='SYSTEM_ADMIN'&&<button type="button" aria-current={view==='settings'?'page':undefined} onClick={()=>navigate('settings')}>Settings</button>}
+          {state.user.role==='SYSTEM_ADMIN'&&<>
+            <button type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</button>
+            <button type="button" aria-current={view==='settings'?'page':undefined} onClick={()=>navigate('settings')}>Settings</button>
+          </>}
         </nav>
-        {view==='settings'&&state.user.role==='SYSTEM_ADMIN'?<><StaffManagement ownId={state.user.id}/><KioskManagement/></>:<StudentManagement/>}</> : null}
+        {state.user.role==='SYSTEM_ADMIN'&&view==='settings'?<StaffManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}</> : null}
     </div>
   </main>;
 }
