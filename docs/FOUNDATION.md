@@ -1,6 +1,6 @@
 # Phase 1 — Foundation plan
 
-Status: proposed work sequence; no scaffolding, infrastructure or deployment has been implemented. Phase 0 is the documentation baseline.
+Status: skeleton, CI and first synthetic deployment are implemented; domain loading confirmed by the owner. The remaining foundation gates below are not yet complete.
 
 ## 1A. Provider feasibility
 Validate current Prisma Compute and Prisma Postgres availability, supported execution model, Express/Passport/session compatibility, network/connection handling, quotas and cost, GitHub integration and controlled migrations. Verify custom domain HTTPS, production ownership, readiness, rollback and backup options. Record the evidence, limitations and recommendation. Heroku is the fallback if requirements cannot be met. No paid subscription or production resource without team approval.
@@ -16,7 +16,7 @@ Measure compressed kiosk bundle, cached/warm startup, idle CPU/memory, connectiv
 
 ## Open decisions / owner input
 - Confirm America/Chicago timezone, student data retention and school approval.
-- Confirm account bootstrap and recovery, Google OAuth test accounts, production domain and provider access.
+- Owner decision (December 16, 2026): initial SYSTEM_ADMIN via one-time bootstrap for a privately configured approved Google email; later accounts are managed in STARK. Do not permit self-registration or automatic re-bootstrap after initialization. Document account recovery and Google OAuth test credentials before enabling authentication. Canonical origin is `https://app.energy-stark.com`.
 - Clarify whether participating teams share one roster/policy or need separate reporting; do not introduce tenancy without approval.
 - Confirm exact approval selector/claimed-hour treatment, scanner discrimination, stale threshold and recovery of revoked-device pending requests during relevant phases.
 - Record decisions in the PRD/architecture or a reviewed decision record before relying on them.
