@@ -1,7 +1,4 @@
 @import "../../../packages/shared/src/brand.css";
-:root { font-family: system-ui, sans-serif; color: #14212e; background: #f5f7fa; }
-main { max-width: 34rem; margin: 4rem auto; padding: 1.5rem; }
-header { font-weight: 700; }
-p { line-height: 1.5; }
 
-header .stark-brand { color: var(--stark-accent-light); }
+.enrollment-shell { max-width:36rem; margin:0 auto; }
+.enrollment-shell section { margin-top:var(--stark-space-6); }

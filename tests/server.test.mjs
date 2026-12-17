@@ -37,3 +37,17 @@ test('attendance, enrollment mutation and presence endpoints are not enabled', a
     }
   });
 });
+
+test('release probe advertises the build without database work or caching', async () => {
+  let calls = 0;
+  await withServer(async () => { calls++; }, async url => {
+    const response = await fetch(url + '/api/v1/version');
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('x-stark-version'), 'test');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), {version:'test'});
+    const status = await fetch(url + '/api/v1/kiosk/status');
+    assert.equal(status.headers.get('x-stark-version'), 'test');
+    assert.equal(calls, 0);
+  });
+});

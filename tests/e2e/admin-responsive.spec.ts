@@ -169,12 +169,41 @@ for (const colorScheme of ['light','dark'] as const) {
     await expect(action).toHaveCSS('background-color','rgb(255, 121, 0)');
     await expect(action).toHaveCSS('color','rgb(24, 37, 54)');
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('button',{name:'Reload app'})).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(action).toBeFocused();
     await expect(action).toHaveCSS('outline-color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
     await expect(action).toHaveCSS('outline-width','3px');
     await page.goto('/kiosk/');
     await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(255, 121, 0)');
     await page.goto('/enrollment/');
-    await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(158, 59, 0)');
+    await expect(page.locator('.stark-brand')).toHaveCSS('color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
+  });
+}
+
+for (const width of [320, 951]) {
+  test(`all three interfaces share the same app title at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:720});
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.route('**/api/v1/auth/me', route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
+    await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:{status:'unpaired'}}));
+    async function titleStyle(name:string) {
+      const title=page.getByRole('heading',{name,level:1,exact:true});
+      await expect(title).toBeVisible();
+      await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
+      await expect(title.locator('.stark-brand')).toHaveCSS('color','rgb(255, 121, 0)');
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      return title.evaluate(el=>{
+        const style=getComputedStyle(el);
+        return [style.fontFamily,style.fontSize,style.fontWeight,style.lineHeight,style.letterSpacing];
+      });
+    }
+    await page.goto('/admin/');
+    const adminStyle=await titleStyle('STARK Admin');
+    await page.goto('/kiosk/');
+    expect(await titleStyle('STARK Kiosk')).toEqual(adminStyle);
+    await expect(page.getByRole('heading',{name:'Attendance kiosk',level:2})).toBeVisible();
+    await page.goto('/enrollment/');
+    expect(await titleStyle('STARK Enrollment')).toEqual(adminStyle);
   });
 }

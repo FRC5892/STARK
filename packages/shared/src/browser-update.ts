@@ -1,0 +1,103 @@
+// A production build carries the same release ID as the API server.
+// No service worker, storage of student data, or additional kiosk polling.
+declare const __STARK_BUILD_VERSION__: string;
+const build = __STARK_BUILD_VERSION__;
+let available = '';
+let mutations = 0;
+let timer: number | undefined;
+const listeners = new Set<() => void>();
+
+export function currentUpdate() { return available; }
+export function subscribeToUpdate(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+function busy() { return mutations > 0 || !!document.querySelector('[data-reload-busy="true"]'); }
+function dirty() {
+  if (document.querySelector('[data-reload-dirty="true"]')) return true;
+  // Compare live control values as well as component state. Browser autofill
+  // and a just-entered draft can precede a React change/commit.
+  return [...document.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('[data-reload-value]')].some(control =>
+    (control instanceof HTMLInputElement && control.type === 'checkbox' ? String(control.checked) : control.value) !== control.dataset.reloadValue);
+}
+function editing() { return !!document.activeElement?.matches('input, select, textarea, [contenteditable="true"]'); }
+
+let verifying = false;
+function scheduleUpdate() {
+  if (timer !== undefined || verifying || !available) return;
+  timer = window.setTimeout(() => {
+    timer = undefined;
+    void applyUpdate();
+  }, 1000);
+}
+
+async function applyUpdate() {
+  if (!available || verifying) return;
+  if (document.hidden || !navigator.onLine) return;
+  if (busy() || dirty() || editing()) { scheduleUpdate(); return; }
+  const target = available;
+  const key = 'stark-auto-reload:' + build + ':' + target;
+  // If a rolling deployment or stale HTML returns the same old bundle, do
+  // not reload it endlessly. No automatic reload if storage is unavailable.
+  try { if (sessionStorage.getItem(key)) return; } catch { return; }
+  verifying = true;
+  try {
+    // One last no-DB probe only when about to reload. Do not discard the
+    // loaded app if the network has failed since the update was discovered.
+    const response = await fetch('/api/v1/version',{cache:'no-store',redirect:'error'});
+    if (!response.ok || response.headers.get('x-stark-version') !== target) return;
+    if (target !== available || document.hidden || busy() || dirty() || editing()) {
+      verifying = false;
+      scheduleUpdate();
+      return;
+    }
+    sessionStorage.setItem(key,'1');
+    location.reload();
+  } catch { /* Retry only after normal API activity reports the update again. */ }
+  finally { verifying = false; }
+}
+
+export async function appFetch(input: string, init?: RequestInit) {
+  const mutating = !!init?.method && !['GET','HEAD'].includes(init.method.toUpperCase());
+  if (mutating) mutations++;
+  try {
+    const response = await fetch(input, init);
+    const version = response.headers.get('x-stark-version');
+    if (build !== 'local' && version && version !== 'local' && version !== build && (response.ok || response.status === 401)) {
+      if (version !== available) {
+        available = version;
+        listeners.forEach(listener => listener());
+      }
+      scheduleUpdate();
+    }
+    return response;
+  } finally { if (mutating) mutations--; }
+}
+
+export function reloadApp() {
+  if (busy()) return false;
+  if (dirty() && !window.confirm('Reload STARK and discard unsaved changes?')) return true;
+  location.reload();
+  return true;
+}
+
+// Resume checks are coalesced: iOS can deliver focus, visibility and pageshow
+// in quick succession (and pageshow after back/forward-cache restoration).
+export function onResume(action: () => void) {
+  let last = 0;
+  const resume = () => {
+    if (document.hidden || Date.now() - last < 1000) return;
+    last = Date.now();
+    action();
+  };
+  document.addEventListener('visibilitychange', resume);
+  window.addEventListener('focus', resume);
+  window.addEventListener('pageshow', resume);
+  window.addEventListener('online', resume);
+  return () => {
+    document.removeEventListener('visibilitychange', resume);
+    window.removeEventListener('focus', resume);
+    window.removeEventListener('pageshow', resume);
+    window.removeEventListener('online', resume);
+  };
+}
