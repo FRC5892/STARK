@@ -16,12 +16,13 @@ for(const width of [320,951]) {
     await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:active?{status:'active',device:{label:'Synthetic Pi',activation:{id:'activation'}}}:{status:'unpaired'}}));
     await page.goto('/admin/');
     const adminPrimary=await controlStyle(page.getByRole('link',{name:'Sign in with Google'}));
-    const adminSecondary=await controlStyle(page.getByRole('button',{name:'Reload app'}));
+    const adminReload=await controlStyle(page.getByRole('button',{name:'Reload app'}));
     await page.goto('/kiosk/');
     const kioskPrimary=await controlStyle(page.getByRole('button',{name:'Generate pairing code'}));
     expect(kioskPrimary).toEqual(adminPrimary);
     const reload=page.getByRole('button',{name:'Reload app'});
     await expect(reload).toBeEnabled();
+    expect(await controlStyle(reload)).toEqual(adminReload);
     await expect(reload).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
     await expect(reload).toHaveAttribute('title','Reload app');
     const titleBox=await page.getByRole('heading',{name:'STARK Kiosk',level:1}).boundingBox();
@@ -32,11 +33,11 @@ for(const width of [320,951]) {
     expect(reloadBox!.height).toBe(44);
     expect(reloadBox!.x).toBeGreaterThanOrEqual(titleBox!.x+titleBox!.width);
     expect(Math.abs(reloadBox!.y+reloadBox!.height/2-titleBox!.y-titleBox!.height/2)).toBeLessThan(1);
-    // Ordinary task buttons still match across apps; reload is intentionally an icon.
+    // Confirm the ordinary secondary control still uses the shared filled surface.
     active=true;
     await page.reload();
-    const kioskSecondary=await controlStyle(page.getByRole('button',{name:'Refresh status'}));
-    expect(kioskSecondary).toEqual(adminSecondary);
+    const kioskSecondary=page.getByRole('button',{name:'Refresh status'});
+    await expect(kioskSecondary).toHaveCSS('background-color','rgb(28, 41, 56)');
     const title=await page.getByRole('heading',{name:'STARK Kiosk',level:1}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     const prompt=await page.getByRole('heading',{name:'Attendance kiosk',level:2}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     expect(prompt).toBeGreaterThan(title);

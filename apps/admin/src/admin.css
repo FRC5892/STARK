@@ -5,3 +5,13 @@
   margin: 0 auto;
 }
 .admin-heading p { margin: 0; color: var(--stark-muted); }
+
+.admin-shell .admin-heading {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:var(--stark-space-2);
+}
+.admin-heading .stark-page-title { margin:0; }
+.admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
+.admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }

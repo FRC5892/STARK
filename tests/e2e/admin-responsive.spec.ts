@@ -47,6 +47,21 @@ for(const colorScheme of ['light','dark'] as const) {
       await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
       await page.goto('/admin/');
       await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+      const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
+      const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
+      const logoutBox=await page.getByRole('button',{name:'Sign out'}).boundingBox();
+      const headerBox=await page.locator('.admin-heading').boundingBox();
+      const identityBox=await page.locator('.admin-identity').boundingBox();
+      expect(titleBox && reloadBox && logoutBox && headerBox && identityBox).toBeTruthy();
+      for(const box of [reloadBox!,logoutBox!]) {
+        expect(box.width).toBe(44);
+        expect(box.height).toBe(44);
+        expect(Math.abs(box.y+box.height/2-titleBox!.y-titleBox!.height/2)).toBeLessThanOrEqual(1);
+      }
+      expect(reloadBox!.x).toBeGreaterThanOrEqual(titleBox!.x+titleBox!.width);
+      expect(logoutBox!.x).toBeGreaterThanOrEqual(reloadBox!.x+reloadBox!.width);
+      expect(logoutBox!.x+logoutBox!.width).toBeCloseTo(headerBox!.x+headerBox!.width,0);
+      expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const role=page.getByLabel('Role for '+mentor.email);
       await expect(role).toBeVisible();
       await role.selectOption('SYSTEM_ADMIN');
@@ -207,3 +222,23 @@ for (const width of [320, 951]) {
     expect(await titleStyle('STARK Enrollment')).toEqual(adminStyle);
   });
 }
+
+test('admin sign-out icon retains the authenticated logout flow',async({page})=>{
+  await page.setViewportSize({width:320,height:720});
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{...mentor,displayName:null}}}));
+  let attempts=0;
+  await page.route('**/api/v1/auth/logout',route=>{
+    expect(route.request().method()).toBe('POST');
+    return route.fulfill({status:++attempts===1?503:204});
+  });
+  await page.goto('/admin/');
+  const signOut=page.getByRole('button',{name:'Sign out',exact:true});
+  await expect(signOut).toBeEnabled();
+  await signOut.click();
+  await expect(page.locator('.admin-heading').getByRole('alert')).toHaveText('Could not sign out. Please retry.');
+  await signOut.click();
+  await expect(page.getByRole('link',{name:'Sign in with Google'})).toBeVisible();
+  await expect(signOut).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Reload app'})).toBeVisible();
+  expect(attempts).toBe(2);
+});
