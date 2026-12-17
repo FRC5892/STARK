@@ -33,8 +33,12 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
     const dir = resolve(assetsRoot, name, 'dist');
     app.use('/' + name, express.static(dir, {
       index: 'index.html',
+      // A deploy can preserve timestamps and the HTML byte length even when its
+      // hashed asset references change. Do not let a stale validator produce 304.
+      etag: false,
+      lastModified: false,
       setHeaders(res, path) {
-        res.setHeader('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+        res.setHeader('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store');
       },
     }));
   }

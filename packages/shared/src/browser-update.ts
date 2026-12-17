@@ -23,6 +23,14 @@ function dirty() {
 }
 function editing() { return !!document.activeElement?.matches('input, select, textarea, [contenteditable="true"]'); }
 
+// A distinct document URL bypasses a retained Home Screen HTML response.
+// Preserve route/query/hash state and do not add a browser history entry.
+function reloadDocument() {
+  const url = new URL(location.href);
+  url.searchParams.set('stark_reload',String(Date.now()));
+  location.replace(url.href);
+}
+
 let verifying = false;
 function scheduleUpdate() {
   if (timer !== undefined || verifying || !available) return;
@@ -57,7 +65,7 @@ async function applyUpdate() {
       return;
     }
     sessionStorage.setItem(key,String(Date.now()));
-    location.reload();
+    reloadDocument();
   } catch { /* Retry only after normal API activity reports the update again. */ }
   finally { verifying = false; }
 }
@@ -82,7 +90,7 @@ export async function appFetch(input: string, init?: RequestInit) {
 export function reloadApp() {
   if (busy()) return false;
   if (dirty() && !window.confirm('Reload STARK and discard unsaved changes?')) return true;
-  location.reload();
+  reloadDocument();
   return true;
 }
 
