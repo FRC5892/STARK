@@ -93,7 +93,7 @@ GET /auth/google; GET /auth/google/callback; GET /auth/me; POST /auth/logout
 
 ## Device pairing and attendance
 
-POST /kiosk/pairing; GET /kiosk/pairing/status; GET /kiosk/config; POST /kiosk/identify; POST /kiosk/scan; GET /kiosk/presence; GET /kiosk/health
+POST /kiosk/pair/start; POST /kiosk/pair/claim; GET /kiosk/status (configuration and activation); POST /kiosk/identify; POST /kiosk/scan; GET /kiosk/presence; GET /kiosk/health
 
 ## Public enrollment
 
@@ -113,7 +113,7 @@ GET and POST /enroll/:token
 
 ## System administration
 
-GET/POST /admin/users; PATCH /admin/users/:id; GET /admin/kiosks; POST /admin/kiosks/pair; POST /admin/kiosks/:id/activate; POST /admin/kiosks/:id/revoke; GET/PATCH /admin/settings; GET /admin/security-logs
+GET/POST /admin/users; PATCH /admin/users/:id; GET /admin/kiosks; GET /admin/kiosks/audit; POST /admin/kiosks/pair; PATCH /admin/kiosks/:id; POST /admin/kiosks/:id/activate; POST /admin/kiosks/:id/deactivate; POST /admin/kiosks/:id/revoke; GET/PATCH /admin/settings; GET /admin/security-logs
 
 Pairing endpoints use a short-lived pairing credential; enrollment endpoints use only the temporary enrollment token. Kiosk endpoints require device authorization except initial pairing and minimal connectivity probe. Standby access is limited to configuration and reconciliation as specified above. Human mutations require session authorization and CSRF protection. No generic attendance mutation or delete. Scan responses preserve original outcomes; manual confirmation binds identity and intended action. Enrollment responses never expose existing roster values. Idempotency and audit apply to sensitive retryable commands.
 
@@ -226,3 +226,9 @@ When the admin content area has at least 780 CSS pixels, use a side-by-side staf
 The admin entry advertises a full-bleed PNG Apple touch icon (180×180) and a simplified PNG favicon (32×32), packaged as static assets under /admin/. The Home Screen mark uses a brighter blue diagonal gradient on an eight-tooth solid gear, a vertical navy background gradient, and subtle drop shadows on the gear and bright orange speedometer needle centered on the gear, pointing 22.5° above horizontal between teeth and extending beyond its silhouette. The needle is one continuous tangent shape. The favicon retains the same needle over a simple translucent circle to improve readability at small sizes. Editable SVG masters are kept in `apps/admin/branding/`; export the corresponding PNGs at the specified sizes when changing them, without adding runtime dependencies. iOS applies its own rounded mask. Existing Home Screen shortcuts may need to be removed and re-added to refresh their icon; do not change the application identity or add a service worker for icons.
 
 Brand accent: share `packages/shared/src/brand.css` across admin, kiosk and enrollment. Use logo orange (#FF7900) for filled primary actions with dark labels and for accents on dark surfaces; use the contrast-adjusted burnt orange (#9E3B00) for text and focus/control outlines on light surfaces. Keep ordinary headings and body text neutral, emphasize only the STARK wordmark and actionable controls, preserve established link and semantic status colors. Require at least 4.5:1 text contrast and 3:1 meaningful non-text control/focus contrast against adjacent surfaces. Reuse these tokens for future screens and verify both light and dark mobile views.
+
+## Kiosk device identity implementation
+
+Pair start generates a 256-bit random browser secret in a ten-minute HttpOnly SameSite=Strict cookie (Secure on the canonical HTTPS origin), with a separate ten-character hexadecimal human code derived from that secret. Store only hashes of the secret and code. The authenticated system administrator approves the code and names the device under the staff identity and activation transaction locks; registration begins in standby. The initiating browser explicitly finishes pairing; the browser secret becomes its persistent one-year renewable HttpOnly device cookie. Server credential validity is not time-limited. Reclaim by the same browser is idempotent until challenge expiry to tolerate a lost response. Expired challenge rows are removed during pair start; permanent device history is retained. Exact Origin/Host checks protect mutation and credential boundaries. Initial rate caps per instance per minute: pairing start 30, approval 20, claim 100, status 300. Reassess caps during hardware/load acceptance. The provisional setup shell checks status every 30 seconds while visible; replace with normal presence/readiness activity in the attendance phase. Throttle last-seen persistence to once per minute per device.
+
+Activation uses a nullable unique open_slot constrained to 'active' for open rows, null for closed rows; the database allows one open activation. All activation and future attendance transactions must acquire pg_advisory_xact_lock(5892,6244). Human administrative mutations take the identity lock (5892,6245) first, revalidate the actor, then acquire the activation lock. Commands require the expected current activation ID, rejecting stale confirmation with 409. Switching closes the previous activation and creates a new UUID in one transaction, never reusing the old ID. Device revocation closes any active activation; separate immutable kiosk audit rows identify actor, device, action and details. No attendance mutation or presence endpoint is implemented in this phase.

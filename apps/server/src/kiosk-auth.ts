@@ -1,0 +1,218 @@
+import express from 'express';
+import { createHash, randomBytes } from 'node:crypto';
+import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
+import type { createDatabase } from './database.js';
+import { hasPermission, type HumanPrincipal } from './human-identity.js';
+
+type DB = ReturnType<typeof createDatabase>;
+type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
+const pairingLifetime = 10 * 60_000;
+const cookieLifetime = 365 * 24 * 60 * 60_000;
+const hash = (value:string) => createHash('sha256').update(value).digest('hex');
+const codeFor = (secret:string) => hash('pair-code:'+secret).slice(0,10).toUpperCase();
+const credentialHash = (secret:string) => hash('kiosk:'+secret);
+const secretFormat = /^[A-Za-z0-9_-]{43}$/;
+const label = z.string().trim().min(1).max(80);
+const registration = z.strictObject({code:z.string().trim().toUpperCase().regex(/^[0-9A-F]{10}$/),label});
+const expected = z.strictObject({expectedActivationId:z.uuid().nullable()});
+
+async function activationLock(tx:Tx) {
+  // Attendance transactions must acquire this same lock before validating activation.
+  await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, 6244)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
+}
+async function authorizedAdmin(tx:Tx, actorId:string) {
+  // Order matters: staff identity lock first, then activation lock.
+  await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, 6245)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
+  const user = await tx.orm.public.User.where({id:actorId}).first();
+  if (!user?.active || !user.googleSubject || user.role !== 'SYSTEM_ADMIN') return false;
+  await activationLock(tx);
+  return true;
+}
+function cookieValue(req:express.Request, name:string) {
+  // Reject duplicates (e.g. conflicting path cookies); accept only the token alphabet.
+  const values=(req.headers.cookie ?? '').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'=')).map(s=>s.slice(name.length+1));
+  return values.length===1 && secretFormat.test(values[0]!) ? values[0]! : null;
+}
+type Device = {id:string;label:string;registeredAt:Date;revokedAt:Date|null;lastSeenAt:Date|null};
+type Activation = {id:string;deviceId:string;openedAt:Date};
+function view(device:Device, active:Activation|null) {
+  return {id:device.id,label:device.label,registeredAt:device.registeredAt,revokedAt:device.revokedAt,lastSeenAt:device.lastSeenAt,
+    status:device.revokedAt?'revoked':active?.deviceId===device.id?'active':'standby',
+    activation:active?.deviceId===device.id?{id:active.id,openedAt:active.openedAt}:null};
+}
+async function closeActivation(tx:Tx, active:Activation, actorId:string, reason:string) {
+  await tx.orm.public.KioskActivation.where({id:active.id}).update({openSlot:null,closedAt:new Date(),closedById:actorId,closeReason:reason});
+  await tx.orm.public.KioskAudit.create({deviceId:active.deviceId,actorId,action:'KIOSK_ACTIVATION_CLOSED',detail:reason+': '+active.id});
+}
+function limiter(key:string, limit:number) {
+  return rateLimit({windowMs:60_000,limit,keyGenerator:()=>key,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited'}});
+}
+
+export function createKioskAdmin(db:DB, origin:string) {
+  const router=express.Router();
+  router.use((req,res,next)=>{
+    if(!req.user){res.status(401).json({error:'not_authenticated'});return;}
+    if(!hasPermission(req.user as HumanPrincipal,'kiosks.manage')){res.status(403).json({error:'forbidden'});return;}
+    if(req.method!=='GET' && req.get('origin')!==origin){res.status(403).json({error:'invalid_origin'});return;}
+    next();
+  });
+  router.use(express.json({limit:'4kb'}));
+  router.get('/',async(_req,res)=>{
+    const data=await db.transaction(async tx=>{
+      await activationLock(tx);
+      const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).first();
+      const devices=await tx.orm.public.KioskDevice.select('id','label','registeredAt','revokedAt','lastSeenAt').orderBy(d=>d.registeredAt.desc()).all();
+      return {devices:devices.map(d=>view(d,active)),activeActivationId:active?.id??null};
+    });
+    res.json(data);
+  });
+  router.get('/audit',async(_req,res)=>{
+    const logs=await db.orm.public.KioskAudit.orderBy(a=>a.occurredAt.desc()).limit(100).all();
+    res.json({logs});
+  });
+  router.post('/pair',limiter('kiosk-approve',20),async(req,res)=>{
+    const parsed=registration.safeParse(req.body);
+    if(!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const actorId=(req.user as HumanPrincipal).id;
+    const result=await db.transaction(async tx=>{
+      if(!await authorizedAdmin(tx,actorId))return {status:403,error:'forbidden'};
+      const pair=await tx.orm.public.KioskPairing.where({codeHash:hash(parsed.data.code)}).first();
+      if(!pair || pair.deviceId || pair.expiresAt<=new Date())return {status:409,error:'pairing_invalid'};
+      const device=await tx.orm.public.KioskDevice.create({label:parsed.data.label,credentialHash:pair.browserHash,registeredById:actorId});
+      await tx.orm.public.KioskPairing.where({id:pair.id}).update({deviceId:device.id});
+      await tx.orm.public.KioskAudit.create({deviceId:device.id,actorId,action:'KIOSK_REGISTERED',detail:device.label});
+      return {status:201,device:view(device,null)};
+    });
+    res.status(result.status).json(result.device?{device:result.device}:{error:result.error});
+  });
+  router.patch('/:id',async(req,res)=>{
+    const id=z.uuid().safeParse(req.params.id), parsed=z.strictObject({label}).safeParse(req.body);
+    if(!id.success||!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const actorId=(req.user as HumanPrincipal).id;
+    const result=await db.transaction(async tx=>{
+      if(!await authorizedAdmin(tx,actorId))return {status:403,error:'forbidden'};
+      const device=await tx.orm.public.KioskDevice.where({id:id.data}).first();
+      if(!device||device.revokedAt)return {status:404,error:'not_found'};
+      if(device.label!==parsed.data.label){
+        await tx.orm.public.KioskDevice.where({id:id.data}).update({label:parsed.data.label});
+        await tx.orm.public.KioskAudit.create({deviceId:id.data,actorId,action:'KIOSK_RENAMED',detail:JSON.stringify({from:device.label,to:parsed.data.label})});
+      }
+      return {status:200};
+    });
+    res.status(result.status).json(result.error?{error:result.error}:{ok:true});
+  });
+  router.post('/:id/:command',async(req,res)=>{
+    const id=z.uuid().safeParse(req.params.id);
+    const command=z.enum(['activate','deactivate','revoke']).safeParse(req.params.command);
+    const parsed=expected.safeParse(req.body);
+    if(!id.success||!command.success||!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const actorId=(req.user as HumanPrincipal).id;
+    const result=await db.transaction(async tx=>{
+      if(!await authorizedAdmin(tx,actorId))return {status:403,error:'forbidden'};
+      const device=await tx.orm.public.KioskDevice.where({id:id.data}).first();
+      if(!device||device.revokedAt)return {status:404,error:'not_found'};
+      const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).first();
+      if((active?.id??null)!==parsed.data.expectedActivationId)return {status:409,error:'activation_changed'};
+      if(command.data==='activate'){
+        if(active?.deviceId===device.id)return {status:200};
+        if(active)await closeActivation(tx,active,actorId,'switched');
+        const next=await tx.orm.public.KioskActivation.create({deviceId:device.id,openSlot:'active',openedById:actorId});
+        await tx.orm.public.KioskAudit.create({deviceId:device.id,actorId,action:'KIOSK_ACTIVATED',detail:next.id});
+      }else if(command.data==='deactivate'){
+        if(active?.deviceId!==device.id)return {status:409,error:'activation_changed'};
+        await closeActivation(tx,active,actorId,'maintenance');
+      }else{
+        if(active?.deviceId===device.id)await closeActivation(tx,active,actorId,'revoked');
+        await tx.orm.public.KioskDevice.where({id:device.id}).update({revokedAt:new Date(),revokedById:actorId});
+        await tx.orm.public.KioskAudit.create({deviceId:device.id,actorId,action:'KIOSK_REVOKED'});
+      }
+      return {status:200};
+    });
+    res.status(result.status).json(result.error?{error:result.error}:{ok:true});
+  });
+  return router;
+}
+
+export function createKioskAuth(db:DB, origin:string) {
+  const router=express.Router(), secure=origin.startsWith('https:');
+  const deviceName=secure?'__Host-stark-kiosk':'stark-kiosk-local';
+  const pairName=secure?'__Host-stark-pair':'stark-pair-local';
+  const cookie={httpOnly:true,secure,sameSite:'strict' as const,path:'/'};
+  router.use((req,res,next)=>{
+    res.set('Cache-Control','no-store');
+    if(req.get('host')!==new URL(origin).host){res.status(421).json({error:'wrong_origin'});return;}
+    if(req.method!=='GET' && req.get('origin')!==origin){res.status(403).json({error:'invalid_origin'});return;}
+    next();
+  });
+  router.get('/status',limiter('kiosk-status',300),async(req,res)=>{
+    const secret=cookieValue(req,deviceName);
+    if(!secret){res.json({status:'unpaired'});return;}
+    const data=await db.transaction(async tx=>{
+      await activationLock(tx);
+      const device=await tx.orm.public.KioskDevice.where({credentialHash:credentialHash(secret)}).first();
+      if(!device||device.revokedAt)return null;
+      const now=new Date();
+      if(!device.lastSeenAt||now.getTime()-device.lastSeenAt.getTime()>=60_000){
+        await tx.orm.public.KioskDevice.where({id:device.id}).update({lastSeenAt:now});
+        device.lastSeenAt=now;
+      }
+      const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).first();
+      return view(device,active);
+    });
+    if(!data){res.clearCookie(deviceName,cookie);res.json({status:'unpaired'});return;}
+    res.cookie(deviceName,secret,{...cookie,maxAge:cookieLifetime});
+    res.json({status:data.status,device:data});
+  });
+  router.post('/pair/start',limiter('kiosk-start',30),async(req,res)=>{
+    const current=cookieValue(req,deviceName);
+    const data=await db.transaction(async tx=>{
+      await activationLock(tx);
+      // A valid registration cannot accidentally be replaced from setup.
+      if(current){
+        const device=await tx.orm.public.KioskDevice.where({credentialHash:credentialHash(current)}).first();
+        if(device&&!device.revokedAt)return null;
+      }
+      const old=cookieValue(req,pairName), now=new Date();
+      if(old){
+        const existing=await tx.orm.public.KioskPairing.where({browserHash:credentialHash(old)}).first();
+        if(existing&&existing.expiresAt>now)return {secret:old,expiresAt:existing.expiresAt};
+      }
+      // Expired challenges are not audit records; permanent device/audit rows survive.
+      await tx.execute(tx.raw.sql`DELETE FROM kiosk_pairings WHERE expires_at <= ${now.toISOString()}::timestamptz`.affectedCount().build());
+      const secret=randomBytes(32).toString('base64url');
+      const expiresAt=new Date(now.getTime()+pairingLifetime);
+      await tx.orm.public.KioskPairing.create({browserHash:credentialHash(secret),codeHash:hash(codeFor(secret)),expiresAt});
+      return {secret,expiresAt};
+    });
+    if(!data){res.status(409).json({error:'already_paired'});return;}
+    res.cookie(pairName,data.secret,{...cookie,maxAge:Math.max(1,data.expiresAt.getTime()-Date.now())});
+    res.json({code:codeFor(data.secret),expiresAt:data.expiresAt});
+  });
+  router.post('/pair/claim',limiter('kiosk-claim',100),async(req,res)=>{
+    const secret=cookieValue(req,pairName);
+    if(!secret){res.status(409).json({error:'pairing_invalid'});return;}
+    const result=await db.transaction(async tx=>{
+      await activationLock(tx);
+      const current=cookieValue(req,deviceName);
+      if(current&&current!==secret){
+        const existing=await tx.orm.public.KioskDevice.where({credentialHash:credentialHash(current)}).first();
+        if(existing&&!existing.revokedAt)return {status:409,error:'already_paired'};
+      }
+      const pair=await tx.orm.public.KioskPairing.where({browserHash:credentialHash(secret)}).first();
+      if(!pair||pair.expiresAt<=new Date())return {status:409,error:'pairing_invalid'};
+      if(!pair.deviceId)return {status:202,pending:true};
+      const device=await tx.orm.public.KioskDevice.where({id:pair.deviceId}).first();
+      if(!device||device.revokedAt||device.credentialHash!==credentialHash(secret))return {status:409,error:'pairing_invalid'};
+      return {status:200};
+    });
+    if(result.status===200){
+      // The browser-bound random secret, never the short human code, becomes
+      // the credential. Reclaim after a lost response until challenge expiry.
+      res.cookie(deviceName,secret,{...cookie,maxAge:cookieLifetime});
+      res.clearCookie(pairName,cookie);
+    }
+    res.status(result.status).json(result.error?{error:result.error}:{pending:result.pending??false});
+  });
+  return router;
+}

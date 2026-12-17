@@ -1,0 +1,1238 @@
+[
+  {
+    "id": "table.kiosk_activations",
+    "label": "Create table \"kiosk_activations\"",
+    "summary": "Creates table \"kiosk_activations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "kiosk_activations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"kiosk_activations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_activations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"kiosk_activations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"kiosk_activations\"",
+        "sql": "CREATE TABLE \"public\".\"kiosk_activations\" (\n  \"close_reason\" text,\n  \"closed_at\" timestamptz(3),\n  \"closed_by_id\" uuid,\n  \"device_id\" uuid NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"open_slot\" text,\n  \"opened_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"opened_by_id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"kiosk_activation_slot_consistent_2d505d07\" CHECK ((closed_at IS NULL AND open_slot IS NOT DISTINCT FROM 'active' AND closed_by_id IS NULL AND close_reason IS NULL) OR (closed_at IS NOT NULL AND open_slot IS NULL AND closed_by_id IS NOT NULL AND close_reason IS NOT NULL))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"kiosk_activations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_activations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"kiosk_activations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.kiosk_audit",
+    "label": "Create table \"kiosk_audit\"",
+    "summary": "Creates table \"kiosk_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "kiosk_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"kiosk_audit\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"kiosk_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"kiosk_audit\"",
+        "sql": "CREATE TABLE \"public\".\"kiosk_audit\" (\n  \"action\" text NOT NULL,\n  \"actor_id\" uuid NOT NULL,\n  \"detail\" text,\n  \"device_id\" uuid NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"occurred_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"kiosk_audit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_audit\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"kiosk_audit\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.kiosk_devices",
+    "label": "Create table \"kiosk_devices\"",
+    "summary": "Creates table \"kiosk_devices\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "kiosk_devices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"kiosk_devices\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_devices\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"kiosk_devices\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"kiosk_devices\"",
+        "sql": "CREATE TABLE \"public\".\"kiosk_devices\" (\n  \"credential_hash\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"label\" text NOT NULL,\n  \"last_seen_at\" timestamptz(3),\n  \"registered_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"registered_by_id\" uuid NOT NULL,\n  \"revoked_at\" timestamptz(3),\n  \"revoked_by_id\" uuid,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"kiosk_revocation_consistent_e38d8245\" CHECK ((revoked_at IS NULL) = (revoked_by_id IS NULL))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"kiosk_devices\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_devices\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"kiosk_devices\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.kiosk_pairings",
+    "label": "Create table \"kiosk_pairings\"",
+    "summary": "Creates table \"kiosk_pairings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "kiosk_pairings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"kiosk_pairings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_pairings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"kiosk_pairings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"kiosk_pairings\"",
+        "sql": "CREATE TABLE \"public\".\"kiosk_pairings\" (\n  \"browser_hash\" text NOT NULL,\n  \"code_hash\" text NOT NULL,\n  \"device_id\" uuid,\n  \"expires_at\" timestamptz(3) NOT NULL,\n  \"id\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"kiosk_pairings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_pairings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"kiosk_pairings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.kiosk_activations.kiosk_activations_open_slot_key",
+    "label": "Add unique constraint on \"kiosk_activations\" (open_slot)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "kiosk_activations_open_slot_key",
+        "table": "kiosk_activations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"kiosk_activations_open_slot_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_activations_open_slot_key",
+          "public",
+          "\"public\".\"kiosk_activations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"kiosk_activations_open_slot_key\" on \"kiosk_activations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"kiosk_activations_open_slot_key\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_activations\" ADD CONSTRAINT \"kiosk_activations_open_slot_key\" UNIQUE (\"open_slot\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"kiosk_activations_open_slot_key\" exists on (open_slot)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "kiosk_activations_open_slot_key",
+          "public",
+          "\"public\".\"kiosk_activations\"",
+          "u",
+          "[\"open_slot\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.kiosk_devices.kiosk_devices_credential_hash_key",
+    "label": "Add unique constraint on \"kiosk_devices\" (credential_hash)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "kiosk_devices_credential_hash_key",
+        "table": "kiosk_devices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"kiosk_devices_credential_hash_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_devices_credential_hash_key",
+          "public",
+          "\"public\".\"kiosk_devices\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"kiosk_devices_credential_hash_key\" on \"kiosk_devices\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"kiosk_devices_credential_hash_key\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_devices\" ADD CONSTRAINT \"kiosk_devices_credential_hash_key\" UNIQUE (\"credential_hash\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"kiosk_devices_credential_hash_key\" exists on (credential_hash)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "kiosk_devices_credential_hash_key",
+          "public",
+          "\"public\".\"kiosk_devices\"",
+          "u",
+          "[\"credential_hash\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.kiosk_pairings.kiosk_pairings_browser_hash_key",
+    "label": "Add unique constraint on \"kiosk_pairings\" (browser_hash)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "kiosk_pairings_browser_hash_key",
+        "table": "kiosk_pairings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"kiosk_pairings_browser_hash_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_pairings_browser_hash_key",
+          "public",
+          "\"public\".\"kiosk_pairings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"kiosk_pairings_browser_hash_key\" on \"kiosk_pairings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"kiosk_pairings_browser_hash_key\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_pairings\" ADD CONSTRAINT \"kiosk_pairings_browser_hash_key\" UNIQUE (\"browser_hash\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"kiosk_pairings_browser_hash_key\" exists on (browser_hash)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "kiosk_pairings_browser_hash_key",
+          "public",
+          "\"public\".\"kiosk_pairings\"",
+          "u",
+          "[\"browser_hash\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.kiosk_pairings.kiosk_pairings_code_hash_key",
+    "label": "Add unique constraint on \"kiosk_pairings\" (code_hash)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "kiosk_pairings_code_hash_key",
+        "table": "kiosk_pairings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"kiosk_pairings_code_hash_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_pairings_code_hash_key",
+          "public",
+          "\"public\".\"kiosk_pairings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"kiosk_pairings_code_hash_key\" on \"kiosk_pairings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"kiosk_pairings_code_hash_key\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_pairings\" ADD CONSTRAINT \"kiosk_pairings_code_hash_key\" UNIQUE (\"code_hash\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"kiosk_pairings_code_hash_key\" exists on (code_hash)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "kiosk_pairings_code_hash_key",
+          "public",
+          "\"public\".\"kiosk_pairings\"",
+          "u",
+          "[\"code_hash\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.kiosk_pairings.kiosk_pairings_device_id_key",
+    "label": "Add unique constraint on \"kiosk_pairings\" (device_id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "kiosk_pairings_device_id_key",
+        "table": "kiosk_pairings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"kiosk_pairings_device_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_pairings_device_id_key",
+          "public",
+          "\"public\".\"kiosk_pairings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"kiosk_pairings_device_id_key\" on \"kiosk_pairings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"kiosk_pairings_device_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_pairings\" ADD CONSTRAINT \"kiosk_pairings_device_id_key\" UNIQUE (\"device_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"kiosk_pairings_device_id_key\" exists on (device_id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "kiosk_pairings_device_id_key",
+          "public",
+          "\"public\".\"kiosk_pairings\"",
+          "u",
+          "[\"device_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.kiosk_activations.kiosk_activations_closed_by_id_idx_faa103f9",
+    "label": "Create index \"kiosk_activations_closed_by_id_idx_faa103f9\" on \"kiosk_activations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "kiosk_activations_closed_by_id_idx_faa103f9",
+        "table": "kiosk_activations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"kiosk_activations_closed_by_id_idx_faa103f9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_activations_closed_by_id_idx_faa103f9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"kiosk_activations_closed_by_id_idx_faa103f9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"kiosk_activations_closed_by_id_idx_faa103f9\"",
+        "sql": "CREATE INDEX \"kiosk_activations_closed_by_id_idx_faa103f9\" ON \"public\".\"kiosk_activations\" (\"closed_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"kiosk_activations_closed_by_id_idx_faa103f9\" exists on \"kiosk_activations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_activations_closed_by_id_idx_faa103f9\"",
+          "i",
+          "I",
+          "\"public\".\"kiosk_activations\"",
+          "btree",
+          "[\"closed_by_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.kiosk_activations.kiosk_activations_device_id_idx_8f329912",
+    "label": "Create index \"kiosk_activations_device_id_idx_8f329912\" on \"kiosk_activations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "kiosk_activations_device_id_idx_8f329912",
+        "table": "kiosk_activations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"kiosk_activations_device_id_idx_8f329912\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_activations_device_id_idx_8f329912\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"kiosk_activations_device_id_idx_8f329912\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"kiosk_activations_device_id_idx_8f329912\"",
+        "sql": "CREATE INDEX \"kiosk_activations_device_id_idx_8f329912\" ON \"public\".\"kiosk_activations\" (\"device_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"kiosk_activations_device_id_idx_8f329912\" exists on \"kiosk_activations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_activations_device_id_idx_8f329912\"",
+          "i",
+          "I",
+          "\"public\".\"kiosk_activations\"",
+          "btree",
+          "[\"device_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.kiosk_activations.kiosk_activations_opened_by_id_idx_90017434",
+    "label": "Create index \"kiosk_activations_opened_by_id_idx_90017434\" on \"kiosk_activations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "kiosk_activations_opened_by_id_idx_90017434",
+        "table": "kiosk_activations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"kiosk_activations_opened_by_id_idx_90017434\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_activations_opened_by_id_idx_90017434\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"kiosk_activations_opened_by_id_idx_90017434\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"kiosk_activations_opened_by_id_idx_90017434\"",
+        "sql": "CREATE INDEX \"kiosk_activations_opened_by_id_idx_90017434\" ON \"public\".\"kiosk_activations\" (\"opened_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"kiosk_activations_opened_by_id_idx_90017434\" exists on \"kiosk_activations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_activations_opened_by_id_idx_90017434\"",
+          "i",
+          "I",
+          "\"public\".\"kiosk_activations\"",
+          "btree",
+          "[\"opened_by_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.kiosk_audit.kiosk_audit_actor_id_idx_69a2164d",
+    "label": "Create index \"kiosk_audit_actor_id_idx_69a2164d\" on \"kiosk_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "kiosk_audit_actor_id_idx_69a2164d",
+        "table": "kiosk_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"kiosk_audit_actor_id_idx_69a2164d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_audit_actor_id_idx_69a2164d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"kiosk_audit_actor_id_idx_69a2164d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"kiosk_audit_actor_id_idx_69a2164d\"",
+        "sql": "CREATE INDEX \"kiosk_audit_actor_id_idx_69a2164d\" ON \"public\".\"kiosk_audit\" (\"actor_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"kiosk_audit_actor_id_idx_69a2164d\" exists on \"kiosk_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_audit_actor_id_idx_69a2164d\"",
+          "i",
+          "I",
+          "\"public\".\"kiosk_audit\"",
+          "btree",
+          "[\"actor_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.kiosk_audit.kiosk_audit_device_id_idx_8f329912",
+    "label": "Create index \"kiosk_audit_device_id_idx_8f329912\" on \"kiosk_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "kiosk_audit_device_id_idx_8f329912",
+        "table": "kiosk_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"kiosk_audit_device_id_idx_8f329912\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_audit_device_id_idx_8f329912\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"kiosk_audit_device_id_idx_8f329912\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"kiosk_audit_device_id_idx_8f329912\"",
+        "sql": "CREATE INDEX \"kiosk_audit_device_id_idx_8f329912\" ON \"public\".\"kiosk_audit\" (\"device_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"kiosk_audit_device_id_idx_8f329912\" exists on \"kiosk_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_audit_device_id_idx_8f329912\"",
+          "i",
+          "I",
+          "\"public\".\"kiosk_audit\"",
+          "btree",
+          "[\"device_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.kiosk_devices.kiosk_devices_registered_by_id_idx_73f1fe46",
+    "label": "Create index \"kiosk_devices_registered_by_id_idx_73f1fe46\" on \"kiosk_devices\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "kiosk_devices_registered_by_id_idx_73f1fe46",
+        "table": "kiosk_devices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"kiosk_devices_registered_by_id_idx_73f1fe46\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_devices_registered_by_id_idx_73f1fe46\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"kiosk_devices_registered_by_id_idx_73f1fe46\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"kiosk_devices_registered_by_id_idx_73f1fe46\"",
+        "sql": "CREATE INDEX \"kiosk_devices_registered_by_id_idx_73f1fe46\" ON \"public\".\"kiosk_devices\" (\"registered_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"kiosk_devices_registered_by_id_idx_73f1fe46\" exists on \"kiosk_devices\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_devices_registered_by_id_idx_73f1fe46\"",
+          "i",
+          "I",
+          "\"public\".\"kiosk_devices\"",
+          "btree",
+          "[\"registered_by_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.kiosk_devices.kiosk_devices_revoked_by_id_idx_d9d7429a",
+    "label": "Create index \"kiosk_devices_revoked_by_id_idx_d9d7429a\" on \"kiosk_devices\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "kiosk_devices_revoked_by_id_idx_d9d7429a",
+        "table": "kiosk_devices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"kiosk_devices_revoked_by_id_idx_d9d7429a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_devices_revoked_by_id_idx_d9d7429a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"kiosk_devices_revoked_by_id_idx_d9d7429a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"kiosk_devices_revoked_by_id_idx_d9d7429a\"",
+        "sql": "CREATE INDEX \"kiosk_devices_revoked_by_id_idx_d9d7429a\" ON \"public\".\"kiosk_devices\" (\"revoked_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"kiosk_devices_revoked_by_id_idx_d9d7429a\" exists on \"kiosk_devices\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_devices_revoked_by_id_idx_d9d7429a\"",
+          "i",
+          "I",
+          "\"public\".\"kiosk_devices\"",
+          "btree",
+          "[\"revoked_by_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.kiosk_pairings.kiosk_pairings_expires_at_idx_35365ada",
+    "label": "Create index \"kiosk_pairings_expires_at_idx_35365ada\" on \"kiosk_pairings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "kiosk_pairings_expires_at_idx_35365ada",
+        "table": "kiosk_pairings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"kiosk_pairings_expires_at_idx_35365ada\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_pairings_expires_at_idx_35365ada\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"kiosk_pairings_expires_at_idx_35365ada\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"kiosk_pairings_expires_at_idx_35365ada\"",
+        "sql": "CREATE INDEX \"kiosk_pairings_expires_at_idx_35365ada\" ON \"public\".\"kiosk_pairings\" (\"expires_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"kiosk_pairings_expires_at_idx_35365ada\" exists on \"kiosk_pairings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"kiosk_pairings_expires_at_idx_35365ada\"",
+          "i",
+          "I",
+          "\"public\".\"kiosk_pairings\"",
+          "btree",
+          "[\"expires_at\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.kiosk_activations.kiosk_activations_closed_by_id_fkey",
+    "label": "Add foreign key \"kiosk_activations_closed_by_id_fkey\" on \"kiosk_activations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "kiosk_activations_closed_by_id_fkey",
+        "table": "kiosk_activations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"kiosk_activations_closed_by_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_activations_closed_by_id_fkey",
+          "public",
+          "\"public\".\"kiosk_activations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"kiosk_activations_closed_by_id_fkey\" on \"kiosk_activations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"kiosk_activations_closed_by_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_activations\"\nADD CONSTRAINT \"kiosk_activations_closed_by_id_fkey\"\nFOREIGN KEY (\"closed_by_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"kiosk_activations_closed_by_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "kiosk_activations_closed_by_id_fkey",
+          "public",
+          "\"public\".\"kiosk_activations\"",
+          "f",
+          "[\"closed_by_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.kiosk_activations.kiosk_activations_device_id_fkey",
+    "label": "Add foreign key \"kiosk_activations_device_id_fkey\" on \"kiosk_activations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "kiosk_activations_device_id_fkey",
+        "table": "kiosk_activations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"kiosk_activations_device_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_activations_device_id_fkey",
+          "public",
+          "\"public\".\"kiosk_activations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"kiosk_activations_device_id_fkey\" on \"kiosk_activations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"kiosk_activations_device_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_activations\"\nADD CONSTRAINT \"kiosk_activations_device_id_fkey\"\nFOREIGN KEY (\"device_id\")\nREFERENCES \"public\".\"kiosk_devices\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"kiosk_activations_device_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "kiosk_activations_device_id_fkey",
+          "public",
+          "\"public\".\"kiosk_activations\"",
+          "f",
+          "[\"device_id\"]",
+          "\"public\".\"kiosk_devices\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.kiosk_activations.kiosk_activations_opened_by_id_fkey",
+    "label": "Add foreign key \"kiosk_activations_opened_by_id_fkey\" on \"kiosk_activations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "kiosk_activations_opened_by_id_fkey",
+        "table": "kiosk_activations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"kiosk_activations_opened_by_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_activations_opened_by_id_fkey",
+          "public",
+          "\"public\".\"kiosk_activations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"kiosk_activations_opened_by_id_fkey\" on \"kiosk_activations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"kiosk_activations_opened_by_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_activations\"\nADD CONSTRAINT \"kiosk_activations_opened_by_id_fkey\"\nFOREIGN KEY (\"opened_by_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"kiosk_activations_opened_by_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "kiosk_activations_opened_by_id_fkey",
+          "public",
+          "\"public\".\"kiosk_activations\"",
+          "f",
+          "[\"opened_by_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.kiosk_audit.kiosk_audit_actor_id_fkey",
+    "label": "Add foreign key \"kiosk_audit_actor_id_fkey\" on \"kiosk_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "kiosk_audit_actor_id_fkey",
+        "table": "kiosk_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"kiosk_audit_actor_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_audit_actor_id_fkey",
+          "public",
+          "\"public\".\"kiosk_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"kiosk_audit_actor_id_fkey\" on \"kiosk_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"kiosk_audit_actor_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_audit\"\nADD CONSTRAINT \"kiosk_audit_actor_id_fkey\"\nFOREIGN KEY (\"actor_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"kiosk_audit_actor_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "kiosk_audit_actor_id_fkey",
+          "public",
+          "\"public\".\"kiosk_audit\"",
+          "f",
+          "[\"actor_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.kiosk_audit.kiosk_audit_device_id_fkey",
+    "label": "Add foreign key \"kiosk_audit_device_id_fkey\" on \"kiosk_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "kiosk_audit_device_id_fkey",
+        "table": "kiosk_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"kiosk_audit_device_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_audit_device_id_fkey",
+          "public",
+          "\"public\".\"kiosk_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"kiosk_audit_device_id_fkey\" on \"kiosk_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"kiosk_audit_device_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_audit\"\nADD CONSTRAINT \"kiosk_audit_device_id_fkey\"\nFOREIGN KEY (\"device_id\")\nREFERENCES \"public\".\"kiosk_devices\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"kiosk_audit_device_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "kiosk_audit_device_id_fkey",
+          "public",
+          "\"public\".\"kiosk_audit\"",
+          "f",
+          "[\"device_id\"]",
+          "\"public\".\"kiosk_devices\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.kiosk_devices.kiosk_devices_registered_by_id_fkey",
+    "label": "Add foreign key \"kiosk_devices_registered_by_id_fkey\" on \"kiosk_devices\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "kiosk_devices_registered_by_id_fkey",
+        "table": "kiosk_devices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"kiosk_devices_registered_by_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_devices_registered_by_id_fkey",
+          "public",
+          "\"public\".\"kiosk_devices\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"kiosk_devices_registered_by_id_fkey\" on \"kiosk_devices\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"kiosk_devices_registered_by_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_devices\"\nADD CONSTRAINT \"kiosk_devices_registered_by_id_fkey\"\nFOREIGN KEY (\"registered_by_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"kiosk_devices_registered_by_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "kiosk_devices_registered_by_id_fkey",
+          "public",
+          "\"public\".\"kiosk_devices\"",
+          "f",
+          "[\"registered_by_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.kiosk_devices.kiosk_devices_revoked_by_id_fkey",
+    "label": "Add foreign key \"kiosk_devices_revoked_by_id_fkey\" on \"kiosk_devices\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "kiosk_devices_revoked_by_id_fkey",
+        "table": "kiosk_devices"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"kiosk_devices_revoked_by_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_devices_revoked_by_id_fkey",
+          "public",
+          "\"public\".\"kiosk_devices\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"kiosk_devices_revoked_by_id_fkey\" on \"kiosk_devices\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"kiosk_devices_revoked_by_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_devices\"\nADD CONSTRAINT \"kiosk_devices_revoked_by_id_fkey\"\nFOREIGN KEY (\"revoked_by_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"kiosk_devices_revoked_by_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "kiosk_devices_revoked_by_id_fkey",
+          "public",
+          "\"public\".\"kiosk_devices\"",
+          "f",
+          "[\"revoked_by_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.kiosk_pairings.kiosk_pairings_device_id_fkey",
+    "label": "Add foreign key \"kiosk_pairings_device_id_fkey\" on \"kiosk_pairings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "kiosk_pairings_device_id_fkey",
+        "table": "kiosk_pairings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"kiosk_pairings_device_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_pairings_device_id_fkey",
+          "public",
+          "\"public\".\"kiosk_pairings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"kiosk_pairings_device_id_fkey\" on \"kiosk_pairings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"kiosk_pairings_device_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_pairings\"\nADD CONSTRAINT \"kiosk_pairings_device_id_fkey\"\nFOREIGN KEY (\"device_id\")\nREFERENCES \"public\".\"kiosk_devices\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"kiosk_pairings_device_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "kiosk_pairings_device_id_fkey",
+          "public",
+          "\"public\".\"kiosk_pairings\"",
+          "f",
+          "[\"device_id\"]",
+          "\"public\".\"kiosk_devices\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]

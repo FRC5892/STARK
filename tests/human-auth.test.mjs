@@ -49,6 +49,8 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     assert.equal(await db.orm.public.User.select('id').first(), null);
     assert.equal(await db.orm.public.AuthBootstrap.select('id').first(), null);
     assert.equal(await db.orm.public.UserSession.select('sid').first(), null);
+    assert.equal(await db.orm.public.KioskDevice.select('id').first(),null);
+    assert.equal(await db.orm.public.KioskPairing.select('id').first(),null);
     fixtureStarted = true;
     // Prevent real requests to Google; only the precise synthetic token/profile exchanges are allowed.
     nock.disableNetConnect();
@@ -152,6 +154,73 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     }
     assert.equal(logs.filter(log=>log.action==='USER_ROLE_SYSTEM_ADMIN_TO_MENTOR').length,1);
 
+    // Browser-bound kiosk pairing and explicit activation switching.
+    const kiosk='/api/v1/kiosk', devices='/api/v1/admin/kiosks';
+    const post=(path,opts={},body)=>send(server,path,{...opts,method:'POST',requestOrigin:origin,body});
+    assert.equal((await send(server,devices,demoted)).status,403);
+    assert.equal((await send(server,devices)).status,401);
+    assert.equal((await send(server,kiosk+'/pair/start',{method:'POST'})).status,403);
+    assert.equal(JSON.parse((await send(server,kiosk+'/status')).body).status,'unpaired');
+    async function pairDevice(label) {
+      const start=await post(kiosk+'/pair/start');
+      assert.equal(start.status,200,start.body);
+      assert.match(start.headers['set-cookie'][0],/HttpOnly/i);
+      assert.match(start.headers['set-cookie'][0],/SameSite=Strict/i);
+      const pairCookie=sessionCookie(start), {code}=JSON.parse(start.body);
+      assert.match(code,/^[0-9A-F]{10}$/);
+      assert.equal((await post(kiosk+'/pair/claim',{cookie:pairCookie})).status,202);
+      assert.equal((await post(devices+'/pair',demoted,{code,label})).status,403);
+      const approved=await post(devices+'/pair',remaining,{code,label});
+      assert.equal(approved.status,201,approved.body);
+      const device=JSON.parse(approved.body).device;
+      assert.equal(device.status,'standby');
+      assert.equal((await post(devices+'/pair',remaining,{code,label})).status,409);
+      assert.equal((await post(kiosk+'/pair/claim')).status,409);
+      const claim=await post(kiosk+'/pair/claim',{cookie:pairCookie});
+      assert.equal(claim.status,200,claim.body);
+      assert.match(claim.headers['set-cookie'][0],/HttpOnly/i);
+      const deviceCookie=sessionCookie(claim);
+      assert.equal((await send(server,devices,{cookie:deviceCookie})).status,401);
+      const status=await send(server,kiosk+'/status',{cookie:deviceCookie});
+      assert.equal(JSON.parse(status.body).status,'standby');
+      assert.equal(status.headers['cache-control'],'no-store');
+      assert.ok(!status.body.includes('credentialHash'));
+      return {id:device.id,cookie:deviceCookie};
+    }
+    const pi=await pairDevice('Synthetic Pi'), phone=await pairDevice('Synthetic phone');
+    // Expired codes cannot be approved.
+    const expired=await post(kiosk+'/pair/start');
+    const expiredCode=JSON.parse(expired.body).code;
+    const { createHash }=await import('node:crypto');
+    const expiredHash=createHash('sha256').update(expiredCode).digest('hex');
+    await db.orm.public.KioskPairing.where({codeHash:expiredHash}).update({expiresAt:new Date(0)});
+    assert.equal((await post(devices+'/pair',remaining,{code:expiredCode,label:'Expired'})).status,409);
+    const switchTo=(device,expectedActivationId,command='activate')=>post(devices+'/'+device.id+'/'+command,remaining,{expectedActivationId});
+    const contenders=await Promise.all([switchTo(pi,null),switchTo(phone,null)]);
+    assert.deepEqual(contenders.map(r=>r.status).sort(),[200,409]);
+    const winner=contenders[0].status===200?pi:phone,other=winner===pi?phone:pi;
+    const active=await db.orm.public.KioskActivation.where({openSlot:'active'}).first();
+    assert.equal(active.deviceId,winner.id);
+    assert.equal((await switchTo(other,active.id)).status,200);
+    const next=await db.orm.public.KioskActivation.where({openSlot:'active'}).first();
+    assert.equal(next.deviceId,other.id);
+    assert.notEqual(next.id,active.id);
+    assert.equal((await db.orm.public.KioskActivation.where({id:active.id}).first()).openSlot,null);
+    assert.equal((await switchTo(winner,next.id)).status,200);
+    const again=await db.orm.public.KioskActivation.where({openSlot:'active'}).first();
+    assert.notEqual(again.id,active.id);
+    // DB-level slot invariant, even if an application caller bypasses locking.
+    await assert.rejects(db.orm.public.KioskActivation.create({deviceId:other.id,openSlot:'active',openedById:user.id}));
+    await stop();await start();
+    const persisted=await send(server,kiosk+'/status',{cookie:winner.cookie});
+    assert.equal(JSON.parse(persisted.body).device.activation.id,again.id);
+    assert.equal(JSON.parse((await send(server,kiosk+'/status',{cookie:other.cookie})).body).status,'standby');
+    assert.equal((await send(server,devices+'/'+other.id,{...remaining,method:'PATCH',body:{label:'Renamed phone'}})).status,200);
+    assert.equal((await switchTo(winner,again.id,'revoke')).status,200);
+    assert.equal(JSON.parse((await send(server,kiosk+'/status',{cookie:winner.cookie})).body).status,'unpaired');
+    assert.equal(await db.orm.public.KioskActivation.where({openSlot:'active'}).first(),null);
+    const kioskAudit=JSON.parse((await send(server,devices+'/audit',remaining)).body).logs;
+    for(const action of ['KIOSK_REGISTERED','KIOSK_ACTIVATED','KIOSK_ACTIVATION_CLOSED','KIOSK_RENAMED','KIOSK_REVOKED'])assert.ok(kioskAudit.some(log=>log.action===action),action);
     const logout = await send(server,'/api/v1/auth/logout',{cookie,method:'POST',requestOrigin:origin});
     assert.equal(logout.status,204);
     assert.equal((await send(server,'/api/v1/auth/me',{cookie})).status,401);
@@ -160,6 +229,10 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     nock.cleanAll(); nock.enableNetConnect();
     try {
       if (fixtureStarted) {
+        await db.orm.public.KioskAudit.where({}).deleteAll();
+        await db.orm.public.KioskActivation.where({}).deleteAll();
+        await db.orm.public.KioskPairing.where({}).deleteAll();
+        await db.orm.public.KioskDevice.where({}).deleteAll();
         await db.orm.public.SecurityAudit.where({}).deleteAll();
         for (const fixtureEmail of [email,'synthetic-stark-mentor@gmail.com','synthetic-stark-invited@gmail.com']) {
           await db.orm.public.User.where({email:fixtureEmail}).delete();

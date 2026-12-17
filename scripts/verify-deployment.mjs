@@ -42,11 +42,14 @@ for (let attempt = 1; ; attempt++) {
         const me = await fetch(new URL('/api/v1/auth/me', origin), {signal:AbortSignal.timeout(10000), redirect:'error', cache:'no-store'});
         assert.equal(me.status, 401, 'Canonical human auth must be configured and deny unauthenticated access');
         assert.equal(me.headers.get('cache-control'), 'no-store');
-        for (const path of ['/api/v1/admin/users','/api/v1/admin/security-logs']) {
+        for (const path of ['/api/v1/admin/users','/api/v1/admin/security-logs','/api/v1/admin/kiosks','/api/v1/admin/kiosks/audit']) {
           const response = await fetch(new URL(path, origin), {signal:AbortSignal.timeout(10000), redirect:'error', cache:'no-store'});
-          assert.equal(response.status, 401, 'Staff data must deny unauthenticated access');
+          assert.equal(response.status, 401, 'Administrative data must deny unauthenticated access');
           assert.equal(response.headers.get('cache-control'), 'no-store');
         }
+        const kiosk=await get('/api/v1/kiosk/status',origin);
+        assert.equal(kiosk.headers.get('cache-control'),'no-store');
+        assert.deepEqual(await kiosk.json(),{status:'unpaired'},'Public kiosk status must not reveal registered devices');
       }
       console.log('Verified current release, database readiness and three frontend bundles: ' + origin.origin);
     }

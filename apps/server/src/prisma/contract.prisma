@@ -28,6 +28,11 @@ model User {
 
   auditActions  SecurityAudit[] @relation("AuditActor")
   auditTargets  SecurityAudit[] @relation("AuditTarget")
+  kiosksRegistered KioskDevice[] @relation("KioskRegisteredBy")
+  kiosksRevoked KioskDevice[] @relation("KioskRevokedBy")
+  kioskActivationsOpened KioskActivation[] @relation("KioskOpenedBy")
+  kioskActivationsClosed KioskActivation[] @relation("KioskClosedBy")
+  kioskAudit KioskAudit[]
 
   @@check(expression: sql`role IN ('MENTOR', 'SYSTEM_ADMIN')`, name: "users_fixed_role")
   @@check(expression: sql`email = lower(btrim(email)) AND length(email) > 0`, name: "users_normalized_email")
@@ -65,4 +70,65 @@ model UserSession {
 
   @@index([expire])
   @@map("human_sessions")
+}
+
+// Pairing challenge is bound to a browser-held random secret; the human code is hashed.
+model KioskPairing {
+  id          Uuid     @id @onCreate(uuid())
+  browserHash String   @unique @map("browser_hash")
+  codeHash    String   @unique @map("code_hash")
+  expiresAt   DateTime @map("expires_at")
+  deviceId    Uuid?    @unique @map("device_id")
+  device      KioskDevice? @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  @@index([expiresAt])
+  @@map("kiosk_pairings")
+}
+
+model KioskDevice {
+  id             Uuid      @id @onCreate(uuid())
+  label          String
+  credentialHash String    @unique @map("credential_hash")
+  registeredAt   DateTime  @default(now()) @map("registered_at")
+  registeredById Uuid      @map("registered_by_id")
+  registeredBy   User      @relation("KioskRegisteredBy", fields: [registeredById], references: [id], onDelete: Restrict)
+  revokedAt      DateTime? @map("revoked_at")
+  revokedById    Uuid?     @map("revoked_by_id")
+  revokedBy      User?     @relation("KioskRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+  lastSeenAt     DateTime? @map("last_seen_at")
+  pairing        KioskPairing?
+  activations    KioskActivation[]
+  audit          KioskAudit[]
+  @@check(expression: sql`(revoked_at IS NULL) = (revoked_by_id IS NULL)`, name: "kiosk_revocation_consistent")
+  @@map("kiosk_devices")
+}
+
+// Nullable unique singleton slot is set only on the open activation.
+// Closing an activation clears the slot but retains its permanent ID.
+model KioskActivation {
+  id        Uuid      @id @onCreate(uuid())
+  deviceId  Uuid      @map("device_id")
+  device    KioskDevice @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  openSlot  String?   @unique @map("open_slot")
+  openedAt  DateTime  @default(now()) @map("opened_at")
+  openedById Uuid     @map("opened_by_id")
+  openedBy   User     @relation("KioskOpenedBy", fields: [openedById], references: [id], onDelete: Restrict)
+  closedAt  DateTime? @map("closed_at")
+  closedById Uuid?    @map("closed_by_id")
+  closedBy   User?    @relation("KioskClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  closeReason String? @map("close_reason")
+  @@check(expression: sql`(closed_at IS NULL AND open_slot IS NOT DISTINCT FROM 'active' AND closed_by_id IS NULL AND close_reason IS NULL) OR (closed_at IS NOT NULL AND open_slot IS NULL AND closed_by_id IS NOT NULL AND close_reason IS NOT NULL)`, name: "kiosk_activation_slot_consistent")
+  @@index([deviceId])
+  @@map("kiosk_activations")
+}
+
+model KioskAudit {
+  id         Uuid     @id @onCreate(uuid())
+  deviceId   Uuid     @map("device_id")
+  device     KioskDevice @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  actorId    Uuid     @map("actor_id")
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  detail     String?
+  occurredAt DateTime @default(now()) @map("occurred_at")
+  @@map("kiosk_audit")
 }
