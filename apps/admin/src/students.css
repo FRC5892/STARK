@@ -5,6 +5,9 @@
 .student-toolbar,.student-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); flex-wrap:wrap; }
 .student-label { display:grid; gap:var(--stark-space-2); font-weight:600; min-width:0; }
 .student-label :is(input,select) { width:100%; min-width:0; }
+.student-name-field { display:grid; gap:var(--stark-space-2); min-width:0; }
+.student-name-preview { overflow-wrap:anywhere; }
+.student-name-preview strong { color:var(--stark-fg); }
 .student-list { display:grid; list-style:none; padding:0; margin:0; gap:var(--stark-space-3); }
 .student-row { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); }
 .student-row > div { min-width:0; }

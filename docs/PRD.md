@@ -54,7 +54,7 @@ Success measures: a student can scan and move on without navigating forms; the n
 
 - Hosted web application with responsive kiosk and administration interfaces. Design the administrator/mentor portal mobile-first because staff will primarily use phones. All core actions must work in portrait at narrow widths without horizontal page scrolling; desktop layouts adapt to available space. Provide readable light and dark palettes, accessible focus states, and touch-friendly controls. Use consistent whitespace and vertical rhythm to group related controls and separate sections, including expanded disclosures. All STARK interfaces use a shared, accessible design system for headings, color, controls, feedback, panels, spacing and focus. Admin and Enrollment follow browser theme; Kiosk remains dark with larger task prompts and a display-appropriate layout. Use primary orange sparingly, neutral secondary actions, and descriptive destructive controls with semantic error colors. Keep Admin reload and sign-out in a compact top-right header action group, with accessible labels and touch targets; show account details below the title row.
 
-- Student directory with unique numeric IDs, official and preferred names, active status and optional graduation year.
+- Student directory with unique numeric IDs, official and preferred names, active status and optional graduation year. The optional preferred first name replaces only the official first name in the displayed full name. Student editing previews that full name live when a preferred name is entered.
 
 - CSV roster import and export; support for a roster sourced from Google Sheets by exporting it to CSV initially.
 

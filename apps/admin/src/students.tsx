@@ -11,7 +11,7 @@ const fields: [keyof StudentFields,string][]=[['externalId','Student ID'],['firs
 function toDraft(s:Student):Draft {
   return {externalId:s.externalId,firstName:s.firstName,lastName:s.lastName,preferredName:s.preferredName??'',graduationYear:s.graduationYear?.toString()??'',active:s.active};
 }
-function name(s:Student) {return (s.preferredName||s.firstName)+' '+s.lastName;}
+function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {return [s.preferredName?.trim()||s.firstName.trim(),s.lastName.trim()].filter(Boolean).join(' ');}
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement() {
@@ -111,7 +111,10 @@ export function StudentManagement() {
           {field('externalId','Student ID',true)}
           {field('firstName','First name',true)}
           {field('lastName','Last name',true)}
-          {field('preferredName','Preferred name (optional)')}
+          <div className="student-name-field">
+            {field('preferredName','Preferred first name (optional)')}
+            {draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}
+          </div>
           {field('graduationYear','Graduation year (optional)')}
           <label className="student-enabled"><input type="checkbox" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))}/> Active student</label>
           {error&&<p role="alert">{error}</p>}{message&&<p className="stark-success" role="status">{message}</p>}
