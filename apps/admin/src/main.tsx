@@ -107,8 +107,8 @@ function AuthHome() {
         <nav className="admin-nav" aria-label="Admin navigation">
           <button type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</button>
           {state.user.role==='SYSTEM_ADMIN'&&<>
-            <button type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</button>
             <button type="button" aria-current={view==='admins'?'page':undefined} onClick={()=>navigate('admins')}>Admins</button>
+            <button type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</button>
           </>}
         </nav>
         {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}</> : null}
