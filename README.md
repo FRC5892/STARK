@@ -9,7 +9,7 @@ STARK is an attendance management system for two FIRST Robotics Competition (FRC
 
 ## Development status
 
-The hosted Phase 1 foundation is running at [app.energy-stark.com](https://app.energy-stark.com) with synthetic data only. Attendance is not yet available. Google authentication is being validated with approved test accounts.
+The hosted Phase 1 foundation is running at [app.energy-stark.com](https://app.energy-stark.com) with synthetic data only. Attendance is not yet available. The owner confirmed the initial Google administrator sign-in; the staff access screen supports role assignment, deactivation and security audit review.
 
 ## Project documentation
 
@@ -18,7 +18,7 @@ The hosted Phase 1 foundation is running at [app.energy-stark.com](https://app.e
 - [Phase 1 foundation plan](docs/FOUNDATION.md)
 - [Contributor and coding agent instructions](AGENTS.md)
 
-The documentation baseline precedes application scaffolding. Hosting and release checks have passed; authentication, backup/restore, hardware performance and production readiness remain to be validated.
+The documentation baseline precedes application scaffolding. Hosting and release checks have passed; staff/device access management, backup/restore, hardware performance and production readiness remain to be validated.
 
 ## Local development
 
