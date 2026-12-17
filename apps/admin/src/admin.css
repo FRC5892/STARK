@@ -16,5 +16,29 @@
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 
-.admin-nav { display:flex; gap:var(--stark-space-2); flex-wrap:wrap; margin:var(--stark-space-6) 0; border-bottom:1px solid var(--stark-divider); padding-bottom:var(--stark-space-2); }
-.admin-nav button[aria-current="page"] { border-bottom:3px solid var(--stark-accent); background:var(--stark-subtle); }
+/* Section navigation is a flat tab bar, not a row of action buttons. */
+.admin-nav {
+  display:flex;
+  gap:var(--stark-space-1);
+  margin:var(--stark-space-6) 0;
+  border-bottom:1px solid var(--stark-divider);
+  overflow-x:auto;
+  scrollbar-width:thin;
+}
+.stark-ui .admin-nav button {
+  flex:0 0 auto;
+  min-height:var(--stark-control-height);
+  padding:var(--stark-space-3) var(--stark-space-4);
+  border:0;
+  border-bottom:3px solid transparent;
+  border-radius:0;
+  background:transparent;
+  color:var(--stark-muted);
+  white-space:nowrap;
+}
+.stark-ui .admin-nav button:hover { color:var(--stark-fg); background:var(--stark-subtle); }
+.stark-ui .admin-nav button[aria-current="page"] {
+  border-bottom-color:var(--stark-accent);
+  color:var(--stark-accent);
+}
+.stark-ui .admin-nav button:focus-visible { outline-offset:-4px; }

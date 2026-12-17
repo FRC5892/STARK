@@ -46,13 +46,16 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByLabel('Student ID',{exact:true}).fill('000456');
   await page.getByLabel('First name',{exact:true}).fill('Another');
   await page.getByLabel('Last name',{exact:true}).fill('Synthetic');
+  const preferredName=page.getByLabel('Preferred first name (optional)',{exact:true});
+  await preferredName.fill('Nickname');
+  await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Save student'}).click();
   await expect(page.getByText('Student added.')).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize({width:951,height:600});
   await page.emulateMedia({colorScheme:'light'});
   await status.selectOption('all');
-  await expect(page.getByRole('button',{name:'Edit Another Synthetic (000456)'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit Nickname Synthetic (000456)'})).toBeVisible();
   await expect.poll(async()=>{
     const list=await page.locator('.student-list-area').boundingBox();
     const editor=await page.locator('.student-editor').boundingBox();
