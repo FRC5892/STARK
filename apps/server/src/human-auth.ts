@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { loadHumanPrincipal, resolveGoogleIdentity, type GoogleIdentity, type HumanPrincipal } from './human-identity.js';
 import { createKioskAdmin, createKioskAuth } from './kiosk-auth.js';
 import { createStaffAdmin } from './staff-admin.js';
+import { createStudentAdmin } from './student-admin.js';
 import type { createDatabase } from './database.js';
 
 const sessionLifetime = 8 * 60 * 60 * 1000;
@@ -129,6 +130,7 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
       });
     });
   });
+  router.use('/admin/students', createStudentAdmin(db, config.origin));
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
   router.use('/kiosk', createKioskAuth(db, config.origin));
   router.use('/admin', createStaffAdmin(db, config.origin));

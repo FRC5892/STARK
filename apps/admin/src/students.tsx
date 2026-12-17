@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import './students.css';
+
+type StudentFields = {externalId:string;firstName:string;lastName:string;preferredName:string|null;graduationYear:number|null;active:boolean};
+type Student = StudentFields & {id:string;updatedAt:string};
+type Draft = Omit<StudentFields,'preferredName'|'graduationYear'> & {preferredName:string;graduationYear:string};
+type Audit = {id:string;action:string;occurredAt:string;actor:string;before:StudentFields|null;after:StudentFields};
+const empty:Draft={externalId:'',firstName:'',lastName:'',preferredName:'',graduationYear:'',active:true};
+const fields: [keyof StudentFields,string][]=[['externalId','Student ID'],['firstName','First name'],['lastName','Last name'],['preferredName','Preferred name'],['graduationYear','Graduation year'],['active','Active']];
+function toDraft(s:Student):Draft {
+  return {externalId:s.externalId,firstName:s.firstName,lastName:s.lastName,preferredName:s.preferredName??'',graduationYear:s.graduationYear?.toString()??'',active:s.active};
+}
+function name(s:Student) {return (s.preferredName||s.firstName)+' '+s.lastName;}
+const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
+
+export function StudentManagement() {
+  const [students,setStudents]=useState<Student[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [editing,setEditing]=useState<Student|null|undefined>(undefined);
+  const [draft,setDraft]=useState<Draft>(empty);
+  const [search,setSearch]=useState('');
+  const [filter,setFilter]=useState('active');
+  const [sort,setSort]=useState('name');
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState('');
+  const [message,setMessage]=useState('');
+  const [audit,setAudit]=useState<Audit[]|null>(null);
+  const [auditBusy,setAuditBusy]=useState(false);
+  const [auditError,setAuditError]=useState('');
+  const editorRef=useRef<HTMLDivElement>(null);
+  const editorKey=editing===undefined?undefined:editing?.id??'new';
+  useEffect(()=>{if(editorKey!==undefined)editorRef.current?.scrollIntoView({block:'nearest'});},[editorKey]);
+  const baseline=editing?toDraft(editing):empty;
+  const dirty=editing!==undefined&&JSON.stringify(draft)!==JSON.stringify(baseline);
+  async function refresh(signal?:AbortSignal) {
+    setLoading(true);setError('');
+    try {
+      const response=await appFetch('/api/v1/admin/students',{cache:'no-store',signal});
+      if(!response.ok)throw new Error();
+      setStudents((await response.json()).students);
+    } catch {if(!signal?.aborted)setError('Could not load students. Please refresh.');}
+    finally {if(!signal?.aborted)setLoading(false);}
+  }
+  useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);return()=>controller.abort();},[]);
+  function open(student:Student|null|undefined) {
+    if(!canLeaveDraft())return;
+    setEditing(student);setDraft(student?toDraft(student):empty);setMessage('');setError('');setAudit(null);setAuditError('');
+  }
+  async function save(e:FormEvent) {
+    e.preventDefault();
+    if(saving||loading)return;
+    setSaving(true);setError('');setMessage('');
+    try {
+      const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:draft.graduationYear?Number(draft.graduationYear):null,
+        ...(editing?{expectedUpdatedAt:editing.updatedAt}:{})};
+      const response=await appFetch('/api/v1/admin/students'+(editing?'/'+editing.id:''),{method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const body=await response.json();
+      if(!response.ok){setError(messages[body.error]||'Could not save student. Please retry.');return;}
+      const student:Student=body.student;
+      setStudents(list=>[...list.filter(s=>s.id!==student.id),student]);
+      setEditing(student);setDraft(toDraft(student));setAudit(null);
+      setMessage(editing?'Student updated.':'Student added.');
+    }catch{setError('Could not confirm the save. Refresh before retrying.');}
+    finally{setSaving(false);}
+  }
+  async function showAudit() {
+    if(!editing||auditBusy)return;
+    if(audit!==null){setAudit(null);return;}
+    setAuditBusy(true);setAuditError('');
+    try {
+      const r=await appFetch('/api/v1/admin/students/'+editing.id+'/audit',{cache:'no-store'});
+      if(!r.ok)throw new Error();
+      setAudit((await r.json()).logs);
+    }catch{setAuditError('Could not load student history. Please retry.');}
+    finally{setAuditBusy(false);}
+  }
+  function field(key:'externalId'|'firstName'|'lastName'|'preferredName'|'graduationYear',label:string,required=false) {
+    const numeric=key==='externalId'||key==='graduationYear';
+    return <label className="student-label">{label}
+      <input value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
+        required={required} disabled={saving} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':key==='graduationYear'?'[0-9]{4}':undefined}
+        maxLength={key==='externalId'?64:key==='graduationYear'?4:100} autoComplete="off"/>
+    </label>;
+  }
+  const query=search.trim().toLocaleLowerCase();
+  const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
+    [s.externalId,s.firstName+' '+s.lastName,s.lastName+' '+s.firstName,name(s),String(s.graduationYear??'')].some(v=>v.toLocaleLowerCase().includes(query)))
+    .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||a.lastName.localeCompare(b.lastName):a.lastName.localeCompare(b.lastName)||a.firstName.localeCompare(b.firstName));
+  return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
+    <div className="student-toolbar"><h2>Students</h2><button type="button" className="stark-primary" disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</button></div>
+    <div className="student-workspace">
+      <div className="student-list-area">
+        <div className="student-filters"><label className="student-label">Search students<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID"/></label>
+          <label className="student-label">Status<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></select></label>
+          <label className="student-label">Sort by<select value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></select></label>
+        </div>
+        <div className="student-toolbar"><span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span><button type="button" disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}}>Refresh</button></div>
+        {editing===undefined&&error&&<p role="alert">{error}</p>}
+        {!loading&&visible.length===0&&!error&&<p>No matching students.</p>}
+        <ul className="student-list" aria-label="Students">
+          {visible.map(s=><li key={s.id} className="stark-panel student-row">
+            <div><strong>{name(s)}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
+            <button type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</button>
+          </li>)}
+        </ul>
+      </div>
+      {editing!==undefined&&<div ref={editorRef} className="student-editor stark-panel">
+        <h3>{editing?'Edit student':'Add student'}</h3>
+        <form onSubmit={save} className="student-form">
+          {field('externalId','Student ID',true)}
+          {field('firstName','First name',true)}
+          {field('lastName','Last name',true)}
+          {field('preferredName','Preferred name (optional)')}
+          {field('graduationYear','Graduation year (optional)')}
+          <label className="student-enabled"><input type="checkbox" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))}/> Active student</label>
+          {error&&<p role="alert">{error}</p>}{message&&<p className="stark-success" role="status">{message}</p>}
+          <div className="student-actions"><button type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</button><button type="submit" disabled={saving||auditBusy||loading||(!dirty&&!!editing)}>{saving?'Saving…':'Save student'}</button></div>
+        </form>
+        {editing&&<div className="student-history">
+          <button type="button" aria-expanded={audit!==null} disabled={auditBusy||saving} onClick={()=>void showAudit()}>{auditBusy?'Loading history…':audit?'Hide change history':'View change history'}</button>
+          {auditError&&<p role="alert">{auditError}</p>}
+          {audit!==null&&<section aria-label="Student change history" className="student-history-content">
+            <h3>Recent changes</h3>
+            {!audit.length&&<p>No recorded changes.</p>}
+            <ul className="student-list">{audit.map(a=><li key={a.id} className="student-audit-entry"><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><dl>{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><div key={k}><dt>{label}</dt><dd>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</dd></div>)}</dl></li>)}</ul>
+          </section>}
+        </div>}
+      </div>}
+    </div>
+  </section>;
+}

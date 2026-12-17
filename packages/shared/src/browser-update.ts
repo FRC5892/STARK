@@ -87,6 +87,10 @@ export async function appFetch(input: string, init?: RequestInit) {
   } finally { if (mutating) mutations--; }
 }
 
+export function canLeaveDraft() {
+  return !busy() && (!dirty() || window.confirm('Discard unsaved changes?'));
+}
+
 export function reloadApp() {
   if (busy()) return false;
   if (dirty() && !window.confirm('Reload STARK and discard unsaved changes?')) return true;

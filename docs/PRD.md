@@ -226,6 +226,8 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 - Provide manual add-student and ID replacement workflows with uniqueness validation; audit roster changes.
 
+- First roster increment: dedicated Students navigation within Admin for both staff roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Settings remains the existing default for system administrators until the operational dashboard is implemented. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
+
 ## Self-service enrollment (initial release)
 
 Mentors create named temporary enrollment sessions with unique random QR URLs, configurable expiry (proposed 24 hours), early closure, and concurrent sessions. Students use their own phones without accounts. QR enrollment is independent of attendance kiosk activation.

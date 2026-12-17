@@ -11,6 +11,8 @@ model Student {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @onCreate(now()) @onUpdate(now()) @map("updated_at")
 
+  audit StudentAudit[]
+
   @@check(expression: sql`external_id ~ '^[0-9]+$'`, name: "students_external_id_numeric")
   @@map("students")
 }
@@ -33,6 +35,7 @@ model User {
   kioskActivationsOpened KioskActivation[] @relation("KioskOpenedBy")
   kioskActivationsClosed KioskActivation[] @relation("KioskClosedBy")
   kioskAudit KioskAudit[]
+  studentAudit StudentAudit[]
 
   @@check(expression: sql`role IN ('MENTOR', 'SYSTEM_ADMIN')`, name: "users_fixed_role")
   @@check(expression: sql`email = lower(btrim(email)) AND length(email) > 0`, name: "users_normalized_email")
@@ -131,4 +134,19 @@ model KioskAudit {
   detail     String?
   occurredAt DateTime @default(now()) @map("occurred_at")
   @@map("kiosk_audit")
+}
+
+// Append-only roster changes; identity snapshots are for historical review.
+model StudentAudit {
+  id         Uuid     @id @onCreate(uuid())
+  studentId  Uuid     @map("student_id")
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  actorId    Uuid     @map("actor_id")
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  before     Json?
+  after      Json
+  occurredAt DateTime @default(now()) @map("occurred_at")
+  @@index([studentId, occurredAt])
+  @@map("student_audit")
 }

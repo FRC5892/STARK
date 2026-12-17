@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'e3cb82f15124adb62ad33f172e9af8715962be9b63d502640cceef30a2f518d7'>;
+  StorageHashBase<'6ed0d757213b53687a390b366ac32ddbfeaf740f50259e50122c1441c9c510db'>;
 export type ExecutionHash =
-  ExecutionHashBase<'442f5c0dbf7843bd5b8b2db6d89ae6413545191a2254e2f2d4244ff124f1f4c3'>;
+  ExecutionHashBase<'78fc70ff2dcfe8e346d2f93591ea33d427412332b8698ff0de9c363e31e11631'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -379,7 +379,20 @@ export namespace Models {
     lastName: FieldOutputTypes['public']['Student']['lastName'];
     preferredName: FieldOutputTypes['public']['Student']['preferredName'];
     updatedAt: FieldOutputTypes['public']['Student']['updatedAt'];
-    readonly [RelationKeys]?: never;
+    audit: public_StudentAudit[];
+    readonly [RelationKeys]?: 'audit';
+  };
+  export type public_StudentAudit = {
+    action: FieldOutputTypes['public']['StudentAudit']['action'];
+    actorId: FieldOutputTypes['public']['StudentAudit']['actorId'];
+    after: FieldOutputTypes['public']['StudentAudit']['after'];
+    before: FieldOutputTypes['public']['StudentAudit']['before'];
+    id: FieldOutputTypes['public']['StudentAudit']['id'];
+    occurredAt: FieldOutputTypes['public']['StudentAudit']['occurredAt'];
+    studentId: FieldOutputTypes['public']['StudentAudit']['studentId'];
+    actor: public_User;
+    student: public_Student;
+    readonly [RelationKeys]?: 'actor' | 'student';
   };
   export type public_User = {
     active: FieldOutputTypes['public']['User']['active'];
@@ -397,6 +410,7 @@ export namespace Models {
     kioskAudit: public_KioskAudit[];
     kiosksRegistered: public_KioskDevice[];
     kiosksRevoked: public_KioskDevice[];
+    studentAudit: public_StudentAudit[];
     readonly [RelationKeys]?:
       | 'auditActions'
       | 'auditTargets'
@@ -404,7 +418,8 @@ export namespace Models {
       | 'kioskActivationsOpened'
       | 'kioskAudit'
       | 'kiosksRegistered'
-      | 'kiosksRevoked';
+      | 'kiosksRevoked'
+      | 'studentAudit';
   };
   export type public_UserSession = {
     expire: FieldOutputTypes['public']['UserSession']['expire'];
@@ -423,6 +438,7 @@ export declare const models: {
     KioskPairing: Models.public_KioskPairing;
     SecurityAudit: Models.public_SecurityAudit;
     Student: Models.public_Student;
+    StudentAudit: Models.public_StudentAudit;
     User: Models.public_User;
     UserSession: Models.public_UserSession;
   };
@@ -940,6 +956,102 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly student_audit: {
+              columns: {
+                readonly action: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly actor_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly after: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly before: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly occurred_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly student_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'student_audit_actor_id_idx_69a2164d';
+                  readonly prefix: 'student_audit_actor_id_idx';
+                  readonly columns: readonly ['actor_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'student_audit_student_id_idx_dcf4f5c9';
+                  readonly prefix: 'student_audit_student_id_idx';
+                  readonly columns: readonly ['student_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'student_audit_student_id_occurred_at_idx_df1e259a';
+                  readonly prefix: 'student_audit_student_id_occurred_at_idx';
+                  readonly columns: readonly ['student_id', 'occurred_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'student_audit';
+                    readonly columns: readonly ['actor_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'student_audit';
+                    readonly columns: readonly ['student_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'students';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly students: {
               columns: {
                 readonly active: {
@@ -1113,6 +1225,10 @@ type ContractBase = Omit<
     readonly security_audit: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'SecurityAudit';
+    };
+    readonly student_audit: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'StudentAudit';
     };
     readonly students: { readonly namespace: 'public' & NamespaceId; readonly model: 'Student' };
     readonly users: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
@@ -1578,7 +1694,19 @@ type ContractBase = Omit<
                 };
               };
             };
-            readonly relations: Record<string, never>;
+            readonly relations: {
+              readonly audit: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'StudentAudit';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['studentId'];
+                };
+              };
+            };
             readonly storage: {
               readonly table: 'students';
               readonly namespaceId: 'public';
@@ -1592,6 +1720,78 @@ type ContractBase = Omit<
                 readonly lastName: { readonly column: 'last_name' };
                 readonly preferredName: { readonly column: 'preferred_name' };
                 readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly StudentAudit: {
+            readonly fields: {
+              readonly action: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly after: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
+              readonly before: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly occurredAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly studentId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly student: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Student';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['studentId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'student_audit';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly action: { readonly column: 'action' };
+                readonly actorId: { readonly column: 'actor_id' };
+                readonly after: { readonly column: 'after' };
+                readonly before: { readonly column: 'before' };
+                readonly id: { readonly column: 'id' };
+                readonly occurredAt: { readonly column: 'occurred_at' };
+                readonly studentId: { readonly column: 'student_id' };
               };
             };
           };
@@ -1716,6 +1916,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['revokedById'];
                 };
               };
+              readonly studentAudit: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'StudentAudit';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'users';
@@ -1829,6 +2040,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'security_audit';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'student_audit';
             readonly field: 'id';
             readonly namespace: 'public';
           };

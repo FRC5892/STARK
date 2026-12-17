@@ -32,6 +32,10 @@
       "model": "SecurityAudit",
       "namespace": "public"
     },
+    "student_audit": {
+      "model": "StudentAudit",
+      "namespace": "public"
+    },
     "students": {
       "model": "Student",
       "namespace": "public"
@@ -761,7 +765,23 @@
                 }
               }
             },
-            "relations": {},
+            "relations": {
+              "audit": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "studentId"
+                  ]
+                },
+                "to": {
+                  "model": "StudentAudit",
+                  "namespace": "public"
+                }
+              }
+            },
             "storage": {
               "fields": {
                 "active": {
@@ -794,6 +814,123 @@
               },
               "namespaceId": "public",
               "table": "students"
+            }
+          },
+          "StudentAudit": {
+            "fields": {
+              "action": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "after": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "before": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "occurredAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "studentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "actor": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "actorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "student": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "studentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Student",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "action": {
+                  "column": "action"
+                },
+                "actorId": {
+                  "column": "actor_id"
+                },
+                "after": {
+                  "column": "after"
+                },
+                "before": {
+                  "column": "before"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "occurredAt": {
+                  "column": "occurred_at"
+                },
+                "studentId": {
+                  "column": "student_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "student_audit"
             }
           },
           "User": {
@@ -964,6 +1101,21 @@
                 },
                 "to": {
                   "model": "KioskDevice",
+                  "namespace": "public"
+                }
+              },
+              "studentAudit": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "actorId"
+                  ]
+                },
+                "to": {
+                  "model": "StudentAudit",
                   "namespace": "public"
                 }
               }
@@ -1721,6 +1873,127 @@
               },
               "uniques": []
             },
+            "student_audit": {
+              "columns": {
+                "action": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "actor_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "after": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "nullable": false
+                },
+                "before": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "occurred_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "student_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "student_audit_actor_id_idx_69a2164d"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "actor_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "student_audit"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "student_audit_student_id_idx_dcf4f5c9"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "student_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "student_audit"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "students"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "actor_id"
+                  ],
+                  "name": "student_audit_actor_id_idx_69a2164d",
+                  "prefix": "student_audit_actor_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "student_id"
+                  ],
+                  "name": "student_audit_student_id_idx_dcf4f5c9",
+                  "prefix": "student_audit_student_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "student_id",
+                    "occurred_at"
+                  ],
+                  "name": "student_audit_student_id_occurred_at_idx_df1e259a",
+                  "prefix": "student_audit_student_id_occurred_at_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "students": {
               "checks": [
                 {
@@ -1900,10 +2173,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e3cb82f15124adb62ad33f172e9af8715962be9b63d502640cceef30a2f518d7"
+    "storageHash": "6ed0d757213b53687a390b366ac32ddbfeaf740f50259e50122c1441c9c510db"
   },
   "execution": {
-    "executionHash": "442f5c0dbf7843bd5b8b2db6d89ae6413545191a2254e2f2d4244ff124f1f4c3",
+    "executionHash": "78fc70ff2dcfe8e346d2f93591ea33d427412332b8698ff0de9c363e31e11631",
     "mutations": {
       "defaults": [
         {
@@ -1957,6 +2230,17 @@
           },
           "ref": {
             "entry": "security_audit",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "student_audit",
             "field": "id",
             "namespace": "public"
           }

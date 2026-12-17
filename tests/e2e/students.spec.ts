@@ -1,0 +1,59 @@
+import {test,expect} from '@playwright/test';
+
+for(const colorScheme of ['light','dark'] as const) {
+  test('mentor can manage student roster in '+colorScheme,async({page})=>{
+    await page.setViewportSize({width:320,height:680});
+    await page.emulateMedia({colorScheme});
+    const updatedAt='2026-12-17T16:00:00.000Z';
+    const student={id:'synthetic-student',externalId:'000123',firstName:'Synthetic',lastName:'Student',preferredName:'Test',graduationYear:2028,active:true,updatedAt};
+    let students=[student];
+    await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'mentor',email:'mentor@example.test',displayName:'Synthetic Mentor',role:'MENTOR'}}}));
+    await page.route('**/api/v1/admin/students',async route=>{
+      if(route.request().method()==='POST'){
+        const data=route.request().postDataJSON();
+        expect(data.externalId).toBe('000456');
+        if(students.some(s=>s.externalId===data.externalId)){await route.fulfill({status:409,json:{error:'duplicate_id'}});return;}
+        const created={...data,id:'new-student',updatedAt};
+        students.push(created);await route.fulfill({status:201,json:{student:created}});
+      }else await route.fulfill({json:{students}});
+    });
+    await page.route('**/api/v1/admin/students/synthetic-student',async route=>{
+      const data=route.request().postDataJSON();
+      expect(data.expectedUpdatedAt).toBe(updatedAt);
+      expect(data.firstName).toBe('Corrected');
+      const changed={...student,...data,updatedAt:'2026-12-17T16:01:00.000Z'};
+      students=[changed,...students.filter(s=>s.id!==student.id)];
+      await route.fulfill({json:{student:changed}});
+    });
+    await page.route('**/api/v1/admin/students/synthetic-student/audit',route=>route.fulfill({json:{logs:[{id:'audit',action:'UPDATED',actor:'Synthetic Mentor',occurredAt:updatedAt,before:student,after:students[0]}]}}));
+    await page.goto('/admin/');
+    await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Settings'})).toHaveCount(0);
+    await page.getByLabel('Search students').fill('000123');
+    await page.getByRole('button',{name:'Edit Test Student (000123)'}).click();
+    await page.getByLabel('First name',{exact:true}).fill('Corrected');
+    await page.getByLabel('Active student').uncheck();
+    await page.getByRole('button',{name:'Save student'}).click();
+    await expect(page.getByText('Student updated.')).toBeVisible();
+    await page.getByRole('button',{name:'View change history'}).click();
+    await expect(page.getByText('Synthetic → Corrected')).toBeVisible();
+    await page.getByRole('button',{name:'Close',exact:true}).click();
+    await page.getByLabel('Status',{exact:true}).selectOption('inactive');
+    await expect(page.getByRole('button',{name:'Edit Test Student (000123)'})).toBeVisible();
+    await page.getByLabel('Search students').clear();
+    await page.getByRole('button',{name:'Add student'}).click();
+    await page.getByLabel('Student ID',{exact:true}).fill('000456');
+    await page.getByLabel('First name',{exact:true}).fill('Another');
+    await page.getByLabel('Last name',{exact:true}).fill('Synthetic');
+    await page.getByRole('button',{name:'Save student'}).click();
+    await expect(page.getByText('Student added.')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await page.setViewportSize({width:951,height:600});
+    await page.getByLabel('Status',{exact:true}).selectOption('all');
+    await expect(page.getByRole('button',{name:'Edit Another Synthetic (000456)'})).toBeVisible();
+    const list=await page.locator('.student-list-area').boundingBox();
+    const editor=await page.locator('.student-editor').boundingBox();
+    expect(editor!.x).toBeGreaterThan(list!.x+list!.width);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
+  });
+}

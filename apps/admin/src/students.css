@@ -1,0 +1,28 @@
+.students { display:grid; gap:var(--stark-space-6); container: student-layout / inline-size; }
+.students :is(h2,h3,p,dl) { margin:0; }
+.student-workspace,.student-list-area,.student-editor,.student-form,.student-filters,.student-history,.student-history-content { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-4); align-content:start; min-width:0; }
+.student-workspace { gap:var(--stark-space-6); align-items:start; }
+.student-toolbar,.student-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); flex-wrap:wrap; }
+.student-label { display:grid; gap:var(--stark-space-2); font-weight:600; min-width:0; }
+.student-label :is(input,select) { width:100%; min-width:0; }
+.student-list { display:grid; list-style:none; padding:0; margin:0; gap:var(--stark-space-3); }
+.student-row { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); }
+.student-row > div { min-width:0; }
+.student-row button { flex:none; }
+.students small { display:block; color:var(--stark-muted); }
+.student-enabled { display:flex; align-items:center; gap:var(--stark-space-2); min-height:44px; }
+.student-enabled input { width:1.25rem; height:1.25rem; }
+.student-editor { order:-1; gap:var(--stark-space-6); }
+.student-history { border-top:1px solid var(--stark-divider); padding-top:var(--stark-space-6); }
+.student-history-content { padding-top:var(--stark-space-2); }
+.student-audit-entry { border-top:1px solid var(--stark-divider); padding-top:var(--stark-space-3); }
+.student-audit-entry strong { text-transform:capitalize; }
+.student-audit-entry dt { color:var(--stark-muted); font-size:.875rem; }
+.student-audit-entry dd { margin:0 0 var(--stark-space-2); }
+@container student-layout (min-width:480px) {
+  .student-filters { grid-template-columns:2fr 1fr 1fr; }
+}
+@container student-layout (min-width:720px) {
+  .student-workspace:has(.student-editor) { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .student-editor { order:0; }
+}

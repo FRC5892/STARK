@@ -47,7 +47,7 @@ for (let attempt = 1; ; attempt++) {
         const me = await fetch(new URL('/api/v1/auth/me', origin), {signal:AbortSignal.timeout(10000), redirect:'error', cache:'no-store'});
         assert.equal(me.status, 401, 'Canonical human auth must be configured and deny unauthenticated access');
         assert.equal(me.headers.get('cache-control'), 'no-store');
-        for (const path of ['/api/v1/admin/users','/api/v1/admin/security-logs','/api/v1/admin/kiosks','/api/v1/admin/kiosks/audit']) {
+        for (const path of ['/api/v1/admin/users','/api/v1/admin/security-logs','/api/v1/admin/kiosks','/api/v1/admin/kiosks/audit','/api/v1/admin/students']) {
           const response = await fetch(new URL(path, origin), {signal:AbortSignal.timeout(10000), redirect:'error', cache:'no-store'});
           assert.equal(response.status, 401, 'Administrative data must deny unauthenticated access');
           assert.equal(response.headers.get('cache-control'), 'no-store');

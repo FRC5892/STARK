@@ -15,3 +15,6 @@
 .admin-heading .stark-page-title { margin:0; }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
+
+.admin-nav { display:flex; gap:var(--stark-space-2); flex-wrap:wrap; margin:var(--stark-space-6) 0; border-bottom:1px solid var(--stark-divider); padding-bottom:var(--stark-space-2); }
+.admin-nav button[aria-current="page"] { border-bottom:3px solid var(--stark-accent); background:var(--stark-subtle); }

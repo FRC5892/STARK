@@ -1,10 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Admin } from 'react-admin';
+import { StudentManagement } from './students.js';
 import { KioskManagement } from './kiosks.js';
 import { StaffManagement } from './staff.js';
 import './admin.css';
-import { appFetch, currentUpdate, subscribeToUpdate, onResume, reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { appFetch, currentUpdate, subscribeToUpdate, onResume, reloadApp, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import simpleRestProvider from 'ra-data-simple-rest';
 
 interface HumanUser {
@@ -20,6 +21,14 @@ type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-ori
 function AuthHome() {
   const [state, setState] = useState<AuthState>({status:'loading'});
   const [error, setError] = useState('');
+  const [view, setView] = useState(new URLSearchParams(location.search).get('view') === 'students' ? 'students' : 'settings');
+  function navigate(next: 'students'|'settings') {
+    if (!canLeaveDraft()) return;
+    const url = new URL(location.href);
+    url.searchParams.set('view',next);
+    history.replaceState(history.state,'',url);
+    setView(next);
+  }
   const [pending, setPending] = useState(false);
   const [reloadMessage, setReloadMessage] = useState('');
   const update = useSyncExternalStore(subscribeToUpdate, currentUpdate);
@@ -50,6 +59,7 @@ function AuthHome() {
   }, []);
 
   async function signOut() {
+    if (!canLeaveDraft()) return;
     setPending(true);
     setError('');
     try {
@@ -87,8 +97,11 @@ function AuthHome() {
         {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
         <a className="stark-button stark-primary" href="/api/v1/auth/google">Sign in with Google</a></> :
       state.status === 'signed-in' ? <>
-        <p>Attendance and roster tools are not yet available.</p>
-        {state.user.role === 'SYSTEM_ADMIN' && <><StaffManagement ownId={state.user.id}/><KioskManagement/></>}</> : null}
+        <nav className="admin-nav" aria-label="Admin navigation">
+          <button type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</button>
+          {state.user.role==='SYSTEM_ADMIN'&&<button type="button" aria-current={view==='settings'?'page':undefined} onClick={()=>navigate('settings')}>Settings</button>}
+        </nav>
+        {view==='settings'&&state.user.role==='SYSTEM_ADMIN'?<><StaffManagement ownId={state.user.id}/><KioskManagement/></>:<StudentManagement/>}</> : null}
     </div>
   </main>;
 }
