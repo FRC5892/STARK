@@ -7,6 +7,7 @@ import { Strategy as GoogleStrategy, type Profile } from 'passport-google-oauth2
 import { Pool } from 'pg';
 import { z } from 'zod';
 import { loadHumanPrincipal, resolveGoogleIdentity, type GoogleIdentity, type HumanPrincipal } from './human-identity.js';
+import { createKioskAdmin, createKioskAuth } from './kiosk-auth.js';
 import { createStaffAdmin } from './staff-admin.js';
 import type { createDatabase } from './database.js';
 
@@ -128,6 +129,8 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
       });
     });
   });
+  router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
+  router.use('/kiosk', createKioskAuth(db, config.origin));
   router.use('/admin', createStaffAdmin(db, config.origin));
   const errors: ErrorRequestHandler = (_error, _req, res, next) => {
     if (res.headersSent) { next(new Error('Authentication request failed')); return; }

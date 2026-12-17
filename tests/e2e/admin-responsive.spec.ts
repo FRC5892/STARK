@@ -53,9 +53,10 @@ for(const colorScheme of ['light','dark'] as const) {
       page.once('dialog',dialog=>dialog.accept());
       await page.getByRole('button',{name:'Save access for '+mentor.email}).click();
       await expect(page.getByText('Access updated.')).toBeVisible();
+      const panel=page.locator('.staff-audit').filter({has:page.getByRole('button',{name:/security audit/i})});
       async function assertChevronAlignment() {
-        const label=await page.locator('.staff-audit-label').boundingBox();
-        const icon=await page.locator('.staff-audit-chevron').boundingBox();
+        const label=await panel.locator('.staff-audit-label').boundingBox();
+        const icon=await panel.locator('.staff-audit-chevron').boundingBox();
         expect(label && icon).toBeTruthy();
         expect(Math.abs(label!.y+label!.height/2-icon!.y-icon!.height/2)).toBeLessThanOrEqual(1);
         expect(icon!.x).toBeGreaterThan(label!.x+label!.width);
@@ -67,7 +68,6 @@ for(const colorScheme of ['light','dark'] as const) {
       await assertChevronAlignment();
       const toggle=page.getByRole('button',{name:'Hide security audit'});
       const heading=page.getByRole('heading',{name:'Recent security activity'});
-      const panel=page.locator('.staff-audit');
       // The full-width header and revealed content belong to the same visible panel.
       await expect(panel.getByRole('button',{name:'Hide security audit'})).toBeVisible();
       await expect(panel.getByRole('region',{name:'Recent security activity'})).toBeVisible();
@@ -139,21 +139,24 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
   }
 });
 
-test('admin advertises a correctly sized Home Screen icon and favicon',async({page})=>{
-  await page.goto('/admin/');
-  for(const [rel,size,path] of [['apple-touch-icon',180,'/admin/apple-touch-icon.png'],['icon',32,'/admin/favicon.png']] as const){
-    const link=page.locator('link[rel="'+rel+'"]');
-    await expect(link).toHaveAttribute('href',path);
-    await expect(link).toHaveAttribute('sizes',size+'x'+size);
-    const response=await page.request.get(path);
-    expect(response.ok()).toBe(true);
-    expect(response.headers()['content-type']).toContain('image/png');
-    const data=await response.body();
-    expect(data.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
-    expect(data.readUInt32BE(16)).toBe(size);
-    expect(data.readUInt32BE(20)).toBe(size);
-  }
-});
+for (const entry of ['admin','kiosk'] as const) {
+  test(`${entry} advertises its own correctly sized Home Screen icon and favicon`,async({page})=>{
+    await page.goto(`/${entry}/`);
+    await expect(page).toHaveTitle(entry==='admin'?'STARK Admin':'STARK Kiosk');
+    for(const [rel,size,path] of [['apple-touch-icon',180,`/${entry}/apple-touch-icon.png`],['icon',32,`/${entry}/favicon.png`]] as const){
+      const link=page.locator('link[rel="'+rel+'"]');
+      await expect(link).toHaveAttribute('href',path);
+      await expect(link).toHaveAttribute('sizes',size+'x'+size);
+      const response=await page.request.get(path);
+      expect(response.ok()).toBe(true);
+      expect(response.headers()['content-type']).toContain('image/png');
+      const data=await response.body();
+      expect(data.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+      expect(data.readUInt32BE(16)).toBe(size);
+      expect(data.readUInt32BE(20)).toBe(size);
+    }
+  });
+}
 
 for (const colorScheme of ['light','dark'] as const) {
   test(`STARK accents remain readable in ${colorScheme} mode`,async({page})=>{

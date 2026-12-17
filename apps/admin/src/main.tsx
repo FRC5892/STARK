@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Admin } from 'react-admin';
+import { KioskManagement } from './kiosks.js';
 import { StaffManagement } from './staff.js';
 import './admin.css';
 import simpleRestProvider from 'ra-data-simple-rest';
@@ -54,7 +55,7 @@ function AuthHome() {
         <p>{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</p></div>
         <button type="button" disabled={pending} onClick={() => void signOut()}>{pending ? 'Signing out…' : 'Sign out'}</button></header>
         <p>Attendance and roster tools are not yet available.</p>
-        {state.user.role === 'SYSTEM_ADMIN' && <StaffManagement ownId={state.user.id}/>}</> : null}
+        {state.user.role === 'SYSTEM_ADMIN' && <><StaffManagement ownId={state.user.id}/><KioskManagement/></>}</> : null}
     {error && <p role="alert">{error}</p>}
   </main>;
 }

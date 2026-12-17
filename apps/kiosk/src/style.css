@@ -10,3 +10,13 @@ p { font-size: 1.15rem; line-height: 1.5; }
 footer { font-size: .875rem; }
 
 header .stark-brand { color: var(--stark-accent-dark); }
+section { min-width:0; overflow-wrap:anywhere; }
+section button { font:inherit; min-height:44px; max-width:100%; border:1px solid var(--stark-accent-dark); border-radius:6px; padding:.6rem 1rem; background:var(--stark-orange); color:var(--stark-on-orange); font-weight:600; cursor:pointer; }
+section button:disabled { opacity:.65; cursor:default; }
+section button:focus-visible { outline:3px solid var(--stark-accent-dark); outline-offset:3px; }
+.pair-code { margin:1.5rem 0; display:grid; gap:.5rem; padding:1rem; border:1px solid #8295ab; border-radius:10px; }
+.pair-code p { margin:0; }
+.pair-code strong { font-size:clamp(1.6rem,6vw,3rem); letter-spacing:.07em; }
+.pair-code small { color:#bbc8d4; }
+.pair-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:.75rem; }
+[role=alert] { color:#ffb4bd; }

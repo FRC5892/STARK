@@ -35,3 +35,54 @@ test('staff access screen is restricted to admins and supports approvals', async
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Staff access'})).toHaveCount(0);
 });
+
+test('one kiosk route supports mobile pairing, standby and activation',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  let state='unpaired';
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:state==='unpaired'?{status:state}:{status:state,device:{label:'Synthetic kiosk',activation:state==='active'?{id:'activation'}:null}}}));
+  await page.route('**/api/v1/kiosk/pair/start',route=>route.fulfill({json:{code:'ABC123DE45',expiresAt:new Date(Date.now()+600000).toISOString()}}));
+  await page.route('**/api/v1/kiosk/pair/claim',route=>{state='standby';return route.fulfill({json:{pending:false}});});
+  await page.goto('/kiosk/');
+  await page.getByRole('button',{name:'Generate pairing code'}).click();
+  await expect(page.getByText('ABC123DE45')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole('button',{name:'Finish pairing'}).click();
+  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  state='active';
+  await page.getByRole('button',{name:'Refresh status'}).click();
+  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await page.setViewportSize({width:900,height:500});
+  await expect(page.getByRole('heading',{name:'Attendance kiosk'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(900);
+});
+
+test('administrator can pair and explicitly activate from mobile device management',async({page})=>{
+  await page.setViewportSize({width:320,height:720});
+  const admin={id:'owner',email:'synthetic-admin@gmail.com',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
+  let devices:Array<{id:string;label:string;status:string;registeredAt:string;revokedAt:null;lastSeenAt:null;activation:null|{id:string;openedAt:string}}>=[];
+  const registeredAt=new Date().toISOString();
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
+  await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[{...admin,active:true,bound:true}]}}));
+  await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices,activeActivationId:devices[0]?.activation?.id??null}}));
+  await page.route('**/api/v1/admin/kiosks/pair',route=>{
+    expect(route.request().postDataJSON()).toEqual({code:'ABC123DE45',label:'Synthetic Pi'});
+    devices=[{id:'synthetic-pi',label:'Synthetic Pi',status:'standby',registeredAt,revokedAt:null,lastSeenAt:null,activation:null}];
+    return route.fulfill({status:201,json:{device:devices[0]}});
+  });
+  await page.route('**/api/v1/admin/kiosks/synthetic-pi/activate',route=>{
+    expect(route.request().postDataJSON()).toEqual({expectedActivationId:null});
+    devices[0]={...devices[0],status:'active',activation:{id:'synthetic-activation',openedAt:registeredAt}};
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.goto('/admin/');
+  await page.getByRole('button',{name:'Manage kiosk devices'}).click();
+  await expect(page.getByText('No registered kiosks.')).toBeVisible();
+  await page.getByLabel('Pairing code').fill('ABC123DE45');
+  await page.getByLabel('Kiosk name',{exact:true}).fill('Synthetic Pi');
+  await page.getByRole('button',{name:'Approve kiosk'}).click();
+  await expect(page.getByText('Standby',{exact:true})).toBeVisible();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Activate',exact:true}).click();
+  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

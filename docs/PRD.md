@@ -407,7 +407,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Confirm initial approved Google accounts, initial system administrator bootstrap and account recovery process.
 
-- Confirm practical pairing and API rate limits, browser cookie renewal interval and revoked-device pending-request recovery procedure. Pairing workflow and non-expiring server credentials are agreed; QR/mobile is deferred. Test the existing handheld scanner on iPhone with a compatible data adapter if needed, including power, leading zeros and Enter suffix; manual numeric entry is required regardless of the result.
+- Validate implemented pairing/API rate limits and browser cookie renewal on hardware; determine the revoked-device pending-request recovery procedure in the attendance phase. Pairing workflow and non-expiring server credentials are agreed; QR/mobile is deferred. Test the existing handheld scanner on iPhone with a compatible data adapter if needed, including power, leading zeros and Enter suffix; manual numeric entry is required regardless of the result.
 
 - Confirm retention period and who is authorized to access student attendance records.
 

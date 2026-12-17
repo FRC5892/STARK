@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'bd49fc211fe455305909bfc1287758bef41ca386fb3ec0cd6fc210aa2e7e3e31'>;
+  StorageHashBase<'e3cb82f15124adb62ad33f172e9af8715962be9b63d502640cceef30a2f518d7'>;
 export type ExecutionHash =
-  ExecutionHashBase<'6c847a982e39b07b756300da3b9e2a3b7de5e764e292aad6e957fa5021c69c8e'>;
+  ExecutionHashBase<'442f5c0dbf7843bd5b8b2db6d89ae6413545191a2254e2f2d4244ff124f1f4c3'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -309,6 +309,56 @@ export namespace Models {
     id: FieldOutputTypes['public']['AuthBootstrap']['id'];
     readonly [RelationKeys]?: never;
   };
+  export type public_KioskActivation = {
+    closeReason: FieldOutputTypes['public']['KioskActivation']['closeReason'];
+    closedAt: FieldOutputTypes['public']['KioskActivation']['closedAt'];
+    closedById: FieldOutputTypes['public']['KioskActivation']['closedById'];
+    deviceId: FieldOutputTypes['public']['KioskActivation']['deviceId'];
+    id: FieldOutputTypes['public']['KioskActivation']['id'];
+    openSlot: FieldOutputTypes['public']['KioskActivation']['openSlot'];
+    openedAt: FieldOutputTypes['public']['KioskActivation']['openedAt'];
+    openedById: FieldOutputTypes['public']['KioskActivation']['openedById'];
+    closedBy: public_User | null;
+    device: public_KioskDevice;
+    openedBy: public_User;
+    readonly [RelationKeys]?: 'closedBy' | 'device' | 'openedBy';
+  };
+  export type public_KioskAudit = {
+    action: FieldOutputTypes['public']['KioskAudit']['action'];
+    actorId: FieldOutputTypes['public']['KioskAudit']['actorId'];
+    detail: FieldOutputTypes['public']['KioskAudit']['detail'];
+    deviceId: FieldOutputTypes['public']['KioskAudit']['deviceId'];
+    id: FieldOutputTypes['public']['KioskAudit']['id'];
+    occurredAt: FieldOutputTypes['public']['KioskAudit']['occurredAt'];
+    actor: public_User;
+    device: public_KioskDevice;
+    readonly [RelationKeys]?: 'actor' | 'device';
+  };
+  export type public_KioskDevice = {
+    credentialHash: FieldOutputTypes['public']['KioskDevice']['credentialHash'];
+    id: FieldOutputTypes['public']['KioskDevice']['id'];
+    label: FieldOutputTypes['public']['KioskDevice']['label'];
+    lastSeenAt: FieldOutputTypes['public']['KioskDevice']['lastSeenAt'];
+    registeredAt: FieldOutputTypes['public']['KioskDevice']['registeredAt'];
+    registeredById: FieldOutputTypes['public']['KioskDevice']['registeredById'];
+    revokedAt: FieldOutputTypes['public']['KioskDevice']['revokedAt'];
+    revokedById: FieldOutputTypes['public']['KioskDevice']['revokedById'];
+    activations: public_KioskActivation[];
+    audit: public_KioskAudit[];
+    pairing: public_KioskPairing | null;
+    registeredBy: public_User;
+    revokedBy: public_User | null;
+    readonly [RelationKeys]?: 'activations' | 'audit' | 'pairing' | 'registeredBy' | 'revokedBy';
+  };
+  export type public_KioskPairing = {
+    browserHash: FieldOutputTypes['public']['KioskPairing']['browserHash'];
+    codeHash: FieldOutputTypes['public']['KioskPairing']['codeHash'];
+    deviceId: FieldOutputTypes['public']['KioskPairing']['deviceId'];
+    expiresAt: FieldOutputTypes['public']['KioskPairing']['expiresAt'];
+    id: FieldOutputTypes['public']['KioskPairing']['id'];
+    device: public_KioskDevice | null;
+    readonly [RelationKeys]?: 'device';
+  };
   export type public_SecurityAudit = {
     action: FieldOutputTypes['public']['SecurityAudit']['action'];
     actorId: FieldOutputTypes['public']['SecurityAudit']['actorId'];
@@ -342,7 +392,19 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
     auditActions: public_SecurityAudit[];
     auditTargets: public_SecurityAudit[];
-    readonly [RelationKeys]?: 'auditActions' | 'auditTargets';
+    kioskActivationsClosed: public_KioskActivation[];
+    kioskActivationsOpened: public_KioskActivation[];
+    kioskAudit: public_KioskAudit[];
+    kiosksRegistered: public_KioskDevice[];
+    kiosksRevoked: public_KioskDevice[];
+    readonly [RelationKeys]?:
+      | 'auditActions'
+      | 'auditTargets'
+      | 'kioskActivationsClosed'
+      | 'kioskActivationsOpened'
+      | 'kioskAudit'
+      | 'kiosksRegistered'
+      | 'kiosksRevoked';
   };
   export type public_UserSession = {
     expire: FieldOutputTypes['public']['UserSession']['expire'];
@@ -355,6 +417,10 @@ export namespace Models {
 export declare const models: {
   public: {
     AuthBootstrap: Models.public_AuthBootstrap;
+    KioskActivation: Models.public_KioskActivation;
+    KioskAudit: Models.public_KioskAudit;
+    KioskDevice: Models.public_KioskDevice;
+    KioskPairing: Models.public_KioskPairing;
     SecurityAudit: Models.public_SecurityAudit;
     Student: Models.public_Student;
     User: Models.public_User;
@@ -435,6 +501,366 @@ type ContractBase = Omit<
                 },
               ];
               foreignKeys: readonly [];
+            };
+            readonly kiosk_activations: {
+              columns: {
+                readonly close_reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly closed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly closed_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly device_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly open_slot: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly opened_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly opened_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['open_slot'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'kiosk_activations_closed_by_id_idx_faa103f9';
+                  readonly prefix: 'kiosk_activations_closed_by_id_idx';
+                  readonly columns: readonly ['closed_by_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'kiosk_activations_device_id_idx_8f329912';
+                  readonly prefix: 'kiosk_activations_device_id_idx';
+                  readonly columns: readonly ['device_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'kiosk_activations_opened_by_id_idx_90017434';
+                  readonly prefix: 'kiosk_activations_opened_by_id_idx';
+                  readonly columns: readonly ['opened_by_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_activations';
+                    readonly columns: readonly ['closed_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_activations';
+                    readonly columns: readonly ['device_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_devices';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_activations';
+                    readonly columns: readonly ['opened_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly kiosk_audit: {
+              columns: {
+                readonly action: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly actor_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly detail: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly device_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly occurred_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'kiosk_audit_actor_id_idx_69a2164d';
+                  readonly prefix: 'kiosk_audit_actor_id_idx';
+                  readonly columns: readonly ['actor_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'kiosk_audit_device_id_idx_8f329912';
+                  readonly prefix: 'kiosk_audit_device_id_idx';
+                  readonly columns: readonly ['device_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_audit';
+                    readonly columns: readonly ['actor_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_audit';
+                    readonly columns: readonly ['device_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_devices';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly kiosk_devices: {
+              columns: {
+                readonly credential_hash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly last_seen_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly registered_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly registered_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly revoked_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly revoked_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['credential_hash'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'kiosk_devices_registered_by_id_idx_73f1fe46';
+                  readonly prefix: 'kiosk_devices_registered_by_id_idx';
+                  readonly columns: readonly ['registered_by_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'kiosk_devices_revoked_by_id_idx_d9d7429a';
+                  readonly prefix: 'kiosk_devices_revoked_by_id_idx';
+                  readonly columns: readonly ['revoked_by_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_devices';
+                    readonly columns: readonly ['registered_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_devices';
+                    readonly columns: readonly ['revoked_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly kiosk_pairings: {
+              columns: {
+                readonly browser_hash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly code_hash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly device_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly expires_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['browser_hash'] },
+                { readonly columns: readonly ['code_hash'] },
+                { readonly columns: readonly ['device_id'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'kiosk_pairings_expires_at_idx_35365ada';
+                  readonly prefix: 'kiosk_pairings_expires_at_idx';
+                  readonly columns: readonly ['expires_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_pairings';
+                    readonly columns: readonly ['device_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_devices';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly security_audit: {
               columns: {
@@ -668,6 +1094,22 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'UserSession';
     };
+    readonly kiosk_activations: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'KioskActivation';
+    };
+    readonly kiosk_audit: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'KioskAudit';
+    };
+    readonly kiosk_devices: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'KioskDevice';
+    };
+    readonly kiosk_pairings: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'KioskPairing';
+    };
     readonly security_audit: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'SecurityAudit';
@@ -700,6 +1142,332 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
+                readonly id: { readonly column: 'id' };
+              };
+            };
+          };
+          readonly KioskActivation: {
+            readonly fields: {
+              readonly closeReason: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly closedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly closedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly deviceId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly openSlot: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly openedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly openedById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly closedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['closedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly device: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskDevice';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['deviceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly openedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['openedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'kiosk_activations';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly closeReason: { readonly column: 'close_reason' };
+                readonly closedAt: { readonly column: 'closed_at' };
+                readonly closedById: { readonly column: 'closed_by_id' };
+                readonly deviceId: { readonly column: 'device_id' };
+                readonly id: { readonly column: 'id' };
+                readonly openSlot: { readonly column: 'open_slot' };
+                readonly openedAt: { readonly column: 'opened_at' };
+                readonly openedById: { readonly column: 'opened_by_id' };
+              };
+            };
+          };
+          readonly KioskAudit: {
+            readonly fields: {
+              readonly action: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly detail: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly deviceId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly occurredAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly device: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskDevice';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['deviceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'kiosk_audit';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly action: { readonly column: 'action' };
+                readonly actorId: { readonly column: 'actor_id' };
+                readonly detail: { readonly column: 'detail' };
+                readonly deviceId: { readonly column: 'device_id' };
+                readonly id: { readonly column: 'id' };
+                readonly occurredAt: { readonly column: 'occurred_at' };
+              };
+            };
+          };
+          readonly KioskDevice: {
+            readonly fields: {
+              readonly credentialHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly label: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lastSeenAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly registeredAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly registeredById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly revokedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly revokedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly activations: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskActivation';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deviceId'];
+                };
+              };
+              readonly audit: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskAudit';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deviceId'];
+                };
+              };
+              readonly pairing: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskPairing';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deviceId'];
+                };
+              };
+              readonly registeredBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['registeredById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly revokedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['revokedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'kiosk_devices';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly credentialHash: { readonly column: 'credential_hash' };
+                readonly id: { readonly column: 'id' };
+                readonly label: { readonly column: 'label' };
+                readonly lastSeenAt: { readonly column: 'last_seen_at' };
+                readonly registeredAt: { readonly column: 'registered_at' };
+                readonly registeredById: { readonly column: 'registered_by_id' };
+                readonly revokedAt: { readonly column: 'revoked_at' };
+                readonly revokedById: { readonly column: 'revoked_by_id' };
+              };
+            };
+          };
+          readonly KioskPairing: {
+            readonly fields: {
+              readonly browserHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly codeHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly deviceId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly expiresAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly device: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskDevice';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['deviceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'kiosk_pairings';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly browserHash: { readonly column: 'browser_hash' };
+                readonly codeHash: { readonly column: 'code_hash' };
+                readonly deviceId: { readonly column: 'device_id' };
+                readonly expiresAt: { readonly column: 'expires_at' };
                 readonly id: { readonly column: 'id' };
               };
             };
@@ -893,6 +1661,61 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['targetUserId'];
                 };
               };
+              readonly kioskActivationsClosed: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskActivation';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['closedById'];
+                };
+              };
+              readonly kioskActivationsOpened: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskActivation';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['openedById'];
+                };
+              };
+              readonly kioskAudit: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskAudit';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
+              readonly kiosksRegistered: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskDevice';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['registeredById'];
+                };
+              };
+              readonly kiosksRevoked: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskDevice';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['revokedById'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'users';
@@ -970,6 +1793,38 @@ type ContractBase = Omit<
     readonly executionHash: ExecutionHash;
     readonly mutations: {
       readonly defaults: readonly [
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'kiosk_activations';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'kiosk_audit';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'kiosk_devices';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'kiosk_pairings';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
         {
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
