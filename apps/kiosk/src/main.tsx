@@ -73,7 +73,9 @@ function Kiosk(){
     return()=>clearInterval(timer);
   },[refresh,pollInterval]);
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
-    <div className="stark-heading-actions"><button disabled={busy||!!pair} onClick={()=>reloadApp()}>Reload app</button></div>
+    <button type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" disabled={busy||!!pair} onClick={()=>reloadApp()}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
+    </button>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
     </header>
     <section><h2 className="kiosk-task-title">Attendance kiosk</h2>

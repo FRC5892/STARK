@@ -1,6 +1,8 @@
 @import "../../../packages/shared/src/brand.css";
 
 .kiosk-shell { display:grid; grid-template-rows:auto 1fr auto; }
+.kiosk-shell .stark-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--stark-space-2); }
+.kiosk-shell .stark-page-title { margin:0; }
 .kiosk-shell section { align-self:center; text-align:center; max-width:36rem; margin:auto; min-width:0; }
 .kiosk-shell .kiosk-task-title { font-size:clamp(2rem, 5vw, 3.5rem); margin:0 0 var(--stark-space-4); }
 .kiosk-shell .kiosk-device-title { font-size:1.5rem; margin:0 0 var(--stark-space-4); }
@@ -11,4 +13,4 @@
 .pair-code strong { font-size:clamp(1.6rem,6vw,3rem); letter-spacing:.07em; }
 .pair-code small { color:var(--stark-muted); }
 .pair-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:var(--stark-space-3); }
-.kiosk-shell .update-message { flex-basis:100%; margin:0; font-size:1rem; color:var(--stark-muted); }
+.kiosk-shell .update-message { grid-column:1 / -1; margin:0; font-size:1rem; color:var(--stark-muted); }
