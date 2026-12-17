@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Admin } from 'react-admin';
 import { StudentManagement } from './students.js';
 import { KioskManagement } from './kiosks.js';
-import { StaffManagement } from './staff.js';
+import { AdminAccountsManagement } from './staff.js';
 import './admin.css';
 import { appFetch, currentUpdate, subscribeToUpdate, onResume, reloadApp, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import simpleRestProvider from 'ra-data-simple-rest';
@@ -15,7 +15,7 @@ interface HumanUser {
   role: 'MENTOR' | 'SYSTEM_ADMIN';
 }
 
-type AdminView = 'students' | 'kiosks' | 'settings';
+type AdminView = 'students' | 'kiosks' | 'admins';
 
 type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-origin' } |
   { status: 'signed-in'; user: HumanUser };
@@ -25,7 +25,8 @@ function AuthHome() {
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
     const requested=new URLSearchParams(location.search).get('view');
-    return requested==='students'||requested==='kiosks'?requested:'settings';
+    // The former settings view and unrecognized views fall back to Admins.
+    return requested==='students'||requested==='kiosks'?requested:'admins';
   });
   function navigate(next: AdminView) {
     if (next===view) return;
@@ -106,11 +107,11 @@ function AuthHome() {
         <nav className="admin-nav" aria-label="Admin navigation">
           <button type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</button>
           {state.user.role==='SYSTEM_ADMIN'&&<>
+            <button type="button" aria-current={view==='admins'?'page':undefined} onClick={()=>navigate('admins')}>Admins</button>
             <button type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</button>
-            <button type="button" aria-current={view==='settings'?'page':undefined} onClick={()=>navigate('settings')}>Settings</button>
           </>}
         </nav>
-        {state.user.role==='SYSTEM_ADMIN'&&view==='settings'?<StaffManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}</> : null}
+        {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}</> : null}
     </div>
   </main>;
 }

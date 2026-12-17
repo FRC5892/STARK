@@ -69,14 +69,14 @@ export function KioskManagement(){
       <h2>Kiosks</h2>
       <p>Pair the same kiosk page on any approved browser. Only one device can be active at a time.</p>
     </div>
-    <div className="kiosk-workspace">
+    <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         <div className="staff-toolbar"><h3>Registered kiosks</h3><button disabled={busy} onClick={()=>void run(refresh)}>Refresh devices</button></div>
         {feedback('list')}
         {!loaded?<p>{busy?'Loading devices…':'Device list unavailable.'}</p>:data.devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{data.devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename}/>)}</ul>}
       </section>
-      <form className="staff-form stark-panel kiosk-pair-form" onSubmit={pair}>
-        <div className="staff-intro"><h3>Add kiosk</h3><p>Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes.</p></div>
+      <form className="staff-form stark-panel kiosk-pair-form" aria-labelledby="kiosk-add-heading" onSubmit={pair}>
+        <div className="staff-intro"><h3 id="kiosk-add-heading">Add kiosk</h3><p>Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes.</p></div>
         <label className="staff-label">Pairing code<input data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/></label>
         <label className="staff-label">Kiosk name<input data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/></label>
         <button type="submit" disabled={busy||!loaded}>Approve kiosk</button>

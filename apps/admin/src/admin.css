@@ -16,8 +16,18 @@
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 
+/* Keep scroll-to-field actions clear of the sticky navigation. This stylesheet
+   belongs only to the Admin entry. */
+html {
+  scroll-padding-top:calc(env(safe-area-inset-top, 0px) + var(--stark-control-height) + var(--stark-space-4));
+}
+
 /* Section navigation is a flat tab bar, not a row of action buttons. */
 .admin-nav {
+  position:sticky;
+  top:env(safe-area-inset-top, 0px);
+  z-index:10;
+  background:var(--stark-bg);
   display:flex;
   gap:var(--stark-space-1);
   margin:var(--stark-space-6) 0;

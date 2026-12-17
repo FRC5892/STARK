@@ -10,7 +10,7 @@ test('kiosk, enrollment and admin shells load independently', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'Administration unavailable' })).toBeVisible();
 });
 
-test('staff access screen is restricted to admins and supports approvals', async ({page})=>{
+test('Admins screen is restricted to system administrators and supports approvals', async ({page})=>{
   const owner={id:'owner',email:'synthetic-admin@gmail.com',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
   let currentRole='SYSTEM_ADMIN';
   const users=[{...owner,active:true,bound:true}];
@@ -24,17 +24,21 @@ test('staff access screen is restricted to admins and supports approvals', async
       await route.fulfill({status:201,json:{user}});
     }else await route.fulfill({json:{users}});
   });
-  await page.goto('/admin/');
-  await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
-  await page.getByLabel('Google email').fill('synthetic-mentor@gmail.com');
-  await page.getByRole('button',{name:'Approve account'}).click();
+  // A bookmark to the previous Settings view still opens Admins.
+  await page.goto('/admin/?view=settings');
+  await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Admins',exact:true})).toHaveAttribute('aria-current','page');
+  const addAdmin=page.getByRole('form',{name:'Add admin'});
+  await expect(addAdmin.getByRole('heading',{name:'Add admin'})).toBeVisible();
+  await addAdmin.getByLabel('Google email').fill('synthetic-mentor@gmail.com');
+  await addAdmin.getByRole('button',{name:'Approve admin'}).click();
   await expect(page.getByText('Awaiting first sign-in')).toBeVisible();
   await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
   await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Staff access'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
@@ -79,15 +83,15 @@ test('administrator can pair and explicitly activate from mobile device manageme
     return route.fulfill({json:{ok:true}});
   });
   await page.goto('/admin/');
-  await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Refresh',exact:true})).toBeEnabled();
   const kiosksTab=page.getByRole('button',{name:'Kiosks',exact:true});
   await kiosksTab.click();
   await expect(kiosksTab).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('heading',{name:'Add kiosk'})).toBeVisible();
+  await expect(page.getByRole('form',{name:'Add kiosk'}).getByRole('heading',{name:'Add kiosk'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Registered kiosks'})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Staff access'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
   await expect(page.getByText('No registered kiosks.')).toBeVisible();
   await page.getByLabel('Pairing code').fill('ABC123DE45');
   await page.getByLabel('Kiosk name',{exact:true}).fill('Synthetic Pi');
@@ -97,6 +101,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.getByRole('button',{name:'Activate',exact:true}).click();
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // A long device-management page must scroll its heading out of view while
+  // keeping the section tabs reachable, without exact pixel assertions.
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  await expect(page.getByRole('heading',{name:'STARK Admin',exact:true})).not.toBeInViewport();
+  await expect(page.getByRole('navigation',{name:'Admin navigation'})).toBeInViewport({ratio:0.9});
   await page.setViewportSize({width:951,height:600});
   await expect.poll(async()=>{
     const list=await page.locator('.kiosk-list-area').boundingBox();

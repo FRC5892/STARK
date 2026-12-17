@@ -46,7 +46,7 @@ for(const colorScheme of ['light','dark'] as const) {
       });
       await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
       await page.goto('/admin/');
-      await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+      await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
       const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
       const logoutBox=await page.getByRole('button',{name:'Sign out'}).boundingBox();
@@ -128,7 +128,7 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
   await page.goto('/admin/');
-  await expect(page.getByRole('list',{name:'Staff accounts'})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
   // Duo viewport changes (outer, inner, landscape and back) without reloading.
   for(const scheme of ['dark','light'] as const) {
@@ -140,6 +140,8 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
       await expect.poll(()=>page.evaluate(()=>{
         const shell=document.querySelector('.admin-shell')!;
         const root=document.getElementById('root')!;
+        const form=document.querySelector('.staff-approve')!.getBoundingClientRect();
+        const accounts=document.querySelector('.staff-accounts')!.getBoundingClientRect();
         return {
           backgrounds:[document.documentElement,document.body,root,shell].map(el=>getComputedStyle(el).backgroundColor),
           theme:[...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')].find(meta=>!meta.media||matchMedia(meta.media).matches)?.content,
@@ -147,9 +149,10 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
           shellWidth:shell.getBoundingClientRect().width,
           scrollWidth:document.documentElement.scrollWidth,
           columns:getComputedStyle(document.querySelector('.staff-workspace')!).gridTemplateColumns.split(' ').length,
-          sideBySide:Math.abs(document.querySelector('.staff-approve')!.getBoundingClientRect().top-document.querySelector('.staff-accounts')!.getBoundingClientRect().top)<1
+          formOnRight:form.left>=accounts.right,
+          formAboveList:form.bottom<=accounts.top
         };
-      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:width===951?2:1,sideBySide:width===951});
+      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:width===951?2:1,formOnRight:width===951,formAboveList:width!==951});
     }
   }
 });
