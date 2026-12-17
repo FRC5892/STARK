@@ -1,9 +1,15 @@
-import { test,expect } from '@playwright/test';
+import { test,expect,type Page,type Request } from '@playwright/test';
 
 const actor={id:'owner',email:'synthetic-admin@gmail.com',role:'SYSTEM_ADMIN',displayName:'Synthetic Admin',active:true,bound:true};
 const build=process.env.STARK_VERSION ?? 'local';
 const nextVersion='next-synthetic-release';
 const headers={'x-stark-version':nextVersion};
+
+// React Admin uses a hash router: framenavigated also fires for in-document
+// route changes, which are not a reload and do not discard the draft.
+function isDocumentNavigation(page:Page,request:Request) {
+  return request.isNavigationRequest() && request.resourceType()==='document' && request.frame()===page.mainFrame();
+}
 
 test('both Home Screen apps offer a full reload without browser chrome',async({page})=>{
   await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
@@ -12,7 +18,7 @@ test('both Home Screen apps offer a full reload without browser chrome',async({p
     await page.goto(path);
     const reload=page.getByRole('button',{name:'Reload app'});
     await expect(reload).toBeEnabled();
-    const navigation=page.waitForEvent('framenavigated',frame=>frame===page.mainFrame());
+    const navigation=page.waitForEvent('request',request=>isDocumentNavigation(page,request));
     await reload.click();
     await navigation;
     await expect(reload).toBeVisible();
@@ -23,7 +29,7 @@ test('resuming kiosk completes an approved pairing and refreshes activation with
   await page.clock.install();
   let approved=false,active=false,claimed=false;
   let navigations=0;
-  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  page.on('request',request=>{if(isDocumentNavigation(page,request))navigations++;});
   await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:!claimed?{status:'unpaired'}:{status:active?'active':'standby',device:{label:'Synthetic Pi',activation:active?{id:'activation'}:null}}}));
   await page.route('**/api/v1/kiosk/pair/start',route=>route.fulfill({json:{code:'ABC123DE45',expiresAt:new Date(Date.now()+600000).toISOString()}}));
   await page.route('**/api/v1/kiosk/pair/claim',route=>{claimed=approved;return route.fulfill({json:{pending:!claimed}});});
@@ -49,7 +55,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   test.skip(build==='local','Requires the versioned CI build');
   await page.clock.install();
   let next=false,navigations=0,probes=0;
-  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  page.on('request',request=>{if(isDocumentNavigation(page,request))navigations++;});
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:actor},headers:{'x-stark-version':next?nextVersion:build}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[actor]}}));
   await page.route('**/api/v1/version',route=>{probes++;return route.fulfill({json:{version:next?nextVersion:build},headers:{'x-stark-version':next?nextVersion:build}});});
@@ -60,6 +66,9 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','true');
   await email.blur();
   await expect(email).toHaveValue('unsaved@example.com');
+  // Mark the actual document; an internal hash route change keeps this marker.
+  await page.evaluate(()=>{document.documentElement.dataset.reloadTestDocument='original';});
+  expect(navigations).toBe(1);
   next=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -67,8 +76,9 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await expect(email).toHaveValue('unsaved@example.com');
   await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','true');
   await page.clock.fastForward(3000);
-  expect(navigations).toBe(1);
   await expect(email).toHaveValue('unsaved@example.com');
+  await expect(page.locator('html')).toHaveAttribute('data-reload-test-document','original');
+  expect(navigations).toBe(1);
   page.once('dialog',dialog=>dialog.dismiss());
   await page.getByRole('button',{name:'Reload app'}).click();
   await expect(email).toHaveValue('unsaved@example.com');
@@ -78,6 +88,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);
   await expect(page.getByRole('heading',{name:'Staff access'})).toBeVisible();
+  await expect(page.locator('html')).not.toHaveAttribute('data-reload-test-document','original');
   await page.clock.fastForward(5000);
   expect(navigations).toBe(2);
   expect(probes).toBeGreaterThanOrEqual(2);
@@ -87,7 +98,7 @@ test('kiosk waits for pairing before accepting an automatic update',async({page}
   test.skip(build==='local','Requires the versioned CI build');
   await page.clock.install();
   let approved=false,paired=false,navigations=0;
-  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  page.on('request',request=>{if(isDocumentNavigation(page,request))navigations++;});
   await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:paired?{status:'standby',device:{label:'Synthetic Pi',activation:null}}:{status:'unpaired'}}));
   await page.route('**/api/v1/kiosk/pair/start',route=>route.fulfill({headers,json:{code:'ABC123DE45',expiresAt:new Date(Date.now()+600000).toISOString()}}));
   await page.route('**/api/v1/kiosk/pair/claim',route=>{paired=approved;return route.fulfill({headers,json:{pending:!approved}});});
@@ -110,7 +121,7 @@ test('automatic updates retain the loaded kiosk if the server cannot be reached'
   test.skip(build==='local','Requires the versioned CI build');
   await page.clock.install();
   let navigations=0,probes=0;
-  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  page.on('request',request=>{if(isDocumentNavigation(page,request))navigations++;});
   await page.route('**/api/v1/kiosk/status',route=>route.fulfill({headers,json:{status:'unpaired'}}));
   await page.route('**/api/v1/version',route=>{probes++;return route.abort('internetdisconnected');});
   await page.goto('/kiosk/');
@@ -125,7 +136,7 @@ test('kiosk automatically polls through approval and activation with accessible 
   await page.clock.install();
   await page.emulateMedia({reducedMotion:'reduce'});
   let approved=false,active=false,claimed=false,navigations=0,claims=0,checks=0;
-  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations++;});
+  page.on('request',request=>{if(isDocumentNavigation(page,request))navigations++;});
   await page.route('**/api/v1/kiosk/status',route=>{
     checks++;
     return route.fulfill({json:!claimed?{status:'unpaired'}:{status:active?'active':'standby',device:{label:'Synthetic Pi',activation:active?{id:'activation'}:null}}});
