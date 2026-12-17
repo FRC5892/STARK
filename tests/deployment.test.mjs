@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+
+const provider = 'https://rgcouro9pndcnlr79rfc8j5q.ewr.prisma.build';
+const canonical = 'https://app.energy-stark.com';
+const version = 'a'.repeat(40);
+
+const mock = `
+globalThis.setTimeout = (fn) => { queueMicrotask(fn); };
+globalThis.fetch = async (url, options) => {
+  if (options.redirect !== 'error' || options.cache !== 'no-store') throw Error('Unsafe fetch');
+  const path = url.pathname;
+  if (path === '/api/v1/health') {
+    const stale = process.env.TEST_STALE === 'true' && url.origin === '${canonical}';
+    return new Response(JSON.stringify({service:'stark',status:'ready',version:stale ? 'old' : '${version}'}), {headers:{'cache-control':'no-store'}});
+  }
+  if (path.endsWith('/')) {
+    return new Response('<script src="' + path + 'assets/app.js"></script>', {headers:{'content-type':'text/html'}});
+  }
+  return new Response('app', {headers:{'content-type':'application/javascript'}});
+};
+`;
+
+function verify(overrides = {}) {
+  return spawnSync(process.execPath, [
+    '--import', 'data:text/javascript,' + encodeURIComponent(mock),
+    'scripts/verify-deployment.mjs',
+  ], {
+    encoding: 'utf8',
+    env: {...process.env, DEPLOY_OUTCOME: 'succeeded', DEPLOY_URL: provider,
+      DEPLOY_URLS: JSON.stringify({web: provider}), STARK_VERSION: version, ...overrides},
+    timeout: 10000,
+  });
+}
+
+test('release verifier checks both provider and canonical origins', () => {
+  const result = verify();
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes(provider));
+  assert.ok(result.stdout.includes(canonical));
+});
+
+test('release verifier rejects an unexpected provider origin', () => {
+  const result = verify({DEPLOY_URL: 'https://other.prisma.build'});
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /existing STARK provider-issued/);
+});
+
+test('release verifier rejects stale custom domain deployment', () => {
+  const result = verify({TEST_STALE: 'true'});
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /old/);
+});

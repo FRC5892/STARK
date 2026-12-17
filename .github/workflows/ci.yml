@@ -78,8 +78,7 @@ jobs:
           install-command: npm ci
           build-command: npm run build
           environment: production
-        env:
-          PRISMA_REGION: ${{ vars.PRISMA_REGION }}
+        # Existing project only: do not supply a region that permits first-time provisioning.
       - name: Verify actual release and live readiness
         env:
           DEPLOY_OUTCOME: ${{ steps.prisma.outputs.outcome }}

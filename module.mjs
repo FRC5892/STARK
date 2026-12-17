@@ -2,7 +2,7 @@ import { appRoot } from '@prisma/composer';
 import { postgres } from '@prisma/composer-prisma-cloud/orm';
 import web, { studentContract } from './apps/server/src/compute-service.ts';
 
-export default appRoot('majestic-lime-chipmunk', ({ provision }) => {
+export default appRoot('STARK', ({ provision }) => {
   const db = provision(postgres({
     name: 'database',
     contract: studentContract,

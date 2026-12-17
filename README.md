@@ -9,7 +9,7 @@ STARK is an attendance management system for two FIRST Robotics Competition (FRC
 
 ## Development status
 
-The repository has been initialized. Phase 1 foundation skeleton is under development. Attendance and authentication are not yet available.
+The hosted Phase 1 foundation is running at [app.energy-stark.com](https://app.energy-stark.com) with synthetic data only. Attendance and authentication are not yet available.
 
 ## Project documentation
 
@@ -18,8 +18,8 @@ The repository has been initialized. Phase 1 foundation skeleton is under develo
 - [Phase 1 foundation plan](docs/FOUNDATION.md)
 - [Contributor and coding agent instructions](AGENTS.md)
 
-The documentation baseline precedes application scaffolding. Hosting and runtime compatibility remain to be validated.
+The documentation baseline precedes application scaffolding. Hosting and release checks have passed; authentication, backup/restore, hardware performance and production readiness remain to be validated.
 
 ## Local development
 
-See [Development setup](docs/DEVELOPMENT.md) and [hosting feasibility](docs/HOSTING_FEASIBILITY.md). See [deployment setup](docs/DEPLOYMENT.md) for the CI-gated synthetic-only deployment; hosted deployment remains unverified.
+See [Development setup](docs/DEVELOPMENT.md) and [hosting feasibility](docs/HOSTING_FEASIBILITY.md). See [deployment setup](docs/DEPLOYMENT.md) for the CI-gated synthetic-only deployment; the renamed-project release remains to be verified.
