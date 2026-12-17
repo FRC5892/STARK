@@ -1,4 +1,5 @@
 import { appRoot } from '@prisma/composer';
+import { variable } from '@prisma/composer-prisma-cloud';
 import { postgres } from '@prisma/composer-prisma-cloud/orm';
 import web, { studentContract } from './apps/server/src/compute-service.ts';
 
@@ -9,5 +10,9 @@ export default appRoot('majestic-lime-chipmunk', ({ provision }) => {
     config: './prisma.config.ts',
     targetRef: '@contract',
   }));
-  provision(web, { id: 'web', deps: { db } });
+  const clientId = provision(variable({ name: 'GOOGLE_CLIENT_ID' }));
+  const clientSecret = provision(variable.secret({ name: 'GOOGLE_CLIENT_SECRET' }));
+  const sessionSecret = provision(variable.secret({ name: 'STARK_SESSION_SECRET' }));
+  const bootstrapEmail = provision(variable.secret({ name: 'STARK_BOOTSTRAP_EMAIL' }));
+  provision(web, { id: 'web', deps: { db }, input: { clientId, clientSecret, sessionSecret, bootstrapEmail } });
 });

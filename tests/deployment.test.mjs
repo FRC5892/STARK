@@ -15,6 +15,9 @@ globalThis.fetch = async (url, options) => {
     const stale = process.env.TEST_STALE === 'true' && url.origin === '${canonical}';
     return new Response(JSON.stringify({service:'stark',status:'ready',version:stale ? 'old' : '${version}'}), {headers:{'cache-control':'no-store'}});
   }
+  if (path === '/api/v1/auth/me') {
+    return new Response(JSON.stringify({error:'not_authenticated'}), {status:401, headers:{'cache-control':'no-store'}});
+  }
   if (path.endsWith('/')) {
     return new Response('<script src="' + path + 'assets/app.js"></script>', {headers:{'content-type':'text/html'}});
   }

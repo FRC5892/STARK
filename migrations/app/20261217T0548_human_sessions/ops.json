@@ -1,0 +1,99 @@
+[
+  {
+    "id": "table.human_sessions",
+    "label": "Create table \"human_sessions\"",
+    "summary": "Creates table \"human_sessions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "human_sessions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"human_sessions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"human_sessions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"human_sessions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"human_sessions\"",
+        "sql": "CREATE TABLE \"public\".\"human_sessions\" (\n  \"expire\" timestamptz(3) NOT NULL,\n  \"sess\" json NOT NULL,\n  \"sid\" text NOT NULL,\n  PRIMARY KEY (\"sid\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"human_sessions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"human_sessions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"human_sessions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.human_sessions.human_sessions_expire_idx_de184067",
+    "label": "Create index \"human_sessions_expire_idx_de184067\" on \"human_sessions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "human_sessions_expire_idx_de184067",
+        "table": "human_sessions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"human_sessions_expire_idx_de184067\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"human_sessions_expire_idx_de184067\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"human_sessions_expire_idx_de184067\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"human_sessions_expire_idx_de184067\"",
+        "sql": "CREATE INDEX \"human_sessions_expire_idx_de184067\" ON \"public\".\"human_sessions\" (\"expire\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"human_sessions_expire_idx_de184067\" exists on \"human_sessions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"human_sessions_expire_idx_de184067\"",
+          "i",
+          "I",
+          "\"public\".\"human_sessions\"",
+          "btree",
+          "[\"expire\"]"
+        ]
+      }
+    ]
+  }
+]
