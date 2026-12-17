@@ -67,7 +67,7 @@ function Kiosk(){
     const timer=window.setTimeout(()=>setFastStandby(false),120_000);
     return()=>clearTimeout(timer);
   },[deviceStatus]);
-  const pollInterval=pair||(deviceStatus==='standby'&&fastStandby)?5_000:30_000;
+  const pollInterval=pair||(deviceStatus==='standby'&&fastStandby)?5_000:5*60_000;
   useEffect(()=>{
     const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},pollInterval);
     return()=>clearInterval(timer);
