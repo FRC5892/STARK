@@ -226,7 +226,7 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 - Provide manual add-student and ID replacement workflows with uniqueness validation; audit roster changes.
 
-- First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Kiosks has its own system-admin-only tab with a visible pairing form, registered device list and audit history; Admins contains admin account and security management and remains the default for system administrators until the operational dashboard is implemented. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
+- First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Kiosks has its own system-admin-only tab with the kiosk URL in its summary, registered device list and audit history; Admins contains admin account and security management and remains the default for system administrators until the operational dashboard is implemented. Students, Admins and Kiosks use primary Add buttons to reveal initially hidden add forms; closing a dirty form requires confirmation. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
 
 ## Self-service enrollment (initial release)
 
