@@ -60,8 +60,8 @@ function AuthHome() {
     finally { setPending(false); }
   }
 
-  return <main className="admin-shell" data-reload-busy={pending}>
-    <header className="admin-heading">
+  return <main className="stark-ui admin-shell" data-reload-busy={pending}>
+    <header className="stark-heading admin-heading">
       <div>
         <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
         {state.status === 'signed-in' && <>
@@ -69,22 +69,24 @@ function AuthHome() {
           <p>{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</p>
         </>}
       </div>
-      <div className="admin-heading-actions">
+      <div className="stark-heading-actions">
         <button type="button" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading.')}>Reload app</button>
         {state.status === 'signed-in' && <button type="button" disabled={pending} onClick={() => void signOut()}>{pending ? 'Signing out…' : 'Sign out'}</button>}
       </div>
     </header>
     {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}
+    <div key="admin-content">
     {state.status === 'loading' ? <p role="status">Checking sign-in…</p> :
       state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable.</p></> :
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
       state.status === 'signed-out' ? <><p>Sign in with your approved Google account.</p>
         {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
-        <a className="admin-action" href="/api/v1/auth/google">Sign in with Google</a></> :
+        <a className="stark-button stark-primary" href="/api/v1/auth/google">Sign in with Google</a></> :
       state.status === 'signed-in' ? <>
         <p>Attendance and roster tools are not yet available.</p>
         {state.user.role === 'SYSTEM_ADMIN' && <><StaffManagement ownId={state.user.id}/><KioskManagement/></>}</> : null}
+    </div>
     {error && <p role="alert">{error}</p>}
   </main>;
 }

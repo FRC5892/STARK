@@ -34,12 +34,12 @@ function StaffRow({user, ownId, busy, save}:{user:StaffUser;ownId:string;busy:bo
   const [active,setActive] = useState(user.active);
   useEffect(()=>{setRole(user.role);setActive(user.active);},[user.role,user.active]);
   const changed = role !== user.role || active !== user.active;
-  return <li className="staff-card" data-reload-dirty={changed}>
+  return <li className="staff-card stark-panel" data-reload-dirty={changed}>
     <div className="staff-identity"><strong>{user.displayName || user.email}</strong>{user.displayName && <small>{user.email}</small>}{user.id===ownId && <small>You</small>}</div>
     <div className="staff-status"><small>Status</small>{!user.active?'Disabled':user.bound?'Active':'Awaiting first sign-in'}</div>
-    <label className="staff-label">Role<select aria-label={'Role for '+user.email} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
+    <label className="staff-label">Role<select aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
       <option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
-    <label className="staff-enabled"><input type="checkbox" checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)}/> Enabled</label>
+    <label className="staff-enabled"><input type="checkbox" data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)}/> Enabled</label>
     <button aria-label={'Save access for '+user.email} type="button" disabled={busy||!changed} onClick={()=>{
       if (window.confirm('Save access changes for '+user.email+'?')) save(user.id,role,active);
     }}>Save</button>
@@ -90,7 +90,7 @@ export function StaffManagement({ownId}:{ownId:string}) {
   }
   const feedback=(area:typeof feedbackArea)=>feedbackArea===area && <>
     {error && <p role="alert" className="staff-error">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status" className="stark-success">{notice}</p>}
   </>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
@@ -99,9 +99,9 @@ export function StaffManagement({ownId}:{ownId:string}) {
     <div className="staff-workspace">
     <section className="staff-approve" aria-labelledby="staff-approve-heading">
       <div className="staff-toolbar"><h3 id="staff-approve-heading">New staff</h3></div>
-      <form onSubmit={add} className="staff-form">
-        <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
-        <label className="staff-label">Role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
+      <form onSubmit={add} className="staff-form stark-panel">
+        <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
+        <label className="staff-label">Role<select data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
         <button type="submit" disabled={busy||!loaded}>Approve account</button>
       </form>
       {feedback('approve')}
@@ -112,14 +112,14 @@ export function StaffManagement({ownId}:{ownId:string}) {
       {loaded ? <ul className="staff-list" aria-label="Staff accounts">{users.map(u=><StaffRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading accounts…':'Accounts unavailable.'}</p>}
     </section>
     </div>
-    <div className="staff-audit">
+    <div className="staff-audit stark-panel">
       <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
         if(showLogs){setShowLogs(false);setLogs([]);return;}
         setLogs((await api<{logs:Audit[]}>('security-logs')).logs);setShowLogs(true);
       })}><span className="staff-audit-label">{showLogs?'Hide security audit':'View security audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/></button>
       {feedbackArea==='audit' && error && <div className="staff-audit-feedback">{feedback('audit')}</div>}
       {showLogs && <section className="staff-audit-section" id="staff-security-audit" aria-labelledby="staff-audit-heading"><header className="staff-audit-heading"><h3 id="staff-audit-heading">Recent security activity</h3><p>Latest 100 entries, displayed in your local time.</p></header>
-        <ul className="staff-list staff-audit-list" aria-label="Security audit">{logs.map(log=><li key={log.id}><dl className="staff-audit-row"><div><dt>Time</dt><dd>{new Date(log.occurredAt).toLocaleString()}</dd></div><div><dt>Action</dt><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></div><div><dt>Actor</dt><dd>{name(log.actorId)}</dd></div><div><dt>Account</dt><dd>{name(log.targetUserId)}</dd></div></dl></li>)}</ul></section>}
+        <ul className="staff-list staff-audit-list" aria-label="Security audit">{logs.map(log=><li key={log.id}><dl className="staff-audit-row stark-panel"><div><dt>Time</dt><dd>{new Date(log.occurredAt).toLocaleString()}</dd></div><div><dt>Action</dt><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></div><div><dt>Actor</dt><dd>{name(log.actorId)}</dd></div><div><dt>Account</dt><dd>{name(log.targetUserId)}</dd></div></dl></li>)}</ul></section>}
     </div>
   </section>;
 }

@@ -60,24 +60,24 @@ function Kiosk(){
     const unsubscribe=onResume(()=>void refresh());
     return()=>{clearInterval(timer);unsubscribe();};
   },[refresh]);
-  return <main data-reload-busy={busy||!!pair}><header className="kiosk-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
-    <button className="reload-action" disabled={busy||!!pair} onClick={()=>reloadApp()}>Reload app</button>
+  return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
+    <div className="stark-heading-actions"><button disabled={busy||!!pair} onClick={()=>reloadApp()}>Reload app</button></div>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
     </header>
-    <section><h2>Attendance kiosk</h2>
+    <section><h2 className="kiosk-task-title">Attendance kiosk</h2>
       {checking?<p role="status">Checking kiosk authorization…</p>:status?.status==='active'||status?.status==='standby'?<>
-        <h3>{status.device.label}</h3><p role="status">{status.status==='active'?'Active kiosk':'Standby · waiting for activation'}</p>
+        <h3 className="kiosk-device-title">{status.device.label}</h3><p role="status" className={status.status==='active'?'stark-success':'stark-warning'}>{status.status==='active'?'Active kiosk':'Standby · waiting for activation'}</p>
         <p>Attendance scanning will be enabled in a later release.</p>
         <button disabled={busy} onClick={()=>void refresh()}>Refresh status</button>
       </>:<>
-        <p>Setup required</p>
+        <p className="stark-warning">Setup required</p>
         {status?.status==='unpaired'&&<>
           <p>Pair this browser with a system administrator. No staff sign-in is needed on the kiosk.</p>
-          {pair&&<div className="pair-code"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><small>Pairing completes automatically after approval. You can also check now.</small></div>}
-          <div className="pair-actions"><button disabled={busy} onClick={()=>void run(async()=>{rememberPair(await api<Pair>('pair/start','POST'));setNotice('Waiting for administrator approval.');})}>{pair?'Refresh pairing code':'Generate pairing code'}</button>
-          {pair&&<button disabled={busy} onClick={()=>void refresh()}>Finish pairing</button>}</div>
+          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><small>Pairing completes automatically after approval. You can also check now.</small></div>}
+          <div className="pair-actions"><button className={pair?undefined:'stark-primary'} disabled={busy} onClick={()=>void run(async()=>{rememberPair(await api<Pair>('pair/start','POST'));setNotice('Waiting for administrator approval.');})}>{pair?'Refresh pairing code':'Generate pairing code'}</button>
+          {pair&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Finish pairing</button>}</div>
         </>}
-        {!status&&<button disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}
+        {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}
       </>}
       {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     </section>

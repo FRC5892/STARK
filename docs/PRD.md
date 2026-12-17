@@ -52,7 +52,7 @@ Success measures: a student can scan and move on without navigating forms; the n
 
 ## In scope for the initial release
 
-- Hosted web application with responsive kiosk and administration interfaces. Design the administrator/mentor portal mobile-first because staff will primarily use phones. All core actions must work in portrait at narrow widths without horizontal page scrolling; desktop layouts adapt to available space. Provide readable light and dark palettes, accessible focus states, and touch-friendly controls. Use consistent whitespace and vertical rhythm to group related controls and separate sections, including expanded disclosures.
+- Hosted web application with responsive kiosk and administration interfaces. Design the administrator/mentor portal mobile-first because staff will primarily use phones. All core actions must work in portrait at narrow widths without horizontal page scrolling; desktop layouts adapt to available space. Provide readable light and dark palettes, accessible focus states, and touch-friendly controls. Use consistent whitespace and vertical rhythm to group related controls and separate sections, including expanded disclosures. All STARK interfaces use a shared, accessible design system for headings, color, controls, feedback, panels, spacing and focus. Admin and Enrollment follow browser theme; Kiosk remains dark with larger task prompts and a display-appropriate layout. Use primary orange sparingly, neutral secondary actions, and descriptive destructive controls with semantic error colors.
 
 - Student directory with unique numeric IDs, official and preferred names, active status and optional graduation year.
 

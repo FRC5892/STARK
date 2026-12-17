@@ -177,12 +177,12 @@ for (const colorScheme of ['light','dark'] as const) {
     await page.goto('/kiosk/');
     await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(255, 121, 0)');
     await page.goto('/enrollment/');
-    await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(158, 59, 0)');
+    await expect(page.locator('.stark-brand')).toHaveCSS('color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
   });
 }
 
 for (const width of [320, 951]) {
-  test(`admin and kiosk share the same app title at ${width}px`, async ({page}) => {
+  test(`all three interfaces share the same app title at ${width}px`, async ({page}) => {
     await page.setViewportSize({width,height:720});
     await page.emulateMedia({colorScheme:'dark'});
     await page.route('**/api/v1/auth/me', route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
@@ -203,5 +203,7 @@ for (const width of [320, 951]) {
     await page.goto('/kiosk/');
     expect(await titleStyle('STARK Kiosk')).toEqual(adminStyle);
     await expect(page.getByRole('heading',{name:'Attendance kiosk',level:2})).toBeVisible();
+    await page.goto('/enrollment/');
+    expect(await titleStyle('STARK Enrollment')).toEqual(adminStyle);
   });
 }

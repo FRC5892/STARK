@@ -55,12 +55,17 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await page.route('**/api/v1/version',route=>{probes++;return route.fulfill({json:{version:next?nextVersion:build},headers:{'x-stark-version':next?nextVersion:build}});});
   await page.goto('/admin/');
   const email=page.getByLabel('Google email');
-  await email.fill('unsaved@example.com');
+  await email.pressSequentially('unsaved@example.com');
+  await expect(email).toHaveValue('unsaved@example.com');
+  await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','true');
   await email.blur();
+  await expect(email).toHaveValue('unsaved@example.com');
   next=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await expect(page.getByText(/Update available/)).toBeVisible();
+  await expect(email).toHaveValue('unsaved@example.com');
+  await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','true');
   await page.clock.fastForward(3000);
   expect(navigations).toBe(1);
   await expect(email).toHaveValue('unsaved@example.com');
@@ -68,6 +73,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await page.getByRole('button',{name:'Reload app'}).click();
   await expect(email).toHaveValue('unsaved@example.com');
   await email.fill('');
+  await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','false');
   await email.blur();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);

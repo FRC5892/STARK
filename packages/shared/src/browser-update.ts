@@ -13,7 +13,13 @@ export function subscribeToUpdate(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 function busy() { return mutations > 0 || !!document.querySelector('[data-reload-busy="true"]'); }
-function dirty() { return !!document.querySelector('[data-reload-dirty="true"]'); }
+function dirty() {
+  if (document.querySelector('[data-reload-dirty="true"]')) return true;
+  // Compare live control values as well as component state. Browser autofill
+  // and a just-entered draft can precede a React change/commit.
+  return [...document.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('[data-reload-value]')].some(control =>
+    (control instanceof HTMLInputElement && control.type === 'checkbox' ? String(control.checked) : control.value) !== control.dataset.reloadValue);
+}
 function editing() { return !!document.activeElement?.matches('input, select, textarea, [contenteditable="true"]'); }
 
 let verifying = false;
