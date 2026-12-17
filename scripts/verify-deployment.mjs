@@ -33,10 +33,15 @@ for (let attempt = 1; ; attempt++) {
       for (const path of ['/kiosk/', '/enrollment/', '/admin/']) {
         const html = await get(path, origin);
         assert.match(html.headers.get('content-type') ?? '', /text\/html/);
+        assert.equal(html.headers.get('cache-control'), 'no-store', 'HTML must not be cached: ' + path);
         const asset = (await html.text()).match(/src="([^"]+\.js)"/)?.[1];
         assert.ok(asset?.startsWith(path + 'assets/'), 'Missing frontend bundle: ' + path);
         const js = await get(asset, origin);
         assert.match(js.headers.get('content-type') ?? '', /javascript/);
+        assert.equal(js.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+        if (path !== '/enrollment/') {
+          assert.ok((await js.text()).includes(expected), 'Frontend bundle does not contain current release: ' + path);
+        }
       }
       if (origin.hostname === 'app.energy-stark.com') {
         const me = await fetch(new URL('/api/v1/auth/me', origin), {signal:AbortSignal.timeout(10000), redirect:'error', cache:'no-store'});

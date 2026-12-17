@@ -15,13 +15,16 @@ test('both Home Screen apps offer a full reload without browser chrome',async({p
   await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
   await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:{status:'unpaired'}}));
   for(const path of ['/admin/','/kiosk/']){
-    await page.goto(path);
+    await page.goto(path+'?synthetic=preserved'+(path==='/kiosk/'?'#test-route':''));
     const reload=page.getByRole('button',{name:'Reload app'});
     await expect(reload).toBeEnabled();
     const navigation=page.waitForEvent('request',request=>isDocumentNavigation(page,request));
     await reload.click();
-    await navigation;
+    const request=await navigation;
+    expect(new URL(request.url()).searchParams.has('stark_reload')).toBe(true);
+    expect(new URL(request.url()).searchParams.get('synthetic')).toBe('preserved');
     await expect(reload).toBeVisible();
+    if(path==='/kiosk/')await expect(page).toHaveURL(/#test-route$/);
   }
 });
 
@@ -197,6 +200,8 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  const firstReload=new URL(page.url()).searchParams.get('stark_reload');
+  expect(firstReload).toBeTruthy();
   // The test server still serves the original bundle, simulating stale HTML
   // during a rollout. Avoid a loop, but allow another unattended attempt.
   await page.clock.fastForward(60_000);
@@ -211,6 +216,7 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(3);
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('stark_reload')).not.toBe(firstReload);
   await page.clock.fastForward(60_000);
   await page.clock.fastForward(2000);
   expect(navigations).toBe(3);

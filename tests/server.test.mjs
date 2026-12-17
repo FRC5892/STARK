@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createApp } from '../apps/server/dist/app.js';
 
-async function withServer(checkDatabase, run) {
-  const server = createApp({ checkDatabase, version: 'test', assetsRoot: '/nonexistent' }).listen(0, '127.0.0.1');
+async function withServer(checkDatabase, run, assetsRoot = '/nonexistent') {
+  const server = createApp({ checkDatabase, version: 'test', assetsRoot }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try { await run('http://127.0.0.1:' + server.address().port); }
   finally { await new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve())); }
@@ -50,4 +53,33 @@ test('release probe advertises the build without database work or caching', asyn
     assert.equal(status.headers.get('x-stark-version'), 'test');
     assert.equal(calls, 0);
   });
+});
+
+test('entry documents bypass stale validators while hashed assets stay immutable', async () => {
+  const root = await mkdtemp(join(tmpdir(),'stark-cache-'));
+  try {
+    for (const name of ['admin','kiosk','enrollment']) {
+      const dist=join(root,name,'dist');
+      await mkdir(join(dist,'assets'),{recursive:true});
+      await writeFile(join(dist,'index.html'),'<script src="/'+name+'/assets/current-123.js"></script>');
+      await writeFile(join(dist,'assets','current-123.js'),'current release');
+      await writeFile(join(dist,'favicon.png'),'synthetic icon');
+    }
+    await withServer(async () => {}, async url => {
+      for(const name of ['admin','kiosk','enrollment']) {
+        for(const path of ['/', '/index.html', '/?stark_reload=123']) {
+          const html=await fetch(url+'/'+name+path,{headers:{'If-None-Match':'W/"old"','If-Modified-Since':'Wed, 01 Jan 2031 00:00:00 GMT'}});
+          assert.equal(html.status,200);
+          assert.equal(html.headers.get('cache-control'),'no-store');
+          assert.equal(html.headers.get('etag'),null);
+          assert.equal(html.headers.get('last-modified'),null);
+          assert.match(await html.text(),/current-123/);
+        }
+        const asset=await fetch(url+'/'+name+'/assets/current-123.js');
+        assert.equal(asset.headers.get('cache-control'),'public, max-age=31536000, immutable');
+        const icon=await fetch(url+'/'+name+'/favicon.png');
+        assert.equal(icon.headers.get('cache-control'),'no-store');
+      }
+    },root);
+  } finally { await rm(root,{recursive:true,force:true}); }
 });

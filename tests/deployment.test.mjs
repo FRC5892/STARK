@@ -20,9 +20,9 @@ globalThis.fetch = async (url, options) => {
     return new Response(JSON.stringify({error:'not_authenticated'}), {status:process.env.TEST_OPEN_STAFF === 'true' && path.startsWith('/api/v1/admin/') ? 200 : 401, headers:{'cache-control':'no-store'}});
   }
   if (path.endsWith('/')) {
-    return new Response('<script src="' + path + 'assets/app.js"></script>', {headers:{'content-type':'text/html'}});
+    return new Response('<script src="' + path + 'assets/app.js"></script>', {headers:{'content-type':'text/html','cache-control':process.env.TEST_STALE_HTML==='true'?'public, max-age=3600':'no-store'}});
   }
-  return new Response('app', {headers:{'content-type':'application/javascript'}});
+  return new Response(process.env.TEST_STALE_BUNDLE==='true'?'old release':'${version}', {headers:{'content-type':'application/javascript','cache-control':'public, max-age=31536000, immutable'}});
 };
 `;
 
@@ -61,4 +61,16 @@ test('release verifier rejects public staff access', () => {
   const result = verify({TEST_OPEN_STAFF:'true'});
   assert.notEqual(result.status,0);
   assert.match(result.stderr,/Administrative data must deny unauthenticated access/);
+});
+
+test('release verifier rejects cacheable entry HTML', () => {
+  const result=verify({TEST_STALE_HTML:'true'});
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/HTML must not be cached/);
+});
+
+test('release verifier rejects an old frontend with a current backend', () => {
+  const result=verify({TEST_STALE_BUNDLE:'true'});
+  assert.notEqual(result.status,0);
+  assert.match(result.stderr,/Frontend bundle does not contain current release/);
 });
