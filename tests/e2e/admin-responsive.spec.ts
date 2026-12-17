@@ -138,3 +138,19 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
     }
   }
 });
+
+test('admin advertises a correctly sized Home Screen icon and favicon',async({page})=>{
+  await page.goto('/admin/');
+  for(const [rel,size,path] of [['apple-touch-icon',180,'/admin/apple-touch-icon.png'],['icon',32,'/admin/favicon.png']] as const){
+    const link=page.locator('link[rel="'+rel+'"]');
+    await expect(link).toHaveAttribute('href',path);
+    await expect(link).toHaveAttribute('sizes',size+'x'+size);
+    const response=await page.request.get(path);
+    expect(response.ok()).toBe(true);
+    expect(response.headers()['content-type']).toContain('image/png');
+    const data=await response.body();
+    expect(data.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
+    expect(data.readUInt32BE(16)).toBe(size);
+    expect(data.readUInt32BE(20)).toBe(size);
+  }
+});
