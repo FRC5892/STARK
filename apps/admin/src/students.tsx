@@ -92,8 +92,8 @@ export function StudentManagement() {
     <div className="student-workspace">
       <div className="student-list-area">
         <div className="student-filters"><label className="student-label">Search students<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID"/></label>
-          <label className="student-label">Status<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></select></label>
-          <label className="student-label">Sort by<select value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></select></label>
+          <div className="student-label"><label htmlFor="student-status-filter">Status</label><select id="student-status-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></select></div>
+          <div className="student-label"><label htmlFor="student-sort">Sort by</label><select id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></select></div>
         </div>
         <div className="student-toolbar"><span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span><button type="button" disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}}>Refresh</button></div>
         {editing===undefined&&error&&<p role="alert">{error}</p>}
