@@ -62,17 +62,20 @@ function AuthHome() {
 
   return <main className="stark-ui admin-shell" data-reload-busy={pending}>
     <header className="stark-heading admin-heading">
-      <div>
-        <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
-        {state.status === 'signed-in' && <>
-          <p>Signed in as {state.user.displayName || state.user.email}</p>
-          <p>{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</p>
-        </>}
+      <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
+      <div className="stark-heading-actions" role="group" aria-label="App actions">
+        <button type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading.')}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
+        </button>
+        {state.status === 'signed-in' && <button type="button" className="stark-icon-button" aria-label={pending ? 'Signing out…' : 'Sign out'} title={pending ? 'Signing out…' : 'Sign out'} disabled={pending} onClick={() => void signOut()}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/></svg>
+        </button>}
       </div>
-      <div className="stark-heading-actions">
-        <button type="button" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading.')}>Reload app</button>
-        {state.status === 'signed-in' && <button type="button" disabled={pending} onClick={() => void signOut()}>{pending ? 'Signing out…' : 'Sign out'}</button>}
-      </div>
+      {state.status === 'signed-in' && <div className="admin-identity">
+        <p>Signed in as {state.user.displayName || state.user.email}</p>
+        <p>{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</p>
+      </div>}
+      {error && <p className="admin-heading-error" role="alert">{error}</p>}
     </header>
     {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}
@@ -87,7 +90,6 @@ function AuthHome() {
         <p>Attendance and roster tools are not yet available.</p>
         {state.user.role === 'SYSTEM_ADMIN' && <><StaffManagement ownId={state.user.id}/><KioskManagement/></>}</> : null}
     </div>
-    {error && <p role="alert">{error}</p>}
   </main>;
 }
 const root = document.getElementById('root');
