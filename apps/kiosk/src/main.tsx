@@ -72,7 +72,13 @@ function Kiosk(){
     const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},pollInterval);
     return()=>clearInterval(timer);
   },[refresh,pollInterval]);
-  return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
+  const badgeState=checking?'checking':pair?'pairing':deviceStatus??'unavailable';
+  const badgeLabel={active:'Active',standby:'Standby',unpaired:'Setup',checking:'Checking',pairing:'Pairing',unavailable:'Unavailable'}[badgeState];
+  return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
+    <div className="kiosk-title-row">
+      <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
+      <span className="kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
+    </div>
     <button type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" disabled={busy||!!pair} onClick={()=>reloadApp()}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
     </button>
@@ -80,7 +86,8 @@ function Kiosk(){
     </header>
     <section><h2 className="kiosk-task-title">Attendance kiosk</h2>
       {checking?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:status?.status==='active'||status?.status==='standby'?<>
-        <h3 className="kiosk-device-title">{status.device.label}</h3><p role="status" className={status.status==='active'?'stark-success':'stark-warning stark-pending'}>{status.status==='active'?'Active kiosk':<><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</>}</p>
+        <h3 className="kiosk-device-title">{status.device.label}</h3>
+        {status.status==='standby'&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
         {status.status==='active'?<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>}
         <button disabled={busy} onClick={()=>void refresh()}>Refresh status</button>
       </>:<>

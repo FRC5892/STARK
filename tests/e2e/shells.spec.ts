@@ -50,7 +50,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
   await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
   state='active';
   await page.getByRole('button',{name:'Refresh status'}).click();
-  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
   await page.setViewportSize({width:900,height:500});
   await expect(page.getByRole('heading',{name:'Attendance kiosk'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(900);
@@ -83,6 +83,6 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByText('Standby',{exact:true})).toBeVisible();
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Activate',exact:true}).click();
-  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

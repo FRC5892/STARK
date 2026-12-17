@@ -1,8 +1,26 @@
 @import "../../../packages/shared/src/brand.css";
 
 .kiosk-shell { display:grid; grid-template-rows:auto 1fr auto; }
-.kiosk-shell .stark-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--stark-space-2); }
+.kiosk-shell .stark-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:var(--stark-space-2); }
 .kiosk-shell .stark-page-title { margin:0; }
+.kiosk-title-row { display:flex; flex-wrap:wrap; align-items:center; align-content:center; gap:var(--stark-space-2); min-height:var(--stark-control-height); }
+.kiosk-status-badge {
+  display:inline-flex;
+  align-items:center;
+  border-radius:999px;
+  background:var(--stark-subtle);
+  color:var(--stark-muted);
+  font-size:clamp(.75rem, 2vw, 1rem);
+  line-height:1.25;
+  font-weight:700;
+  text-transform:uppercase;
+  letter-spacing:.03em;
+  padding:var(--stark-space-1) var(--stark-space-2);
+  white-space:nowrap;
+}
+.kiosk-status-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
+.kiosk-status-badge[data-state="standby"], .kiosk-status-badge[data-state="pairing"] { background:var(--stark-warning); color:var(--stark-bg); }
+.kiosk-status-badge[data-state="unavailable"] { background:var(--stark-error); color:var(--stark-bg); }
 .kiosk-shell section { align-self:center; text-align:center; max-width:36rem; margin:auto; min-width:0; }
 .kiosk-shell .kiosk-task-title { font-size:clamp(2rem, 5vw, 3.5rem); margin:0 0 var(--stark-space-4); }
 .kiosk-shell .kiosk-device-title { font-size:1.5rem; margin:0 0 var(--stark-space-4); }

@@ -32,10 +32,23 @@ for(const width of [320,951]) {
     expect(reloadBox!.width).toBe(44);
     expect(reloadBox!.height).toBe(44);
     expect(reloadBox!.x).toBeGreaterThanOrEqual(titleBox!.x+titleBox!.width);
-    expect(Math.abs(reloadBox!.y+reloadBox!.height/2-titleBox!.y-titleBox!.height/2)).toBeLessThan(1);
+    const headerBox=await page.locator('.kiosk-shell header').boundingBox();
+    expect(reloadBox!.y).toBeCloseTo(headerBox!.y,0);
     // Confirm the ordinary secondary control still uses the shared filled surface.
     active=true;
     await page.reload();
+    const badge=page.getByRole('status',{name:'Kiosk activation status'});
+    await expect(badge).toHaveText('Active');
+    await expect(badge).toHaveCSS('background-color','rgb(149, 229, 177)');
+    await expect(badge).toHaveCSS('color','rgb(17, 25, 35)');
+    const activeTitle=await page.getByRole('heading',{name:'STARK Kiosk',level:1}).boundingBox();
+    const activeBadge=await badge.boundingBox();
+    expect(activeBadge && activeTitle).toBeTruthy();
+    if(width>320) {
+      expect(activeBadge!.x).toBeGreaterThanOrEqual(activeTitle!.x+activeTitle!.width);
+      expect(Math.abs(activeBadge!.y+activeBadge!.height/2-activeTitle!.y-activeTitle!.height/2)).toBeLessThanOrEqual(1);
+    }
+    expect(activeBadge!.x+activeBadge!.width).toBeLessThanOrEqual(reloadBox!.x);
     const kioskSecondary=page.getByRole('button',{name:'Refresh status'});
     await expect(kioskSecondary).toHaveCSS('background-color','rgb(28, 41, 56)');
     const title=await page.getByRole('heading',{name:'STARK Kiosk',level:1}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
@@ -56,4 +69,20 @@ test('kiosk remains dark under light preference while other pages follow it',asy
     await expect(page.locator('.stark-ui')).toHaveCSS('background-color',background);
     await expect(page.locator('.stark-brand')).toHaveCSS('color',brand);
   }
+});
+
+test('kiosk header badge follows activation and removes green on a failed status check',async({page})=>{
+  let state:'active'|'standby'|'unavailable'='active';
+  await page.route('**/api/v1/kiosk/status',route=>state==='unavailable'?route.fulfill({status:503,json:{error:'unavailable'}}):route.fulfill({json:{status:state,device:{label:'Synthetic Pi',activation:state==='active'?{id:'activation'}:null}}}));
+  await page.goto('/kiosk/');
+  const badge=page.getByRole('status',{name:'Kiosk activation status'});
+  await expect(badge).toHaveText('Active');
+  state='standby';
+  await page.getByRole('button',{name:'Refresh status'}).click();
+  await expect(badge).toHaveText('Standby');
+  await expect(badge).toHaveCSS('background-color','rgb(255, 208, 134)');
+  state='unavailable';
+  await page.getByRole('button',{name:'Refresh status'}).click();
+  await expect(badge).toHaveText('Unavailable');
+  await expect(badge).toHaveCSS('background-color','rgb(255, 180, 189)');
 });
