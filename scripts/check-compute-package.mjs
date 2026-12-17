@@ -27,6 +27,7 @@ try {
   // Test dependency resolution from the staged artifact rather than the source tree.
   await import(pathToFileURL(join(bundle, 'app.js')).href);
   await import(pathToFileURL(join(bundle, 'database.js')).href);
+  await import(pathToFileURL(join(bundle, 'human-auth.js')).href);
   await import(pathToFileURL(join(bundle, 'compute-service.js')).href);
   console.log('Composer artifact includes all frontends, version and runtime modules');
 } finally {

@@ -38,6 +38,11 @@ for (let attempt = 1; ; attempt++) {
         const js = await get(asset, origin);
         assert.match(js.headers.get('content-type') ?? '', /javascript/);
       }
+      if (origin.hostname === 'app.energy-stark.com') {
+        const me = await fetch(new URL('/api/v1/auth/me', origin), {signal:AbortSignal.timeout(10000), redirect:'error', cache:'no-store'});
+        assert.equal(me.status, 401, 'Canonical human auth must be configured and deny unauthenticated access');
+        assert.equal(me.headers.get('cache-control'), 'no-store');
+      }
       console.log('Verified current release, database readiness and three frontend bundles: ' + origin.origin);
     }
     break;

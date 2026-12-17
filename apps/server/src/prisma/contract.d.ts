@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c0fa9f21822e3c2d9f67283886a23478f413ad69646c04919f1fe08f426504fc'>;
+  StorageHashBase<'bd49fc211fe455305909bfc1287758bef41ca386fb3ec0cd6fc210aa2e7e3e31'>;
 export type ExecutionHash =
   ExecutionHashBase<'6c847a982e39b07b756300da3b9e2a3b7de5e764e292aad6e957fa5021c69c8e'>;
 export type ProfileHash =
@@ -344,6 +344,12 @@ export namespace Models {
     auditTargets: public_SecurityAudit[];
     readonly [RelationKeys]?: 'auditActions' | 'auditTargets';
   };
+  export type public_UserSession = {
+    expire: FieldOutputTypes['public']['UserSession']['expire'];
+    sess: FieldOutputTypes['public']['UserSession']['sess'];
+    sid: FieldOutputTypes['public']['UserSession']['sid'];
+    readonly [RelationKeys]?: never;
+  };
 }
 
 export declare const models: {
@@ -352,6 +358,7 @@ export declare const models: {
     SecurityAudit: Models.public_SecurityAudit;
     Student: Models.public_Student;
     User: Models.public_User;
+    UserSession: Models.public_UserSession;
   };
 };
 
@@ -393,6 +400,40 @@ type ContractBase = Omit<
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [];
               indexes: readonly [];
+              foreignKeys: readonly [];
+            };
+            readonly human_sessions: {
+              columns: {
+                readonly expire: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly sess: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sid: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['sid'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'human_sessions_expire_idx_de184067';
+                  readonly prefix: 'human_sessions_expire_idx';
+                  readonly columns: readonly ['expire'];
+                  readonly unique: false;
+                },
+              ];
               foreignKeys: readonly [];
             };
             readonly security_audit: {
@@ -622,6 +663,10 @@ type ContractBase = Omit<
     readonly auth_bootstrap: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AuthBootstrap';
+    };
+    readonly human_sessions: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'UserSession';
     };
     readonly security_audit: {
       readonly namespace: 'public' & NamespaceId;
@@ -861,6 +906,36 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly role: { readonly column: 'role' };
                 readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
+          readonly UserSession: {
+            readonly fields: {
+              readonly expire: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly sess: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
+              readonly sid: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'human_sessions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly expire: { readonly column: 'expire' };
+                readonly sess: { readonly column: 'sess' };
+                readonly sid: { readonly column: 'sid' };
               };
             };
           };

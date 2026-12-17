@@ -7,9 +7,10 @@ export interface AppOptions {
   checkDatabase: () => Promise<void>;
   version: string;
   assetsRoot: string;
+  humanAuth?: express.Router;
 }
 
-export function createApp({ checkDatabase, version, assetsRoot }: AppOptions) {
+export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -20,6 +21,8 @@ export function createApp({ checkDatabase, version, assetsRoot }: AppOptions) {
     const body = readinessSchema.parse({ service: 'stark', status: ready ? 'ready' : 'unavailable', version });
     res.status(ready ? 200 : 503).json(body);
   });
+  if (humanAuth) app.use('/api/v1/auth', humanAuth);
+  else app.use('/api/v1/auth', (_req, res) => res.set('Cache-Control', 'no-store').status(503).json({ error: 'authentication_unavailable' }));
   app.use('/api', (_req, res) => {
     res.set('Cache-Control', 'no-store').status(404).json({ error: 'not_found' });
   });

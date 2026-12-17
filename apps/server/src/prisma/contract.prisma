@@ -55,3 +55,14 @@ model SecurityAudit {
 
   @@map("security_audit")
 }
+
+// express-session's PostgreSQL store uses this exact column interface.
+// Schema changes are managed by Prisma migrations, never store auto-creation.
+model UserSession {
+  sid    String   @id
+  sess   Json
+  expire DateTime
+
+  @@index([expire])
+  @@map("human_sessions")
+}

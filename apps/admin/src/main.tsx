@@ -1,13 +1,61 @@
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Admin } from 'react-admin';
 import simpleRestProvider from 'ra-data-simple-rest';
 
-function Unavailable() {
-  return <main style={{ padding: 24 }}><h1>Administration unavailable</h1><p>Google sign-in and mentor permissions are not implemented yet.</p></main>;
+interface HumanUser {
+  id: string;
+  email: string;
+  displayName: string | null;
+  role: 'MENTOR' | 'SYSTEM_ADMIN';
+}
+
+type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-origin' } |
+  { status: 'signed-in'; user: HumanUser };
+
+function AuthHome() {
+  const [state, setState] = useState<AuthState>({status:'loading'});
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const abort = new AbortController();
+    fetch('/api/v1/auth/me', { cache:'no-store', credentials:'same-origin', signal:abort.signal })
+      .then(async response => {
+        if (response.status === 401) { setState({status:'signed-out'}); return; }
+        if (response.status === 421) { setState({status:'wrong-origin'}); return; }
+        if (!response.ok) { setState({status:'unavailable'}); return; }
+        const body = await response.json() as { user: HumanUser };
+        setState({status:'signed-in', user:body.user});
+      }).catch(() => { if (!abort.signal.aborted) setState({status:'unavailable'}); });
+    return () => abort.abort();
+  }, []);
+
+  async function signOut() {
+    setPending(true);
+    setError('');
+    try {
+      const response = await fetch('/api/v1/auth/logout', { method:'POST', credentials:'same-origin' });
+      if (!response.ok) throw new Error('Sign-out failed');
+      setState({status:'signed-out'});
+    } catch { setError('Could not sign out. Please retry.'); }
+    finally { setPending(false); }
+  }
+
+  return <main style={{padding:24, maxWidth:640, margin:'auto'}}>
+    {state.status === 'loading' ? <p role="status">Checking sign-in…</p> :
+      state.status === 'unavailable' ? <><h1>Administration unavailable</h1><p>Sign-in is not configured or is temporarily unavailable.</p></> :
+      state.status === 'wrong-origin' ? <><h1>STARK Admin</h1><a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a></> :
+      state.status === 'signed-out' ? <><h1>STARK Admin</h1><p>Sign in with your approved Google account.</p>
+        {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
+        <a href="/api/v1/auth/google">Sign in with Google</a></> :
+      state.status === 'signed-in' ? <><h1>STARK Admin</h1><p>Signed in as {state.user.displayName || state.user.email}</p>
+        <p>{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</p>
+        <button type="button" disabled={pending} onClick={() => void signOut()}>{pending ? 'Signing out…' : 'Sign out'}</button>
+        <p>Attendance and roster tools are not yet available.</p></> : null}
+    {error && <p role="alert">{error}</p>}
+  </main>;
 }
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root');
 
-// React Admin uses the ready component while there are no registered resources.
-// Replace it with authenticated routes when authorization is implemented.
-createRoot(root).render(<Admin ready={Unavailable} title="STARK Admin" dataProvider={simpleRestProvider('/api/v1')} disableTelemetry />);
+createRoot(root).render(<Admin ready={AuthHome} title="STARK Admin" dataProvider={simpleRestProvider('/api/v1')} disableTelemetry />);
