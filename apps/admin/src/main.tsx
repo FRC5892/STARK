@@ -97,7 +97,10 @@ function AuthHome() {
     {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}
     <div key="admin-content">
-    {state.status === 'loading' ? <p role="status">Checking sign-in…</p> :
+    {state.status === 'loading' ? <p className="stark-panel stark-pending admin-sign-in-status" role="status">
+        <span className="stark-spinner" aria-hidden="true" />
+        <span>Checking sign-in…</span>
+      </p> :
       state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable.</p></> :
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
       state.status === 'signed-out' ? <><p>Sign in with your approved Google account.</p>
