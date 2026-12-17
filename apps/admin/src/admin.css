@@ -1,5 +1,12 @@
 :root {
   color-scheme: light;
+  /* A shared 4px-based spacing scale for mobile-first vertical rhythm. */
+  --admin-space-1: .25rem;
+  --admin-space-2: .5rem;
+  --admin-space-3: .75rem;
+  --admin-space-4: 1rem;
+  --admin-space-6: 1.5rem;
+  --admin-space-8: 2rem;
   --admin-bg: #f4f6f9;
   --admin-surface: #ffffff;
   --admin-subtle: #eaf0f6;
@@ -39,7 +46,7 @@ html, body, #root { margin: 0; min-height: 100%; background: var(--admin-bg); co
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: clamp(1rem, 3vw, 2rem);
+  padding: clamp(var(--admin-space-4), 3vw, var(--admin-space-8));
   background: var(--admin-bg);
   color: var(--admin-fg);
   font-family: system-ui, sans-serif;
@@ -47,10 +54,10 @@ html, body, #root { margin: 0; min-height: 100%; background: var(--admin-bg); co
   overflow-wrap: anywhere;
 }
 .admin-shell *, .admin-shell *::before, .admin-shell *::after { box-sizing: border-box; }
-.admin-shell h1 { font-size: clamp(1.65rem, 4vw, 2.25rem); margin: 0 0 .5rem; line-height: 1.2; }
-.admin-shell h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
+.admin-shell h1 { font-size: clamp(1.65rem, 4vw, 2.25rem); margin: 0 0 var(--admin-space-2); line-height: 1.2; }
+.admin-shell h2 { font-size: 1.35rem; margin: 0 0 var(--admin-space-2); }
 .admin-shell h3 { font-size: 1.1rem; margin: 0; }
-.admin-shell p { margin: .5rem 0 1rem; }
+.admin-shell p { margin: var(--admin-space-2) 0 var(--admin-space-4); }
 .admin-shell a { color: var(--admin-link); }
 .admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select, .admin-shell .admin-action {
   min-height: 44px;
@@ -70,7 +77,7 @@ html, body, #root { margin: 0; min-height: 100%; background: var(--admin-bg); co
 .admin-shell button:disabled { background: var(--admin-subtle); color: var(--admin-muted); border-color: var(--admin-divider); cursor: default; }
 .admin-shell :is(button, input, select, a):focus-visible { outline: 3px solid var(--admin-focus); outline-offset: 2px; }
 .admin-shell [role=alert] { color: var(--admin-error); }
-.admin-heading { display: flex; flex-direction: column; flex-wrap: wrap; align-items: stretch; justify-content: space-between; gap: 1rem; }
+.admin-heading { display: flex; flex-direction: column; flex-wrap: wrap; align-items: stretch; justify-content: space-between; gap: var(--admin-space-4); }
 .admin-heading > div { min-width: 0; }
 .admin-heading p { margin: 0; color: var(--admin-muted); }
 .admin-heading button { flex-shrink: 0; align-self: flex-start; }

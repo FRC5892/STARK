@@ -88,22 +88,28 @@ export function StaffManagement({ownId}:{ownId:string}) {
   }
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff">
-    <h2>Staff access</h2>
-    <p>Approve a Google email and assign a role. No invitation email is sent. Mentors manage team operations; system administrators also manage access and kiosks.</p>
-    <form onSubmit={add} className="staff-form">
-      <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
-      <label className="staff-label">Role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
-      <button type="submit" disabled={busy||!loaded}>Approve account</button>
-    </form>
-    {error && <p role="alert" className="staff-error">{error}</p>}
-    {notice && <p role="status">{notice}</p>}
-    <div className="staff-toolbar"><h3>Accounts</h3><button disabled={busy} onClick={()=>void run(refresh)}>Refresh</button></div>
-    {loaded ? <ul className="staff-list" aria-label="Staff accounts">{users.map(u=><StaffRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading accounts…':'Accounts unavailable.'}</p>}
-    <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} disabled={busy} onClick={()=>void run(async()=>{
-      if(showLogs){setShowLogs(false);setLogs([]);return;}
-      setLogs((await api<{logs:Audit[]}>('security-logs')).logs);setShowLogs(true);
-    })}>{showLogs?'Hide security audit':'View security audit'}</button>
-    {showLogs && <><h3>Recent security activity</h3><p>Latest 100 entries, displayed in your local time.</p>
-      <ul className="staff-list staff-audit-list" aria-label="Security audit">{logs.map(log=><li key={log.id}><dl className="staff-audit-row"><div><dt>Time</dt><dd>{new Date(log.occurredAt).toLocaleString()}</dd></div><div><dt>Action</dt><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></div><div><dt>Actor</dt><dd>{name(log.actorId)}</dd></div><div><dt>Account</dt><dd>{name(log.targetUserId)}</dd></div></dl></li>)}</ul></>}
+    <header className="staff-intro"><h2>Staff access</h2>
+      <p>Approve a Google email and assign a role. No invitation email is sent. Mentors manage team operations; system administrators also manage access and kiosks.</p></header>
+    <div className="staff-approve">
+      <form onSubmit={add} className="staff-form">
+        <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
+        <label className="staff-label">Role<select value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
+        <button type="submit" disabled={busy||!loaded}>Approve account</button>
+      </form>
+      {error && <p role="alert" className="staff-error">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+    </div>
+    <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
+      <div className="staff-toolbar"><h3 id="staff-accounts-heading">Accounts</h3><button disabled={busy} onClick={()=>void run(refresh)}>Refresh</button></div>
+      {loaded ? <ul className="staff-list" aria-label="Staff accounts">{users.map(u=><StaffRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading accounts…':'Accounts unavailable.'}</p>}
+    </section>
+    <div className="staff-audit">
+      <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run(async()=>{
+        if(showLogs){setShowLogs(false);setLogs([]);return;}
+        setLogs((await api<{logs:Audit[]}>('security-logs')).logs);setShowLogs(true);
+      })}>{showLogs?'Hide security audit':'View security audit'}</button>
+      {showLogs && <section className="staff-audit-section" id="staff-security-audit" aria-labelledby="staff-audit-heading"><header className="staff-audit-heading"><h3 id="staff-audit-heading">Recent security activity</h3><p>Latest 100 entries, displayed in your local time.</p></header>
+        <ul className="staff-list staff-audit-list" aria-label="Security audit">{logs.map(log=><li key={log.id}><dl className="staff-audit-row"><div><dt>Time</dt><dd>{new Date(log.occurredAt).toLocaleString()}</dd></div><div><dt>Action</dt><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></div><div><dt>Actor</dt><dd>{name(log.actorId)}</dd></div><div><dt>Account</dt><dd>{name(log.targetUserId)}</dd></div></dl></li>)}</ul></section>}
+    </div>
   </section>;
 }
