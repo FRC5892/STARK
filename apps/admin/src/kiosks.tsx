@@ -83,14 +83,14 @@ export function KioskManagement(){
     return feedbackArea===area&&<>{error&&<p role="alert">{error}</p>}{notice&&<p role="status" className="stark-success">{notice}</p>}</>;
   }
   return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label}>
-    <div className="staff-intro">
+    <header className="admin-tab-intro">
       <h2 className="admin-section-heading">Kiosks</h2>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
       <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminButton>
         <TabRefreshButton updatedAt={loaded?meta?.loadedAt:undefined} disabled={busy} onClick={()=>{setError('');setNotice('');void refresh();}} />
       </div>
-    </div>
+    </header>
     <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         {feedback('list')}

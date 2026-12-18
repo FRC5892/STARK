@@ -5,7 +5,6 @@
   gap: var(--stark-space-6);
   container: staff-layout / inline-size;
 }
-.staff-intro a { overflow-wrap: anywhere; }
 .staff-intro, .staff-audit-heading { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--stark-space-2); }
 .staff-workspace {
   display: grid;

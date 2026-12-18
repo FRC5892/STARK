@@ -114,7 +114,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   </>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR'}>
-    <header className="staff-intro">
+    <header className="admin-tab-intro">
       <h2 className="admin-section-heading">Admins</h2>
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p>
       <div className="admin-management-actions" role="group" aria-label="Admin actions">
