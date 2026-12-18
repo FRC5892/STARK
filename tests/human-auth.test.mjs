@@ -69,6 +69,7 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     assert.equal(url.origin,'https://accounts.google.com');
     assert.equal(url.searchParams.get('redirect_uri'),origin+'/api/v1/auth/google/callback');
     assert.equal(url.searchParams.get('code_challenge_method'),'S256');
+    assert.equal(url.searchParams.has('prompt'),false,'Do not force the Google account picker');
     assert.ok(url.searchParams.get('state'));
     assert.match(login.headers['set-cookie'][0],/HttpOnly/i);
     assert.match(login.headers['set-cookie'][0],/SameSite=Lax/i);
@@ -78,18 +79,33 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
       .reply(200,{access_token:'synthetic-access',token_type:'Bearer'});
     const userinfo = nock('https://www.googleapis.com').get('/oauth2/v3/userinfo')
       .query(true).reply(200,{sub:subject,email,email_verified:true,name:'Synthetic OAuth'});
+    const beforeSignIn = Date.now();
     const callback = await send(server,'/api/v1/auth/google/callback?code=synthetic&state='+encodeURIComponent(url.searchParams.get('state')),{cookie:sessionCookie(login)});
     assert.equal(callback.status,303,callback.body);
     assert.equal(callback.headers.location,'/admin/');
     assert.ok(token.isDone() && userinfo.isDone());
     const cookie = sessionCookie(callback);
     assert.ok(cookie && cookie !== sessionCookie(login),'Session ID must rotate at login');
+    const signedCookie = decodeURIComponent(cookie.slice(cookie.indexOf('=') + 1));
+    const sid = signedCookie.slice(2,signedCookie.lastIndexOf('.'));
+    const expiresAt = response => Date.parse(/; Expires=([^;]+)/i.exec(response.headers['set-cookie'][0])?.[1] ?? '');
+    const ttl = 24 * 60 * 60 * 1000;
+    const cookieExpiry = expiresAt(callback);
+    assert.ok(cookieExpiry >= beforeSignIn + ttl - 1000 && cookieExpiry <= Date.now() + ttl,
+      'Authenticated cookie must expire 24 hours after sign-in');
+    assert.ok(cookieExpiry - expiresAt(login) >= 15 * 60 * 60 * 1000,
+      'Pre-sign-in cookie must not receive the authenticated lifetime');
+    const storedSession = () => db.orm.public.UserSession.where({sid}).select('expire').first();
+    const storedExpiry = new Date((await storedSession())?.expire).getTime();
+    assert.ok(Math.abs(storedExpiry - cookieExpiry) <= 2000,'Cookie and PostgreSQL session should have the same deadline');
     assert.equal((await send(server,'/api/v1/auth/me',{cookie:sessionCookie(login)})).status,401);
 
     await stop(); await start(); // same DB and secret, new server/store instances
     const me = await send(server,'/api/v1/auth/me',{cookie});
     assert.equal(me.status,200);
     assert.equal(me.headers['cache-control'],'no-store');
+    assert.equal(me.headers['set-cookie'],undefined,'Normal reads must not renew the cookie');
+    assert.equal(new Date((await storedSession())?.expire).getTime(),storedExpiry,'Normal reads must not extend the stored session');
     const { user } = JSON.parse(me.body);
     assert.equal(user.email,email);
     assert.equal(user.role,'SYSTEM_ADMIN');

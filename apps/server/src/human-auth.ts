@@ -12,7 +12,8 @@ import { createStaffAdmin } from './staff-admin.js';
 import { createStudentAdmin } from './student-admin.js';
 import type { createDatabase } from './database.js';
 
-const sessionLifetime = 8 * 60 * 60 * 1000;
+const sessionLifetime = 24 * 60 * 60 * 1000;
+const oauthStateLifetime = 8 * 60 * 60 * 1000;
 const localOrigin = 'http://localhost:3000';
 const canonicalOrigin = 'https://app.energy-stark.com';
 
@@ -111,7 +112,12 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   }));
   router.use(['/auth','/admin'], auth.initialize());
   router.use(['/auth','/admin'], auth.session());
-  router.get('/auth/google', auth.authenticate('google', { scope: ['openid', 'email', 'profile'], prompt: 'select_account' }));
+  router.get('/auth/google', (req, _res, next) => {
+    // Keep the pre-sign-in cookie's previous lifetime. Passport rotates the
+    // session on successful sign-in and uses the full authenticated lifetime.
+    if (!req.user) req.session.cookie.maxAge = oauthStateLifetime;
+    next();
+  }, auth.authenticate('google', { scope: ['openid', 'email', 'profile'] }));
   router.get('/auth/google/callback', auth.authenticate('google', { failureRedirect: '/admin/?auth=denied', failureMessage: false }),
     (_req, res) => res.redirect(303, '/admin/'));
   router.get('/auth/me', (req, res) => {

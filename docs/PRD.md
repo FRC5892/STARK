@@ -341,7 +341,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Use HTTPS for all public traffic.
 
-- Require Google authentication and an approved email allowlist for human users; no self-registration. Fixed roles: MENTOR and SYSTEM_ADMIN. System administrators inherit all mentor permissions and alone manage access and technical settings. Enforce named permissions on every backend operation; hiding UI controls is not authorization. No custom roles or approval hierarchy.
+- Require Google authentication and an approved email allowlist for human users; no self-registration. A successful sign-in starts a fixed 24-hour STARK Admin session; activity does not extend it. Sign-out and account deactivation revoke access immediately. Let Google decide when it needs to show its account picker. Fixed roles: MENTOR and SYSTEM_ADMIN. System administrators inherit all mentor permissions and alone manage access and technical settings. Enforce named permissions on every backend operation; hiding UI controls is not authorization. No custom roles or approval hierarchy.
 
 - Separate revocable kiosk credentials from human credentials. Only the active kiosk may submit new scans and retrieve live names/count and checkout progress. Authenticated standby kiosks may reconcile their own pending requests and retrieve original outcomes; no new attendance toggles or live-list access. No anonymous attendance submission.
 

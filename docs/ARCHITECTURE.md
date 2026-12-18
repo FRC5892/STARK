@@ -29,7 +29,7 @@ Prefer packaged open-source functionality over handwritten generic code. No comm
 
 # 4. Security and API boundaries
 
-Google identity must be verified and matched to an approved account; verify email and bind stable provider identity. PostgreSQL-backed human sessions survive restarts; check active account and permissions on each protected request. Kiosk tokens are separate, opaque, hashed at rest and revocable. Pairing and activation follow the PRD.
+Google identity must be verified and matched to an approved account; verify email and bind stable provider identity. PostgreSQL-backed human sessions survive restarts. Successful OAuth sign-in rotates the session ID and sets a fixed 24-hour cookie and store deadline. Normal requests do not renew it. Keep the pre-sign-in OAuth state lifetime separate. Do not force account selection or store Google tokens; check the active account and permissions on each protected request. Kiosk tokens are separate, opaque, hashed at rest and revocable. Pairing and activation follow the PRD.
 
 Use secure cookies, CSRF protection for mutations, rate limits, input validation and redacted structured logs. React Admin permissions are presentation only. Standard REST resources follow simple-rest conventions; approvals, corrections and activation use explicit command endpoints. No generic attendance deletion or unaudited mutation.
 
