@@ -3,7 +3,7 @@ import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useGetList, useUpdate } from 'react-admin';
-import { adminAccountsResource, adminListOptions } from './data-provider.js';
+import { adminAccountsResource, adminListOptions, isAdminAccessError } from './data-provider.js';
 import './staff.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
@@ -51,11 +51,13 @@ function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:stri
 }
 
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
-  const {data:accounts,isFetching,error:listError,refetch}=useGetList<AdminAccount>(adminAccountsResource,{},adminListOptions);
+  const {data:cachedAccounts,isFetching,error:listError,refetch}=useGetList<AdminAccount>(adminAccountsResource,{},adminListOptions);
   const [createAccount,createState]=useCreate<Pick<AdminAccount,'email'|'role'>,Error,AdminAccount>(
     adminAccountsResource,{}, {mutationMode:'pessimistic'},
   );
   const [updateAccount,updateState]=useUpdate<AdminAccount>(adminAccountsResource,{}, {mutationMode:'pessimistic'});
+  const accessDenied=isAdminAccessError(listError);
+  const accounts=accessDenied?undefined:cachedAccounts;
   const users=accounts??[];
   const loaded=accounts!==undefined;
   const [logs,setLogs] = useState<Audit[]>([]);
@@ -64,7 +66,8 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const [email,setEmail] = useState('');
   const [role,setRole] = useState<Role>('MENTOR');
   const [actionBusy,setActionBusy] = useState(false);
-  const busy=isFetching||actionBusy||createState.isPending||updateState.isPending;
+  const changingData=actionBusy||createState.isPending||updateState.isPending;
+  const busy=isFetching||changingData||accessDenied;
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
   const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'audit'>('accounts');
@@ -110,7 +113,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     {notice && <p role="status" className="stark-success">{notice}</p>}
   </>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
-  return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
+  return <section className="staff" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR'}>
     <header className="staff-intro">
       <h2 className="admin-section-heading">Admins</h2>
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p>
@@ -122,8 +125,8 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <div className="staff-workspace">
     <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
-      {listError&&!error&&<p role="alert">Could not load admin accounts. Please refresh.</p>}
-      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
+      {listError&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts.':loaded?'Could not refresh admin accounts. Showing the last loaded list.':'Could not load admin accounts. Please refresh.'}</p>}
+      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
     </section>
     </div>
     {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>
