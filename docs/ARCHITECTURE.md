@@ -101,6 +101,8 @@ POST /kiosk/pair/start; POST /kiosk/pair/claim; GET /kiosk/status (configuration
 
 GET and POST /enroll/:token
 
+Server-side route authorization is covered by the HTTP integration matrix in `tests/human-auth.test.mjs`. Include every new protected method and path in that matrix: signed-out callers, revoked sessions, device credentials, mentors, administrators, and wrong host/origin where applicable. Keep explicit tests for intentionally public OAuth and kiosk setup operations.
+
 ## Mentor resources
 
 /students (list, create, edit); /attendance-sessions (list, view); /reporting-periods and /enrollment-sessions (list, create, edit); /enrollment-submissions and /audit-logs (list, view). Standard resource IDs, sorting, filtering and pagination follow ra-data-simple-rest.

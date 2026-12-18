@@ -257,6 +257,67 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
       return {id:device.id,cookie:deviceCookie};
     }
     const pi=await pairDevice('Synthetic Pi'), phone=await pairDevice('Synthetic phone');
+
+    // Check the production router through HTTP with real server-side sessions.
+    // Only invalid bodies are sent for writes here: 400 means the caller got
+    // past the guards, without changing anything. Valid writes are covered below
+    // and by the roster and staff workflows above.
+    const protectedRoutes = [
+      {method:'GET',path:'/api/v1/auth/me',mentor:true},
+      {method:'GET',path:roster,mentor:true},
+      {method:'GET',path:roster+'/'+student.id+'/audit',mentor:true},
+      {method:'POST',path:roster,mentor:true},
+      {method:'PATCH',path:roster+'/'+student.id,mentor:true},
+      {method:'GET',path:staffPath,mentor:false},
+      {method:'GET',path:'/api/v1/admin/security-logs',mentor:false},
+      {method:'POST',path:staffPath,mentor:false},
+      {method:'PATCH',path:staffPath+'/'+user.id,mentor:false},
+      {method:'GET',path:devices,mentor:false},
+      {method:'GET',path:devices+'/audit',mentor:false},
+      {method:'POST',path:devices+'/pair',mentor:false},
+      {method:'PATCH',path:devices+'/'+pi.id,mentor:false},
+      ...['activate','deactivate','revoke'].map(command=>({
+        method:'POST',path:devices+'/'+pi.id+'/'+command,mentor:false,
+      })),
+    ];
+    const callers = [
+      {label:'signed out',cookie:undefined},
+      {label:'revoked human session',cookie:mentorCookie},
+      {label:'paired kiosk',cookie:pi.cookie},
+      {label:'mentor',cookie:demoted.cookie},
+      {label:'system administrator',cookie:remaining.cookie},
+    ];
+    for (const route of protectedRoutes) {
+      const isWrite = route.method!=='GET';
+      const request = {method:route.method,requestOrigin:origin,...(isWrite?{body:{}}:{})};
+      for (const caller of callers) {
+        const authError = !caller.cookie || caller.label==='revoked human session' || caller.label==='paired kiosk'
+          ? 'not_authenticated'
+          : caller.label==='mentor' && !route.mentor ? 'forbidden' : null;
+        const error = authError ?? (isWrite ? 'invalid_input' : null);
+        const status = authError==='not_authenticated'?401:authError==='forbidden'?403:isWrite?400:200;
+        const label = route.method+' '+route.path+' as '+caller.label;
+        const response = await send(server,route.path,{...request,cookie:caller.cookie});
+        assert.equal(response.status,status,label);
+        assert.equal(response.headers['cache-control'],'no-store',label);
+        if (error) assert.equal(JSON.parse(response.body).error,error,label);
+      }
+      const wrongHost = await send(server,route.path,{...request,cookie:remaining.cookie,host:'example.test'});
+      assert.equal(wrongHost.status,421,route.method+' '+route.path+' on wrong host');
+      assert.equal(JSON.parse(wrongHost.body).error,'wrong_origin');
+      if (!isWrite) continue;
+      for (const requestOrigin of [undefined,'null','https://wrong.example']) {
+        const blocked = await send(server,route.path,{...request,cookie:remaining.cookie,requestOrigin});
+        assert.equal(blocked.status,403,route.method+' '+route.path+' origin '+requestOrigin);
+        assert.equal(JSON.parse(blocked.body).error,'invalid_origin');
+      }
+    }
+
+    // A human sign-in cannot stand in for a browser-bound device credential.
+    assert.deepEqual(JSON.parse((await send(server,kiosk+'/status',remaining)).body),{status:'unpaired'});
+    assert.equal((await post(kiosk+'/pair/claim',remaining)).status,409);
+    assert.equal((await send(server,kiosk+'/pair/claim',{method:'POST'})).status,403);
+
     // Expired codes cannot be approved.
     const expired=await post(kiosk+'/pair/start');
     const expiredCode=JSON.parse(expired.body).code;
