@@ -317,3 +317,38 @@ test('Admin sign-in follows the cross-origin Google redirect in both modes',asyn
     server.closeAllConnections();
   }
 });
+
+test('the Kiosk number pad can pair, recover, and reload without a pointer',async({page})=>{
+  let state='unpaired', approved=false, unavailable=false;
+  await page.route('**/api/v1/kiosk/status',route=>unavailable
+    ?route.fulfill({status:503,json:{error:'unavailable'}})
+    :route.fulfill({json:state==='unpaired'?{status:state}:{status:state,device:{label:'Synthetic keypad kiosk',activation:null}}}));
+  await page.route('**/api/v1/kiosk/pair/start',route=>route.fulfill({json:{code:'123ABC456D',expiresAt:new Date(Date.now()+600000).toISOString()}}));
+  await page.route('**/api/v1/kiosk/pair/claim',route=>{
+    if(approved)state='standby';
+    return route.fulfill({status:approved?200:202,json:{pending:!approved}});
+  });
+  await page.goto('/kiosk/');
+  const badge=page.getByRole('status',{name:'Kiosk activation status'});
+  await expect(page.getByRole('button',{name:'Generate pairing code'})).toBeEnabled();
+  await page.keyboard.press('NumpadEnter');
+  await expect(page.getByText('123ABC456D')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Reload app'})).toBeDisabled();
+  await page.keyboard.press('NumpadAdd');
+  await expect(page.getByText('123ABC456D')).toBeVisible();
+  expect(new URL(page.url()).searchParams.has('stark_reload')).toBe(false);
+
+  approved=true;
+  await page.keyboard.press('NumpadEnter');
+  await expect(badge).toHaveText('Standby');
+  unavailable=true;
+  await page.keyboard.press('NumpadEnter');
+  await expect(page.getByRole('button',{name:'Retry connection'})).toBeEnabled();
+  unavailable=false;
+  await page.keyboard.press('NumpadEnter');
+  await expect(badge).toHaveText('Standby');
+
+  await page.keyboard.press('NumpadAdd');
+  await expect(page).toHaveURL(/stark_reload=/);
+  await expect(badge).toHaveText('Standby');
+});

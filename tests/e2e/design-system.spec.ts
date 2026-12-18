@@ -131,3 +131,52 @@ test('kiosk immediately goes offline and verifies STARK before becoming active o
   await expect(badge).toHaveText('Active');
   expect(requests).toBe(2);
 });
+
+test('Admin and Kiosk controls grow together at a larger default text size',async({page})=>{
+  await page.setViewportSize({width:390,height:800});
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:{status:'unpaired'}}));
+  for(const entry of [
+    {path:'/admin/',primary:'Sign in with Google'},
+    {path:'/kiosk/',primary:'Generate pairing code'},
+  ]){
+    await page.goto(entry.path);
+    await page.evaluate(()=>{document.documentElement.style.fontSize='125%';});
+    await expect(page.getByRole('button',{name:entry.primary})).toHaveCSS('min-height','55px');
+    const reload=page.getByRole('button',{name:'Reload app'});
+    await expect(reload).toHaveCSS('height','55px');
+    await expect(reload).toHaveCSS('width','55px');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+});
+
+test('Kiosk keeps usable controls and layout without enhanced sizing rules',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:{status:'unpaired'}}));
+  await page.goto('/kiosk/');
+  const pair=page.getByRole('button',{name:'Generate pairing code'});
+  await expect(pair).toBeVisible();
+  // Exercise the authored fallback in Chromium; this is not old-device certification.
+  const removed=await page.evaluate(()=>{
+    let count=0;
+    for(const sheet of document.styleSheets){
+      for(let i=sheet.cssRules.length-1;i>=0;i--){
+        const rule=sheet.cssRules[i];
+        if(rule instanceof CSSSupportsRule&&/(?:clamp\(|max\(|:focus-visible)/.test(rule.conditionText)){
+          sheet.deleteRule(i);count++;
+        }
+      }
+    }
+    return count;
+  });
+  expect(removed).toBeGreaterThan(0);
+  const reload=page.getByRole('button',{name:'Reload app'});
+  await expect(pair).toHaveCSS('min-height','44px');
+  await expect(reload).toHaveCSS('width','44px');
+  await expect(reload).toHaveCSS('height','44px');
+  await expect(page.locator('.kiosk-shell')).toHaveCSS('padding-left','16px');
+  await page.keyboard.press('Tab');
+  await expect(reload).toBeFocused();
+  await expect(reload).toHaveCSS('outline-style','solid');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

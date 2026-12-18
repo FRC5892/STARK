@@ -108,6 +108,8 @@ The kiosk is always available at an HTTPS URL, but attendance and live-list acce
 
 - Manual numeric entry is available for students without a barcode: physical keypad on the Pi and native numeric keyboard on the iPhone. Both use the shared input and attendance request handler.
 
+- After initial URL entry, the kiosk must be usable with a USB number pad alone. Generate the pairing code, check approval, refresh status, or retry from the pad; approval and activation still happen on a separate Admin device. In attendance mode, use digits for the ID, keypad Enter for submit/confirm, and the physical decimal/Delete key to clear or cancel. No pointer, Tab, alphabetic key or Backspace is required. Keep the scanner's recognized Enter suffix separate from manual confirmation; ignored or repeated Enter must not turn a manual lookup into a confirmation. Keep an empty Enter harmless in attendance mode. Preserve touch and ordinary keyboard controls.
+
 - After a successful scan, the input is immediately ready for the next student; no confirmation button or page reload is required.
 
 - Show a brief, high-visibility confirmation with student name, action (CHECKED IN / CHECKED OUT), and timestamp.

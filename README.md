@@ -16,6 +16,7 @@ The hosted Phase 1 foundation is running at [app.energy-stark.com](https://app.e
 - [Product Requirements Document (v2.2)](docs/PRD.md)
 - [Technical Design Document (v0.6)](docs/ARCHITECTURE.md)
 - [Phase 1 foundation plan](docs/FOUNDATION.md)
+- [UI style guide](docs/UI_STYLE_GUIDE.md)
 - [Contributor and coding agent instructions](AGENTS.md)
 
 Hosting and release checks have passed. Use the [synthetic pilot checklist](docs/PILOT_CHECKLIST.md) to record physical kiosk failover, an independent restore rehearsal, and the remaining checks before using real data.
