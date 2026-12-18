@@ -1,8 +1,13 @@
 @import "../../../packages/shared/src/brand.css";
 
 .admin-shell {
+  --stark-control-height: max(44px, 2.75rem);
   max-width: 1120px;
   margin: 0 auto;
+}
+.stark-ui.admin-shell :is(button:not(.stark-icon-button), select, input:not([type=checkbox])) {
+  block-size: var(--stark-control-height);
+  padding-block: var(--stark-space-1);
 }
 .admin-heading p { margin: 0; color: var(--stark-muted); }
 

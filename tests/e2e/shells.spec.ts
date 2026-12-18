@@ -164,7 +164,16 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
   await expect(page.getByRole('heading',{name:'STARK Admin',exact:true})).not.toBeInViewport();
   await expect(page.getByRole('navigation',{name:'Admin navigation'})).toBeInViewport({ratio:0.9});
-  await page.setViewportSize({width:951,height:600});
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
+  const kioskName=page.getByRole('textbox',{name:'Name for Synthetic Pi'});
+  for(const width of [669,951]){
+    await page.setViewportSize({width,height:600});
+    await expect.poll(async()=>{
+      const input=await kioskName.boundingBox();
+      const buttons=await Promise.all(['Rename','Deactivate','Revoke'].map(name=>rowActions.getByRole('button',{name}).boundingBox()));
+      return !!input&&buttons.every(box=>!!box&&box.x>=input.x+input.width&&
+        Math.abs(box.y+box.height-input.y-input.height)<=1&&Math.abs(box.height-input.height)<=1);
+    }).toBe(true);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
   await expect(page.locator('.staff-workspace')).toHaveCSS('grid-template-columns',/^[\d.]+px$/);
 });
