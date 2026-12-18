@@ -29,6 +29,11 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
   app.use('/api', (_req, res) => {
     res.set('Cache-Control', 'no-store').status(404).json({ error: 'not_found' });
   });
+  // A form submission to STARK can navigate to Google via its OAuth redirect.
+  // Only the Admin document needs this additional destination.
+  app.get(['/admin/', '/admin/index.html'], helmet.contentSecurityPolicy({
+    directives: { 'form-action': ["'self'", 'https://accounts.google.com'] },
+  }));
   for (const name of ['kiosk', 'enrollment', 'admin']) {
     const dir = resolve(assetsRoot, name, 'dist');
     app.use('/' + name, express.static(dir, {
@@ -38,6 +43,9 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
       etag: false,
       lastModified: false,
       setHeaders(res, path) {
+        // Keep the Origin header on the Admin sign-in form's same-origin POST.
+        // Unlike no-referrer, same-origin preserves it without sending a referrer to Google.
+        if (name === 'admin' && path === resolve(dir, 'index.html')) res.setHeader('Referrer-Policy', 'same-origin');
         res.setHeader('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store');
       },
     }));
