@@ -1,9 +1,10 @@
+import { AdminIconButton } from './admin-controls.js';
 export function RefreshIcon() {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>;
 }
 
 export function TabRefreshButton({disabled,onClick}:{disabled:boolean;onClick:()=>void}) {
-  return <button type="button" className="stark-icon-button" aria-label="Refresh" title="Refresh this tab" disabled={disabled} onClick={onClick}>
+  return <AdminIconButton aria-label="Refresh" title="Refresh this tab" disabled={disabled} onClick={onClick}>
     <RefreshIcon />
-  </button>;
+  </AdminIconButton>;
 }

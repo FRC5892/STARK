@@ -1,3 +1,4 @@
+import { AdminButton, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
@@ -35,11 +36,11 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
     </div>
     <div className="staff-status"><small>Last seen</small>{device.lastSeenAt?new Date(device.lastSeenAt).toLocaleString():'Not connected yet'}</div>
     {device.status!=='revoked'&&<>
-      <label className="admin-field">Kiosk name<input aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)}/></label>
+      <AdminTextField label="Kiosk name" aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)} />
       <div className="kiosk-actions" role="group" aria-label={'Actions for '+device.label}>
-        <button type="button" disabled={disabled||!name.trim()||name.trim()===device.label} onClick={()=>rename(device,name.trim())}>Rename</button>
-        <button type="button" disabled={disabled} onClick={()=>command(device,device.status==='active'?'deactivate':'activate')}>{device.status==='active'?'Deactivate':'Activate'}</button>
-        <button className="stark-danger" type="button" disabled={disabled} onClick={()=>command(device,'revoke')}>Revoke</button>
+        <AdminButton type="button" disabled={disabled||!name.trim()||name.trim()===device.label} onClick={()=>rename(device,name.trim())}>Rename</AdminButton>
+        <AdminButton type="button" disabled={disabled} onClick={()=>command(device,device.status==='active'?'deactivate':'activate')}>{device.status==='active'?'Deactivate':'Activate'}</AdminButton>
+        <AdminButton className="stark-danger" type="button" disabled={disabled} onClick={()=>command(device,'revoke')}>Revoke</AdminButton>
       </div>
     </>}
   </li>;
@@ -76,7 +77,7 @@ export function KioskManagement(){
       <h2 className="admin-section-heading">Kiosks</h2>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
       <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
-        <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</button>
+        <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminButton>
         <TabRefreshButton disabled={busy} onClick={()=>void run(refresh)} />
       </div>
     </div>
@@ -89,16 +90,16 @@ export function KioskManagement(){
     {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>
       <form className="staff-form kiosk-pair-form" aria-labelledby="kiosk-add-heading" onSubmit={pair}>
         <div className="staff-intro"><h3 id="kiosk-add-heading">Add kiosk</h3><p>Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes.</p></div>
-        <label className="admin-field">Pairing code<input data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/></label>
-        <label className="admin-field">Kiosk name<input data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/></label>
-        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</button></div>
+        <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy} />
+        <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy} />
+        <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
         {feedback('pair')}
       </form>
     </AddDialog>}
     <div className="staff-audit stark-panel">
-      <button type="button" className="staff-audit-toggle" aria-expanded={logs!==null} aria-controls="kiosk-audit-content" disabled={busy} onClick={()=>logs?setLogs(null):void run(async()=>setLogs((await api<{logs:Audit[]}>('/audit')).logs),'audit')}>
+      <AdminButton type="button" className="staff-audit-toggle" aria-expanded={logs!==null} aria-controls="kiosk-audit-content" disabled={busy} onClick={()=>logs?setLogs(null):void run(async()=>setLogs((await api<{logs:Audit[]}>('/audit')).logs),'audit')}>
         <span className="staff-audit-label">{logs?'Hide kiosk audit':'View kiosk audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/>
-      </button>
+      </AdminButton>
       <div id="kiosk-audit-content" hidden={logs===null&&!(feedbackArea==='audit'&&error)} className={logs!==null||feedbackArea==='audit'&&error?'staff-audit-section':undefined}>
         {feedback('audit')}
         {logs&&<section aria-label="Recent kiosk activity" className="staff-audit-heading">

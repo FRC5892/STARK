@@ -40,7 +40,9 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await search.fill('000123');
   await page.getByRole('button',{name:'Edit Test Student (000123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
-  await page.getByLabel('Active student').uncheck();
+  const activeStudent=page.getByRole('checkbox',{name:'Active student'});
+  await expect(activeStudent).toHaveAttribute('data-reload-value','true');
+  await activeStudent.uncheck();
   await page.getByRole('button',{name:'Save student'}).click();
   await expect(page.getByText('Student updated.')).toBeVisible();
   await page.getByRole('button',{name:'View change history'}).click();
@@ -59,7 +61,10 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await studentActions.getByRole('button',{name:'Add student'}).click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});
   await expect(addStudent).toBeVisible();
-  await addStudent.getByLabel('Student ID',{exact:true}).fill('000456');
+  const studentId=addStudent.getByRole('textbox',{name:'Student ID',exact:true});
+  await expect(studentId).toHaveAttribute('inputmode','numeric');
+  await expect(studentId).toHaveAttribute('pattern','[0-9]+');
+  await studentId.fill('000456');
   await page.getByLabel('First name',{exact:true}).fill('Another');
   await page.getByLabel('Last name',{exact:true}).fill('Synthetic');
   const preferredName=page.getByLabel('Preferred first name (optional)',{exact:true});

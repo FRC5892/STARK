@@ -1,3 +1,4 @@
+import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -39,12 +40,12 @@ function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:stri
   return <li className="staff-card stark-panel" data-reload-dirty={changed}>
     <div className="staff-identity"><strong>{user.displayName || user.email}</strong>{user.displayName && <small>{user.email}</small>}{user.id===ownId && <small>You</small>}</div>
     <div className="staff-status"><small>Status</small>{!user.active?'Disabled':user.bound?'Active':'Awaiting first sign-in'}</div>
-    <label className="admin-field">Role<select aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
-      <option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
-    <label className="admin-checkbox"><input type="checkbox" data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)}/> Enabled</label>
-    <button aria-label={'Save access for '+user.email} type="button" disabled={busy||!changed} onClick={()=>{
+    <AdminSelectField label="Role" aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
+      <option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></AdminSelectField>
+    <AdminCheckbox label="Enabled" data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)} />
+    <AdminButton aria-label={'Save access for '+user.email} type="button" disabled={busy||!changed} onClick={()=>{
       if (window.confirm('Save access changes for '+user.email+'?')) save(user.id,role,active);
-    }}>Save</button>
+    }}>Save</AdminButton>
   </li>;
 }
 
@@ -107,7 +108,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       <h2 className="admin-section-heading">Admins</h2>
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p>
       <div className="admin-management-actions" role="group" aria-label="Admin actions">
-        <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</button>
+        <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
         <TabRefreshButton disabled={busy} onClick={()=>void run('accounts',refresh)} />
       </div>
     </header>
@@ -120,17 +121,17 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>
       <form onSubmit={add} className="staff-approve staff-form" aria-labelledby="staff-approve-heading">
         <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Add a Google email and assign a role. No invitation email is sent.</p></div>
-        <label className="admin-field">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
-        <label className="admin-field">Role<select data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
-        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</button></div>
+        <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
+        <AdminSelectField label="Role" data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></AdminSelectField>
+        <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
         {feedback('approve')}
       </form>
     </AddDialog>}
     <div className="staff-audit stark-panel">
-      <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
+      <AdminButton className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
         if(showLogs){setShowLogs(false);setLogs([]);return;}
         setLogs((await api<{logs:Audit[]}>('security-logs')).logs);setShowLogs(true);
-      })}><span className="staff-audit-label">{showLogs?'Hide security audit':'View security audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/></button>
+      })}><span className="staff-audit-label">{showLogs?'Hide security audit':'View security audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/></AdminButton>
       {feedbackArea==='audit' && error && <div className="staff-audit-feedback">{feedback('audit')}</div>}
       {showLogs && <section className="staff-audit-section" id="staff-security-audit" aria-labelledby="staff-audit-heading"><header className="staff-audit-heading"><h3 id="staff-audit-heading">Recent security activity</h3><p>Latest 100 entries, displayed in your local time.</p></header>
         <ul className="staff-list staff-audit-list" aria-label="Security audit">{logs.map(log=><li key={log.id}><dl className="staff-audit-row stark-panel"><div><dt>Time</dt><dd>{new Date(log.occurredAt).toLocaleString()}</dd></div><div><dt>Action</dt><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></div><div><dt>Actor</dt><dd>{name(log.actorId)}</dd></div><div><dt>Account</dt><dd>{name(log.targetUserId)}</dd></div></dl></li>)}</ul></section>}

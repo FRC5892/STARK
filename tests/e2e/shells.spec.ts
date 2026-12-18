@@ -58,7 +58,10 @@ test('Admins screen is restricted to system administrators and supports approval
   const addAdmin=page.getByRole('dialog',{name:'Add admin'});
   await expect(addAdmin).toHaveCount(0);
   await page.getByRole('button',{name:'Add admin',exact:true}).click();
-  await addAdmin.getByLabel('Google email').fill('discard@example.com');
+  const adminEmail=addAdmin.getByRole('textbox',{name:'Google email'});
+  await expect(adminEmail).toHaveAttribute('type','email');
+  await expect(adminEmail).toHaveAttribute('data-reload-value','');
+  await adminEmail.fill('discard@example.com');
   page.once('dialog',dialog=>dialog.dismiss());
   await addAdmin.getByRole('button',{name:'Close'}).click();
   await expect(addAdmin.getByLabel('Google email')).toHaveValue('discard@example.com');
@@ -145,7 +148,10 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByText('No registered kiosks.')).toBeVisible();
   await kioskActions.getByRole('button',{name:'Add kiosk'}).click();
   await expect(addKiosk).toBeVisible();
-  await page.getByLabel('Pairing code').fill('ABC123DE45');
+  const pairingCode=addKiosk.getByRole('textbox',{name:'Pairing code'});
+  await expect(pairingCode).toHaveAttribute('maxlength','10');
+  await expect(pairingCode).toHaveAttribute('data-reload-value','');
+  await pairingCode.fill('ABC123DE45');
   await page.getByLabel('Kiosk name',{exact:true}).fill('Synthetic Pi');
   await addKiosk.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addKiosk).toHaveCount(0);
@@ -156,7 +162,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
   const rowActions=page.getByRole('group',{name:'Actions for Synthetic Pi'});
   await expect(rowActions.getByRole('button')).toHaveText(['Rename','Deactivate','Revoke']);
-  await expect(rowActions.getByRole('button',{name:'Revoke'})).toHaveClass('stark-danger');
+  await expect(rowActions.getByRole('button',{name:'Revoke'})).toHaveClass(/\bstark-danger\b/);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // A long device-management page must scroll its heading out of view while
   // keeping the section tabs reachable, without exact pixel assertions.
