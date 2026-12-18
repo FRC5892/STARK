@@ -3,7 +3,7 @@ import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
 import { HttpError, useGetList } from 'react-admin';
-import { adminListOptions, kiosksResource } from './data-provider.js';
+import { adminListOptions, isAdminAccessError, kiosksResource } from './data-provider.js';
 import './staff.css';
 import './kiosks.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
@@ -47,14 +47,16 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
   </li>;
 }
 export function KioskManagement(){
-  const {data:devices,meta,isFetching,error:listError,refetch}=useGetList<Device>(kiosksResource,{},adminListOptions);
+  const {data:cachedDevices,meta,isFetching,error:listError,refetch}=useGetList<Device>(kiosksResource,{},adminListOptions);
+  const accessDenied=isAdminAccessError(listError);
+  const devices=accessDenied?undefined:cachedDevices;
   const activeActivationId:string|null=meta?.activeActivationId??null;
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
   const kioskUrl=new URL('/kiosk/',location.origin).href;
   const [code,setCode]=useState(''),[label,setLabel]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
-  const busy=isFetching||actionBusy;
+  const busy=isFetching||actionBusy||accessDenied;
   const [error,setError]=useState(''),[notice,setNotice]=useState('');
   const [logs,setLogs]=useState<Audit[]|null>(null);
   const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'audit'>('list');
@@ -80,7 +82,7 @@ export function KioskManagement(){
   function feedback(area:'pair'|'list'|'audit'){
     return feedbackArea===area&&<>{error&&<p role="alert">{error}</p>}{notice&&<p role="status" className="stark-success">{notice}</p>}</>;
   }
-  return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={busy} data-reload-dirty={!!code || !!label}>
+  return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label}>
     <div className="staff-intro">
       <h2 className="admin-section-heading">Kiosks</h2>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
@@ -92,8 +94,8 @@ export function KioskManagement(){
     <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         {feedback('list')}
-        {listError&&!error&&<p role="alert">Could not load kiosks. Please refresh.</p>}
-        {!loaded?<p>{busy?'Loading devices…':'Device list unavailable.'}</p>:devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename}/>)}</ul>}
+        {listError&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks.':loaded?'Could not refresh kiosks. Showing the last loaded list.':'Could not load kiosks. Please refresh.'}</p>}
+        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable.'}</p>:devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename}/>)}</ul>}
       </section>
     </div>
     {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>
