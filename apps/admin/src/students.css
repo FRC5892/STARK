@@ -2,7 +2,7 @@
 .students :is(h2,h3,p,dl) { margin:0; }
 .student-workspace,.student-list-area,.student-editor,.student-form,.student-filters,.student-history,.student-history-content { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-4); align-content:start; min-width:0; }
 .student-workspace { gap:var(--stark-space-6); align-items:start; }
-.student-toolbar,.student-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); flex-wrap:wrap; }
+.student-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); flex-wrap:wrap; }
 .student-label { display:grid; gap:var(--stark-space-2); font-weight:600; min-width:0; }
 .student-label :is(input,select) { width:100%; min-width:0; }
 .student-name-field { display:grid; gap:var(--stark-space-2); min-width:0; }

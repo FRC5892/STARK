@@ -1,4 +1,6 @@
-import { useEffect,useRef,useState, type FormEvent } from 'react';
+import { AddDialog } from './add-dialog.js';
+import { TabRefreshButton } from './refresh-icon.js';
+import { useEffect,useState, type FormEvent } from 'react';
 import './staff.css';
 import './kiosks.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
@@ -33,11 +35,9 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
     </div>
     <div className="staff-status"><small>Last seen</small>{device.lastSeenAt?new Date(device.lastSeenAt).toLocaleString():'Not connected yet'}</div>
     {device.status!=='revoked'&&<>
-      <div className="kiosk-rename">
-        <label className="staff-label">Kiosk name<input aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)}/></label>
+      <label className="staff-label">Kiosk name<input aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)}/></label>
+      <div className="kiosk-actions" role="group" aria-label={'Actions for '+device.label}>
         <button type="button" disabled={disabled||!name.trim()||name.trim()===device.label} onClick={()=>rename(device,name.trim())}>Rename</button>
-      </div>
-      <div className="kiosk-actions">
         <button type="button" disabled={disabled} onClick={()=>command(device,device.status==='active'?'deactivate':'activate')}>{device.status==='active'?'Deactivate':'Activate'}</button>
         <button className="stark-danger" type="button" disabled={disabled} onClick={()=>command(device,'revoke')}>Revoke</button>
       </div>
@@ -47,8 +47,6 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
 export function KioskManagement(){
   const [data,setData]=useState<Devices>({devices:[],activeActivationId:null});
   const [showAdd,setShowAdd]=useState(false);
-  const addRef=useRef<HTMLFormElement>(null);
-  useEffect(()=>{if(showAdd)addRef.current?.scrollIntoView({block:'nearest'});},[showAdd]);
   const kioskUrl=new URL('/kiosk/',location.origin).href;
   const [code,setCode]=useState(''),[label,setLabel]=useState('');
   const [busy,setBusy]=useState(true),[loaded,setLoaded]=useState(false);
@@ -63,7 +61,7 @@ export function KioskManagement(){
     setCode('');setLabel('');setShowAdd(false);
     if(feedbackArea==='pair'){setError('');setNotice('');}
   }
-  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');setNotice('Kiosk approved. Activate it when ready; the kiosk updates automatically.');await refresh();},'pair');}
+  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');setNotice('Kiosk approved. Activate it when ready; the kiosk updates automatically.');await refresh();setFeedbackArea('list');setShowAdd(false);},'pair');}
   function command(device:Device,action:'activate'|'deactivate'|'revoke'){
     const description=action==='activate'?'Activate '+device.label+'? Any current active kiosk will become standby.':action==='deactivate'?'Deactivate '+device.label+'? No kiosk will be active.':'Revoke '+device.label+'? This device will need to be paired again.';
     if(!window.confirm(description))return;
@@ -75,23 +73,28 @@ export function KioskManagement(){
   }
   return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={busy} data-reload-dirty={!!code || !!label}>
     <div className="staff-intro">
-      <div className="staff-toolbar"><h2>Kiosks</h2><button type="button" className="stark-primary" aria-expanded={showAdd} aria-controls={showAdd?'kiosk-add-form':undefined} disabled={busy} onClick={()=>showAdd?addRef.current?.scrollIntoView({block:'nearest'}):setShowAdd(true)}>Add kiosk</button></div>
+      <h2 className="admin-section-heading">Kiosks</h2>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
+      <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
+        <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</button>
+        <TabRefreshButton disabled={busy} onClick={()=>void run(refresh)} />
+      </div>
     </div>
     <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
-        <div className="staff-toolbar"><h3>Registered kiosks</h3><button disabled={busy} onClick={()=>void run(refresh)}>Refresh devices</button></div>
         {feedback('list')}
         {!loaded?<p>{busy?'Loading devices…':'Device list unavailable.'}</p>:data.devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{data.devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename}/>)}</ul>}
       </section>
-      {showAdd&&<form ref={addRef} id="kiosk-add-form" className="staff-form stark-panel kiosk-pair-form" aria-labelledby="kiosk-add-heading" onSubmit={pair}>
+    </div>
+    {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>
+      <form className="staff-form kiosk-pair-form" aria-labelledby="kiosk-add-heading" onSubmit={pair}>
         <div className="staff-intro"><h3 id="kiosk-add-heading">Add kiosk</h3><p>Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes.</p></div>
         <label className="staff-label">Pairing code<input data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/></label>
         <label className="staff-label">Kiosk name<input data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/></label>
-        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>Approve kiosk</button></div>
+        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</button></div>
         {feedback('pair')}
-      </form>}
-    </div>
+      </form>
+    </AddDialog>}
     <div className="staff-audit stark-panel">
       <button type="button" className="staff-audit-toggle" aria-expanded={logs!==null} aria-controls="kiosk-audit-content" disabled={busy} onClick={()=>logs?setLogs(null):void run(async()=>setLogs((await api<{logs:Audit[]}>('/audit')).logs),'audit')}>
         <span className="staff-audit-label">{logs?'Hide kiosk audit':'View kiosk audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/>

@@ -63,3 +63,32 @@ html {
   font-weight: 600;
 }
 .admin-sign-in-status .stark-spinner { color: var(--stark-accent); }
+
+.stark-ui .admin-section-heading {
+  /* The active tab names the section visually; preserve heading navigation. */
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.admin-management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--stark-space-2);
+}
+.admin-management-actions button { white-space: nowrap; }
+.admin-management-actions .stark-icon-button { flex: 0 0 var(--stark-control-height); }
+.stark-ui .admin-add-dialog {
+  width: min(32rem, calc(100% - 2 * var(--stark-gutter)));
+  max-height: calc(100dvh - 2 * var(--stark-gutter));
+  overscroll-behavior: contain;
+  overflow: auto;
+  color: var(--stark-fg);
+}
+.admin-add-dialog::backdrop { background: rgb(0 0 0 / 55%); }

@@ -13,7 +13,6 @@
   align-items: start;
   gap: var(--stark-space-6);
 }
-.staff-workspace > .staff-form { order:-1; min-width:0; }
 .staff-accounts { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--stark-space-3); container: staff-accounts / inline-size; }
 .admin-shell .staff-intro h2,
 .admin-shell .staff-intro p,
@@ -96,10 +95,6 @@
    This picks up the Duo inner landscape display and wide desktop windows. */
 @container staff-layout (min-width: 448px) {
   .staff-audit-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
-}
-@container staff-layout (min-width: 720px) {
-  .staff-workspace:has(> .staff-form) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-  .staff-workspace > .staff-form { order:0; }
 }
 @container staff-layout (min-width: 780px) {
   .staff-audit-row { grid-template-columns: repeat(4,minmax(0,1fr)); }

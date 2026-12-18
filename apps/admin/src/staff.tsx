@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AddDialog } from './add-dialog.js';
+import { TabRefreshButton } from './refresh-icon.js';
+import { useEffect, useState, type FormEvent } from 'react';
 import './staff.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
@@ -51,8 +53,6 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const [logs,setLogs] = useState<Audit[]>([]);
   const [showLogs,setShowLogs] = useState(false);
   const [showAdd,setShowAdd] = useState(false);
-  const addRef=useRef<HTMLFormElement>(null);
-  useEffect(()=>{if(showAdd)addRef.current?.scrollIntoView({block:'nearest'});},[showAdd]);
   const [email,setEmail] = useState('');
   const [role,setRole] = useState<Role>('MENTOR');
   const [busy,setBusy] = useState(true);
@@ -87,6 +87,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       await api('users','POST',{email,role});setEmail('');setRole('MENTOR');
       setNotice('Admin account approved. They can sign in with Google once permitted by Google OAuth.');
       await refresh();
+      setFeedbackArea('accounts');setShowAdd(false);
     });
   }
   function save(id:string,role:Role,active:boolean) {
@@ -102,22 +103,29 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   </>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
-    <header className="staff-intro"><div className="staff-toolbar"><h2>Admins</h2><button type="button" className="stark-primary" aria-expanded={showAdd} aria-controls={showAdd?'admin-add-form':undefined} disabled={busy} onClick={()=>showAdd?addRef.current?.scrollIntoView({block:'nearest'}):setShowAdd(true)}>Add admin</button></div>
-      <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p></header>
+    <header className="staff-intro">
+      <h2 className="admin-section-heading">Admins</h2>
+      <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p>
+      <div className="admin-management-actions" role="group" aria-label="Admin actions">
+        <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</button>
+        <TabRefreshButton disabled={busy} onClick={()=>void run('accounts',refresh)} />
+      </div>
+    </header>
     <div className="staff-workspace">
-    <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
-      <div className="staff-toolbar"><h3 id="staff-accounts-heading">Admin accounts</h3><button disabled={busy} onClick={()=>void run('accounts',refresh)}>Refresh</button></div>
+    <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
       {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
     </section>
-    {showAdd&&<form ref={addRef} id="admin-add-form" onSubmit={add} className="staff-approve staff-form stark-panel" aria-labelledby="staff-approve-heading">
-        <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Approve a Google email and assign a role. No invitation email is sent.</p></div>
+    </div>
+    {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>
+      <form onSubmit={add} className="staff-approve staff-form" aria-labelledby="staff-approve-heading">
+        <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Add a Google email and assign a role. No invitation email is sent.</p></div>
         <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
         <label className="staff-label">Role<select data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
-        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>Approve admin</button></div>
+        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</button></div>
         {feedback('approve')}
-    </form>}
-    </div>
+      </form>
+    </AddDialog>}
     <div className="staff-audit stark-panel">
       <button className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
         if(showLogs){setShowLogs(false);setLogs([]);return;}

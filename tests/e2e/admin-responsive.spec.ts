@@ -46,7 +46,19 @@ for(const colorScheme of ['light','dark'] as const) {
       });
       await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
       await page.goto('/admin/');
-      await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
+      const tabHeading=page.getByRole('heading',{name:'Admins',level:2,exact:true});
+      await expect(tabHeading).toHaveCSS('clip-path','inset(50%)');
+      const tabActions=page.getByRole('group',{name:'Admin actions'});
+      await expect.poll(async()=>{
+        const [add,refresh]=await Promise.all([
+          tabActions.getByRole('button',{name:'Add admin'}).boundingBox(),
+          tabActions.getByRole('button',{name:'Refresh'}).boundingBox(),
+        ]);
+        if(!add||!refresh)return false;
+        const center=(box:{y:number;height:number})=>box.y+box.height/2;
+        return refresh.x>=add.x+add.width &&
+          Math.abs(center(add)-center(refresh))<=1;
+      }).toBe(true);
       const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
       const logoutBox=await page.getByRole('button',{name:'Sign out'}).boundingBox();
@@ -141,8 +153,8 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
       await expect.poll(()=>page.evaluate(()=>{
         const shell=document.querySelector('.admin-shell')!;
         const root=document.getElementById('root')!;
-        const form=document.querySelector('.staff-approve')!.getBoundingClientRect();
-        const accounts=document.querySelector('.staff-accounts')!.getBoundingClientRect();
+        const dialog=document.querySelector<HTMLDialogElement>('#admin-add-dialog')!;
+        const bounds=dialog.getBoundingClientRect();
         return {
           backgrounds:[document.documentElement,document.body,root,shell].map(el=>getComputedStyle(el).backgroundColor),
           theme:[...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')].find(meta=>!meta.media||matchMedia(meta.media).matches)?.content,
@@ -150,10 +162,10 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
           shellWidth:shell.getBoundingClientRect().width,
           scrollWidth:document.documentElement.scrollWidth,
           columns:getComputedStyle(document.querySelector('.staff-workspace')!).gridTemplateColumns.split(' ').length,
-          formOnRight:form.left>=accounts.right,
-          formAboveList:form.bottom<=accounts.top
+          modalOpen:dialog.matches(':modal'),
+          modalFits:bounds.left>=0&&bounds.right<=innerWidth&&bounds.top>=0&&bounds.bottom<=innerHeight
         };
-      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:width===951?2:1,formOnRight:width===951,formAboveList:width!==951});
+      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:1,modalOpen:true,modalFits:true});
     }
   }
 });

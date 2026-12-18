@@ -87,7 +87,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await expect(page.locator('html')).toHaveAttribute('data-reload-test-document','original');
   expect(navigations).toBe(1);
   page.once('dialog',dialog=>dialog.dismiss());
-  await page.getByRole('button',{name:'Reload app'}).click();
+  await page.keyboard.press('Escape');
   await expect(email).toHaveValue('unsaved@example.com');
   await email.fill('');
   await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','false');
