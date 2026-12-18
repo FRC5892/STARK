@@ -47,6 +47,8 @@ test('Admins screen is restricted to system administrators and supports approval
   await page.goto('/admin/?view=settings');
   await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Admins',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('heading',{name:'Admin accounts',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
   const adminActions=page.getByRole('group',{name:'Admin actions'});
   const adminActionsButtons=adminActions.getByRole('button');
   await expect(adminActionsButtons).toHaveCount(2);
@@ -136,7 +138,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   const kioskUrl=new URL('/kiosk/',page.url()).href;
   await expect(page.getByRole('link',{name:kioskUrl})).toHaveAttribute('href',kioskUrl);
   await expect(addKiosk).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Registered kiosks'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Registered kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
   await expect(page.getByText('No registered kiosks.')).toBeVisible();
   await kioskActions.getByRole('button',{name:'Add kiosk'}).click();
@@ -146,7 +148,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await addKiosk.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByText(/Kiosk approved/)).toBeVisible();
-  await expect(page.getByText('Standby',{exact:true})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Activate',exact:true}).click();
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();

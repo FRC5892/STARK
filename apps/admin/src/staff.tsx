@@ -111,8 +111,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       </div>
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p></header>
     <div className="staff-workspace">
-    <section className="staff-accounts" aria-labelledby="staff-accounts-heading">
-      <h3 id="staff-accounts-heading">Admin accounts</h3>
+    <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
       {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
     </section>

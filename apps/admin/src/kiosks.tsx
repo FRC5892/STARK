@@ -82,7 +82,6 @@ export function KioskManagement(){
     </div>
     <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
-        <h3>Registered kiosks</h3>
         {feedback('list')}
         {!loaded?<p>{busy?'Loading devices…':'Device list unavailable.'}</p>:data.devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{data.devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename}/>)}</ul>}
       </section>
