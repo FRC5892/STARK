@@ -19,6 +19,8 @@ CI runs the same checks using a disposable Postgres 17 service. CI also assemble
 
 On a pull request, a new commit cancels the older CI run for that same PR. Check the newest commit's result. Pushes to `main` and manually dispatched runs remain independent; production deploys continue to use their own queue.
 
+See the [dependency policy](DEPENDENCIES.md) before adding, replacing, or removing a package.
+
 ## Human identity foundation
 
 The additive migration introduces approved User accounts, a durable singleton bootstrap marker and security audit entries with restricted foreign keys. The server-side identity service accepts only verified Google identity claims supplied by the server-side OAuth adapter, normalizes the approved email, binds a unique stable Google subject under an advisory transaction lock, and resolves current active roles from the database. Bootstrap requires a privately configured exact approved email, no existing users and no prior bootstrap marker. Google OAuth establishes a server-side session for approved accounts. Configure Google credentials only for approved environments. All future account mutations must share the identity lock, protect the last active SYSTEM_ADMIN and audit changes.
