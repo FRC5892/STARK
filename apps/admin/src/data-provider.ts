@@ -1,4 +1,4 @@
-import { HttpError, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'react-admin';
+import { HttpError, useGetList, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'react-admin';
 import { QueryClient } from '@tanstack/react-query';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
@@ -11,7 +11,7 @@ export const adminAccessEndedEvent='stark-admin-access-ended';
 const retryableStatuses=new Set([408,502,503,504]);
 class AdminListConnectionError extends Error {}
 
-export const adminListOptions={
+const adminListOptions={
   // Retry safe list reads once; do not resend writes or retry permission errors.
   retry:(failures:number,error:unknown)=>failures===0&&(
     error instanceof AdminListConnectionError||
@@ -24,8 +24,12 @@ export const adminListOptions={
   gcTime:5*60_000,
 };
 
-export function isAdminAccessError(error:unknown) {
-  return error instanceof HttpError&&(error.status===401||error.status===403);
+export function useAdminList<RecordType extends RaRecord>(resource:string) {
+  const {data,meta,isFetching,error,refetch}=useGetList<RecordType>(resource,{},adminListOptions);
+  const accessDenied=error instanceof HttpError&&(error.status===401||error.status===403);
+  // Keep a successful snapshot on network failures, never after access is denied.
+  const records=accessDenied?undefined:data;
+  return {records,meta,isFetching,error,refetch,accessDenied,loading:data===undefined&&isFetching,updatedAt:records===undefined?undefined:meta?.loadedAt};
 }
 
 const studentsPath='/api/v1/admin/students';

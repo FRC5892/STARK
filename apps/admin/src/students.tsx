@@ -2,8 +2,8 @@ import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { HttpError, useCreate, useGetList, useUpdate } from 'react-admin';
-import { adminListOptions, isAdminAccessError, studentsResource } from './data-provider.js';
+import { HttpError, useCreate, useUpdate } from 'react-admin';
+import { studentsResource, useAdminList } from './data-provider.js';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import './students.css';
 
@@ -20,10 +20,8 @@ function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {ret
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement() {
-  const {data:roster,meta,isFetching,error:listError,refetch:refresh}=useGetList<Student>(studentsResource,{},adminListOptions);
-  const accessDenied=isAdminAccessError(listError);
-  const students=accessDenied?[]:roster??[];
-  const loading=roster===undefined&&isFetching;
+  const {records:roster,updatedAt,isFetching,error:listError,refetch:refresh,accessDenied,loading}=useAdminList<Student>(studentsResource);
+  const students=roster??[];
   const [createStudent,createState]=useCreate<StudentFields,Error,Student>(studentsResource,{}, {mutationMode:'pessimistic'});
   const [updateStudent,updateState]=useUpdate<Student>(studentsResource,{}, {mutationMode:'pessimistic'});
   const saving=createState.isPending||updateState.isPending;
@@ -103,7 +101,7 @@ export function StudentManagement() {
     <h2 className="admin-section-heading">Students</h2>
     <div className="admin-management-actions" role="group" aria-label="Student actions">
       <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminButton>
-      <TabRefreshButton updatedAt={accessDenied?undefined:meta?.loadedAt} disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
+      <TabRefreshButton updatedAt={updatedAt} disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
     </div>
     <div className="student-workspace">
       <div className="student-list-area">

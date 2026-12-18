@@ -2,8 +2,8 @@ import { AdminButton, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
-import { HttpError, useGetList } from 'react-admin';
-import { adminListOptions, isAdminAccessError, kiosksResource } from './data-provider.js';
+import { HttpError } from 'react-admin';
+import { kiosksResource, useAdminList } from './data-provider.js';
 import './staff.css';
 import './kiosks.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
@@ -47,9 +47,7 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
   </li>;
 }
 export function KioskManagement(){
-  const {data:cachedDevices,meta,isFetching,error:listError,refetch}=useGetList<Device>(kiosksResource,{},adminListOptions);
-  const accessDenied=isAdminAccessError(listError);
-  const devices=accessDenied?undefined:cachedDevices;
+  const {records:devices,meta,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const activeActivationId:string|null=meta?.activeActivationId??null;
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
@@ -88,7 +86,7 @@ export function KioskManagement(){
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
       <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminButton>
-        <TabRefreshButton updatedAt={loaded?meta?.loadedAt:undefined} disabled={busy} onClick={()=>{setError('');setNotice('');void refresh();}} />
+        <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');setNotice('');void refresh();}} />
       </div>
     </header>
     <div className="staff-workspace">
