@@ -26,6 +26,12 @@ Never rename the internal Composer root without a supported deploy-state migrati
 
 Canonical application origin: https://app.energy-stark.com. Namecheap DNS hosts use relative names (e.g. `app`); keep the Prisma-provided CNAME target and TXT ownership-verification record in place. Prisma manages HTTPS certificates. Before merging the OAuth PR, complete the four private variables and Google test client described in [Google sign-in setup](GOOGLE_AUTH_SETUP.md). The owner confirmed all three shells load. Do not configure OAuth or kiosk credentials on the provider-issued URL; use the canonical origin for those flows once implemented.
 
+## Traffic protection
+
+The public version probe does not touch PostgreSQL. The public readiness route shares one database check at a time per process and reuses its result for five seconds without permitting HTTP caching. A probe waiting more than four seconds reports unavailable; additional probes cannot start another database check while the first one is still running.
+
+Admin data and mutations require authentication and server-side authorization. OAuth and kiosk setup/status have separate existing per-instance rate limits. These controls reduce database load, but they do not provide a global request limit or stop traffic before it reaches Compute. Do not use untrusted forwarded headers as client identity. Before relying on this during an event, confirm available provider-side protections for both the custom hostname and provider hostname. Any edge or DNS change needs separate review and a sign-in and kiosk smoke test.
+
 ## Release operation and rollback
 
 - Review migrations and backward compatibility before merge. Keep the GitHub Actions main CI job required in branch protection; do not manually deploy from other branches.
