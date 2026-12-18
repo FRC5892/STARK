@@ -38,6 +38,9 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
       etag: false,
       lastModified: false,
       setHeaders(res, path) {
+        // Keep the Origin header on the Admin sign-in form's same-origin POST.
+        // Unlike no-referrer, same-origin preserves it without sending a referrer to Google.
+        if (name === 'admin' && path === resolve(dir, 'index.html')) res.setHeader('Referrer-Policy', 'same-origin');
         res.setHeader('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store');
       },
     }));

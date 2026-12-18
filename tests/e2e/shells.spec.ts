@@ -264,7 +264,9 @@ test('signed-out admin centers sign-in and keeps the week-long session opt-in',a
     const request=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/auth/google');
     if(width===951)await remember.check();
     await signIn.click();
-    expect((await request).method()).toBe(width===951?'POST':'GET');
+    const loginRequest=await request;
+    expect(loginRequest.method()).toBe(width===951?'POST':'GET');
+    if(width===951) expect(await loginRequest.headerValue('origin')).toBe(new URL(loginRequest.url()).origin);
     await expect(page.getByText('Simulated Google redirect')).toBeVisible();
   }
 });

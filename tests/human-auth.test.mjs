@@ -142,7 +142,9 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
       }
       return authenticatedCookie;
     }
-    assert.equal((await send(server,'/api/v1/auth/google',{method:'POST',requestOrigin:'https://wrong.example'})).status,403);
+    for (const requestOrigin of [undefined, 'null', 'https://wrong.example']) {
+      assert.equal((await send(server,'/api/v1/auth/google',{method:'POST',requestOrigin})).status,403);
+    }
     const rememberCookie = await signIn(email,subject,true);
     assert.equal((await send(server,'/api/v1/auth/logout',{method:'POST',requestOrigin:origin,cookie:rememberCookie})).status,204);
     assert.equal((await send(server,'/api/v1/auth/me',{cookie:rememberCookie})).status,401);
