@@ -2,8 +2,8 @@ import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useState, type FormEvent } from 'react';
-import { HttpError, useCreate, useGetList, useUpdate } from 'react-admin';
-import { adminAccountsResource, adminListOptions, isAdminAccessError } from './data-provider.js';
+import { HttpError, useCreate, useUpdate } from 'react-admin';
+import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
@@ -51,13 +51,11 @@ function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:stri
 }
 
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
-  const {data:cachedAccounts,meta,isFetching,error:listError,refetch}=useGetList<AdminAccount>(adminAccountsResource,{},adminListOptions);
+  const {records:accounts,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<AdminAccount>(adminAccountsResource);
   const [createAccount,createState]=useCreate<Pick<AdminAccount,'email'|'role'>,Error,AdminAccount>(
     adminAccountsResource,{}, {mutationMode:'pessimistic'},
   );
   const [updateAccount,updateState]=useUpdate<AdminAccount>(adminAccountsResource,{}, {mutationMode:'pessimistic'});
-  const accessDenied=isAdminAccessError(listError);
-  const accounts=accessDenied?undefined:cachedAccounts;
   const users=accounts??[];
   const loaded=accounts!==undefined;
   const [logs,setLogs] = useState<Audit[]>([]);
@@ -119,7 +117,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p>
       <div className="admin-management-actions" role="group" aria-label="Admin actions">
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
-        <TabRefreshButton updatedAt={loaded?meta?.loadedAt:undefined} disabled={busy} onClick={()=>void run('accounts',refresh)} />
+        <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
       </div>
     </header>
     <div className="staff-workspace">
