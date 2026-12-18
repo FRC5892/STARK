@@ -276,3 +276,31 @@ test('admin sign-out icon retains the authenticated logout flow',async({page})=>
   await expect(page.getByRole('button',{name:'Reload app'})).toBeVisible();
   expect(attempts).toBe(2);
 });
+
+test('tab summaries use the same spacing above actions on narrow and wide screens',async ({page})=>{
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
+  await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin]}}));
+  await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
+  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  for(const width of [320,951]){
+    await page.setViewportSize({width,height:720});
+    await page.goto('/admin/');
+    for(const tab of [
+      {name:'Admins',summary:/Mentors manage team operations/,actions:'Admin actions'},
+      {name:'Kiosks',summary:/Only one device can be active/,actions:'Kiosk actions'},
+    ]){
+      await page.getByRole('button',{name:tab.name,exact:true}).click();
+      const summary=page.getByText(tab.summary);
+      const actions=page.getByRole('group',{name:tab.actions});
+      await expect(summary).toBeVisible();
+      await expect(actions).toBeVisible();
+      await expect.poll(async()=>{
+        const [copy,toolbar]=await Promise.all([summary.boundingBox(),actions.boundingBox()]);
+        return copy&&toolbar?Math.round(toolbar.y-copy.y-copy.height):null;
+      }).toBe(16);
+    }
+    await page.getByRole('button',{name:'Students',exact:true}).click();
+    await expect(page.getByRole('group',{name:'Student actions'})).toBeVisible();
+    await expect(page.locator('.admin-tab-intro')).toHaveCount(0);
+  }
+});

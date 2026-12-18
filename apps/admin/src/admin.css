@@ -159,6 +159,14 @@ html {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Separate the tab's summary from its controls, not from its own copy. */
+.admin-tab-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--stark-space-4);
+}
+.stark-ui .admin-tab-intro > p { margin: 0; }
+.admin-tab-intro a { overflow-wrap: anywhere; }
 .admin-management-actions {
   display: flex;
   flex-wrap: wrap;
