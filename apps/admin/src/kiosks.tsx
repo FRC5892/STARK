@@ -60,7 +60,7 @@ export function KioskManagement(){
   const [error,setError]=useState(''),[notice,setNotice]=useState('');
   const [logs,setLogs]=useState<Audit[]|null>(null);
   const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'audit'>('list');
-  async function refresh(){await refetch({throwOnError:true,cancelRefetch:false});}
+  async function refresh(){await refetch({cancelRefetch:false});}
   async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'='list'){
     setFeedbackArea(area);setActionBusy(true);setError('');setNotice('');
     try{await action();}
@@ -87,14 +87,14 @@ export function KioskManagement(){
       <h2 className="admin-section-heading">Kiosks</h2>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
       <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
-        <TabRefreshButton disabled={busy} onClick={()=>void run(refresh)} />
+        <TabRefreshButton updatedAt={loaded?meta?.loadedAt:undefined} disabled={busy} onClick={()=>{setError('');setNotice('');void refresh();}} />
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminButton>
       </div>
     </div>
     <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         {feedback('list')}
-        {listError&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks.':loaded?'Could not refresh kiosks. Showing the last loaded list.':'Could not load kiosks. Please refresh.'}</p>}
+        {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
         {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable.'}</p>:devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename}/>)}</ul>}
       </section>
     </div>

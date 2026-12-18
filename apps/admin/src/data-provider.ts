@@ -8,8 +8,16 @@ export const kiosksResource='kiosks';
 // This client belongs to the current document. Never persist private lists.
 export const adminQueryClient=new QueryClient();
 export const adminAccessEndedEvent='stark-admin-access-ended';
+const retryableStatuses=new Set([408,502,503,504]);
+class AdminListConnectionError extends Error {}
+
 export const adminListOptions={
-  retry:false,
+  // Retry safe list reads once; do not resend writes or retry permission errors.
+  retry:(failures:number,error:unknown)=>failures===0&&(
+    error instanceof AdminListConnectionError||
+    (error instanceof HttpError&&retryableStatuses.has(error.status))
+  ),
+  retryDelay:400,
   refetchOnWindowFocus:false,
   refetchOnReconnect:false,
   staleTime:0,
@@ -37,6 +45,17 @@ async function request<T>(url:string,options?:RequestInit,privileged=false):Prom
   return await response.json() as T;
 }
 
+async function readList<T>(url:string,signal:AbortSignal|undefined,privileged=false) {
+  try {
+    return await request<T>(url,{signal},privileged);
+  } catch (error) {
+    if (error instanceof TypeError&&!signal?.aborted) {
+      throw new AdminListConnectionError('Could not complete the list request',{cause:error});
+    }
+    throw error;
+  }
+}
+
 function write<T>(url:string,method:'POST'|'PATCH',data:unknown,privileged=false){
   return request<T>(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},privileged);
 }
@@ -50,16 +69,16 @@ export const adminDataProvider:DataProvider={
   async getList<RecordType extends RaRecord>(resource:string,{signal}:GetListParams){
     if(resource===studentsResource){
       // STARK returns the small roster in one request. Roster filtering is local.
-      const {students}=await request<{students:RecordType[]}>(studentsPath,{signal});
-      return {data:students,total:students.length};
+      const {students}=await readList<{students:RecordType[]}>(studentsPath,signal);
+      return {data:students,total:students.length,meta:{loadedAt:Date.now()}};
     }
     if(resource===adminAccountsResource){
-      const {users}=await request<{users:RecordType[]}>(accountsPath,{signal},true);
-      return {data:users,total:users.length};
+      const {users}=await readList<{users:RecordType[]}>(accountsPath,signal,true);
+      return {data:users,total:users.length,meta:{loadedAt:Date.now()}};
     }
     if(resource===kiosksResource){
-      const {devices,activeActivationId}=await request<{devices:RecordType[];activeActivationId:string|null}>(kiosksPath,{signal},true);
-      return {data:devices,total:devices.length,meta:{activeActivationId}};
+      const {devices,activeActivationId}=await readList<{devices:RecordType[];activeActivationId:string|null}>(kiosksPath,signal,true);
+      return {data:devices,total:devices.length,meta:{activeActivationId,loadedAt:Date.now()}};
     }
     return unsupported();
   },
