@@ -49,6 +49,27 @@ function Kiosk(){
   const [fastStandby,setFastStandby]=useState(false);
   const [busy,setBusy]=useState(false),[connection,setConnection]=useState<Connection>(()=>navigator.onLine?'checking':'offline');
   const update=useSyncExternalStore(subscribeToUpdate,currentUpdate);
+  const keypadAction=useRef<HTMLButtonElement|null>(null),reloadButton=useRef<HTMLButtonElement|null>(null);
+  useEffect(()=>{
+    function onKeyDown(event:KeyboardEvent){
+      if(event.defaultPrevented||event.isComposing||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||document.hidden)return;
+      const target=event.target instanceof Element?event.target:null;
+      // Keep future attendance entry and native editing in control of their own keys.
+      if(target?.closest('input, textarea, select, [contenteditable], [role="textbox"]'))return;
+      const fromPad=event.location===KeyboardEvent.DOM_KEY_LOCATION_NUMPAD;
+      const enter=event.code==='NumpadEnter'||(fromPad&&event.key==='Enter');
+      const plus=event.code==='NumpadAdd'||(fromPad&&event.key==='+');
+      if(!enter&&!plus)return;
+      if(event.repeat){event.preventDefault();return;}
+      // Enter on a focused control keeps its ordinary keyboard behavior.
+      if(enter&&target?.closest('button, a, summary'))return;
+      event.preventDefault();
+      const button=enter?keypadAction.current:reloadButton.current;
+      if(button&&!button.disabled)button.click();
+    }
+    window.addEventListener('keydown',onKeyDown);
+    return()=>window.removeEventListener('keydown',onKeyDown);
+  },[]);
   const pairRef=useRef<Pair|null>(null),inFlight=useRef<AbortController|null>(null),pendingReconnect=useRef(false);
   const rememberPair=useCallback((value:Pair|null)=>{pairRef.current=value;setPair(value);},[]);
   const run=useCallback(async(action:(signal:AbortSignal)=>Promise<void>)=>{
@@ -139,12 +160,13 @@ function Kiosk(){
   },[refresh,pollInterval]);
   const badgeState=connection!=='online'?connection:pair?'pairing':deviceStatus??'unavailable';
   const badgeLabel={active:'Active',standby:'Standby',unpaired:'Setup required',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
+  const canReload=!busy&&!pair&&connection!=='offline';
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
     <div className="kiosk-title-row">
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
       <span className="kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
     </div>
-    <button type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" disabled={busy||!!pair||connection==='offline'} onClick={()=>reloadApp()}>
+    <button ref={reloadButton} type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" disabled={!canReload} onClick={()=>reloadApp()}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
     </button>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
@@ -152,20 +174,21 @@ function Kiosk(){
     <section><h2 className="kiosk-task-title">Attendance kiosk</h2>
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
         <p className="stark-error">{connection==='offline'?'Attendance is offline.':'STARK is temporarily unavailable.'}</p>
-        <button className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
+        <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
         <h3 className="kiosk-device-title">{status.device.label}</h3>
         {status.status==='standby'&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
         {status.status==='active'?<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>}
-        <button disabled={busy} onClick={()=>void refresh()}>Refresh status</button>
+        <button ref={keypadAction} disabled={busy} onClick={()=>void refresh()}>Refresh status</button>
       </>:<>
         {status?.status==='unpaired'&&<>
           <p>Pair this browser with a system administrator. No staff sign-in is needed on the kiosk.</p>
           {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Waiting to retry approval.':'Waiting for administrator approval.'}</p><small>Once approved, the kiosk will wait for activation automatically.</small></div>}
-          <div className="pair-actions">{pair?<button disabled={busy} onClick={()=>void refresh()}>Check approval</button>:<button className="stark-primary" disabled={busy} onClick={()=>void run(async(signal)=>rememberPair(await api('pair/start',signal,isPair,'POST')))}>Generate pairing code</button>}</div>
+          <div className="pair-actions">{pair?<button ref={keypadAction} disabled={busy} onClick={()=>void refresh()}>Check approval</button>:<button ref={keypadAction} className="stark-primary" disabled={busy} onClick={()=>void run(async(signal)=>rememberPair(await api('pair/start',signal,isPair,'POST')))}>Generate pairing code</button>}</div>
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}
       </>}
+      {connection!=='checking'&&<small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
       {error&&<p role="alert">{error}</p>}
     </section>
     <footer>Student Time and Attendance Record Keeping</footer></main>;

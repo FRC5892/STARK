@@ -34,3 +34,4 @@
 .pair-code small { color:var(--stark-muted); }
 .pair-actions { display:flex; flex-wrap:wrap; justify-content:center; }
 .kiosk-shell .update-message { grid-column:1 / -1; margin:0; font-size:1rem; color:var(--stark-muted); }
+.kiosk-keypad-hint { display:block; margin-top:var(--stark-space-3); }
