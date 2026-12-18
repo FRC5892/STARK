@@ -74,11 +74,11 @@ export function KioskManagement(){
   return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={busy} data-reload-dirty={!!code || !!label}>
     <div className="staff-intro">
       <h2 className="admin-section-heading">Kiosks</h2>
+      <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
       <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
         <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</button>
         <TabRefreshButton disabled={busy} onClick={()=>void run(refresh)} />
       </div>
-      <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
     </div>
     <div className="staff-workspace">
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">

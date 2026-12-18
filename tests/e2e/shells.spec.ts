@@ -50,6 +50,7 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect(page.getByRole('heading',{name:'Admin accounts',exact:true})).toHaveCount(0);
   await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
   const adminActions=page.getByRole('group',{name:'Admin actions'});
+  await expect.poll(()=>adminActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Mentors manage team operations');
   const adminActionsButtons=adminActions.getByRole('button');
   await expect(adminActionsButtons).toHaveCount(2);
   await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Add admin');
@@ -130,6 +131,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await kiosksTab.click();
   await expect(kiosksTab).toHaveAttribute('aria-current','page');
   const kioskActions=page.getByRole('group',{name:'Kiosk actions'});
+  await expect.poll(()=>kioskActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Only one device can be active at a time.');
   const kioskActionsButtons=kioskActions.getByRole('button');
   await expect(kioskActionsButtons).toHaveCount(2);
   await expect(kioskActionsButtons.nth(0)).toHaveAccessibleName('Add kiosk');

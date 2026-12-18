@@ -105,11 +105,12 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
     <header className="staff-intro">
       <h2 className="admin-section-heading">Admins</h2>
+      <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p>
       <div className="admin-management-actions" role="group" aria-label="Admin actions">
         <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</button>
         <TabRefreshButton disabled={busy} onClick={()=>void run('accounts',refresh)} />
       </div>
-      <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p></header>
+    </header>
     <div className="staff-workspace">
     <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
