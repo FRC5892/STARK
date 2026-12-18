@@ -9,6 +9,21 @@
   block-size: var(--stark-control-height);
   padding-block: var(--stark-space-1);
 }
+.admin-field {
+  display: grid;
+  gap: var(--stark-space-2);
+  min-inline-size: 0;
+  font-weight: 600;
+}
+.admin-field > :is(input, select) { inline-size: 100%; min-inline-size: 0; }
+.admin-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--stark-space-2);
+  min-block-size: var(--stark-control-height);
+  cursor: pointer;
+}
+.admin-checkbox > input { flex: none; inline-size: 1.25rem; block-size: 1.25rem; margin: 0; }
 .admin-heading p { margin: 0; color: var(--stark-muted); }
 
 .admin-shell .admin-heading {

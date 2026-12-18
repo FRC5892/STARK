@@ -79,7 +79,7 @@ export function StudentManagement() {
   }
   function field(key:'externalId'|'firstName'|'lastName'|'preferredName'|'graduationYear',label:string,required=false) {
     const numeric=key==='externalId'||key==='graduationYear';
-    return <label className="student-label">{label}
+    return <label className="admin-field">{label}
       <input value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
         required={required} disabled={saving} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':key==='graduationYear'?'[0-9]{4}':undefined}
         maxLength={key==='externalId'?64:key==='graduationYear'?4:100} autoComplete="off"/>
@@ -95,7 +95,7 @@ export function StudentManagement() {
             {draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}
           </div>
           {field('graduationYear','Graduation year (optional)')}
-          <label className="student-enabled"><input type="checkbox" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))}/> Active student</label>
+          <label className="admin-checkbox"><input type="checkbox" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))}/> Active student</label>
           {error&&<p role="alert">{error}</p>}{message&&<p className="stark-success" role="status">{message}</p>}
           <div className="student-actions"><button type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</button><button type="submit" disabled={saving||auditBusy||loading||(!dirty&&!!editing)}>{submitLabel}</button></div>
         </form>;
@@ -111,9 +111,10 @@ export function StudentManagement() {
     </div>
     <div className="student-workspace">
       <div className="student-list-area">
-        <div className="student-filters"><label className="student-label">Search students<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID"/></label>
-          <div className="student-label"><label htmlFor="student-status-filter">Status</label><select id="student-status-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></select></div>
-          <div className="student-label"><label htmlFor="student-sort">Sort by</label><select id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></select></div>
+        <div className="student-filters" role="group" aria-label="Student filters">
+          <label className="admin-field student-search">Search students<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID"/></label>
+          <label className="admin-field">Status<select id="student-status-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></select></label>
+          <label className="admin-field">Sort by<select id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></select></label>
         </div>
         <span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span>
         {editing===undefined&&error&&<p role="alert">{error}</p>}
