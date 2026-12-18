@@ -3,9 +3,10 @@
 :root {
   color-scheme: dark;
   --stark-orange: #ff7900;
-  --stark-on-orange: #182536;
+  --stark-primary-fill: #b74800;
+  --stark-primary-text: #ffffff;
   --stark-accent-light: #9e3b00;
-  --stark-accent-dark: #ff7900;
+  --stark-accent-dark: var(--stark-orange);
   --stark-bg: #111923;
   --stark-surface: #1c2938;
   --stark-subtle: #243548;
@@ -124,8 +125,8 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 .stark-ui button, .stark-ui .stark-button { font-weight: 600; cursor: pointer; }
 .stark-ui .stark-button { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
 .stark-ui button[type=submit], .stark-ui .stark-primary {
-  background: var(--stark-orange);
-  color: var(--stark-on-orange);
+  background: var(--stark-primary-fill);
+  color: var(--stark-primary-text);
   border-color: var(--stark-accent);
 }
 .stark-ui .stark-danger { color:var(--stark-error); border-color:var(--stark-error); }
