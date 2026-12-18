@@ -22,6 +22,12 @@
 .stark-ui .admin-field .MuiNativeSelect-select { padding-inline-end: 2rem; border-radius: var(--stark-control-radius); }
 .admin-field .MuiNativeSelect-icon { inset-inline-end: var(--stark-space-2); color: var(--stark-muted); }
 .stark-ui .admin-mui-button { min-inline-size: 0; text-transform: none; letter-spacing: normal; }
+.stark-ui .admin-mui-button:hover:not(:disabled) { background: var(--stark-subtle); }
+.stark-ui .admin-mui-button:is(.stark-primary, [type=submit]):hover:not(:disabled) {
+  background: var(--stark-orange);
+  color: var(--stark-on-orange);
+  border-color: var(--stark-accent);
+}
 .admin-checkbox {
   display: flex;
   align-items: center;

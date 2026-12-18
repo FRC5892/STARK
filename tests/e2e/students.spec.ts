@@ -10,8 +10,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.route('**/api/v1/admin/students',async route=>{
     if(route.request().method()==='POST'){
       const data=route.request().postDataJSON();
-      expect(data.externalId).toBe('000456');
       if(students.some(s=>s.externalId===data.externalId)){await route.fulfill({status:409,json:{error:'duplicate_id'}});return;}
+      expect(data.externalId).toBe('000456');
       const created={...data,id:'new-student',updatedAt};
       students.push(created);await route.fulfill({status:201,json:{student:created}});
     }else await route.fulfill({json:{students}});
@@ -64,12 +64,16 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const studentId=addStudent.getByRole('textbox',{name:'Student ID',exact:true});
   await expect(studentId).toHaveAttribute('inputmode','numeric');
   await expect(studentId).toHaveAttribute('pattern','[0-9]+');
-  await studentId.fill('000456');
+  await studentId.fill('000123');
   await page.getByLabel('First name',{exact:true}).fill('Another');
   await page.getByLabel('Last name',{exact:true}).fill('Synthetic');
   const preferredName=page.getByLabel('Preferred first name (optional)',{exact:true});
   await preferredName.fill('Nickname');
   await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
+  await addStudent.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(addStudent.getByRole('alert')).toHaveText(/already assigned/);
+  await expect(preferredName).toHaveValue('Nickname');
+  await studentId.fill('000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
   await expect(page.getByText('Student added.')).toBeVisible();

@@ -119,6 +119,9 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(title!.y-trigger!.y-trigger!.height).toBeGreaterThanOrEqual(24);
       expect(copy!.y-title!.y-title!.height).toBeGreaterThanOrEqual(8);
       expect(list!.y-copy!.y-copy!.height).toBeGreaterThanOrEqual(16);
+      // Hover must keep the same orange/foreground pairing in both themes.
+      await tabActions.getByRole('button',{name:'Add admin'}).hover();
+      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('background-color','rgb(255, 121, 0)');
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       const controls = await page.locator('.admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));

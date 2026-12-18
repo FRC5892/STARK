@@ -8,7 +8,7 @@ import { KioskManagement } from './kiosks.js';
 import { AdminAccountsManagement } from './staff.js';
 import './admin.css';
 import { appFetch, currentUpdate, subscribeToUpdate, onResume, reloadApp, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import simpleRestProvider from 'ra-data-simple-rest';
+import { adminDataProvider } from './data-provider.js';
 
 interface HumanUser {
   id: string;
@@ -123,4 +123,4 @@ function AuthHome() {
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root');
 
-createRoot(root).render(<Admin ready={AuthHome} title="STARK Admin" dataProvider={simpleRestProvider('/api/v1')} disableTelemetry />);
+createRoot(root).render(<Admin ready={AuthHome} title="STARK Admin" dataProvider={adminDataProvider} disableTelemetry />);

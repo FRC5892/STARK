@@ -2,6 +2,8 @@ import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { HttpError, useCreate, useGetList, useUpdate } from 'react-admin';
+import { studentsResource } from './data-provider.js';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import './students.css';
 
@@ -18,14 +20,17 @@ function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {ret
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement() {
-  const [students,setStudents]=useState<Student[]>([]);
-  const [loading,setLoading]=useState(true);
+  const {data:students=[],isFetching:loading,error:listError,refetch:refresh}=useGetList<Student>(
+    studentsResource,{}, {retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false,gcTime:0},
+  );
+  const [createStudent,createState]=useCreate<StudentFields,Error,Student>(studentsResource,{}, {mutationMode:'pessimistic'});
+  const [updateStudent,updateState]=useUpdate<Student>(studentsResource,{}, {mutationMode:'pessimistic'});
+  const saving=createState.isPending||updateState.isPending;
   const [editing,setEditing]=useState<Student|null|undefined>(undefined);
   const [draft,setDraft]=useState<Draft>(empty);
   const [search,setSearch]=useState('');
   const [filter,setFilter]=useState('active');
   const [sort,setSort]=useState('name');
-  const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
   const [audit,setAudit]=useState<Audit[]|null>(null);
@@ -36,16 +41,6 @@ export function StudentManagement() {
   useEffect(()=>{if(editorKey!==undefined)editorRef.current?.scrollIntoView({block:'nearest'});},[editorKey]);
   const baseline=editing?toDraft(editing):empty;
   const dirty=editing!==undefined&&JSON.stringify(draft)!==JSON.stringify(baseline);
-  async function refresh(signal?:AbortSignal) {
-    setLoading(true);setError('');
-    try {
-      const response=await appFetch('/api/v1/admin/students',{cache:'no-store',signal});
-      if(!response.ok)throw new Error();
-      setStudents((await response.json()).students);
-    } catch {if(!signal?.aborted)setError('Could not load students. Please refresh.');}
-    finally {if(!signal?.aborted)setLoading(false);}
-  }
-  useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);return()=>controller.abort();},[]);
   function open(student:Student|null|undefined) {
     if(!canLeaveDraft())return;
     setEditing(student);setDraft(student?toDraft(student):empty);setMessage('');setError('');setAudit(null);setAuditError('');
@@ -53,19 +48,20 @@ export function StudentManagement() {
   async function save(e:FormEvent) {
     e.preventDefault();
     if(saving||loading)return;
-    setSaving(true);setError('');setMessage('');
+    setError('');setMessage('');
     try {
-      const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:draft.graduationYear?Number(draft.graduationYear):null,
-        ...(editing?{expectedUpdatedAt:editing.updatedAt}:{})};
-      const response=await appFetch('/api/v1/admin/students'+(editing?'/'+editing.id:''),{method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      const body=await response.json();
-      if(!response.ok){setError(messages[body.error]||'Could not save student. Please retry.');return;}
-      const student:Student=body.student;
-      setStudents(list=>[...list.filter(s=>s.id!==student.id),student]);
+      const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:draft.graduationYear?Number(draft.graduationYear):null};
+      const editPayload={...payload,expectedUpdatedAt:editing?.updatedAt};
+      // Wait for STARK to confirm the audit-backed write; do not apply optimistic edits.
+      const student=editing
+        ? await updateStudent(studentsResource,{id:editing.id,previousData:editing,data:editPayload},{returnPromise:true})
+        : await createStudent(studentsResource,{data:payload},{returnPromise:true});
+      if(!student)throw new Error('Missing student response');
       setEditing(student);setDraft(toDraft(student));setAudit(null);
       setMessage(editing?'Student updated.':'Student added.');
-    }catch{setError('Could not confirm the save. Refresh before retrying.');}
-    finally{setSaving(false);}
+    }catch(cause){
+      setError(cause instanceof HttpError?messages[cause.message]||'Could not save student. Please retry.':'Could not confirm the save. Refresh before retrying.');
+    }
   }
   async function showAudit() {
     if(!editing||auditBusy)return;
@@ -106,7 +102,7 @@ export function StudentManagement() {
     <h2 className="admin-section-heading">Students</h2>
     <div className="admin-management-actions" role="group" aria-label="Student actions">
       <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</AdminButton>
-      <TabRefreshButton disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}} />
+      <TabRefreshButton disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
     </div>
     <div className="student-workspace">
       <div className="student-list-area">
@@ -116,8 +112,8 @@ export function StudentManagement() {
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </div>
         <span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span>
-        {editing===undefined&&error&&<p role="alert">{error}</p>}
-        {!loading&&visible.length===0&&!error&&<p>No matching students.</p>}
+        {listError&&<p role="alert">Could not load students. Please refresh.</p>}
+        {!loading&&visible.length===0&&!listError&&<p>No matching students.</p>}
         <ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id} className="stark-panel student-row">
             <div><strong>{name(s)}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
