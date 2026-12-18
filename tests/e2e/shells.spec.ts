@@ -1,3 +1,7 @@
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
+import { Router } from 'express';
+import { createApp } from '../../apps/server/dist/app.js';
 import { test, expect } from '@playwright/test';
 
 test('kiosk, enrollment and admin shells load independently', async ({ page }) => {
@@ -229,9 +233,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
 
 test('signed-out admin centers sign-in and keeps the week-long session opt-in',async({page})=>{
   await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
-  const google='https://accounts.google.com/o/oauth2/v2/auth?synthetic=1';
-  await page.route(google,route=>route.fulfill({contentType:'text/html',body:'<p>Simulated Google sign-in</p>'}));
-  await page.route(url=>url.pathname==='/api/v1/auth/google',route=>route.fulfill({status:302,headers:{location:google}}));
+  await page.route(url=>url.pathname==='/api/v1/auth/google',route=>route.fulfill({contentType:'text/html',body:'<p>Simulated sign-in request</p>'}));
   const signIn=page.getByRole('button',{name:'Sign in with Google'});
   const remember=page.getByRole('checkbox',{name:'Keep me signed in'});
   const center=async (locator:typeof signIn)=>{
@@ -269,6 +271,49 @@ test('signed-out admin centers sign-in and keeps the week-long session opt-in',a
     const loginRequest=await request;
     expect(loginRequest.method()).toBe(width===951?'POST':'GET');
     if(width===951) expect(await loginRequest.headerValue('origin')).toBe(new URL(loginRequest.url()).origin);
-    await expect(page.getByText('Simulated Google sign-in')).toBeVisible();
+    await expect(page.getByText('Simulated sign-in request')).toBeVisible();
+  }
+});
+
+test('Admin sign-in follows the cross-origin Google redirect in both modes',async({page})=>{
+  const google='https://accounts.google.com/o/oauth2/v2/auth?stark_e2e=1';
+  const auth=Router();
+  auth.get('/auth/me',(_req,res)=>{res.status(401).json({error:'not_authenticated'});});
+  // Use a real same-origin network response. A redirect synthesized with
+  // route.fulfill does not reliably enter Playwright's next-URL routing.
+  auth.all('/auth/google',(req,res)=>{
+    if(req.method==='POST'&&req.get('origin')!=='http://'+req.get('host')){
+      res.status(403).end();
+      return;
+    }
+    res.redirect(302,google);
+  });
+  const assetsRoot=fileURLToPath(new URL('../../apps/server/dist/web/',import.meta.url));
+  const server=createApp({assetsRoot,version:'test',checkDatabase:async()=>{},humanAuth:auth}).listen(0,'127.0.0.1');
+  try {
+    await once(server,'listening');
+    const address=server.address();
+    if (!address || typeof address==='string') throw new Error('Missing test server port');
+    const admin='http://127.0.0.1:'+address.port+'/admin/';
+    // Intercept the redirected request at Chromium's network layer. Playwright's
+    // page.route does not re-route the second leg of this form navigation.
+    const cdp=await page.context().newCDPSession(page);
+    cdp.on('Fetch.requestPaused',async event=>{
+      await cdp.send('Fetch.fulfillRequest',{
+        requestId:event.requestId,responseCode:200,
+        responseHeaders:[{name:'Content-Type',value:'text/html'}],
+        body:Buffer.from('<p>Simulated Google sign-in</p>').toString('base64'),
+      });
+    });
+    await cdp.send('Fetch.enable',{patterns:[{urlPattern:'https://accounts.google.com/*'}]});
+    for(const remember of [false,true]){
+      await page.goto(admin);
+      if(remember)await page.getByRole('checkbox',{name:'Keep me signed in'}).check();
+      await page.getByRole('button',{name:'Sign in with Google'}).click();
+      await expect(page.getByText('Simulated Google sign-in')).toBeVisible();
+    }
+  } finally {
+    server.close();
+    server.closeAllConnections();
   }
 });
