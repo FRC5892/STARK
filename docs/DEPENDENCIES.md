@@ -21,3 +21,7 @@ The manifests and lockfile are the exact inventory. The December 18 audit found 
 - Inspect the manifest and lockfile diff and use `npm explain <package>` for surprising entries or potential removals. Check entry points, configuration, generated code, CLI usage, and peer requirements before marking a package unused.
 - Separate dependency updates from unrelated feature changes. No blanket version bumps or auto-merging dependency PRs. Review security and compatibility fixes in scope; upgrade the matched Prisma stack deliberately as a unit.
 - On removal or replacement, run `npm ci` and the affected checks. For browser paths run the relevant end-to-end tests and `npm run check:bundle`; for identity and database paths run integration and migration checks before merging.
+
+## Temporary overrides
+
+Prisma's packaging toolchain currently resolves `tar` through `@mapbox/node-pre-gyp`. The root override is scoped to that parent to use a patched version. Remove it once the supported upstream dependency chain resolves a patched `tar` on its own and the clean-install and Composer artifact checks pass.
