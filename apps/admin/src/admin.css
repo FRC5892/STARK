@@ -54,6 +54,20 @@
   gap:var(--stark-space-2);
 }
 .admin-heading .stark-page-title { margin:0; }
+.admin-shell .admin-heading-signed-out {
+  grid-template-columns: minmax(0,1fr) minmax(0,max-content) minmax(0,1fr);
+}
+.admin-heading-signed-out .stark-page-title { grid-column:2; text-align:center; }
+.admin-heading-signed-out .stark-heading-actions { grid-column:3; justify-self:end; }
+.admin-sign-in-form {
+  display:grid;
+  justify-items:center;
+  text-align:center;
+  gap:var(--stark-space-4);
+}
+.admin-sign-in-form p { margin:0; }
+.stark-ui.admin-shell .admin-sign-in-form button[type=submit] { padding:.6rem .8rem; }
+.admin-sign-in-options .admin-checkbox { justify-content:center; text-align:start; }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 

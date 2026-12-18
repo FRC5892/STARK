@@ -1,4 +1,4 @@
-import { Router, type ErrorRequestHandler } from 'express';
+import { Router, type ErrorRequestHandler, type RequestHandler } from 'express';
 import session from 'express-session';
 import { rateLimit } from 'express-rate-limit';
 import connectPgSimple from 'connect-pg-simple';
@@ -13,6 +13,13 @@ import { createStudentAdmin } from './student-admin.js';
 import type { createDatabase } from './database.js';
 
 const sessionLifetime = 24 * 60 * 60 * 1000;
+const rememberedSessionLifetime = 7 * sessionLifetime;
+
+declare module 'express-session' {
+  interface SessionData {
+    rememberHumanSignIn?: boolean;
+  }
+}
 const oauthStateLifetime = 8 * 60 * 60 * 1000;
 const localOrigin = 'http://localhost:3000';
 const canonicalOrigin = 'https://app.energy-stark.com';
@@ -112,14 +119,35 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   }));
   router.use(['/auth','/admin'], auth.initialize());
   router.use(['/auth','/admin'], auth.session());
-  router.get('/auth/google', (req, _res, next) => {
-    // Keep the pre-sign-in cookie's previous lifetime. Passport rotates the
-    // session on successful sign-in and uses the full authenticated lifetime.
+  const startGoogleSignIn: RequestHandler = (req, res, next) => {
+    const remember = req.method === 'POST';
+    // A cross-site link cannot opt in to a longer session.
+    if (remember && req.get('origin') !== config.origin) {
+      res.status(403).json({ error: 'invalid_origin' }); return;
+    }
     if (!req.user) req.session.cookie.maxAge = oauthStateLifetime;
+    req.session.rememberHumanSignIn = remember;
     next();
-  }, auth.authenticate('google', { scope: ['openid', 'email', 'profile'] }));
-  router.get('/auth/google/callback', auth.authenticate('google', { failureRedirect: '/admin/?auth=denied', failureMessage: false }),
-    (_req, res) => res.redirect(303, '/admin/'));
+  };
+  const redirectToGoogle = auth.authenticate('google', { scope: ['openid', 'email', 'profile'] });
+  router.route('/auth/google')
+    .get(startGoogleSignIn, redirectToGoogle)
+    .post(startGoogleSignIn, redirectToGoogle);
+  router.get('/auth/google/callback',
+    (req, res, next) => {
+      // Carry the server-side preference through Passport's session rotation.
+      res.locals.rememberHumanSignIn = req.session.rememberHumanSignIn === true;
+      next();
+    },
+    auth.authenticate('google', { failureRedirect: '/admin/?auth=denied', failureMessage: false }),
+    (req, res, next) => {
+      if (!res.locals.rememberHumanSignIn) { res.redirect(303, '/admin/'); return; }
+      req.session.cookie.maxAge = rememberedSessionLifetime;
+      req.session.save(error => {
+        if (error) { next(error); return; }
+        res.redirect(303, '/admin/');
+      });
+    });
   router.get('/auth/me', (req, res) => {
     if (!req.user) { res.status(401).json({ error: 'not_authenticated' }); return; }
     res.json({ user: req.user });

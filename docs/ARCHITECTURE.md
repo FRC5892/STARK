@@ -29,7 +29,7 @@ Prefer packaged open-source functionality over handwritten generic code. No comm
 
 # 4. Security and API boundaries
 
-Google identity must be verified and matched to an approved account; verify email and bind stable provider identity. PostgreSQL-backed human sessions survive restarts. Successful OAuth sign-in rotates the session ID and sets a fixed 24-hour cookie and store deadline. Normal requests do not renew it. Keep the pre-sign-in OAuth state lifetime separate. Do not force account selection or store Google tokens; check the active account and permissions on each protected request. Kiosk tokens are separate, opaque, hashed at rest and revocable. Pairing and activation follow the PRD.
+Google identity must be verified and matched to an approved account; verify email and bind stable provider identity. PostgreSQL-backed human sessions survive restarts. Successful OAuth sign-in rotates the session ID and sets a fixed cookie and store deadline: 24 hours by default or seven days with an unchecked-by-default “Keep me signed in” option. The opt-in requires a same-origin POST and is stored in the pre-sign-in server session until the OAuth callback validates state. Normal requests do not renew either lifetime. Keep the pre-sign-in OAuth state lifetime separate. Do not force account selection or store Google tokens; check the active account and permissions on each protected request. Kiosk tokens are separate, opaque, hashed at rest and revocable. Pairing and activation follow the PRD.
 
 Use secure cookies, CSRF protection for mutations, rate limits, input validation and redacted structured logs. React Admin permissions are presentation only. Standard REST resources follow simple-rest conventions; approvals, corrections and activation use explicit command endpoints. No generic attendance deletion or unaudited mutation.
 
@@ -91,7 +91,7 @@ All paths below are relative to /api/v1. Endpoint names are the approved design 
 
 ## Human authentication
 
-GET /auth/google; GET /auth/google/callback; GET /auth/me; POST /auth/logout
+GET /auth/google (normal); POST /auth/google (same-origin opt-in); GET /auth/google/callback; GET /auth/me; POST /auth/logout
 
 ## Device pairing and attendance
 

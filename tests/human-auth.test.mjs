@@ -63,7 +63,7 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     assert.equal(denied.status,302);
     assert.equal(denied.headers.location,'/admin/?auth=denied');
 
-    const login = await send(server,'/api/v1/auth/google');
+    const login = await send(server,'/api/v1/auth/google?remember=true'); // GET cannot opt in
     assert.equal(login.status,302);
     const url = new URL(login.headers.location);
     assert.equal(url.origin,'https://accounts.google.com');
@@ -116,16 +116,36 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     const requestOptions = {cookie, requestOrigin:origin};
     const mentorEmail = 'synthetic-stark-mentor@gmail.com';
     const invitedEmail = 'synthetic-stark-invited@gmail.com';
-    async function signIn(accountEmail, accountSubject) {
-      const start = await send(server,'/api/v1/auth/google');
+    async function signIn(accountEmail, accountSubject, remember=false) {
+      const start = await send(server,'/api/v1/auth/google',remember?{method:'POST',requestOrigin:origin}:{});
+      assert.equal(start.status,302);
       const state = new URL(start.headers.location).searchParams.get('state');
       nock('https://www.googleapis.com').post('/oauth2/v4/token').reply(200,{access_token:'synthetic-access',token_type:'Bearer'});
       nock('https://www.googleapis.com').get('/oauth2/v3/userinfo').query(true)
         .reply(200,{sub:accountSubject,email:accountEmail,email_verified:true,name:'Synthetic staff'});
+      const startedAt = Date.now();
       const response = await send(server,'/api/v1/auth/google/callback?code=synthetic&state='+encodeURIComponent(state),{cookie:sessionCookie(start)});
       assert.equal(response.status,303,response.body);
-      return sessionCookie(response);
+      const authenticatedCookie = sessionCookie(response);
+      if (remember) {
+        const deadline = expiresAt(response);
+        assert.ok(deadline >= startedAt + 7 * ttl - 1000 && deadline <= Date.now() + 7 * ttl);
+        const signed = decodeURIComponent(authenticatedCookie.slice(authenticatedCookie.indexOf('=') + 1));
+        const rememberedSid = signed.slice(2,signed.lastIndexOf('.'));
+        const stored = () => db.orm.public.UserSession.where({sid:rememberedSid}).select('expire').first();
+        const expiry = new Date((await stored())?.expire).getTime();
+        assert.ok(Math.abs(expiry - deadline) <= 2000);
+        const identity = await send(server,'/api/v1/auth/me',{cookie:authenticatedCookie});
+        assert.equal(identity.status,200);
+        assert.equal(identity.headers['set-cookie'],undefined);
+        assert.equal(new Date((await stored())?.expire).getTime(),expiry);
+      }
+      return authenticatedCookie;
     }
+    assert.equal((await send(server,'/api/v1/auth/google',{method:'POST',requestOrigin:'https://wrong.example'})).status,403);
+    const rememberCookie = await signIn(email,subject,true);
+    assert.equal((await send(server,'/api/v1/auth/logout',{method:'POST',requestOrigin:origin,cookie:rememberCookie})).status,204);
+    assert.equal((await send(server,'/api/v1/auth/me',{cookie:rememberCookie})).status,401);
     assert.equal((await send(server,staffPath)).status,401);
     assert.equal((await send(server,staffPath,{cookie,host:'example.test'})).status,421);
     assert.equal((await send(server,staffPath,{cookie,method:'POST',body:{email:mentorEmail,role:'MENTOR'}})).status,403);

@@ -214,3 +214,28 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(kioskCard).toHaveCSS('border-top-color','rgb(67, 85, 107)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(28, 41, 56)');
 });
+
+test('signed-out admin centers sign-in and keeps the week-long session opt-in',async({page})=>{
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
+  await page.route(url=>url.pathname==='/api/v1/auth/google',route=>route.fulfill({contentType:'text/html',body:'<p>Simulated Google redirect</p>'}));
+  const signIn=page.getByRole('button',{name:'Sign in with Google'});
+  const remember=page.getByRole('checkbox',{name:'Keep me signed in'});
+  const center=async (locator:typeof signIn)=>{
+    const box=await locator.boundingBox();
+    expect(box).not.toBeNull();
+    return box!.x+box!.width/2;
+  };
+  for(const width of [320,951]){
+    await page.setViewportSize({width,height:720});
+    await page.goto('/admin/');
+    await expect(remember).not.toBeChecked();
+    const shell=await center(page.getByRole('main'));
+    expect(await center(page.getByRole('heading',{name:'STARK Admin'}))).toBeCloseTo(shell,0);
+    expect(await center(signIn)).toBeCloseTo(shell,0);
+    const request=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/auth/google');
+    if(width===951)await remember.check();
+    await signIn.click();
+    expect((await request).method()).toBe(width===951?'POST':'GET');
+    await expect(page.getByText('Simulated Google redirect')).toBeVisible();
+  }
+});

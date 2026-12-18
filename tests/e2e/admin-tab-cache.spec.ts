@@ -64,7 +64,7 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
     await expect(showing('new@example.test')).toBeVisible();
 
     await page.getByRole('button',{name:'Sign out',exact:true}).click();
-    await expect(page.getByRole('link',{name:'Sign in with Google'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
     await expect(showing('new@example.test')).toHaveCount(0);
   } finally {
     finishAdmins();
@@ -88,7 +88,7 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
   expired=true;
   await nav.getByRole('button',{name:'Students',exact:true}).click();
-  await expect(page.getByRole('link',{name:'Sign in with Google'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   await expect(page.getByText('Cached Student',{exact:true})).toHaveCount(0);
   await expect(nav).toHaveCount(0);
 });

@@ -15,7 +15,7 @@ for(const width of [320,951]) {
     let active=false;
     await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:active?{status:'active',device:{label:'Synthetic Pi',activation:{id:'activation'}}}:{status:'unpaired'}}));
     await page.goto('/admin/');
-    const adminPrimary=await controlStyle(page.getByRole('link',{name:'Sign in with Google'}));
+    const adminPrimary=await controlStyle(page.getByRole('button',{name:'Sign in with Google'}));
     const adminReload=await controlStyle(page.getByRole('button',{name:'Reload app'}));
     await page.goto('/kiosk/');
     const kioskPrimary=await controlStyle(page.getByRole('button',{name:'Generate pairing code'}));

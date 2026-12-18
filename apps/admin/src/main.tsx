@@ -1,4 +1,4 @@
-import { AdminActionLink, AdminButton, AdminIconButton } from './admin-controls.js';
+import { AdminButton, AdminCheckbox, AdminIconButton } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -21,6 +21,19 @@ type AdminView = 'students' | 'kiosks' | 'admins';
 
 type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-origin' } |
   { status: 'signed-in'; user: HumanUser };
+
+function SignInForm() {
+  const [remember, setRemember] = useState(false);
+  return <form className="admin-sign-in-form" action="/api/v1/auth/google" method={remember?'post':'get'}>
+    <p>Sign in with your approved Google account.</p>
+    {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
+    <div className="admin-sign-in-options">
+      <AdminCheckbox label="Keep me signed in" checked={remember} onChange={e=>setRemember(e.target.checked)} />
+      <p className="stark-muted">Leave unchecked on shared devices.</p>
+    </div>
+    <AdminButton type="submit" className="stark-primary">Sign in with Google</AdminButton>
+  </form>;
+}
 
 function AuthHome() {
   const [state, setState] = useState<AuthState>({status:'loading'});
@@ -89,7 +102,7 @@ function AuthHome() {
   }
 
   return <main className="stark-ui admin-shell" data-reload-busy={pending}>
-    <header className="stark-heading admin-heading">
+    <header className={state.status==='signed-out'?'stark-heading admin-heading admin-heading-signed-out':'stark-heading admin-heading'}>
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
         <AdminIconButton aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading.')}>
@@ -114,9 +127,7 @@ function AuthHome() {
       </p> :
       state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable.</p></> :
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
-      state.status === 'signed-out' ? <><p>Sign in with your approved Google account.</p>
-        {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
-        <AdminActionLink href="/api/v1/auth/google">Sign in with Google</AdminActionLink></> :
+      state.status === 'signed-out' ? <SignInForm /> :
       state.status === 'signed-in' ? <>
         <nav className="admin-nav" aria-label="Admin navigation">
           <AdminButton type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</AdminButton>
