@@ -56,7 +56,7 @@ for(const colorScheme of ['light','dark'] as const) {
         ]);
         if(!add||!refresh)return false;
         const center=(box:{y:number;height:number})=>box.y+box.height/2;
-        return refresh.x>=add.x+add.width &&
+        return add.x>=refresh.x+refresh.width &&
           Math.abs(center(add)-center(refresh))<=1;
       }).toBe(true);
       const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
