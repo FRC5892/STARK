@@ -57,8 +57,8 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect.poll(()=>adminActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Mentors manage team operations');
   const adminActionsButtons=adminActions.getByRole('button');
   await expect(adminActionsButtons).toHaveCount(2);
-  await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Refresh');
-  await expect(adminActionsButtons.nth(1)).toHaveAccessibleName('Add admin');
+  await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Add admin');
+  await expect(adminActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
   const initialAccountReads=accountListReads;
   await adminActions.getByRole('button',{name:'Refresh'}).click();
   await expect.poll(()=>accountListReads).toBe(initialAccountReads+1);
@@ -154,8 +154,8 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect.poll(()=>kioskActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Only one device can be active at a time.');
   const kioskActionsButtons=kioskActions.getByRole('button');
   await expect(kioskActionsButtons).toHaveCount(2);
-  await expect(kioskActionsButtons.nth(0)).toHaveAccessibleName('Refresh');
-  await expect(kioskActionsButtons.nth(1)).toHaveAccessibleName('Add kiosk');
+  await expect(kioskActionsButtons.nth(0)).toHaveAccessibleName('Add kiosk');
+  await expect(kioskActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
   const addKiosk=page.getByRole('dialog',{name:'Add kiosk'});
   const kioskUrl=new URL('/kiosk/',page.url()).href;
   await expect(page.getByRole('link',{name:kioskUrl})).toHaveAttribute('href',kioskUrl);

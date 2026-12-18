@@ -22,7 +22,17 @@ test('a failed kiosk refresh keeps the last successful update, and a later retry
   const lastUpdated=actions.locator('time');
   await expect(page.getByText('Original kiosk',{exact:true})).toBeVisible();
   await expect(lastUpdated).toHaveAttribute('datetime',original);
-  await expect(actions.getByText(/Last updated/)).toBeVisible();
+  const label=actions.getByText(/Last updated/);
+  await expect(label).toBeVisible();
+  await expect(label.locator('..')).toHaveCSS('column-gap','4px');
+  const [addBox,toolbarBox,labelBox,refreshBox]=await Promise.all([
+    actions.getByRole('button',{name:'Add kiosk'}).boundingBox(),
+    actions.boundingBox(),label.boundingBox(),refresh.boundingBox(),
+  ]);
+  expect(addBox&&toolbarBox&&labelBox&&refreshBox).toBeTruthy();
+  expect(Math.abs(addBox!.x-toolbarBox!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(refreshBox!.x+refreshBox!.width-toolbarBox!.x-toolbarBox!.width)).toBeLessThanOrEqual(1);
+  expect(labelBox!.x+labelBox!.width).toBeLessThan(refreshBox!.x);
   await expect(refresh).toBeEnabled();
 
   mode='fail';calls=0;
