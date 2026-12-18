@@ -179,7 +179,7 @@ html {
 .admin-list-refresh {
   display:flex;
   flex:1 1 0;
-  min-inline-size:var(--stark-control-height);
+  min-inline-size:min-content;
   justify-content:flex-end;
   align-items:center;
   gap:var(--stark-space-1);
@@ -189,6 +189,7 @@ html {
   font-size:.875rem;
   text-align:end;
 }
+.admin-list-clock { white-space: nowrap; }
 .admin-management-actions .stark-icon-button { flex: 0 0 var(--stark-control-height); }
 .stark-ui .admin-add-dialog {
   width: min(32rem, calc(100% - 2 * var(--stark-gutter)));

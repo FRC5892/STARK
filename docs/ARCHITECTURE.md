@@ -2,7 +2,7 @@ S.T.A.R.K. — Student Time and Attendance Record Keeping
 
 Technical Design Document \| v0.6 \| December 14, 2026
 
-Architecture baseline • Companion to PRD v2.2 • Implementation not yet validated
+Architecture baseline • Companion to PRD v2.2 • Hosted foundation verified with synthetic data only
 
 **Naming conventions:** STARK is the application brand; FRC5892/STARK is the GitHub repository; @stark is the npm workspace namespace. User-facing interfaces are STARK Kiosk, STARK Admin and STARK Enrollment.
 
@@ -87,7 +87,7 @@ Proposed defaults: 24-hour session, 15-second manual confirmation, five-second d
 
 # 11. REST API contract
 
-All paths below are relative to /api/v1. Endpoint names are the approved design baseline; exact payloads and status codes remain implementation work. Enforce authorization on the server, validate with Zod, disable caching of sensitive responses and use consistent machine-readable errors. Generate OpenAPI from Zod wherever practical; protect documentation exposing internal operations.
+All paths below are relative to /api/v1. This section includes planned endpoints as well as implemented ones. See the implementation notes below and the server routes for current payloads and status codes. Enforce authorization on the server, validate with Zod, disable caching of sensitive responses and use consistent machine-readable errors. Generate OpenAPI from Zod wherever practical; protect documentation exposing internal operations.
 
 ## Human authentication
 
@@ -163,7 +163,7 @@ One repository, npm workspaces and one deployable modular monolith. AGENTS.md re
 
 9\. Production readiness — Hardware tests, security review, backups, recovery and documentation.
 
-Phase 1 exit criteria: clean install, local migration and seed, readiness endpoint, all three frontend shells, passing CI, verified merge-triggered deployment and migration, custom domain HTTPS, Google OAuth and persistent sessions, PostgreSQL transaction/locking tests, backup/restore and Pi performance baseline. No real student data in development. Exact versions and provider compatibility remain unvalidated. Repository access and the initial commit have been verified.
+Phase 1 exit criteria: clean install, local migration and seed, readiness endpoint, all three frontend shells, passing CI, verified merge-triggered deployment and migration, custom domain HTTPS, Google OAuth and persistent sessions, PostgreSQL transaction/locking tests, backup/restore and Pi performance baseline. No real student data in development. The pinned stack runs on the hosted foundation, and CI verifies the deployed release. Physical Pi testing and independent backup restoration remain acceptance checks; see the [synthetic pilot checklist](PILOT_CHECKLIST.md).
 
 # 14. Lightweight frontend and connectivity
 
