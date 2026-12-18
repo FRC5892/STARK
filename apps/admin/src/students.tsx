@@ -20,7 +20,7 @@ function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {ret
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement() {
-  const {data:roster,isFetching,error:listError,refetch:refresh}=useGetList<Student>(studentsResource,{},adminListOptions);
+  const {data:roster,meta,isFetching,error:listError,refetch:refresh}=useGetList<Student>(studentsResource,{},adminListOptions);
   const accessDenied=isAdminAccessError(listError);
   const students=accessDenied?[]:roster??[];
   const loading=roster===undefined&&isFetching;
@@ -102,7 +102,7 @@ export function StudentManagement() {
   return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
     <div className="admin-management-actions" role="group" aria-label="Student actions">
-      <TabRefreshButton disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
+      <TabRefreshButton updatedAt={accessDenied?undefined:meta?.loadedAt} disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
       <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminButton>
     </div>
     <div className="student-workspace">
@@ -113,8 +113,8 @@ export function StudentManagement() {
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </div>
         <span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span>
-        {listError&&<p role="alert">{accessDenied?'You no longer have access to students.':roster?'Could not refresh students. Showing the last loaded list.':'Could not load students. Please refresh.'}</p>}
-        {!loading&&visible.length===0&&!listError&&<p>No matching students.</p>}
+        {listError&&(!roster||accessDenied)&&<p role="alert">{accessDenied?'You no longer have access to students':'Could not load students. Try Refresh'}</p>}
+        {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<p>No matching students.</p>}
         <ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id} className="stark-panel student-row">
             <div><strong>{name(s)}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>

@@ -51,7 +51,7 @@ function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:stri
 }
 
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
-  const {data:cachedAccounts,isFetching,error:listError,refetch}=useGetList<AdminAccount>(adminAccountsResource,{},adminListOptions);
+  const {data:cachedAccounts,meta,isFetching,error:listError,refetch}=useGetList<AdminAccount>(adminAccountsResource,{},adminListOptions);
   const [createAccount,createState]=useCreate<Pick<AdminAccount,'email'|'role'>,Error,AdminAccount>(
     adminAccountsResource,{}, {mutationMode:'pessimistic'},
   );
@@ -75,7 +75,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     if(showLogs)setLogs((await readSecurityAudit()).logs);
   }
   async function refresh() {
-    await refetch({throwOnError:true,cancelRefetch:false});
+    await refetch({cancelRefetch:false});
     await refreshAudit();
   }
   async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
@@ -118,14 +118,14 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       <h2 className="admin-section-heading">Admins</h2>
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p>
       <div className="admin-management-actions" role="group" aria-label="Admin actions">
-        <TabRefreshButton disabled={busy} onClick={()=>void run('accounts',refresh)} />
+        <TabRefreshButton updatedAt={loaded?meta?.loadedAt:undefined} disabled={busy} onClick={()=>void run('accounts',refresh)} />
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
       </div>
     </header>
     <div className="staff-workspace">
     <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
-      {listError&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts.':loaded?'Could not refresh admin accounts. Showing the last loaded list.':'Could not load admin accounts. Please refresh.'}</p>}
+      {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</p>}
       {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
     </section>
     </div>
