@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../apps/server/dist/app.js';
+import { createReadinessCheck } from '../apps/server/dist/readiness.js';
 
 async function withServer(checkDatabase, run, assetsRoot = '/nonexistent') {
   const server = createApp({ checkDatabase, version: 'test', assetsRoot }).listen(0, '127.0.0.1');
@@ -13,13 +14,14 @@ async function withServer(checkDatabase, run, assetsRoot = '/nonexistent') {
   finally { await new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve())); }
 }
 
-test('readiness confirms database and is never cached', async () => {
+test('readiness checks the database without allowing HTTP caching', async () => {
   let calls = 0;
   await withServer(async () => { calls++; }, async url => {
     const res = await fetch(url + '/api/v1/health');
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('cache-control'), 'no-store');
     assert.deepEqual(await res.json(), { service: 'stark', status: 'ready', version: 'test' });
+    await (await fetch(url + '/api/v1/health', {method:'HEAD'})).arrayBuffer();
     assert.equal(calls, 1);
   });
 });
@@ -82,4 +84,49 @@ test('entry documents bypass stale validators while hashed assets stay immutable
       }
     },root);
   } finally { await rm(root,{recursive:true,force:true}); }
+});
+
+test('concurrent readiness callers share work and the snapshot expires', async () => {
+  let now=0, calls=0, finish;
+  const check=createReadinessCheck(() => {
+    calls++;
+    return new Promise(resolve => { finish=resolve; });
+  }, {now:()=>now,cacheMs:5000});
+
+  const first=check();
+  assert.equal(check(),first);
+  await Promise.resolve();
+  assert.equal(calls,1);
+  finish();
+  assert.deepEqual(await Promise.all([first,check()]),[true,true]);
+  now=4999;
+  assert.equal(await check(),true);
+  assert.equal(calls,1);
+  now=5000;
+  const fresh=check();
+  await Promise.resolve();
+  assert.equal(calls,2);
+  finish();
+  assert.equal(await fresh,true);
+});
+
+test('a timed-out readiness check will not start overlapping database work', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  let now=0, calls=0, finish;
+  const check=createReadinessCheck(() => {
+    calls++;
+    return calls===1?new Promise(resolve => { finish=resolve; }):Promise.resolve();
+  }, {now:()=>now,timeoutMs:4000,cacheMs:5000});
+
+  const stuck=check();
+  await Promise.resolve();
+  t.mock.timers.tick(4000);
+  assert.equal(await stuck,false);
+  now=5000;
+  assert.equal(await check(),false);
+  assert.equal(calls,1);
+  finish();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(await check(),true);
+  assert.equal(calls,2);
 });

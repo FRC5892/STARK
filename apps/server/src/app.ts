@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { resolve } from 'node:path';
 import { readinessSchema } from '@stark/shared';
+import { createReadinessCheck } from './readiness.js';
 
 export interface AppOptions {
   checkDatabase: () => Promise<void>;
@@ -12,6 +13,7 @@ export interface AppOptions {
 
 export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: AppOptions) {
   const app = express();
+  const checkReadiness = createReadinessCheck(checkDatabase);
   app.disable('x-powered-by');
   app.use(helmet());
   app.use('/api/v1', (_req, res, next) => { res.set('X-STARK-Version', version); next(); });
@@ -19,8 +21,7 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
   app.get('/api/v1/version', (_req, res) => res.set('Cache-Control', 'no-store').json({ version }));
   app.get('/api/v1/health', async (_req, res) => {
     res.set('Cache-Control', 'no-store');
-    let ready = true;
-    try { await checkDatabase(); } catch { ready = false; }
+    const ready = await checkReadiness();
     const body = readinessSchema.parse({ service: 'stark', status: ready ? 'ready' : 'unavailable', version });
     res.status(ready ? 200 : 503).json(body);
   });
