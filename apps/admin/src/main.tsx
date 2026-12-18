@@ -1,3 +1,4 @@
+import { AdminActionLink, AdminButton, AdminIconButton } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -7,7 +8,7 @@ import { KioskManagement } from './kiosks.js';
 import { AdminAccountsManagement } from './staff.js';
 import './admin.css';
 import { appFetch, currentUpdate, subscribeToUpdate, onResume, reloadApp, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import simpleRestProvider from 'ra-data-simple-rest';
+import { adminDataProvider } from './data-provider.js';
 
 interface HumanUser {
   id: string;
@@ -82,12 +83,12 @@ function AuthHome() {
     <header className="stark-heading admin-heading">
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
-        <button type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading.')}>
+        <AdminIconButton aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading.')}>
           <RefreshIcon />
-        </button>
-        {state.status === 'signed-in' && <button type="button" className="stark-icon-button" aria-label={pending ? 'Signing out…' : 'Sign out'} title={pending ? 'Signing out…' : 'Sign out'} disabled={pending} onClick={() => void signOut()}>
+        </AdminIconButton>
+        {state.status === 'signed-in' && <AdminIconButton aria-label={pending ? 'Signing out…' : 'Sign out'} title={pending ? 'Signing out…' : 'Sign out'} disabled={pending} onClick={() => void signOut()}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/></svg>
-        </button>}
+        </AdminIconButton>}
       </div>
       {state.status === 'signed-in' && <div className="admin-identity">
         <p>Signed in as {state.user.displayName || state.user.email}</p>
@@ -106,13 +107,13 @@ function AuthHome() {
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
       state.status === 'signed-out' ? <><p>Sign in with your approved Google account.</p>
         {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
-        <a className="stark-button stark-primary" href="/api/v1/auth/google">Sign in with Google</a></> :
+        <AdminActionLink href="/api/v1/auth/google">Sign in with Google</AdminActionLink></> :
       state.status === 'signed-in' ? <>
         <nav className="admin-nav" aria-label="Admin navigation">
-          <button type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</button>
+          <AdminButton type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</AdminButton>
           {state.user.role==='SYSTEM_ADMIN'&&<>
-            <button type="button" aria-current={view==='admins'?'page':undefined} onClick={()=>navigate('admins')}>Admins</button>
-            <button type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</button>
+            <AdminButton type="button" aria-current={view==='admins'?'page':undefined} onClick={()=>navigate('admins')}>Admins</AdminButton>
+            <AdminButton type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</AdminButton>
           </>}
         </nav>
         {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}</> : null}
@@ -122,4 +123,4 @@ function AuthHome() {
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root');
 
-createRoot(root).render(<Admin ready={AuthHome} title="STARK Admin" dataProvider={simpleRestProvider('/api/v1')} disableTelemetry />);
+createRoot(root).render(<Admin ready={AuthHome} title="STARK Admin" dataProvider={adminDataProvider} disableTelemetry />);

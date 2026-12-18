@@ -1,0 +1,78 @@
+import { HttpError, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'react-admin';
+import { appFetch } from '../../../packages/shared/src/browser-update.js';
+
+export const studentsResource='students';
+export const adminAccountsResource='adminAccounts';
+export const kiosksResource='kiosks';
+export const adminListOptions={retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false,gcTime:0};
+
+const studentsPath='/api/v1/admin/students';
+const accountsPath='/api/v1/admin/users';
+const kiosksPath='/api/v1/admin/kiosks';
+
+async function request<T>(url:string,options?:RequestInit,privileged=false):Promise<T> {
+  const response=await appFetch(url,{cache:'no-store',credentials:'same-origin',...options});
+  if(privileged&&(response.status===401||response.status===403))location.reload();
+  if(!response.ok){
+    const body=await response.json().catch(()=>null);
+    throw new HttpError(typeof body?.error==='string'?body.error:'request_failed',response.status,body);
+  }
+  return await response.json() as T;
+}
+
+function write<T>(url:string,method:'POST'|'PATCH',data:unknown,privileged=false){
+  return request<T>(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},privileged);
+}
+
+async function unsupported():Promise<never>{
+  throw new Error('This admin data operation is not supported.');
+}
+
+export const adminDataProvider:DataProvider={
+  supportAbortSignal:true,
+  async getList<RecordType extends RaRecord>(resource:string,{signal}:GetListParams){
+    if(resource===studentsResource){
+      // STARK returns the small roster in one request. Roster filtering is local.
+      const {students}=await request<{students:RecordType[]}>(studentsPath,{signal});
+      return {data:students,total:students.length};
+    }
+    if(resource===adminAccountsResource){
+      const {users}=await request<{users:RecordType[]}>(accountsPath,{signal},true);
+      return {data:users,total:users.length};
+    }
+    if(resource===kiosksResource){
+      const {devices,activeActivationId}=await request<{devices:RecordType[];activeActivationId:string|null}>(kiosksPath,{signal},true);
+      return {data:devices,total:devices.length,meta:{activeActivationId}};
+    }
+    return unsupported();
+  },
+  async create<RecordType extends Omit<RaRecord,'id'>,ResultRecordType extends RaRecord=RecordType & {id:Identifier}>(resource:string,{data}:CreateParams){
+    if(resource===studentsResource){
+      const {student}=await write<{student:ResultRecordType}>(studentsPath,'POST',data);
+      return {data:student};
+    }
+    if(resource===adminAccountsResource){
+      const {user}=await write<{user:ResultRecordType}>(accountsPath,'POST',data,true);
+      return {data:user};
+    }
+    return unsupported();
+  },
+  async update<RecordType extends RaRecord>(resource:string,{id,data}:UpdateParams){
+    const encodedId=encodeURIComponent(String(id));
+    if(resource===studentsResource){
+      const {student}=await write<{student:RecordType}>(studentsPath+'/'+encodedId,'PATCH',data);
+      return {data:student};
+    }
+    if(resource===adminAccountsResource){
+      const {user}=await write<{user:RecordType}>(accountsPath+'/'+encodedId,'PATCH',data,true);
+      return {data:user};
+    }
+    return unsupported();
+  },
+  getOne:unsupported,
+  getMany:unsupported,
+  getManyReference:unsupported,
+  updateMany:unsupported,
+  delete:unsupported,
+  deleteMany:unsupported,
+};

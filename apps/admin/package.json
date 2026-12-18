@@ -8,9 +8,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mui/material": "9.6.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-admin": "5.15.9",
-    "ra-data-simple-rest": "5.15.9"
+    "react-admin": "5.15.9"
   }
 }

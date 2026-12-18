@@ -33,6 +33,7 @@ test('Admins screen is restricted to system administrators and supports approval
   const owner={id:'owner',email:'synthetic-admin@gmail.com',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
   let currentRole='SYSTEM_ADMIN';
   const users=[{...owner,active:true,bound:true}];
+  let accountListReads=0;
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{...owner,role:currentRole}}}));
   await page.route('**/api/v1/admin/users',async route=>{
     if(route.request().method()==='POST'){
@@ -41,7 +42,10 @@ test('Admins screen is restricted to system administrators and supports approval
       const user={...data,id:'mentor',displayName:null,active:true,bound:false};
       users.push(user);
       await route.fulfill({status:201,json:{user}});
-    }else await route.fulfill({json:{users}});
+    }else{
+      accountListReads++;
+      await route.fulfill({json:{users}});
+    }
   });
   // A bookmark to the previous Settings view still opens Admins.
   await page.goto('/admin/?view=settings');
@@ -55,10 +59,16 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect(adminActionsButtons).toHaveCount(2);
   await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Add admin');
   await expect(adminActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
+  const initialAccountReads=accountListReads;
+  await adminActions.getByRole('button',{name:'Refresh'}).click();
+  await expect.poll(()=>accountListReads).toBe(initialAccountReads+1);
   const addAdmin=page.getByRole('dialog',{name:'Add admin'});
   await expect(addAdmin).toHaveCount(0);
   await page.getByRole('button',{name:'Add admin',exact:true}).click();
-  await addAdmin.getByLabel('Google email').fill('discard@example.com');
+  const adminEmail=addAdmin.getByRole('textbox',{name:'Google email'});
+  await expect(adminEmail).toHaveAttribute('type','email');
+  await expect(adminEmail).toHaveAttribute('data-reload-value','');
+  await adminEmail.fill('discard@example.com');
   page.once('dialog',dialog=>dialog.dismiss());
   await addAdmin.getByRole('button',{name:'Close'}).click();
   await expect(addAdmin.getByLabel('Google email')).toHaveValue('discard@example.com');
@@ -112,7 +122,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
   const registeredAt=new Date().toISOString();
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[{...admin,active:true,bound:true}]}}));
-  await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices,activeActivationId:devices[0]?.activation?.id??null}}));
+  let kioskListReads=0;
+  await page.route('**/api/v1/admin/kiosks',route=>{
+    kioskListReads++;
+    return route.fulfill({json:{devices,activeActivationId:devices[0]?.activation?.id??null}});
+  });
   await page.route('**/api/v1/admin/kiosks/pair',route=>{
     expect(route.request().postDataJSON()).toEqual({code:'ABC123DE45',label:'Synthetic Pi'});
     devices=[{id:'synthetic-pi',label:'Synthetic Pi',status:'standby',registeredAt,revokedAt:null,lastSeenAt:null,activation:null}];
@@ -121,6 +135,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.route('**/api/v1/admin/kiosks/synthetic-pi/activate',route=>{
     expect(route.request().postDataJSON()).toEqual({expectedActivationId:null});
     devices[0]={...devices[0],status:'active',activation:{id:'synthetic-activation',openedAt:registeredAt}};
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.route('**/api/v1/admin/kiosks/synthetic-pi/deactivate',route=>{
+    expect(route.request().postDataJSON()).toEqual({expectedActivationId:'synthetic-activation'});
+    devices[0]={...devices[0],status:'standby',activation:null};
     return route.fulfill({json:{ok:true}});
   });
   await page.goto('/admin/');
@@ -143,9 +162,15 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByRole('heading',{name:'Registered kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
   await expect(page.getByText('No registered kiosks.')).toBeVisible();
+  const initialKioskReads=kioskListReads;
+  await kioskActions.getByRole('button',{name:'Refresh'}).click();
+  await expect.poll(()=>kioskListReads).toBe(initialKioskReads+1);
   await kioskActions.getByRole('button',{name:'Add kiosk'}).click();
   await expect(addKiosk).toBeVisible();
-  await page.getByLabel('Pairing code').fill('ABC123DE45');
+  const pairingCode=addKiosk.getByRole('textbox',{name:'Pairing code'});
+  await expect(pairingCode).toHaveAttribute('maxlength','10');
+  await expect(pairingCode).toHaveAttribute('data-reload-value','');
+  await pairingCode.fill('ABC123DE45');
   await page.getByLabel('Kiosk name',{exact:true}).fill('Synthetic Pi');
   await addKiosk.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addKiosk).toHaveCount(0);
@@ -156,7 +181,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
   const rowActions=page.getByRole('group',{name:'Actions for Synthetic Pi'});
   await expect(rowActions.getByRole('button')).toHaveText(['Rename','Deactivate','Revoke']);
-  await expect(rowActions.getByRole('button',{name:'Revoke'})).toHaveClass('stark-danger');
+  await expect(rowActions.getByRole('button',{name:'Revoke'})).toHaveClass(/\bstark-danger\b/);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // A long device-management page must scroll its heading out of view while
   // keeping the section tabs reachable, without exact pixel assertions.
@@ -164,7 +189,19 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
   await expect(page.getByRole('heading',{name:'STARK Admin',exact:true})).not.toBeInViewport();
   await expect(page.getByRole('navigation',{name:'Admin navigation'})).toBeInViewport({ratio:0.9});
-  await page.setViewportSize({width:951,height:600});
-  await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
+  const kioskName=page.getByRole('textbox',{name:'Name for Synthetic Pi'});
+  for(const width of [669,951]){
+    await page.setViewportSize({width,height:600});
+    await expect.poll(async()=>{
+      const input=await kioskName.boundingBox();
+      const buttons=await Promise.all(['Rename','Deactivate','Revoke'].map(name=>rowActions.getByRole('button',{name}).boundingBox()));
+      return !!input&&buttons.every(box=>!!box&&box.x>=input.x+input.width&&
+        Math.abs(box.y+box.height-input.y-input.height)<=1&&Math.abs(box.height-input.height)<=1);
+    }).toBe(true);
+    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
   await expect(page.locator('.staff-workspace')).toHaveCSS('grid-template-columns',/^[\d.]+px$/);
+  page.once('dialog',dialog=>dialog.accept());
+  await rowActions.getByRole('button',{name:'Deactivate',exact:true}).click();
+  await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
 });

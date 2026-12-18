@@ -12,4 +12,9 @@
   gap:var(--stark-space-2);
 }
 .kiosk-card-header > div { flex:1 1 140px; min-width:0; }
-.kiosk-actions { display:flex; flex-wrap:wrap; gap:var(--stark-space-2); }
+.kiosk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--stark-space-2); }
+@container staff-accounts (min-width: 560px) {
+  .kiosk-card { grid-template-columns: minmax(0,1fr) auto; align-items: end; }
+  .kiosk-card > :is(.kiosk-card-header, .staff-status) { grid-column: 1 / -1; }
+  .kiosk-actions { justify-content: flex-end; }
+}

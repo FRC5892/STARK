@@ -76,9 +76,17 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const role=page.getByLabel('Role for '+mentor.email);
       await expect(role).toBeVisible();
+      const saveAccess=page.getByRole('button',{name:'Save access for '+mentor.email});
+      if(width===951){
+        await expect.poll(async()=>{
+          const [select,save]=await Promise.all([role.boundingBox(),saveAccess.boundingBox()]);
+          return !!select&&!!save&&save.x>=select.x+select.width&&
+            Math.abs(save.y+save.height-select.y-select.height)<=1&&save.width<select.width;
+        }).toBe(true);
+      }
       await role.selectOption('SYSTEM_ADMIN');
       page.once('dialog',dialog=>dialog.accept());
-      await page.getByRole('button',{name:'Save access for '+mentor.email}).click();
+      await saveAccess.click();
       await expect(page.getByText('Access updated.')).toBeVisible();
       const panel=page.locator('.staff-audit').filter({has:page.getByRole('button',{name:/security audit/i})});
       async function assertChevronAlignment() {
@@ -111,10 +119,14 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(title!.y-trigger!.y-trigger!.height).toBeGreaterThanOrEqual(24);
       expect(copy!.y-title!.y-title!.height).toBeGreaterThanOrEqual(8);
       expect(list!.y-copy!.y-copy!.height).toBeGreaterThanOrEqual(16);
+      // Hover must keep the same orange/foreground pairing in both themes.
+      await tabActions.getByRole('button',{name:'Add admin'}).hover();
+      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('background-color','rgb(255, 121, 0)');
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       const controls = await page.locator('.admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
-      expect(controls.every(height=>height>=44)).toBe(true);
+      expect(Math.min(...controls)).toBeGreaterThanOrEqual(44);
+      expect(Math.max(...controls)-Math.min(...controls)).toBeLessThanOrEqual(1);
       // Explicit surfaces follow the browser preference, independently of React Admin defaults.
       expect(await page.locator('.admin-shell').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(colorScheme==='dark'?'rgb(17, 25, 35)':'rgb(244, 246, 249)');
       await toggle.click();

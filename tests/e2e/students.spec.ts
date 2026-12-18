@@ -10,8 +10,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.route('**/api/v1/admin/students',async route=>{
     if(route.request().method()==='POST'){
       const data=route.request().postDataJSON();
-      expect(data.externalId).toBe('000456');
       if(students.some(s=>s.externalId===data.externalId)){await route.fulfill({status:409,json:{error:'duplicate_id'}});return;}
+      expect(data.externalId).toBe('000456');
       const created={...data,id:'new-student',updatedAt};
       students.push(created);await route.fulfill({status:201,json:{student:created}});
     }else await route.fulfill({json:{students}});
@@ -28,10 +28,21 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.goto('/admin/');
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Admins'})).toHaveCount(0);
-  await page.getByLabel('Search students').fill('000123');
+  const filters=page.getByRole('group',{name:'Student filters'});
+  const search=filters.getByRole('searchbox',{name:'Search students'});
+  const statusFilter=filters.getByRole('combobox',{name:'Status',exact:true});
+  const sortFilter=filters.getByRole('combobox',{name:'Sort by',exact:true});
+  await expect.poll(async()=>{
+    const [query,status,sort]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    return !!query&&!!status&&!!sort&&query.y+query.height<=status.y&&status.y+status.height<=sort.y&&
+      Math.abs(query.height-status.height)<=1&&Math.abs(status.height-sort.height)<=1;
+  }).toBe(true);
+  await search.fill('000123');
   await page.getByRole('button',{name:'Edit Test Student (000123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
-  await page.getByLabel('Active student').uncheck();
+  const activeStudent=page.getByRole('checkbox',{name:'Active student'});
+  await expect(activeStudent).toHaveAttribute('data-reload-value','true');
+  await activeStudent.uncheck();
   await page.getByRole('button',{name:'Save student'}).click();
   await expect(page.getByText('Student updated.')).toBeVisible();
   await page.getByRole('button',{name:'View change history'}).click();
@@ -50,12 +61,19 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await studentActions.getByRole('button',{name:'Add student'}).click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});
   await expect(addStudent).toBeVisible();
-  await addStudent.getByLabel('Student ID',{exact:true}).fill('000456');
+  const studentId=addStudent.getByRole('textbox',{name:'Student ID',exact:true});
+  await expect(studentId).toHaveAttribute('inputmode','numeric');
+  await expect(studentId).toHaveAttribute('pattern','[0-9]+');
+  await studentId.fill('000123');
   await page.getByLabel('First name',{exact:true}).fill('Another');
   await page.getByLabel('Last name',{exact:true}).fill('Synthetic');
   const preferredName=page.getByLabel('Preferred first name (optional)',{exact:true});
   await preferredName.fill('Nickname');
   await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
+  await addStudent.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(addStudent.getByRole('alert')).toHaveText(/already assigned/);
+  await expect(preferredName).toHaveValue('Nickname');
+  await studentId.fill('000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
   await expect(page.getByText('Student added.')).toBeVisible();
@@ -68,6 +86,17 @@ test('mentor can manage student roster on phone and wider display',async({page})
     const list=await page.locator('.student-list-area').boundingBox();
     const editor=await page.locator('.student-editor').boundingBox();
     return !!list&&!!editor&&editor.x>=list.x+list.width;
+  }).toBe(true);
+  await expect.poll(async()=>{
+    const [query,statusBox,sortBox]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    return !!query&&!!statusBox&&!!sortBox&&query.y+query.height<=statusBox.y&&
+      Math.abs(statusBox.y-sortBox.y)<=1&&sortBox.x>=statusBox.x+statusBox.width;
+  }).toBe(true);
+  await page.getByRole('button',{name:'Close',exact:true}).click();
+  await expect.poll(async()=>{
+    const [query,statusBox,sortBox]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    return !!query&&!!statusBox&&!!sortBox&&Math.abs(query.y-statusBox.y)<=1&&
+      Math.abs(statusBox.y-sortBox.y)<=1&&statusBox.x>=query.x+query.width&&sortBox.x>=statusBox.x+statusBox.width;
   }).toBe(true);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
 });

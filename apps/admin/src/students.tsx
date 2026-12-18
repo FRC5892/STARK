@@ -1,6 +1,9 @@
+import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { HttpError, useCreate, useGetList, useUpdate } from 'react-admin';
+import { studentsResource } from './data-provider.js';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import './students.css';
 
@@ -17,14 +20,17 @@ function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {ret
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement() {
-  const [students,setStudents]=useState<Student[]>([]);
-  const [loading,setLoading]=useState(true);
+  const {data:students=[],isFetching:loading,error:listError,refetch:refresh}=useGetList<Student>(
+    studentsResource,{}, {retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false,gcTime:0},
+  );
+  const [createStudent,createState]=useCreate<StudentFields,Error,Student>(studentsResource,{}, {mutationMode:'pessimistic'});
+  const [updateStudent,updateState]=useUpdate<Student>(studentsResource,{}, {mutationMode:'pessimistic'});
+  const saving=createState.isPending||updateState.isPending;
   const [editing,setEditing]=useState<Student|null|undefined>(undefined);
   const [draft,setDraft]=useState<Draft>(empty);
   const [search,setSearch]=useState('');
   const [filter,setFilter]=useState('active');
   const [sort,setSort]=useState('name');
-  const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [message,setMessage]=useState('');
   const [audit,setAudit]=useState<Audit[]|null>(null);
@@ -35,16 +41,6 @@ export function StudentManagement() {
   useEffect(()=>{if(editorKey!==undefined)editorRef.current?.scrollIntoView({block:'nearest'});},[editorKey]);
   const baseline=editing?toDraft(editing):empty;
   const dirty=editing!==undefined&&JSON.stringify(draft)!==JSON.stringify(baseline);
-  async function refresh(signal?:AbortSignal) {
-    setLoading(true);setError('');
-    try {
-      const response=await appFetch('/api/v1/admin/students',{cache:'no-store',signal});
-      if(!response.ok)throw new Error();
-      setStudents((await response.json()).students);
-    } catch {if(!signal?.aborted)setError('Could not load students. Please refresh.');}
-    finally {if(!signal?.aborted)setLoading(false);}
-  }
-  useEffect(()=>{const controller=new AbortController();void refresh(controller.signal);return()=>controller.abort();},[]);
   function open(student:Student|null|undefined) {
     if(!canLeaveDraft())return;
     setEditing(student);setDraft(student?toDraft(student):empty);setMessage('');setError('');setAudit(null);setAuditError('');
@@ -52,19 +48,20 @@ export function StudentManagement() {
   async function save(e:FormEvent) {
     e.preventDefault();
     if(saving||loading)return;
-    setSaving(true);setError('');setMessage('');
+    setError('');setMessage('');
     try {
-      const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:draft.graduationYear?Number(draft.graduationYear):null,
-        ...(editing?{expectedUpdatedAt:editing.updatedAt}:{})};
-      const response=await appFetch('/api/v1/admin/students'+(editing?'/'+editing.id:''),{method:editing?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-      const body=await response.json();
-      if(!response.ok){setError(messages[body.error]||'Could not save student. Please retry.');return;}
-      const student:Student=body.student;
-      setStudents(list=>[...list.filter(s=>s.id!==student.id),student]);
+      const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:draft.graduationYear?Number(draft.graduationYear):null};
+      const editPayload={...payload,expectedUpdatedAt:editing?.updatedAt};
+      // Wait for STARK to confirm the audit-backed write; do not apply optimistic edits.
+      const student=editing
+        ? await updateStudent(studentsResource,{id:editing.id,previousData:editing,data:editPayload},{returnPromise:true})
+        : await createStudent(studentsResource,{data:payload},{returnPromise:true});
+      if(!student)throw new Error('Missing student response');
       setEditing(student);setDraft(toDraft(student));setAudit(null);
       setMessage(editing?'Student updated.':'Student added.');
-    }catch{setError('Could not confirm the save. Refresh before retrying.');}
-    finally{setSaving(false);}
+    }catch(cause){
+      setError(cause instanceof HttpError?messages[cause.message]||'Could not save student. Please retry.':'Could not confirm the save. Refresh before retrying.');
+    }
   }
   async function showAudit() {
     if(!editing||auditBusy)return;
@@ -79,11 +76,9 @@ export function StudentManagement() {
   }
   function field(key:'externalId'|'firstName'|'lastName'|'preferredName'|'graduationYear',label:string,required=false) {
     const numeric=key==='externalId'||key==='graduationYear';
-    return <label className="student-label">{label}
-      <input value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
+    return <AdminTextField label={label} value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
         required={required} disabled={saving} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':key==='graduationYear'?'[0-9]{4}':undefined}
-        maxLength={key==='externalId'?64:key==='graduationYear'?4:100} autoComplete="off"/>
-    </label>;
+        maxLength={key==='externalId'?64:key==='graduationYear'?4:100} autoComplete="off" />;
   }
   const submitLabel=editing?(saving?'Saving…':'Save student'):(saving?'Adding…':'Add');
   const rosterForm = <form onSubmit={save} className="student-form">
@@ -95,9 +90,9 @@ export function StudentManagement() {
             {draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}
           </div>
           {field('graduationYear','Graduation year (optional)')}
-          <label className="student-enabled"><input type="checkbox" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))}/> Active student</label>
+          <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))} />
           {error&&<p role="alert">{error}</p>}{message&&<p className="stark-success" role="status">{message}</p>}
-          <div className="student-actions"><button type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</button><button type="submit" disabled={saving||auditBusy||loading||(!dirty&&!!editing)}>{submitLabel}</button></div>
+          <div className="student-actions"><AdminButton type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton><AdminButton type="submit" disabled={saving||auditBusy||loading||(!dirty&&!!editing)}>{submitLabel}</AdminButton></div>
         </form>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
@@ -106,22 +101,23 @@ export function StudentManagement() {
   return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
     <div className="admin-management-actions" role="group" aria-label="Student actions">
-      <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</button>
-      <TabRefreshButton disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}} />
+      <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</AdminButton>
+      <TabRefreshButton disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
     </div>
     <div className="student-workspace">
       <div className="student-list-area">
-        <div className="student-filters"><label className="student-label">Search students<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID"/></label>
-          <div className="student-label"><label htmlFor="student-status-filter">Status</label><select id="student-status-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></select></div>
-          <div className="student-label"><label htmlFor="student-sort">Sort by</label><select id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></select></div>
+        <div className="student-filters" role="group" aria-label="Student filters">
+          <AdminTextField className="student-search" label="Search students" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID" />
+          <AdminSelectField label="Status" id="student-status-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></AdminSelectField>
+          <AdminSelectField label="Sort by" id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </div>
         <span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span>
-        {editing===undefined&&error&&<p role="alert">{error}</p>}
-        {!loading&&visible.length===0&&!error&&<p>No matching students.</p>}
+        {listError&&<p role="alert">Could not load students. Please refresh.</p>}
+        {!loading&&visible.length===0&&!listError&&<p>No matching students.</p>}
         <ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id} className="stark-panel student-row">
             <div><strong>{name(s)}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
-            <button type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</button>
+            <AdminButton type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</AdminButton>
           </li>)}
         </ul>
       </div>
@@ -129,7 +125,7 @@ export function StudentManagement() {
         <h3>Edit student</h3>
         {rosterForm}
         <div className="student-history">
-          <button type="button" aria-expanded={audit!==null} disabled={auditBusy||saving} onClick={()=>void showAudit()}>{auditBusy?'Loading history…':audit?'Hide change history':'View change history'}</button>
+          <AdminButton type="button" aria-expanded={audit!==null} disabled={auditBusy||saving} onClick={()=>void showAudit()}>{auditBusy?'Loading history…':audit?'Hide change history':'View change history'}</AdminButton>
           {auditError&&<p role="alert">{auditError}</p>}
           {audit!==null&&<section aria-label="Student change history" className="student-history-content">
             <h3>Recent changes</h3>
