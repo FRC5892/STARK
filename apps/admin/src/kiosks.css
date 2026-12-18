@@ -12,9 +12,4 @@
   gap:var(--stark-space-2);
 }
 .kiosk-card-header > div { flex:1 1 140px; min-width:0; }
-.kiosk-rename { display:grid; grid-template-columns:minmax(0,1fr); align-items:end; gap:var(--stark-space-2); }
 .kiosk-actions { display:flex; flex-wrap:wrap; gap:var(--stark-space-2); }
-.kiosk-actions button { flex:1 1 auto; }
-@container staff-accounts (min-width:340px) {
-  .kiosk-rename { grid-template-columns:minmax(0,1fr) auto; }
-}

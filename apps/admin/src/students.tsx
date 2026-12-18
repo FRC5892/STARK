@@ -1,3 +1,4 @@
+import { AddDialog } from './add-dialog.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import './students.css';
@@ -29,7 +30,7 @@ export function StudentManagement() {
   const [auditBusy,setAuditBusy]=useState(false);
   const [auditError,setAuditError]=useState('');
   const editorRef=useRef<HTMLDivElement>(null);
-  const editorKey=editing===undefined?undefined:editing?.id??'new';
+  const editorKey=editing?.id;
   useEffect(()=>{if(editorKey!==undefined)editorRef.current?.scrollIntoView({block:'nearest'});},[editorKey]);
   const baseline=editing?toDraft(editing):empty;
   const dirty=editing!==undefined&&JSON.stringify(draft)!==JSON.stringify(baseline);
@@ -83,31 +84,7 @@ export function StudentManagement() {
         maxLength={key==='externalId'?64:key==='graduationYear'?4:100} autoComplete="off"/>
     </label>;
   }
-  const query=search.trim().toLocaleLowerCase();
-  const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
-    [s.externalId,s.firstName+' '+s.lastName,s.lastName+' '+s.firstName,name(s),String(s.graduationYear??'')].some(v=>v.toLocaleLowerCase().includes(query)))
-    .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||a.lastName.localeCompare(b.lastName):a.lastName.localeCompare(b.lastName)||a.firstName.localeCompare(b.firstName));
-  return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
-    <div className="student-toolbar"><h2>Students</h2><button type="button" className="stark-primary" disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</button></div>
-    <div className="student-workspace">
-      <div className="student-list-area">
-        <div className="student-filters"><label className="student-label">Search students<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID"/></label>
-          <div className="student-label"><label htmlFor="student-status-filter">Status</label><select id="student-status-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></select></div>
-          <div className="student-label"><label htmlFor="student-sort">Sort by</label><select id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></select></div>
-        </div>
-        <div className="student-toolbar"><span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span><button type="button" disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}}>Refresh</button></div>
-        {editing===undefined&&error&&<p role="alert">{error}</p>}
-        {!loading&&visible.length===0&&!error&&<p>No matching students.</p>}
-        <ul className="student-list" aria-label="Students">
-          {visible.map(s=><li key={s.id} className="stark-panel student-row">
-            <div><strong>{name(s)}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
-            <button type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</button>
-          </li>)}
-        </ul>
-      </div>
-      {editing!==undefined&&<div ref={editorRef} className="student-editor stark-panel">
-        <h3>{editing?'Edit student':'Add student'}</h3>
-        <form onSubmit={save} className="student-form">
+  const rosterForm = <form onSubmit={save} className="student-form">
           {field('externalId','Student ID',true)}
           {field('firstName','First name',true)}
           {field('lastName','Last name',true)}
@@ -119,8 +96,39 @@ export function StudentManagement() {
           <label className="student-enabled"><input type="checkbox" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))}/> Active student</label>
           {error&&<p role="alert">{error}</p>}{message&&<p className="stark-success" role="status">{message}</p>}
           <div className="student-actions"><button type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</button><button type="submit" disabled={saving||auditBusy||loading||(!dirty&&!!editing)}>{saving?'Saving…':'Save student'}</button></div>
-        </form>
-        {editing&&<div className="student-history">
+        </form>;
+  const query=search.trim().toLocaleLowerCase();
+  const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
+    [s.externalId,s.firstName+' '+s.lastName,s.lastName+' '+s.firstName,name(s),String(s.graduationYear??'')].some(v=>v.toLocaleLowerCase().includes(query)))
+    .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||a.lastName.localeCompare(b.lastName):a.lastName.localeCompare(b.lastName)||a.firstName.localeCompare(b.firstName));
+  return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
+    <div className="admin-management-toolbar">
+      <h2>Students</h2>
+      <div className="admin-management-actions" role="group" aria-label="Student actions">
+        <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</button>
+        <button type="button" disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}}>Refresh</button>
+      </div>
+    </div>
+    <div className="student-workspace">
+      <div className="student-list-area">
+        <div className="student-filters"><label className="student-label">Search students<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID"/></label>
+          <div className="student-label"><label htmlFor="student-status-filter">Status</label><select id="student-status-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></select></div>
+          <div className="student-label"><label htmlFor="student-sort">Sort by</label><select id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></select></div>
+        </div>
+        <span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span>
+        {editing===undefined&&error&&<p role="alert">{error}</p>}
+        {!loading&&visible.length===0&&!error&&<p>No matching students.</p>}
+        <ul className="student-list" aria-label="Students">
+          {visible.map(s=><li key={s.id} className="stark-panel student-row">
+            <div><strong>{name(s)}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
+            <button type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</button>
+          </li>)}
+        </ul>
+      </div>
+      {editing&&<div ref={editorRef} className="student-editor stark-panel">
+        <h3>Edit student</h3>
+        {rosterForm}
+        <div className="student-history">
           <button type="button" aria-expanded={audit!==null} disabled={auditBusy||saving} onClick={()=>void showAudit()}>{auditBusy?'Loading history…':audit?'Hide change history':'View change history'}</button>
           {auditError&&<p role="alert">{auditError}</p>}
           {audit!==null&&<section aria-label="Student change history" className="student-history-content">
@@ -128,8 +136,11 @@ export function StudentManagement() {
             {!audit.length&&<p>No recorded changes.</p>}
             <ul className="student-list">{audit.map(a=><li key={a.id} className="student-audit-entry"><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><dl>{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><div key={k}><dt>{label}</dt><dd>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</dd></div>)}</dl></li>)}</ul>
           </section>}
-        </div>}
+        </div>
       </div>}
     </div>
+    {editing===null&&<AddDialog id="student-add-dialog" labelledBy="student-add-heading" onDismiss={()=>open(undefined)}>
+      <div className="student-form"><h3 id="student-add-heading">Add student</h3>{rosterForm}</div>
+    </AddDialog>}
   </section>;
 }

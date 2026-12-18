@@ -141,8 +141,8 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
       await expect.poll(()=>page.evaluate(()=>{
         const shell=document.querySelector('.admin-shell')!;
         const root=document.getElementById('root')!;
-        const form=document.querySelector('.staff-approve')!.getBoundingClientRect();
-        const accounts=document.querySelector('.staff-accounts')!.getBoundingClientRect();
+        const dialog=document.querySelector<HTMLDialogElement>('#admin-add-dialog')!;
+        const bounds=dialog.getBoundingClientRect();
         return {
           backgrounds:[document.documentElement,document.body,root,shell].map(el=>getComputedStyle(el).backgroundColor),
           theme:[...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')].find(meta=>!meta.media||matchMedia(meta.media).matches)?.content,
@@ -150,10 +150,10 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
           shellWidth:shell.getBoundingClientRect().width,
           scrollWidth:document.documentElement.scrollWidth,
           columns:getComputedStyle(document.querySelector('.staff-workspace')!).gridTemplateColumns.split(' ').length,
-          formOnRight:form.left>=accounts.right,
-          formAboveList:form.bottom<=accounts.top
+          modalOpen:dialog.matches(':modal'),
+          modalFits:bounds.left>=0&&bounds.right<=innerWidth&&bounds.top>=0&&bounds.bottom<=innerHeight
         };
-      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:width===951?2:1,formOnRight:width===951,formAboveList:width!==951});
+      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:1,modalOpen:true,modalFits:true});
     }
   }
 });
