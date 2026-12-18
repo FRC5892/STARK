@@ -16,7 +16,7 @@ test('Prisma migration supports numeric string IDs and unique constraint', async
     await assert.rejects(db.orm.public.Student.create({ externalId, firstName: 'Duplicate', lastName: 'Test' }));
     await assert.rejects(db.orm.public.Student.create({ externalId: 'NOT-NUMERIC', firstName: 'Synthetic', lastName: 'Test' }));
   } finally {
-    if (created) await db.orm.public.Student.where({ id: created.id }).delete();
+    if (created) await db.orm.public.Student.where({ id: created.id }).deleteFirst();
     await db.close();
   }
 });

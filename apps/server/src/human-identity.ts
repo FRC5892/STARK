@@ -69,7 +69,7 @@ export async function resolveGoogleIdentity(db: Database, identity: GoogleIdenti
     const approved = await users.where({ email }).first();
     if (approved) {
       if (!approved.active || approved.googleSubject !== null) return null;
-      const result = await users.where({ id: approved.id }).update({ googleSubject: identity.subject, displayName });
+      const result = await users.where({ id: approved.id }).updateFirst({ googleSubject: identity.subject, displayName });
       if (!result) throw new Error("Approved account changed during identity binding");
       await tx.orm.public.SecurityAudit.create({ actorId: approved.id, targetUserId: approved.id, action: 'GOOGLE_IDENTITY_BOUND' });
       return principal(result);

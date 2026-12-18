@@ -323,7 +323,7 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     const expiredCode=JSON.parse(expired.body).code;
     const { createHash }=await import('node:crypto');
     const expiredHash=createHash('sha256').update(expiredCode).digest('hex');
-    await db.orm.public.KioskPairing.where({codeHash:expiredHash}).update({expiresAt:new Date(0)});
+    await db.orm.public.KioskPairing.where({codeHash:expiredHash}).updateFirst({expiresAt:new Date(0)});
     assert.equal((await post(devices+'/pair',remaining,{code:expiredCode,label:'Expired'})).status,409);
     const switchTo=(device,expectedActivationId,command='activate')=>post(devices+'/'+device.id+'/'+command,remaining,{expectedActivationId});
     const contenders=await Promise.all([switchTo(pi,null),switchTo(phone,null)]);
@@ -368,9 +368,9 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
         await db.orm.public.Student.where({externalId:'000987654322'}).deleteAll();
         await db.orm.public.SecurityAudit.where({}).deleteAll();
         for (const fixtureEmail of [email,'synthetic-stark-mentor@gmail.com','synthetic-stark-invited@gmail.com']) {
-          await db.orm.public.User.where({email:fixtureEmail}).delete();
+          await db.orm.public.User.where({email:fixtureEmail}).deleteFirst();
         }
-        await db.orm.public.AuthBootstrap.where({id:'initial-admin'}).delete();
+        await db.orm.public.AuthBootstrap.where({id:'initial-admin'}).deleteFirst();
         // The test requires an initially empty session table in a disposable DB.
         await db.orm.public.UserSession.where({}).deleteAll();
       }

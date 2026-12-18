@@ -42,7 +42,7 @@ function view(device:Device, active:Activation|null) {
     activation:active?.deviceId===device.id?{id:active.id,openedAt:active.openedAt}:null};
 }
 async function closeActivation(tx:Tx, active:Activation, actorId:string, reason:string) {
-  await tx.orm.public.KioskActivation.where({id:active.id}).update({openSlot:null,closedAt:new Date(),closedById:actorId,closeReason:reason});
+  await tx.orm.public.KioskActivation.where({id:active.id}).updateFirst({openSlot:null,closedAt:new Date(),closedById:actorId,closeReason:reason});
   await tx.orm.public.KioskAudit.create({deviceId:active.deviceId,actorId,action:'KIOSK_ACTIVATION_CLOSED',detail:reason+': '+active.id});
 }
 function limiter(key:string, limit:number) {
@@ -80,7 +80,7 @@ export function createKioskAdmin(db:DB, origin:string) {
       const pair=await tx.orm.public.KioskPairing.where({codeHash:hash(parsed.data.code)}).first();
       if(!pair || pair.deviceId || pair.expiresAt<=new Date())return {status:409,error:'pairing_invalid'};
       const device=await tx.orm.public.KioskDevice.create({label:parsed.data.label,credentialHash:pair.browserHash,registeredById:actorId});
-      await tx.orm.public.KioskPairing.where({id:pair.id}).update({deviceId:device.id});
+      await tx.orm.public.KioskPairing.where({id:pair.id}).updateFirst({deviceId:device.id});
       await tx.orm.public.KioskAudit.create({deviceId:device.id,actorId,action:'KIOSK_REGISTERED',detail:device.label});
       return {status:201,device:view(device,null)};
     });
@@ -95,7 +95,7 @@ export function createKioskAdmin(db:DB, origin:string) {
       const device=await tx.orm.public.KioskDevice.where({id:id.data}).first();
       if(!device||device.revokedAt)return {status:404,error:'not_found'};
       if(device.label!==parsed.data.label){
-        await tx.orm.public.KioskDevice.where({id:id.data}).update({label:parsed.data.label});
+        await tx.orm.public.KioskDevice.where({id:id.data}).updateFirst({label:parsed.data.label});
         await tx.orm.public.KioskAudit.create({deviceId:id.data,actorId,action:'KIOSK_RENAMED',detail:JSON.stringify({from:device.label,to:parsed.data.label})});
       }
       return {status:200};
@@ -124,7 +124,7 @@ export function createKioskAdmin(db:DB, origin:string) {
         await closeActivation(tx,active,actorId,'maintenance');
       }else{
         if(active?.deviceId===device.id)await closeActivation(tx,active,actorId,'revoked');
-        await tx.orm.public.KioskDevice.where({id:device.id}).update({revokedAt:new Date(),revokedById:actorId});
+        await tx.orm.public.KioskDevice.where({id:device.id}).updateFirst({revokedAt:new Date(),revokedById:actorId});
         await tx.orm.public.KioskAudit.create({deviceId:device.id,actorId,action:'KIOSK_REVOKED'});
       }
       return {status:200};
@@ -154,7 +154,7 @@ export function createKioskAuth(db:DB, origin:string) {
       if(!device||device.revokedAt)return null;
       const now=new Date();
       if(!device.lastSeenAt||now.getTime()-device.lastSeenAt.getTime()>=60_000){
-        await tx.orm.public.KioskDevice.where({id:device.id}).update({lastSeenAt:now});
+        await tx.orm.public.KioskDevice.where({id:device.id}).updateFirst({lastSeenAt:now});
         device.lastSeenAt=now;
       }
       const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).first();
