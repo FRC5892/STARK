@@ -71,6 +71,7 @@ html {
   justify-content: space-between;
   gap: var(--stark-space-2);
 }
+.stark-ui .admin-management-toolbar > h2 { margin: 0; line-height: 1.25; }
 .admin-management-actions {
   display: flex;
   flex-wrap: wrap;
@@ -80,6 +81,7 @@ html {
   margin-inline-start: auto;
 }
 .admin-management-actions button { white-space: nowrap; }
+.admin-management-actions .stark-icon-button { flex: 0 0 var(--stark-control-height); }
 .stark-ui .admin-add-dialog {
   width: min(32rem, calc(100% - 2 * var(--stark-gutter)));
   max-height: calc(100dvh - 2 * var(--stark-gutter));

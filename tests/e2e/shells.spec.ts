@@ -48,7 +48,10 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Admins',exact:true})).toHaveAttribute('aria-current','page');
   const adminActions=page.getByRole('group',{name:'Admin actions'});
-  await expect(adminActions.getByRole('button')).toHaveText(['Add admin','Refresh']);
+  const adminActionsButtons=adminActions.getByRole('button');
+  await expect(adminActionsButtons).toHaveCount(2);
+  await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Add admin');
+  await expect(adminActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
   const addAdmin=page.getByRole('dialog',{name:'Add admin'});
   await expect(addAdmin).toHaveCount(0);
   await page.getByRole('button',{name:'Add admin',exact:true}).click();
@@ -64,7 +67,7 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect(addAdmin.getByLabel('Google email')).toHaveValue('');
   await expect(addAdmin.getByRole('heading',{name:'Add admin'})).toBeVisible();
   await addAdmin.getByLabel('Google email').fill('synthetic-mentor@gmail.com');
-  await addAdmin.getByRole('button',{name:'Approve admin'}).click();
+  await addAdmin.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addAdmin).toHaveCount(0);
   await expect(page.getByText(/Admin account approved/)).toBeVisible();
   await expect(page.getByText('Awaiting first sign-in')).toBeVisible();
@@ -125,7 +128,10 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await kiosksTab.click();
   await expect(kiosksTab).toHaveAttribute('aria-current','page');
   const kioskActions=page.getByRole('group',{name:'Kiosk actions'});
-  await expect(kioskActions.getByRole('button')).toHaveText(['Add kiosk','Refresh']);
+  const kioskActionsButtons=kioskActions.getByRole('button');
+  await expect(kioskActionsButtons).toHaveCount(2);
+  await expect(kioskActionsButtons.nth(0)).toHaveAccessibleName('Add kiosk');
+  await expect(kioskActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
   const addKiosk=page.getByRole('dialog',{name:'Add kiosk'});
   const kioskUrl=new URL('/kiosk/',page.url()).href;
   await expect(page.getByRole('link',{name:kioskUrl})).toHaveAttribute('href',kioskUrl);
@@ -137,7 +143,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(addKiosk).toBeVisible();
   await page.getByLabel('Pairing code').fill('ABC123DE45');
   await page.getByLabel('Kiosk name',{exact:true}).fill('Synthetic Pi');
-  await addKiosk.getByRole('button',{name:'Approve kiosk'}).click();
+  await addKiosk.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByText(/Kiosk approved/)).toBeVisible();
   await expect(page.getByText('Standby',{exact:true})).toBeVisible();

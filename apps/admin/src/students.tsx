@@ -1,4 +1,5 @@
 import { AddDialog } from './add-dialog.js';
+import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import './students.css';
@@ -84,6 +85,7 @@ export function StudentManagement() {
         maxLength={key==='externalId'?64:key==='graduationYear'?4:100} autoComplete="off"/>
     </label>;
   }
+  const submitLabel=editing?(saving?'Saving…':'Save student'):(saving?'Adding…':'Add');
   const rosterForm = <form onSubmit={save} className="student-form">
           {field('externalId','Student ID',true)}
           {field('firstName','First name',true)}
@@ -95,7 +97,7 @@ export function StudentManagement() {
           {field('graduationYear','Graduation year (optional)')}
           <label className="student-enabled"><input type="checkbox" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))}/> Active student</label>
           {error&&<p role="alert">{error}</p>}{message&&<p className="stark-success" role="status">{message}</p>}
-          <div className="student-actions"><button type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</button><button type="submit" disabled={saving||auditBusy||loading||(!dirty&&!!editing)}>{saving?'Saving…':'Save student'}</button></div>
+          <div className="student-actions"><button type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</button><button type="submit" disabled={saving||auditBusy||loading||(!dirty&&!!editing)}>{submitLabel}</button></div>
         </form>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
@@ -106,7 +108,7 @@ export function StudentManagement() {
       <h2>Students</h2>
       <div className="admin-management-actions" role="group" aria-label="Student actions">
         <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</button>
-        <button type="button" disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}}>Refresh</button>
+        <TabRefreshButton disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}} />
       </div>
     </div>
     <div className="student-workspace">

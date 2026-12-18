@@ -1,4 +1,5 @@
 import { AddDialog } from './add-dialog.js';
+import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
 import './staff.css';
 import './kiosks.css';
@@ -76,7 +77,7 @@ export function KioskManagement(){
         <h2>Kiosks</h2>
         <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
           <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</button>
-          <button type="button" disabled={busy} onClick={()=>void run(refresh)}>Refresh</button>
+          <TabRefreshButton disabled={busy} onClick={()=>void run(refresh)} />
         </div>
       </div>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
@@ -93,7 +94,7 @@ export function KioskManagement(){
         <div className="staff-intro"><h3 id="kiosk-add-heading">Add kiosk</h3><p>Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes.</p></div>
         <label className="staff-label">Pairing code<input data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/></label>
         <label className="staff-label">Kiosk name<input data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/></label>
-        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>Approve kiosk</button></div>
+        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</button></div>
         {feedback('pair')}
       </form>
     </AddDialog>}

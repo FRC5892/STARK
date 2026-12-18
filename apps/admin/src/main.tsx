@@ -1,3 +1,4 @@
+import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Admin } from 'react-admin';
@@ -82,7 +83,7 @@ function AuthHome() {
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
         <button type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading.')}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
+          <RefreshIcon />
         </button>
         {state.status === 'signed-in' && <button type="button" className="stark-icon-button" aria-label={pending ? 'Signing out…' : 'Sign out'} title={pending ? 'Signing out…' : 'Sign out'} disabled={pending} onClick={() => void signOut()}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/></svg>

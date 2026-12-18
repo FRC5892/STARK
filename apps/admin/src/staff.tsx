@@ -1,4 +1,5 @@
 import { AddDialog } from './add-dialog.js';
+import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useState, type FormEvent } from 'react';
 import './staff.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
@@ -107,7 +108,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         <h2>Admins</h2>
         <div className="admin-management-actions" role="group" aria-label="Admin actions">
           <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</button>
-          <button type="button" disabled={busy} onClick={()=>void run('accounts',refresh)}>Refresh</button>
+          <TabRefreshButton disabled={busy} onClick={()=>void run('accounts',refresh)} />
         </div>
       </div>
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p></header>
@@ -120,10 +121,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     </div>
     {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>
       <form onSubmit={add} className="staff-approve staff-form" aria-labelledby="staff-approve-heading">
-        <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Approve a Google email and assign a role. No invitation email is sent.</p></div>
+        <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Add a Google email and assign a role. No invitation email is sent.</p></div>
         <label className="staff-label">Google email<input autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy}/></label>
         <label className="staff-label">Role<select data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></select></label>
-        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>Approve admin</button></div>
+        <div className="staff-toolbar"><button type="button" disabled={busy} onClick={closeAdd}>Close</button><button type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</button></div>
         {feedback('approve')}
       </form>
     </AddDialog>}

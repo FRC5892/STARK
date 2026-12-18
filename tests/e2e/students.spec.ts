@@ -43,7 +43,10 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(page.getByRole('button',{name:'Edit Test Student (000123)'})).toBeVisible();
   await page.getByLabel('Search students').clear();
   const studentActions=page.getByRole('group',{name:'Student actions'});
-  await expect(studentActions.getByRole('button')).toHaveText(['Add student','Refresh']);
+  const studentActionsButtons=studentActions.getByRole('button');
+  await expect(studentActionsButtons).toHaveCount(2);
+  await expect(studentActionsButtons.nth(0)).toHaveAccessibleName('Add student');
+  await expect(studentActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
   await studentActions.getByRole('button',{name:'Add student'}).click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});
   await expect(addStudent).toBeVisible();
@@ -53,7 +56,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const preferredName=page.getByLabel('Preferred first name (optional)',{exact:true});
   await preferredName.fill('Nickname');
   await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Save student'}).click();
+  await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
   await expect(page.getByText('Student added.')).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

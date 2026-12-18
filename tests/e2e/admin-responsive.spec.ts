@@ -47,6 +47,20 @@ for(const colorScheme of ['light','dark'] as const) {
       await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
       await page.goto('/admin/');
       await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
+      const tabHeading=page.getByRole('heading',{name:'Admins',exact:true});
+      const tabActions=page.getByRole('group',{name:'Admin actions'});
+      await expect.poll(async()=>{
+        const [heading,add,refresh]=await Promise.all([
+          tabHeading.boundingBox(),
+          tabActions.getByRole('button',{name:'Add admin'}).boundingBox(),
+          tabActions.getByRole('button',{name:'Refresh'}).boundingBox(),
+        ]);
+        if(!heading||!add||!refresh)return false;
+        const center=(box:{y:number;height:number})=>box.y+box.height/2;
+        return refresh.x>=add.x+add.width &&
+          Math.abs(center(heading)-center(add))<=1 &&
+          Math.abs(center(add)-center(refresh))<=1;
+      }).toBe(true);
       const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
       const logoutBox=await page.getByRole('button',{name:'Sign out'}).boundingBox();
