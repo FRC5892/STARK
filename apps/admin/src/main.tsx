@@ -118,13 +118,15 @@ function AuthHome() {
         {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
         <AdminActionLink href="/api/v1/auth/google">Sign in with Google</AdminActionLink></> :
       state.status === 'signed-in' ? <>
-        <nav className="admin-nav" aria-label="Admin navigation">
-          <AdminButton type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</AdminButton>
-          {state.user.role==='SYSTEM_ADMIN'&&<>
-            <AdminButton type="button" aria-current={view==='admins'?'page':undefined} onClick={()=>navigate('admins')}>Admins</AdminButton>
-            <AdminButton type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</AdminButton>
-          </>}
-        </nav>
+        <div className="admin-nav-dock">
+          <nav className="admin-nav" aria-label="Admin navigation">
+            <AdminButton type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</AdminButton>
+            {state.user.role==='SYSTEM_ADMIN'&&<>
+              <AdminButton type="button" aria-current={view==='admins'?'page':undefined} onClick={()=>navigate('admins')}>Admins</AdminButton>
+              <AdminButton type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</AdminButton>
+            </>}
+          </nav>
+        </div>
         {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}</> : null}
     </div>
   </main>;

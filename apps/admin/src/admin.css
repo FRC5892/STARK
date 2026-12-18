@@ -60,18 +60,34 @@
 /* Keep scroll-to-field actions clear of the sticky navigation. This stylesheet
    belongs only to the Admin entry. */
 html {
-  scroll-padding-top:calc(env(safe-area-inset-top, 0px) + var(--stark-control-height) + var(--stark-space-4));
+  --admin-tab-top-inset: env(safe-area-inset-top, 0px);
+  scroll-padding-top:calc(var(--admin-tab-top-inset) + var(--stark-control-height) + var(--stark-space-4));
 }
 
-/* Section navigation is a flat tab bar, not a row of action buttons. */
-.admin-nav {
+.admin-nav-dock {
   position:sticky;
-  top:env(safe-area-inset-top, 0px);
+  inset-block-start:0;
   z-index:10;
+  padding-block-start:var(--admin-tab-top-inset);
+  margin-block:calc(var(--stark-space-6) - var(--admin-tab-top-inset)) var(--stark-space-6);
+  pointer-events:none;
+}
+/* Paint the system inset even while content is scrolling under it. The
+   in-flow padding stays transparent so it cannot cover the page heading. */
+.admin-nav-dock::before {
+  content:"";
+  position:fixed;
+  inset:0 0 auto;
+  block-size:var(--admin-tab-top-inset);
+  background:var(--stark-bg);
+}
+/* Keep horizontal overflow on the inner tab strip, not the sticky element. */
+.admin-nav {
+  pointer-events:auto;
   background:var(--stark-bg);
   display:flex;
   gap:var(--stark-space-1);
-  margin:var(--stark-space-6) 0;
+  margin:0;
   border-bottom:1px solid var(--stark-divider);
   overflow-x:auto;
   scrollbar-width:thin;

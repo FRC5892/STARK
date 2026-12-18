@@ -190,12 +190,24 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(rowActions.getByRole('button')).toHaveText(['Rename','Deactivate','Revoke']);
   await expect(rowActions.getByRole('button',{name:'Revoke'})).toHaveClass(/\bstark-danger\b/);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  // A long device-management page must scroll its heading out of view while
-  // keeping the section tabs reachable, without exact pixel assertions.
+  // Model both a normal viewport and a Home Screen safe area. The dock
+  // should reach the viewport edge, with tab labels below the system inset.
   await page.setViewportSize({width:320,height:420});
-  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
-  await expect(page.getByRole('heading',{name:'STARK Admin',exact:true})).not.toBeInViewport();
-  await expect(page.getByRole('navigation',{name:'Admin navigation'})).toBeInViewport({ratio:0.9});
+  const navigation=page.getByRole('navigation',{name:'Admin navigation'});
+  for(const inset of [0,47]){
+    await page.evaluate(top=>{
+      document.documentElement.style.setProperty('--admin-tab-top-inset',top+'px');
+      window.scrollTo(0,document.documentElement.scrollHeight);
+    },inset);
+    await expect(page.getByRole('heading',{name:'STARK Admin',exact:true})).not.toBeInViewport();
+    await expect(navigation).toBeInViewport({ratio:0.9});
+    await expect.poll(()=>navigation.evaluate(nav=>{
+      const dock=nav.parentElement!;
+      const mask=getComputedStyle(dock,'::before');
+      return [Math.round(dock.getBoundingClientRect().top),Math.round(nav.getBoundingClientRect().top),parseFloat(mask.blockSize)];
+    })).toEqual([0,inset,inset]);
+  }
+  await page.evaluate(()=>document.documentElement.style.removeProperty('--admin-tab-top-inset'));
   const kioskName=page.getByRole('textbox',{name:'Name for Synthetic Pi'});
   for(const width of [669,951]){
     await page.setViewportSize({width,height:600});
