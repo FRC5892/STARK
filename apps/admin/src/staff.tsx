@@ -2,6 +2,8 @@ import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useState, type FormEvent } from 'react';
+import { HttpError, useCreate, useGetList, useUpdate } from 'react-admin';
+import { adminAccountsResource, adminListOptions } from './data-provider.js';
 import './staff.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
@@ -18,9 +20,8 @@ const messages:Record<string,string> = {
   not_found:'This admin account was not found.',
 };
 
-async function api<T>(path:string, method='GET', body?:unknown):Promise<T> {
-  const response = await appFetch('/api/v1/admin/'+path, {method, credentials:'same-origin', cache:'no-store',
-    ...(body === undefined ? {} : {headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
+async function readSecurityAudit():Promise<{logs:Audit[]}> {
+  const response=await appFetch('/api/v1/admin/security-logs',{credentials:'same-origin',cache:'no-store'});
   if (response.status === 401 || response.status === 403) {
     // Refresh the authenticated shell and discard privileged data.
     location.reload();
@@ -29,7 +30,7 @@ async function api<T>(path:string, method='GET', body?:unknown):Promise<T> {
     const result = await response.json().catch(()=>({}));
     throw new Error(messages[result.error] || 'Request failed. Please retry.');
   }
-  return await response.json() as T;
+  return await response.json() as {logs:Audit[]};
 }
 
 function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:string;busy:boolean;save:(id:string,role:Role,active:boolean)=>void}) {
@@ -50,32 +51,35 @@ function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:stri
 }
 
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
-  const [users,setUsers] = useState<AdminAccount[]>([]);
+  const {data:accounts,isFetching,error:listError,refetch}=useGetList<AdminAccount>(adminAccountsResource,{},adminListOptions);
+  const [createAccount,createState]=useCreate<Pick<AdminAccount,'email'|'role'>,Error,AdminAccount>(
+    adminAccountsResource,{}, {mutationMode:'pessimistic'},
+  );
+  const [updateAccount,updateState]=useUpdate<AdminAccount>(adminAccountsResource,{}, {mutationMode:'pessimistic'});
+  const users=accounts??[];
+  const loaded=accounts!==undefined;
   const [logs,setLogs] = useState<Audit[]>([]);
   const [showLogs,setShowLogs] = useState(false);
   const [showAdd,setShowAdd] = useState(false);
   const [email,setEmail] = useState('');
   const [role,setRole] = useState<Role>('MENTOR');
-  const [busy,setBusy] = useState(true);
+  const [actionBusy,setActionBusy] = useState(false);
+  const busy=isFetching||actionBusy||createState.isPending||updateState.isPending;
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
   const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'audit'>('accounts');
-  const [loaded,setLoaded] = useState(false);
-  async function refresh() {
-    const data=await api<{users:AdminAccount[]}>('users');setUsers(data.users);setLoaded(true);
-    if (showLogs) setLogs((await api<{logs:Audit[]}>('security-logs')).logs);
+  async function refreshAudit() {
+    if(showLogs)setLogs((await readSecurityAudit()).logs);
   }
-  useEffect(()=>{
-    let cancelled=false;
-    api<{users:AdminAccount[]}>('users').then(data=>{if(!cancelled){setUsers(data.users);setLoaded(true);}})
-      .catch(e=>{if(!cancelled)setError(e.message);}).finally(()=>{if(!cancelled)setBusy(false);});
-    return ()=>{cancelled=true;};
-  },[]);
+  async function refresh() {
+    await refetch({throwOnError:true,cancelRefetch:false});
+    await refreshAudit();
+  }
   async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
-    setFeedbackArea(area);setBusy(true);setError('');setNotice('');
+    setFeedbackArea(area);setActionBusy(true);setError('');setNotice('');
     try {await action();}
-    catch(e){setError(e instanceof Error?e.message:'Request failed.');}
-    finally{setBusy(false);}
+    catch(e){setError(e instanceof HttpError?messages[e.message]||'Request failed. Please retry.':e instanceof Error?e.message:'Request failed.');}
+    finally{setActionBusy(false);}
   }
   function closeAdd() {
     if(!canLeaveDraft())return;
@@ -85,17 +89,20 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   function add(e:FormEvent) {
     e.preventDefault();
     void run('approve',async()=>{
-      await api('users','POST',{email,role});setEmail('');setRole('MENTOR');
+      await createAccount(adminAccountsResource,{data:{email,role}},{returnPromise:true});
+      setEmail('');setRole('MENTOR');
       setNotice('Admin account approved. They can sign in with Google once permitted by Google OAuth.');
-      await refresh();
+      await refreshAudit();
       setFeedbackArea('accounts');setShowAdd(false);
     });
   }
   function save(id:string,role:Role,active:boolean) {
     void run('accounts',async()=>{
-      await api('users/'+id,'PATCH',{role,active});
+      const previousData=users.find(user=>user.id===id);
+      if(!previousData)throw new Error('This admin account was not found.');
+      await updateAccount(adminAccountsResource,{id,previousData,data:{role,active}},{returnPromise:true});
       if(id===ownId){location.reload();return;}
-      setNotice('Access updated.');await refresh();
+      setNotice('Access updated.');await refreshAudit();
     });
   }
   const feedback=(area:typeof feedbackArea)=>feedbackArea===area && <>
@@ -115,6 +122,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <div className="staff-workspace">
     <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
+      {listError&&!error&&<p role="alert">Could not load admin accounts. Please refresh.</p>}
       {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{busy?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
     </section>
     </div>
@@ -130,7 +138,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <div className="staff-audit stark-panel">
       <AdminButton className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
         if(showLogs){setShowLogs(false);setLogs([]);return;}
-        setLogs((await api<{logs:Audit[]}>('security-logs')).logs);setShowLogs(true);
+        setLogs((await readSecurityAudit()).logs);setShowLogs(true);
       })}><span className="staff-audit-label">{showLogs?'Hide security audit':'View security audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/></AdminButton>
       {feedbackArea==='audit' && error && <div className="staff-audit-feedback">{feedback('audit')}</div>}
       {showLogs && <section className="staff-audit-section" id="staff-security-audit" aria-labelledby="staff-audit-heading"><header className="staff-audit-heading"><h3 id="staff-audit-heading">Recent security activity</h3><p>Latest 100 entries, displayed in your local time.</p></header>

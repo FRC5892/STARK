@@ -33,6 +33,7 @@ test('Admins screen is restricted to system administrators and supports approval
   const owner={id:'owner',email:'synthetic-admin@gmail.com',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
   let currentRole='SYSTEM_ADMIN';
   const users=[{...owner,active:true,bound:true}];
+  let accountListReads=0;
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{...owner,role:currentRole}}}));
   await page.route('**/api/v1/admin/users',async route=>{
     if(route.request().method()==='POST'){
@@ -41,7 +42,10 @@ test('Admins screen is restricted to system administrators and supports approval
       const user={...data,id:'mentor',displayName:null,active:true,bound:false};
       users.push(user);
       await route.fulfill({status:201,json:{user}});
-    }else await route.fulfill({json:{users}});
+    }else{
+      accountListReads++;
+      await route.fulfill({json:{users}});
+    }
   });
   // A bookmark to the previous Settings view still opens Admins.
   await page.goto('/admin/?view=settings');
@@ -55,6 +59,9 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect(adminActionsButtons).toHaveCount(2);
   await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Add admin');
   await expect(adminActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
+  const initialAccountReads=accountListReads;
+  await adminActions.getByRole('button',{name:'Refresh'}).click();
+  await expect.poll(()=>accountListReads).toBe(initialAccountReads+1);
   const addAdmin=page.getByRole('dialog',{name:'Add admin'});
   await expect(addAdmin).toHaveCount(0);
   await page.getByRole('button',{name:'Add admin',exact:true}).click();
@@ -115,7 +122,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
   const registeredAt=new Date().toISOString();
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[{...admin,active:true,bound:true}]}}));
-  await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices,activeActivationId:devices[0]?.activation?.id??null}}));
+  let kioskListReads=0;
+  await page.route('**/api/v1/admin/kiosks',route=>{
+    kioskListReads++;
+    return route.fulfill({json:{devices,activeActivationId:devices[0]?.activation?.id??null}});
+  });
   await page.route('**/api/v1/admin/kiosks/pair',route=>{
     expect(route.request().postDataJSON()).toEqual({code:'ABC123DE45',label:'Synthetic Pi'});
     devices=[{id:'synthetic-pi',label:'Synthetic Pi',status:'standby',registeredAt,revokedAt:null,lastSeenAt:null,activation:null}];
@@ -124,6 +135,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.route('**/api/v1/admin/kiosks/synthetic-pi/activate',route=>{
     expect(route.request().postDataJSON()).toEqual({expectedActivationId:null});
     devices[0]={...devices[0],status:'active',activation:{id:'synthetic-activation',openedAt:registeredAt}};
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.route('**/api/v1/admin/kiosks/synthetic-pi/deactivate',route=>{
+    expect(route.request().postDataJSON()).toEqual({expectedActivationId:'synthetic-activation'});
+    devices[0]={...devices[0],status:'standby',activation:null};
     return route.fulfill({json:{ok:true}});
   });
   await page.goto('/admin/');
@@ -146,6 +162,9 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByRole('heading',{name:'Registered kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
   await expect(page.getByText('No registered kiosks.')).toBeVisible();
+  const initialKioskReads=kioskListReads;
+  await kioskActions.getByRole('button',{name:'Refresh'}).click();
+  await expect.poll(()=>kioskListReads).toBe(initialKioskReads+1);
   await kioskActions.getByRole('button',{name:'Add kiosk'}).click();
   await expect(addKiosk).toBeVisible();
   const pairingCode=addKiosk.getByRole('textbox',{name:'Pairing code'});
@@ -182,4 +201,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await expect(page.locator('.staff-workspace')).toHaveCSS('grid-template-columns',/^[\d.]+px$/);
+  page.once('dialog',dialog=>dialog.accept());
+  await rowActions.getByRole('button',{name:'Deactivate',exact:true}).click();
+  await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
 });
