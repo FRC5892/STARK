@@ -163,7 +163,7 @@ html {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: var(--stark-space-2);
 }
 .admin-management-actions button { white-space: nowrap; }
@@ -174,7 +174,7 @@ html {
   min-inline-size:var(--stark-control-height);
   justify-content:flex-end;
   align-items:center;
-  gap:var(--stark-space-2);
+  gap:var(--stark-space-1);
 }
 .admin-list-updated {
   min-inline-size:0;
