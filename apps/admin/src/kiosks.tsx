@@ -30,7 +30,7 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
   const [name,setName]=useState(device.label);
   useEffect(()=>setName(device.label),[device.label]);
   const disabled=busy||device.status==='revoked';
-  return <li className="kiosk-card stark-panel" data-reload-dirty={name !== device.label}>
+  return <li className="kiosk-card stark-panel" data-kiosk-status={device.status} data-reload-dirty={name !== device.label}>
     <div className="kiosk-card-header">
       <div className="staff-identity"><strong>{device.label}</strong><small>Registered {new Date(device.registeredAt).toLocaleString()}</small>{device.activation&&<small>Activated {new Date(device.activation.openedAt).toLocaleString()}</small>}</div>
       <strong className={device.status==='active'?'stark-success':device.status==='revoked'?'stark-muted':'stark-warning'}>{device.status==='active'?'Active kiosk':device.status==='revoked'?'Revoked':'Standby'}</strong>
@@ -87,8 +87,8 @@ export function KioskManagement(){
       <h2 className="admin-section-heading">Kiosks</h2>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
       <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
-        <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminButton>
         <TabRefreshButton disabled={busy} onClick={()=>void run(refresh)} />
+        <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminButton>
       </div>
     </div>
     <div className="staff-workspace">

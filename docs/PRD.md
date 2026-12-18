@@ -375,7 +375,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Registration and activation are independent. Registering a backup does not revoke or deactivate the current kiosk. System administrators explicitly switch active devices in an atomic operation; every activation receives a new server-generated ID. Revocation is effective on subsequent requests; return revoked kiosks to setup. Retain original kiosk IDs and audit registration, activation, switching and revocation.
 
-- Show device name, active/standby/revoked status, registration and last-seen time in system administration; allow rename, activate, switch and revoke. Do not silently discard unconfirmed scan requests on authentication failure or revocation. Preserve them for authorized recovery or audited mentor review; never blindly resubmit under a replacement identity.
+- Show device name, active/standby/revoked status, registration and last-seen time in system administration; allow rename, activate, switch and revoke. Highlight only the active device’s entire card with a green border and a theme-appropriate green tint, while retaining the explicit status label. Do not silently discard unconfirmed scan requests on authentication failure or revocation. Preserve them for authorized recovery or audited mentor review; never blindly resubmit under a replacement identity.
 
 - Device credentials establish possession, not physical location or hardware identity. Hardware certificates, IP restrictions, GPS and mutual TLS are not required. Future offline authorization and revocation policy are deferred.
 

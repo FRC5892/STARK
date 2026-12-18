@@ -102,8 +102,8 @@ export function StudentManagement() {
   return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
     <div className="admin-management-actions" role="group" aria-label="Student actions">
-      <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminButton>
       <TabRefreshButton disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
+      <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminButton>
     </div>
     <div className="student-workspace">
       <div className="student-list-area">

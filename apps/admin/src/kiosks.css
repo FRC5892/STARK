@@ -4,6 +4,10 @@
   grid-template-columns:minmax(0,1fr);
   gap:var(--stark-space-4);
 }
+.kiosk-card[data-kiosk-status="active"] {
+  border-color:var(--stark-success-border);
+  background-color:var(--stark-success-surface);
+}
 .kiosk-card-header {
   display:flex;
   flex-wrap:wrap;

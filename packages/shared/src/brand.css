@@ -16,6 +16,8 @@
   --stark-link: #a9d4ff;
   --stark-error: #ffb4bd;
   --stark-success: #95e5b1;
+  --stark-success-border: #54ac76;
+  --stark-success-surface: #182e27;
   --stark-warning: #ffd086;
   --stark-accent: var(--stark-accent-dark);
   --stark-font: system-ui, sans-serif;
@@ -43,6 +45,8 @@
     --stark-link: #174f82;
     --stark-error: #a21e2d;
     --stark-success: #17643c;
+    --stark-success-border: #398052;
+    --stark-success-surface: #edf8ef;
     --stark-warning: #865000;
     --stark-accent: var(--stark-accent-light);
   }

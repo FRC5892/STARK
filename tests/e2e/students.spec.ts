@@ -56,8 +56,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const studentActions=page.getByRole('group',{name:'Student actions'});
   const studentActionsButtons=studentActions.getByRole('button');
   await expect(studentActionsButtons).toHaveCount(2);
-  await expect(studentActionsButtons.nth(0)).toHaveAccessibleName('Add student');
-  await expect(studentActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
+  await expect(studentActionsButtons.nth(0)).toHaveAccessibleName('Refresh');
+  await expect(studentActionsButtons.nth(1)).toHaveAccessibleName('Add student');
   await studentActions.getByRole('button',{name:'Add student'}).click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});
   await expect(addStudent).toBeVisible();
