@@ -8,7 +8,8 @@ export function TabRefreshButton({disabled,onClick,updatedAt}:{disabled:boolean;
   const today=updated?.toDateString()===new Date().toDateString();
   return <div className="admin-list-refresh">
     {updated&&<span className="stark-muted admin-list-updated">Last updated <time dateTime={updated.toISOString()} title={updated.toLocaleString()}>
-      {updated.toLocaleString(undefined,today?{hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+      {!today&&<>{updated.toLocaleDateString(undefined,{month:'short',day:'numeric'})}{' '}</>}
+      <span className="admin-list-clock">{updated.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</span>
     </time></span>}
     <AdminIconButton aria-label="Refresh" title="Refresh this tab" disabled={disabled} onClick={onClick}>
       <RefreshIcon />

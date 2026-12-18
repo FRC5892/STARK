@@ -304,3 +304,32 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
     await expect(page.locator('.admin-tab-intro')).toHaveCount(0);
   }
 });
+
+test('the narrow tab refresh row keeps the clock together after midnight',async ({page})=>{
+  await page.setViewportSize({width:320,height:720});
+  await page.clock.setFixedTime(new Date(2026,11,17,9,39));
+  let unavailable=false;
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
+  await page.route('**/api/v1/admin/kiosks',route=>unavailable
+    ?route.fulfill({status:503,json:{error:'temporarily_unavailable'}})
+    :route.fulfill({json:{devices:[],activeActivationId:null}}));
+  await page.goto('/admin/?view=kiosks');
+  const actions=page.getByRole('group',{name:'Kiosk actions'});
+  const timestamp=actions.locator('time');
+  const clock=timestamp.locator('.admin-list-clock');
+  await expect(clock).toBeVisible();
+  const initialTime=await clock.textContent();
+  const initialTimestamp=await timestamp.getAttribute('datetime');
+  await expect(timestamp).toHaveText(initialTime!);
+
+  // A failed refresh after midnight must keep the successful time and show its date.
+  unavailable=true;
+  await page.clock.setFixedTime(new Date(2026,11,18,9,39));
+  await actions.getByRole('button',{name:'Refresh'}).click();
+  await expect(timestamp).not.toHaveText(initialTime!);
+  await expect(timestamp).toHaveAttribute('datetime',initialTimestamp!);
+  await expect(clock).toHaveText(initialTime!);
+  await expect(clock).toHaveCSS('white-space','nowrap');
+  expect(await clock.evaluate(el=>el.getClientRects().length)).toBe(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

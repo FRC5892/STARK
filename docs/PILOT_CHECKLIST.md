@@ -1,0 +1,22 @@
+# STARK synthetic pilot checklist
+
+Run this with a Raspberry Pi 3B+ running Chromium, an iPhone backup, an approved test administrator, and synthetic records only. Use only test device registrations; do not switch or revoke a device in operational use. Do not collect real student IDs, OAuth codes, cookies, pairing secrets, or database URLs in results. This checklist does not authorize importing real data or changing production.
+
+## 1. Sign-in and physical kiosk failover
+
+- [ ] In Safari and the iPhone Home Screen Admin app, sign in with an approved test account. Test the default and “Keep me signed in” flows, then reopen the app and verify the active session is recognized. Check sign-out separately. CI verifies the configured lifetimes; a short pilot cannot verify elapsed seven-day behavior.
+- [ ] Open the kiosk on the Pi and add it through Admin → Kiosks → Add kiosk. Verify the Pi claims the pairing and shows Standby before activation. Activate it and verify only the Pi shows Active.
+- [ ] Pair the iPhone as a second kiosk. It must start in Standby without disrupting the Pi. Switch activation to the iPhone; verify the Pi returns to Standby and only the phone is Active. Switch back and verify the two switch events in the kiosk audit.
+- [ ] With the Pi active, disconnect Wi-Fi and verify the status shows Offline, then returns to Active only after reconnecting and verifying with the server. Reload/restart Chromium and verify registration persists. Revoke the test backup and verify it returns to Setup required.
+- [ ] Record Pi and browser versions, startup and idle baseline, and screenshots with test data only. Do not test real scans or assert attendance latency yet; the attendance endpoint is not implemented.
+
+## 2. Backup and independent restore
+
+- [ ] Use a disposable synthetic PostgreSQL database. Apply the pinned migrations and seed a distinctive synthetic roster record and audit entry. Record the release revision, PostgreSQL major version, fixture counts, and expected audit relationship. Do not use the hosted database as a source or target for this drill.
+- [ ] Make a custom-format PostgreSQL dump using the approved encrypted backup storage, then restore to a **different empty disposable database**. Verify the database identities before the restore. Do not overwrite an existing database.
+- [ ] Confirm migration metadata, expected fixture counts and the audit relationship match the source. Point an isolated instance of the same app revision at the restored database; check readiness and confirm the synthetic roster and history from an authorized test account. Record dump age, restore time and what was verified. Remove the temporary copy under the test data retention rule.
+- [ ] Separately confirm the hosted backup schedule, retention and who can run a restore. A local dump/restore does not verify the hosted backup process or recovery objectives.
+
+## 3. Record the go/no-go
+
+For each item record date/time (Central), reviewer, version, pass/fail, and sanitized evidence. Leave unrun items unchecked. Before real data, obtain school/team approval, confirm retention and backup ownership, and complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback). Keep HeroHours authoritative for eligibility until a separate reconciliation confirms the totals and audit trail.
