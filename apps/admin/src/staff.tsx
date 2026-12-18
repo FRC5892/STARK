@@ -104,12 +104,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff" data-reload-busy={busy} data-reload-dirty={!!email || role !== 'MENTOR'}>
     <header className="staff-intro">
-      <div className="admin-management-toolbar">
-        <h2>Admins</h2>
-        <div className="admin-management-actions" role="group" aria-label="Admin actions">
-          <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</button>
-          <TabRefreshButton disabled={busy} onClick={()=>void run('accounts',refresh)} />
-        </div>
+      <h2 className="admin-section-heading">Admins</h2>
+      <div className="admin-management-actions" role="group" aria-label="Admin actions">
+        <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</button>
+        <TabRefreshButton disabled={busy} onClick={()=>void run('accounts',refresh)} />
       </div>
       <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p></header>
     <div className="staff-workspace">

@@ -104,12 +104,10 @@ export function StudentManagement() {
     [s.externalId,s.firstName+' '+s.lastName,s.lastName+' '+s.firstName,name(s),String(s.graduationYear??'')].some(v=>v.toLocaleLowerCase().includes(query)))
     .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||a.lastName.localeCompare(b.lastName):a.lastName.localeCompare(b.lastName)||a.firstName.localeCompare(b.firstName));
   return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
-    <div className="admin-management-toolbar">
-      <h2>Students</h2>
-      <div className="admin-management-actions" role="group" aria-label="Student actions">
-        <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</button>
-        <TabRefreshButton disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}} />
-      </div>
+    <h2 className="admin-section-heading">Students</h2>
+    <div className="admin-management-actions" role="group" aria-label="Student actions">
+      <button type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</button>
+      <TabRefreshButton disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);void refresh();}}} />
     </div>
     <div className="student-workspace">
       <div className="student-list-area">
