@@ -4,6 +4,18 @@
   "target": "postgres",
   "profileHash": "acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310",
   "roots": {
+    "attendance_events": {
+      "model": "AttendanceEvent",
+      "namespace": "public"
+    },
+    "attendance_requests": {
+      "model": "AttendanceRequest",
+      "namespace": "public"
+    },
+    "attendance_sessions": {
+      "model": "AttendanceSession",
+      "namespace": "public"
+    },
     "auth_bootstrap": {
       "model": "AuthBootstrap",
       "namespace": "public"
@@ -49,6 +61,388 @@
     "namespaces": {
       "public": {
         "models": {
+          "AttendanceEvent": {
+            "fields": {
+              "action": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "occurredAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "requestId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "sessionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "source": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "request": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "requestId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceRequest",
+                  "namespace": "public"
+                }
+              },
+              "session": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "sessionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceSession",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "action": {
+                  "column": "action"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "occurredAt": {
+                  "column": "occurred_at"
+                },
+                "requestId": {
+                  "column": "request_id"
+                },
+                "sessionId": {
+                  "column": "session_id"
+                },
+                "source": {
+                  "column": "source"
+                }
+              },
+              "namespaceId": "public",
+              "table": "attendance_events"
+            }
+          },
+          "AttendanceRequest": {
+            "fields": {
+              "activationId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "capturedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "detailsPending": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "deviceId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "externalId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "outcome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "receivedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "reviewReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "activation": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "activationId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "KioskActivation",
+                  "namespace": "public"
+                }
+              },
+              "device": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "deviceId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "KioskDevice",
+                  "namespace": "public"
+                }
+              },
+              "event": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "requestId"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceEvent",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "activationId": {
+                  "column": "activation_id"
+                },
+                "capturedAt": {
+                  "column": "captured_at"
+                },
+                "detailsPending": {
+                  "column": "details_pending"
+                },
+                "deviceId": {
+                  "column": "device_id"
+                },
+                "externalId": {
+                  "column": "external_id"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "outcome": {
+                  "column": "outcome"
+                },
+                "receivedAt": {
+                  "column": "received_at"
+                },
+                "reviewReason": {
+                  "column": "review_reason"
+                }
+              },
+              "namespaceId": "public",
+              "table": "attendance_requests"
+            }
+          },
+          "AttendanceSession": {
+            "fields": {
+              "checkInAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "checkOutAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "creditedMs": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int8@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "meetingDay": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "openSlot": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "studentId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "events": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "sessionId"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceEvent",
+                  "namespace": "public"
+                }
+              },
+              "student": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "studentId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Student",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "checkInAt": {
+                  "column": "check_in_at"
+                },
+                "checkOutAt": {
+                  "column": "check_out_at"
+                },
+                "creditedMs": {
+                  "column": "credited_ms"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "meetingDay": {
+                  "column": "meeting_day"
+                },
+                "openSlot": {
+                  "column": "open_slot"
+                },
+                "studentId": {
+                  "column": "student_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "attendance_sessions"
+            }
+          },
           "AuthBootstrap": {
             "fields": {
               "createdAt": {
@@ -194,6 +588,21 @@
                 },
                 "to": {
                   "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "scanRequests": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "activationId"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceRequest",
                   "namespace": "public"
                 }
               }
@@ -482,6 +891,21 @@
                   "model": "User",
                   "namespace": "public"
                 }
+              },
+              "scanRequests": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "deviceId"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceRequest",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -720,7 +1144,7 @@
                 }
               },
               "firstName": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -741,7 +1165,7 @@
                 }
               },
               "lastName": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -766,6 +1190,21 @@
               }
             },
             "relations": {
+              "attendanceSessions": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "studentId"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceSession",
+                  "namespace": "public"
+                }
+              },
               "audit": {
                 "cardinality": "1:N",
                 "on": {
@@ -1204,6 +1643,362 @@
       "public": {
         "entries": {
           "table": {
+            "attendance_events": {
+              "checks": [
+                {
+                  "expression": "action IN ('checked_in', 'checked_out') AND source = 'kiosk_barcode'",
+                  "name": "attendance_original_event_14e83db0",
+                  "prefix": "attendance_original_event"
+                }
+              ],
+              "columns": {
+                "action": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "occurred_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "request_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "session_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "source": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "attendance_events_session_id_idx_00ba47bf"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "session_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_events"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_sessions"
+                  }
+                },
+                {
+                  "index": {
+                    "unique": [
+                      "request_id"
+                    ]
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "request_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_events"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_requests"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "session_id"
+                  ],
+                  "name": "attendance_events_session_id_idx_00ba47bf",
+                  "prefix": "attendance_events_session_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "request_id"
+                  ]
+                },
+                {
+                  "columns": [
+                    "session_id",
+                    "action"
+                  ]
+                }
+              ]
+            },
+            "attendance_requests": {
+              "checks": [
+                {
+                  "expression": "external_id ~ '^[0-9]{1,64}$'",
+                  "name": "attendance_request_id_numeric_d049957f",
+                  "prefix": "attendance_request_id_numeric"
+                },
+                {
+                  "expression": "outcome IN ('checked_in', 'checked_out', 'duplicate_scan', 'inactive_student', 'review_required') AND (outcome IN ('checked_in', 'checked_out')) = (details_pending IS NOT NULL) AND (outcome = 'review_required') = (review_reason IS NOT NULL)",
+                  "name": "attendance_request_outcome_c9712335",
+                  "prefix": "attendance_request_outcome"
+                }
+              ],
+              "columns": {
+                "activation_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "captured_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "details_pending": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "nullable": true
+                },
+                "device_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "external_id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "outcome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "received_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "review_reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "attendance_requests_activation_id_idx_032681c5"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "activation_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_requests"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "kiosk_activations"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "attendance_requests_device_id_idx_8f329912"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "device_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_requests"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "kiosk_devices"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "activation_id"
+                  ],
+                  "name": "attendance_requests_activation_id_idx_032681c5",
+                  "prefix": "attendance_requests_activation_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "device_id"
+                  ],
+                  "name": "attendance_requests_device_id_idx_8f329912",
+                  "prefix": "attendance_requests_device_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "attendance_sessions": {
+              "checks": [
+                {
+                  "expression": "meeting_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND meeting_day::date::text = meeting_day",
+                  "name": "attendance_meeting_day_iso_cb1791d8",
+                  "prefix": "attendance_meeting_day_iso"
+                },
+                {
+                  "expression": "(check_out_at IS NULL AND open_slot IS NOT DISTINCT FROM 'open' AND credited_ms = 0) OR (check_out_at IS NOT NULL AND open_slot IS NULL AND check_out_at >= check_in_at AND credited_ms >= 0)",
+                  "name": "attendance_session_state_70822eaf",
+                  "prefix": "attendance_session_state"
+                }
+              ],
+              "columns": {
+                "check_in_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "check_out_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "credited_ms": {
+                  "codecId": "pg/int8@1",
+                  "dataType": "pg/int8",
+                  "default": {
+                    "kind": "literal",
+                    "value": "0"
+                  },
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "meeting_day": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "open_slot": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "student_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "attendance_sessions_student_id_idx_dcf4f5c9"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "student_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_sessions"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "students"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "student_id"
+                  ],
+                  "name": "attendance_sessions_student_id_idx_dcf4f5c9",
+                  "prefix": "attendance_sessions_student_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "student_id",
+                    "meeting_day",
+                    "open_slot"
+                  ]
+                }
+              ]
+            },
             "auth_bootstrap": {
               "checks": [
                 {
@@ -2000,6 +2795,11 @@
                   "expression": "external_id ~ '^[0-9]+$'",
                   "name": "students_external_id_numeric_8cdf6068",
                   "prefix": "students_external_id_numeric"
+                },
+                {
+                  "expression": "(first_name IS NULL AND last_name IS NULL AND preferred_name IS NULL AND graduation_year IS NULL) OR (first_name IS NOT NULL AND last_name IS NOT NULL AND length(btrim(first_name)) > 0 AND length(btrim(last_name)) > 0)",
+                  "name": "students_roster_details_consistent_b1d315ed",
+                  "prefix": "students_roster_details_consistent"
                 }
               ],
               "columns": {
@@ -2032,7 +2832,7 @@
                 "first_name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": true
                 },
                 "graduation_year": {
                   "codecId": "pg/int4@1",
@@ -2047,7 +2847,7 @@
                 "last_name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
-                  "nullable": false
+                  "nullable": true
                 },
                 "preferred_name": {
                   "codecId": "pg/text@1",
@@ -2173,12 +2973,34 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "6ed0d757213b53687a390b366ac32ddbfeaf740f50259e50122c1441c9c510db"
+    "storageHash": "dc88410623f5e33c67f72c964770aac7277bbad5493d4a327fe1a79c793441fb"
   },
   "execution": {
-    "executionHash": "78fc70ff2dcfe8e346d2f93591ea33d427412332b8698ff0de9c363e31e11631",
+    "executionHash": "2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d",
     "mutations": {
       "defaults": [
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "attendance_events",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "attendance_sessions",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
         {
           "onCreate": {
             "id": "uuidv4",

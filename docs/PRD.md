@@ -311,6 +311,8 @@ Minimize total code ownership, not package count alone. Prefer mature open-sourc
 
 ## Idempotent scan transaction contract
 
+The first synthetic implementation supplies the database and internal barcode transaction only. The kiosk connection, manual confirmation, review UI and production student-data rollout remain separate.
+
 A barcode request expresses a toggle; manual requests bind the confirmed identity and proposed action. The server determines the action from authoritative attendance state. Commit the request outcome and attendance event/session transition atomically in one database transaction. Enforce a unique request UUID, bind it to its original payload and authenticated kiosk, and reject mismatched reuse. Concurrent retries must wait for or retrieve the same committed outcome.
 
 On retry, look up the original request before evaluating current attendance state or duplicate cooldown. If already committed, return the original action, timestamp and outcome without toggling again. If no outcome exists and the transaction failed or never arrived, process only if still eligible. If from a previous activation, stale, crossing a meeting-day boundary, or potentially conflicting with intervening administrative changes, record a review-required outcome without changing attendance. Administrators resolve it through audited corrections. The exact staleness threshold and conflict detection policy remain implementation decisions.

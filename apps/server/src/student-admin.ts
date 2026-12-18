@@ -1,6 +1,7 @@
 import express from 'express';
 import { z } from 'zod';
 import type { createDatabase } from './database.js';
+import { rosterLock } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
 
 type Database = ReturnType<typeof createDatabase>;
@@ -14,7 +15,7 @@ const fields = z.strictObject({
 });
 const edit = fields.extend({ expectedUpdatedAt: z.iso.datetime() });
 type Fields = z.infer<typeof fields>;
-function snapshot(student: Fields) {
+function snapshot(student: Omit<Fields,'firstName'|'lastName'> & {firstName:string|null;lastName:string|null}) {
   const {externalId,firstName,lastName,preferredName,graduationYear,active}=student;
   return {externalId,firstName,lastName,preferredName,graduationYear,active};
 }
@@ -45,13 +46,14 @@ export function createStudentAdmin(db: Database, origin: string) {
     return db.transaction(async tx=>{
       // Serialize against staff deactivation and other roster changes. Future
       // enrollment writers must take this lock before matching an external ID.
-      await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, 6245)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
+      await rosterLock(tx);
       const actor=await tx.orm.public.User.where({id:actorId}).first();
       if(!actor?.active || !actor.googleSubject || !['MENTOR','SYSTEM_ADMIN'].includes(actor.role)) return {status:403,error:'forbidden'};
       const students=tx.orm.public.Student;
       const previous=id?await students.where({id}).first():null;
       if(id&&!previous) return {status:404,error:'not_found'};
       if(previous&&previous.updatedAt.toISOString()!==expectedUpdatedAt) return {status:409,error:'stale_student'};
+      if(previous?.firstName===null&&previous.externalId!==data.externalId) return {status:409,error:'provisional_id_locked'};
       const duplicate=await students.where({externalId:data.externalId}).first();
       if(duplicate&&duplicate.id!==id) return {status:409,error:'duplicate_id'};
       const before=previous?snapshot(previous):null;
