@@ -30,7 +30,7 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
   const [name,setName]=useState(device.label);
   useEffect(()=>setName(device.label),[device.label]);
   const disabled=busy||device.status==='revoked';
-  return <li className="kiosk-card stark-panel" data-reload-dirty={name !== device.label}>
+  return <li className="kiosk-card stark-panel" data-kiosk-status={device.status} data-reload-dirty={name !== device.label}>
     <div className="kiosk-card-header">
       <div className="staff-identity"><strong>{device.label}</strong><small>Registered {new Date(device.registeredAt).toLocaleString()}</small>{device.activation&&<small>Activated {new Date(device.activation.openedAt).toLocaleString()}</small>}</div>
       <strong className={device.status==='active'?'stark-success':device.status==='revoked'?'stark-muted':'stark-warning'}>{device.status==='active'?'Active kiosk':device.status==='revoked'?'Revoked':'Standby'}</strong>

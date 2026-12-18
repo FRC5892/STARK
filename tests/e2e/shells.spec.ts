@@ -117,6 +117,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
 
 test('administrator can pair and explicitly activate from mobile device management',async({page})=>{
   await page.setViewportSize({width:320,height:720});
+  await page.emulateMedia({colorScheme:'light'});
   const admin={id:'owner',email:'synthetic-admin@gmail.com',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
   let devices:Array<{id:string;label:string;status:string;registeredAt:string;revokedAt:null;lastSeenAt:null;activation:null|{id:string;openedAt:string}}>=[];
   const registeredAt=new Date().toISOString();
@@ -179,6 +180,12 @@ test('administrator can pair and explicitly activate from mobile device manageme
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Activate',exact:true}).click();
   await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
+  const kioskCard=page.getByRole('list',{name:'Registered kiosks'}).getByRole('listitem').filter({hasText:'Synthetic Pi'});
+  await expect(kioskCard).toHaveCSS('border-top-color','rgb(57, 128, 82)');
+  await expect(kioskCard).toHaveCSS('background-color','rgb(237, 248, 239)');
+  await page.emulateMedia({colorScheme:'dark'});
+  await expect(kioskCard).toHaveCSS('border-top-color','rgb(84, 172, 118)');
+  await expect(kioskCard).toHaveCSS('background-color','rgb(24, 46, 39)');
   const rowActions=page.getByRole('group',{name:'Actions for Synthetic Pi'});
   await expect(rowActions.getByRole('button')).toHaveText(['Rename','Deactivate','Revoke']);
   await expect(rowActions.getByRole('button',{name:'Revoke'})).toHaveClass(/\bstark-danger\b/);
@@ -203,5 +210,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.locator('.staff-workspace')).toHaveCSS('grid-template-columns',/^[\d.]+px$/);
   page.once('dialog',dialog=>dialog.accept());
   await rowActions.getByRole('button',{name:'Deactivate',exact:true}).click();
-  await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
+  await expect(kioskCard.getByText('Standby',{exact:true})).toBeVisible();
+  await expect(kioskCard).toHaveCSS('border-top-color','rgb(67, 85, 107)');
+  await expect(kioskCard).toHaveCSS('background-color','rgb(28, 41, 56)');
 });
