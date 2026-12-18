@@ -17,6 +17,8 @@ Run this with a Raspberry Pi 3B+ running Chromium, an iPhone backup, an approved
 - [ ] Confirm migration metadata, expected fixture counts and the audit relationship match the source. Point an isolated instance of the same app revision at the restored database; check readiness and confirm the synthetic roster and history from an authorized test account. Record dump age, restore time and what was verified. Remove the temporary copy under the test data retention rule.
 - [ ] Separately confirm the hosted backup schedule, retention and who can run a restore. A local dump/restore does not verify the hosted backup process or recovery objectives.
 
+> **Local database rehearsal, December 18, 2026:** PostgreSQL 17.12. Applied the committed STARK migration SQL to a disposable database, inserted synthetic roster and audit fixtures, and restored a custom-format dump into a separate empty database. The same 10 application tables, roster fixture, linked audit entry, and audit constraints were present after restore. This did not exercise Prisma’s migration ledger, sign-in against the restored database, the hosted backup process, or recovery objectives. Physical-device tests are still unchecked.
+
 ## 3. Record the go/no-go
 
 For each item record date/time (Central), reviewer, version, pass/fail, and sanitized evidence. Leave unrun items unchecked. Before real data, obtain school/team approval, confirm retention and backup ownership, and complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback). Keep HeroHours authoritative for eligibility until a separate reconciliation confirms the totals and audit trail.
