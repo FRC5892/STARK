@@ -244,7 +244,9 @@ Mentors create named temporary enrollment sessions with unique random QR URLs, c
 
 Collect numeric student ID, first and last name, optional preferred name and graduation year; allow requests for team-generated IDs. Do not collect school affiliation anywhere, including CSVs.
 
-Automatically activate new nonconflicting IDs. Identical existing active records require no change. Existing record edits, inactive reactivation, suspected duplicates and generated ID requests require mentor review. Never overwrite existing records automatically. Mentors can approve, edit and approve, or reject, with side-by-side changes and audit history.
+Automatically activate new nonconflicting IDs. Identical existing active records require no change. If a submitted ID exactly matches an unnamed attendance identity, let the student fill in and submit the missing details; put the submission in the mentor's review queue rather than rejecting it as a duplicate. On approval, complete the same identity and retain all attendance. An ID alone is not proof that the submitter owns the existing history.
+
+Existing record edits, inactive reactivation, suspected duplicates and generated ID requests require mentor review. Never overwrite existing records automatically. Mentors can approve, edit and approve, or reject, with side-by-side changes and audit history. Use the same public receipt regardless of whether the ID is new, named, or unnamed; do not reveal existing details or attendance.
 
 Public responses disclose no existing roster details; rate-limit submissions, validate fields, and prevent duplicate creation atomically. Mentors monitor submissions and review exceptions even after closure. Enrollment cannot submit attendance or retrieve hours.
 
