@@ -1,7 +1,6 @@
 @import "../../../packages/shared/src/brand.css";
 
 .admin-shell {
-  --stark-control-height: max(44px, 2.75rem);
   max-width: 1120px;
   margin: 0 auto;
 }
@@ -19,7 +18,7 @@
 .admin-field .MuiInputBase-root { inline-size: 100%; min-inline-size: 0; font: inherit; font-weight: 400; }
 .admin-field .MuiInputBase-input { inline-size: 100%; min-inline-size: 0; }
 .stark-ui .admin-field input::placeholder { color: var(--stark-muted); opacity: 1; }
-.stark-ui .admin-field .MuiNativeSelect-select { padding-inline-end: 2rem; border-radius: var(--stark-control-radius); }
+.stark-ui .admin-field .MuiNativeSelect-select { padding-inline-end: var(--stark-space-8); border-radius: var(--stark-control-radius); }
 .admin-field .MuiNativeSelect-icon { inset-inline-end: var(--stark-space-2); color: var(--stark-muted); }
 .stark-ui .admin-mui-button { min-inline-size: 0; text-transform: none; letter-spacing: normal; }
 .stark-ui .admin-mui-button:hover:not(:disabled) { background: var(--stark-subtle); }
@@ -79,7 +78,7 @@
   gap:var(--stark-space-4);
 }
 .admin-sign-in-form p { margin:0; }
-.stark-ui.admin-shell .admin-sign-in-form button[type=submit] { padding:.6rem .8rem; }
+.stark-ui.admin-shell .admin-sign-in-form button[type=submit] { padding:var(--stark-control-padding); }
 .admin-sign-in-options .admin-checkbox { justify-content:center; text-align:start; }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }

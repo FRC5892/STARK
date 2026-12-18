@@ -131,3 +131,21 @@ test('kiosk immediately goes offline and verifies STARK before becoming active o
   await expect(badge).toHaveText('Active');
   expect(requests).toBe(2);
 });
+
+test('Admin and Kiosk controls grow together at a larger default text size',async({page})=>{
+  await page.setViewportSize({width:390,height:800});
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:{status:'unpaired'}}));
+  for(const entry of [
+    {path:'/admin/',primary:'Sign in with Google'},
+    {path:'/kiosk/',primary:'Generate pairing code'},
+  ]){
+    await page.goto(entry.path);
+    await page.evaluate(()=>{document.documentElement.style.fontSize='125%';});
+    await expect(page.getByRole('button',{name:entry.primary})).toHaveCSS('min-height','55px');
+    const reload=page.getByRole('button',{name:'Reload app'});
+    await expect(reload).toHaveCSS('height','55px');
+    await expect(reload).toHaveCSS('width','55px');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+});

@@ -31,7 +31,8 @@
   --stark-gutter: clamp(var(--stark-space-4), 3vw, var(--stark-space-8));
   --stark-control-radius: 6px;
   --stark-panel-radius: 10px;
-  --stark-control-height: 44px;
+  --stark-control-height: max(44px, 2.75rem);
+  --stark-control-padding: var(--stark-space-2) var(--stark-space-3);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-stark-theme="dark"]) {
@@ -119,7 +120,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   border: 1px solid var(--stark-border);
   background: var(--stark-surface);
   color: var(--stark-fg);
-  padding: .6rem .8rem;
+  padding: var(--stark-control-padding);
   border-radius: var(--stark-control-radius);
 }
 .stark-ui button, .stark-ui .stark-button { font-weight: 600; cursor: pointer; }
