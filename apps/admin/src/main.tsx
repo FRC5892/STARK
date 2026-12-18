@@ -25,7 +25,6 @@ type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-ori
 function SignInForm() {
   const [remember, setRemember] = useState(false);
   return <form className="admin-sign-in-form" action="/api/v1/auth/google" method={remember?'post':'get'}>
-    <p>Sign in with your approved Google account</p>
     {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved</p>}
     <AdminButton type="submit" className="stark-primary">Sign in with Google</AdminButton>
     <div className="admin-sign-in-options">
