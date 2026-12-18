@@ -240,6 +240,15 @@ test('signed-out admin centers sign-in and keeps the week-long session opt-in',a
     expect(noteBounds).not.toBeNull();
     expect(checkboxBounds!.y).toBeGreaterThanOrEqual(buttonBounds!.y+buttonBounds!.height);
     expect(noteBounds!.y).toBeGreaterThanOrEqual(checkboxBounds!.y+checkboxBounds!.height);
+    const titleBounds=await page.getByRole('heading',{name:'STARK Admin'}).boundingBox();
+    const shellBounds=await page.getByRole('main').boundingBox();
+    const reloadBounds=await page.getByRole('button',{name:'Reload app'}).boundingBox();
+    expect(titleBounds).not.toBeNull();
+    expect(shellBounds).not.toBeNull();
+    expect(reloadBounds).not.toBeNull();
+    const groupMiddle=(titleBounds!.y+noteBounds!.y+noteBounds!.height)/2;
+    expect(Math.abs(groupMiddle-(shellBounds!.y+shellBounds!.height/2))).toBeLessThanOrEqual(2);
+    expect(reloadBounds!.y+reloadBounds!.height).toBeLessThanOrEqual(titleBounds!.y);
     const request=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/auth/google');
     if(width===951)await remember.check();
     await signIn.click();

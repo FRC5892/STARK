@@ -101,7 +101,7 @@ function AuthHome() {
     finally { setPending(false); }
   }
 
-  return <main className="stark-ui admin-shell" data-reload-busy={pending}>
+  return <main className={state.status==='signed-out'?'stark-ui admin-shell admin-shell-signed-out':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={state.status==='signed-out'?'stark-heading admin-heading admin-heading-signed-out':'stark-heading admin-heading'}>
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
