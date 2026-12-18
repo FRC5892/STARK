@@ -121,7 +121,8 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(list!.y-copy!.y-copy!.height).toBeGreaterThanOrEqual(16);
       // Hover must keep the same orange/foreground pairing in both themes.
       await tabActions.getByRole('button',{name:'Add admin'}).hover();
-      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('background-color','rgb(255, 121, 0)');
+      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('background-color','rgb(183, 72, 0)');
+      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('color','rgb(255, 255, 255)');
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       const controls = await page.locator('.admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
@@ -142,7 +143,7 @@ test('mobile sign-in screen uses readable colors and fits the viewport',async ({
   await page.emulateMedia({colorScheme:'dark'});
   await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
   await page.goto('/admin/?auth=denied');
-  await expect(page.getByRole('link',{name:'Sign in with Google'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   await expect(page.getByRole('alert')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
@@ -207,16 +208,18 @@ for (const colorScheme of ['light','dark'] as const) {
     await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
     await page.goto('/admin/');
     const brand=page.locator('.stark-brand');
-    const action=page.getByRole('link',{name:'Sign in with Google'});
+    const action=page.getByRole('button',{name:'Sign in with Google'});
     await expect(brand).toHaveCSS('color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
-    await expect(action).toHaveCSS('background-color','rgb(255, 121, 0)');
-    await expect(action).toHaveCSS('color','rgb(24, 37, 54)');
+    await expect(action).toHaveCSS('background-color','rgb(183, 72, 0)');
+    await expect(action).toHaveCSS('color','rgb(255, 255, 255)');
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button',{name:'Reload app'})).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(action).toBeFocused();
     await expect(action).toHaveCSS('outline-color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
     await expect(action).toHaveCSS('outline-width','3px');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('checkbox',{name:'Keep me signed in'})).toBeFocused();
     await page.goto('/kiosk/');
     await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(255, 121, 0)');
     await page.goto('/enrollment/');
@@ -265,7 +268,7 @@ test('admin sign-out icon retains the authenticated logout flow',async({page})=>
   await signOut.click();
   await expect(page.locator('.admin-heading').getByRole('alert')).toHaveText('Could not sign out. Please retry.');
   await signOut.click();
-  await expect(page.getByRole('link',{name:'Sign in with Google'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   await expect(signOut).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Reload app'})).toBeVisible();
   expect(attempts).toBe(2);

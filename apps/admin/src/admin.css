@@ -24,8 +24,8 @@
 .stark-ui .admin-mui-button { min-inline-size: 0; text-transform: none; letter-spacing: normal; }
 .stark-ui .admin-mui-button:hover:not(:disabled) { background: var(--stark-subtle); }
 .stark-ui .admin-mui-button:is(.stark-primary, [type=submit]):hover:not(:disabled) {
-  background: var(--stark-orange);
-  color: var(--stark-on-orange);
+  background: var(--stark-primary-fill);
+  color: var(--stark-primary-text);
   border-color: var(--stark-accent);
 }
 .admin-checkbox {
@@ -54,6 +54,33 @@
   gap:var(--stark-space-2);
 }
 .admin-heading .stark-page-title { margin:0; }
+.admin-shell.admin-shell-signed-out {
+  /* Reserve room for Reload on both ends so the group stays centered and
+     can scroll on short screens without overlapping the top-right control. */
+  --admin-sign-in-inset: max(var(--stark-gutter), env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:var(--stark-space-4);
+  padding-block:calc(var(--admin-sign-in-inset) + var(--stark-control-height) + var(--stark-space-2));
+}
+.admin-shell .admin-heading-signed-out { grid-template-columns:minmax(0,1fr); }
+.admin-heading-signed-out .stark-page-title { text-align:center; }
+.admin-heading-signed-out .stark-heading-actions {
+  position:absolute;
+  inset-block-start:max(var(--stark-gutter), env(safe-area-inset-top, 0px));
+  inset-inline-end:max(var(--stark-gutter), env(safe-area-inset-right, 0px));
+}
+.admin-sign-in-form {
+  display:grid;
+  justify-items:center;
+  text-align:center;
+  gap:var(--stark-space-4);
+}
+.admin-sign-in-form p { margin:0; }
+.stark-ui.admin-shell .admin-sign-in-form button[type=submit] { padding:.6rem .8rem; }
+.admin-sign-in-options .admin-checkbox { justify-content:center; text-align:start; }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 

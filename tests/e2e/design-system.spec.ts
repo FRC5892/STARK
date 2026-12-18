@@ -15,10 +15,13 @@ for(const width of [320,951]) {
     let active=false;
     await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:active?{status:'active',device:{label:'Synthetic Pi',activation:{id:'activation'}}}:{status:'unpaired'}}));
     await page.goto('/admin/');
-    const adminPrimary=await controlStyle(page.getByRole('link',{name:'Sign in with Google'}));
+    const adminPrimary=await controlStyle(page.getByRole('button',{name:'Sign in with Google'}));
     const adminReload=await controlStyle(page.getByRole('button',{name:'Reload app'}));
     await page.goto('/kiosk/');
-    const kioskPrimary=await controlStyle(page.getByRole('button',{name:'Generate pairing code'}));
+    const pair=page.getByRole('button',{name:'Generate pairing code'});
+    await expect(pair).toHaveCSS('background-color','rgb(183, 72, 0)');
+    await expect(pair).toHaveCSS('color','rgb(255, 255, 255)');
+    const kioskPrimary=await controlStyle(pair);
     expect(kioskPrimary).toEqual(adminPrimary);
     const reload=page.getByRole('button',{name:'Reload app'});
     await expect(reload).toBeEnabled();
