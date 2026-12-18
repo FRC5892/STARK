@@ -214,11 +214,11 @@ for (const colorScheme of ['light','dark'] as const) {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button',{name:'Reload app'})).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('checkbox',{name:'Keep me signed in'})).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(action).toBeFocused();
     await expect(action).toHaveCSS('outline-color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
     await expect(action).toHaveCSS('outline-width','3px');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('checkbox',{name:'Keep me signed in'})).toBeFocused();
     await page.goto('/kiosk/');
     await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(255, 121, 0)');
     await page.goto('/enrollment/');

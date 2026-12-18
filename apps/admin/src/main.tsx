@@ -27,11 +27,11 @@ function SignInForm() {
   return <form className="admin-sign-in-form" action="/api/v1/auth/google" method={remember?'post':'get'}>
     <p>Sign in with your approved Google account.</p>
     {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved.</p>}
+    <AdminButton type="submit" className="stark-primary">Sign in with Google</AdminButton>
     <div className="admin-sign-in-options">
       <AdminCheckbox label="Keep me signed in" checked={remember} onChange={e=>setRemember(e.target.checked)} />
       <p className="stark-muted">Leave unchecked on shared devices.</p>
     </div>
-    <AdminButton type="submit" className="stark-primary">Sign in with Google</AdminButton>
   </form>;
 }
 

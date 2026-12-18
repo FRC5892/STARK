@@ -232,6 +232,14 @@ test('signed-out admin centers sign-in and keeps the week-long session opt-in',a
     const shell=await center(page.getByRole('main'));
     expect(await center(page.getByRole('heading',{name:'STARK Admin'}))).toBeCloseTo(shell,0);
     expect(await center(signIn)).toBeCloseTo(shell,0);
+    const buttonBounds=await signIn.boundingBox();
+    const checkboxBounds=await remember.boundingBox();
+    const noteBounds=await page.getByText('Leave unchecked on shared devices.',{exact:true}).boundingBox();
+    expect(buttonBounds).not.toBeNull();
+    expect(checkboxBounds).not.toBeNull();
+    expect(noteBounds).not.toBeNull();
+    expect(checkboxBounds!.y).toBeGreaterThanOrEqual(buttonBounds!.y+buttonBounds!.height);
+    expect(noteBounds!.y).toBeGreaterThanOrEqual(checkboxBounds!.y+checkboxBounds!.height);
     const request=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/auth/google');
     if(width===951)await remember.check();
     await signIn.click();
