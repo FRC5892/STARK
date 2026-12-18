@@ -3,10 +3,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import type { createDatabase } from './database.js';
+import { activationLock, rosterLock, type Transaction as Tx } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
 
 type DB = ReturnType<typeof createDatabase>;
-type Tx = Parameters<Parameters<DB['transaction']>[0]>[0];
 const pairingLifetime = 10 * 60_000;
 const cookieLifetime = 365 * 24 * 60 * 60_000;
 const hash = (value:string) => createHash('sha256').update(value).digest('hex');
@@ -17,13 +17,9 @@ const label = z.string().trim().min(1).max(80);
 const registration = z.strictObject({code:z.string().trim().toUpperCase().regex(/^[0-9A-F]{10}$/),label});
 const expected = z.strictObject({expectedActivationId:z.uuid().nullable()});
 
-async function activationLock(tx:Tx) {
-  // Attendance transactions must acquire this same lock before validating activation.
-  await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, 6244)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
-}
 async function authorizedAdmin(tx:Tx, actorId:string) {
   // Order matters: staff identity lock first, then activation lock.
-  await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, 6245)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
+  await rosterLock(tx);
   const user = await tx.orm.public.User.where({id:actorId}).first();
   if (!user?.active || !user.googleSubject || user.role !== 'SYSTEM_ADMIN') return false;
   await activationLock(tx);

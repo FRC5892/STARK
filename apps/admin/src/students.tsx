@@ -7,17 +7,17 @@ import { studentsResource, useAdminList } from './data-provider.js';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import './students.css';
 
-type StudentFields = {externalId:string;firstName:string;lastName:string;preferredName:string|null;graduationYear:number|null;active:boolean};
+type StudentFields = {externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;active:boolean};
 type Student = StudentFields & {id:string;updatedAt:string};
-type Draft = Omit<StudentFields,'preferredName'|'graduationYear'> & {preferredName:string;graduationYear:string};
+type Draft = Omit<StudentFields,'firstName'|'lastName'|'preferredName'|'graduationYear'> & {firstName:string;lastName:string;preferredName:string;graduationYear:string};
 type Audit = {id:string;action:string;occurredAt:string;actor:string;before:StudentFields|null;after:StudentFields};
 const empty:Draft={externalId:'',firstName:'',lastName:'',preferredName:'',graduationYear:'',active:true};
 const fields: [keyof StudentFields,string][]=[['externalId','Student ID'],['firstName','First name'],['lastName','Last name'],['preferredName','Preferred name'],['graduationYear','Graduation year'],['active','Active']];
 function toDraft(s:Student):Draft {
-  return {externalId:s.externalId,firstName:s.firstName,lastName:s.lastName,preferredName:s.preferredName??'',graduationYear:s.graduationYear?.toString()??'',active:s.active};
+  return {externalId:s.externalId,firstName:s.firstName??'',lastName:s.lastName??'',preferredName:s.preferredName??'',graduationYear:s.graduationYear?.toString()??'',active:s.active};
 }
-function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {return [s.preferredName?.trim()||s.firstName.trim(),s.lastName.trim()].filter(Boolean).join(' ');}
-const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
+function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {return [s.preferredName?.trim()||s.firstName?.trim(),s.lastName?.trim()].filter(Boolean).join(' ');}
+const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',provisional_id_locked:'Complete the roster details without changing the captured ID.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement() {
   const {records:roster,updatedAt,isFetching,error:listError,refetch:refresh,accessDenied,loading}=useAdminList<Student>(studentsResource);
@@ -76,7 +76,7 @@ export function StudentManagement() {
   function field(key:'externalId'|'firstName'|'lastName'|'preferredName'|'graduationYear',label:string,required=false) {
     const numeric=key==='externalId'||key==='graduationYear';
     return <AdminTextField label={label} value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
-        required={required} disabled={saving} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':key==='graduationYear'?'[0-9]{4}':undefined}
+        required={required} disabled={saving||(key==='externalId'&&editing?.firstName===null)} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':key==='graduationYear'?'[0-9]{4}':undefined}
         maxLength={key==='externalId'?64:key==='graduationYear'?4:100} autoComplete="off" />;
   }
   const submitLabel=editing?(saving?'Saving…':'Save student'):(saving?'Adding…':'Add');
@@ -95,8 +95,8 @@ export function StudentManagement() {
         </form>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
-    [s.externalId,s.firstName+' '+s.lastName,s.lastName+' '+s.firstName,name(s),String(s.graduationYear??'')].some(v=>v.toLocaleLowerCase().includes(query)))
-    .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||a.lastName.localeCompare(b.lastName):a.lastName.localeCompare(b.lastName)||a.firstName.localeCompare(b.firstName));
+    [s.externalId,[s.firstName,s.lastName].join(' '),[s.lastName,s.firstName].join(' '),name(s),String(s.graduationYear??'')].some(v=>v.toLocaleLowerCase().includes(query)))
+    .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||(a.lastName??'').localeCompare(b.lastName??''):(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??''));
   return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
     <div className="admin-management-actions" role="group" aria-label="Student actions">
@@ -115,7 +115,7 @@ export function StudentManagement() {
         {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<p>No matching students.</p>}
         <ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id} className="stark-panel student-row">
-            <div><strong>{name(s)}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
+            <div><strong>{name(s)||'Details pending'}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
             <AdminButton type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</AdminButton>
           </li>)}
         </ul>

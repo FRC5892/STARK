@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { randomUUID, randomInt } from 'node:crypto';
+import test from 'node:test';
+import { Pool } from 'pg';
+import { meetingDay, recordBarcode } from '../apps/server/dist/attendance.js';
+import { createDatabase } from '../apps/server/dist/database.js';
+
+test('attendance uses the Central calendar through the fall DST transition', () => {
+  assert.equal(meetingDay(new Date('2026-11-01T04:59:59.999Z')), '2026-10-31');
+  assert.equal(meetingDay(new Date('2026-11-01T05:00:00.000Z')), '2026-11-01');
+  assert.equal(meetingDay(new Date('2026-11-01T06:30:00.000Z')), '2026-11-01');
+  assert.equal(meetingDay(new Date('2026-11-01T07:30:00.000Z')), '2026-11-01');
+});
+
+test('barcode attendance is atomic, device-bound, repeat safe and retains provisional history', async () => {
+  assert.ok(process.env.DATABASE_URL, 'Set DATABASE_URL to a disposable test database');
+  const db = createDatabase(process.env.DATABASE_URL);
+  const cleanup = new Pool({connectionString:process.env.DATABASE_URL});
+  const {User,KioskDevice,KioskActivation,Student,StudentAudit,AttendanceSession,AttendanceEvent,AttendanceRequest}=db.orm.public;
+  const ids=Array.from({length:5},(_,i)=>'00'+randomInt(100000,999999)+i);
+  const [newId,overnightId,inactiveId,renamedId,replacementId]=ids;
+  const hashes=[randomUUID(),randomUUID()];
+  const base=new Date('2026-12-18T05:58:00.000Z');
+  const at=seconds=>new Date(base.getTime()+seconds*1000);
+  let owner, active, standby, activation, now=at(0);
+  const scan=(externalId, seconds=0, activationId=activation.id)=>({
+    externalId,activationId,requestId:randomUUID(),capturedAt:at(seconds).toISOString(),
+  });
+  const run=(input,hash=hashes[0])=>recordBarcode(db,hash,input,()=>now);
+  try {
+    owner=await User.create({email:randomUUID()+'@example.test',role:'SYSTEM_ADMIN'});
+    active=await KioskDevice.create({label:'Synthetic active',credentialHash:hashes[0],registeredById:owner.id});
+    standby=await KioskDevice.create({label:'Synthetic standby',credentialHash:hashes[1],registeredById:owner.id});
+    activation=await KioskActivation.create({deviceId:active.id,openSlot:'active',openedAt:at(-10),openedById:owner.id});
+    await Student.create({externalId:inactiveId,firstName:'Synthetic',lastName:'Inactive',active:false});
+    const first=scan(newId);
+    assert.equal((await run(first,'unregistered')).outcome,'not_authenticated');
+    assert.equal((await run(first,hashes[1])).outcome,'activation_mismatch');
+    assert.equal((await run(scan('abc'))).outcome,'invalid_input');
+    assert.equal((await run(scan(inactiveId))).outcome,'inactive_student');
+
+    const outcomes=await Promise.all([run(first),run(first)]);
+    assert.deepEqual(outcomes,[
+      {outcome:'checked_in',detailsPending:true,occurredAt:now},
+      {outcome:'checked_in',detailsPending:true,occurredAt:now},
+    ]);
+    const unnamed=await Student.where({externalId:newId}).first();
+    assert.equal(unnamed.firstName,null);
+    assert.equal(unnamed.lastName,null);
+    assert.equal((await run({...first,externalId:overnightId})).outcome,'request_mismatch');
+    assert.equal((await run(first,hashes[1])).outcome,'request_mismatch');
+    now=at(1);
+    const duplicate=scan(newId,1);
+    assert.equal((await run(duplicate)).outcome,'duplicate_scan');
+    now=at(9);
+    const checkout=scan(newId,9);
+    assert.deepEqual(await run(checkout),{outcome:'checked_out',detailsPending:true,occurredAt:now});
+    assert.equal((await run(duplicate)).outcome,'duplicate_scan');
+    const sessions=await AttendanceSession.where({studentId:unnamed.id}).all();
+    assert.equal(sessions.length,1);
+    assert.equal(sessions[0].creditedMs,9000n);
+    assert.equal(sessions[0].openSlot,null);
+    assert.equal((await AttendanceEvent.where({sessionId:sessions[0].id}).all()).length,2);
+    await Student.where({id:unnamed.id}).updateFirst({firstName:'Synthetic',lastName:'Completed'});
+    assert.equal((await Student.where({externalId:newId}).first()).id,unnamed.id);
+    assert.deepEqual(await run(checkout),{outcome:'checked_out',detailsPending:true,occurredAt:at(9)});
+    assert.equal((await Student.where({externalId:newId}).all()).length,1);
+
+    const rename=await Student.create({externalId:renamedId,firstName:'Synthetic',lastName:'Renamed'});
+    await Student.where({id:rename.id}).updateFirst({externalId:replacementId});
+    await StudentAudit.create({studentId:rename.id,actorId:owner.id,action:'UPDATED',occurredAt:at(9),before:{externalId:renamedId},after:{externalId:replacementId}});
+    const beforeEdit=scan(renamedId,7);
+    assert.deepEqual(await run(beforeEdit),{outcome:'review_required',reason:'state_changed'});
+    assert.equal(await Student.where({externalId:renamedId}).first(),null);
+
+    now=at(110);
+    assert.equal((await run(scan(overnightId,110))).outcome,'checked_in');
+    now=at(122);
+    assert.deepEqual(await run(scan(overnightId,119)),{outcome:'review_required',reason:'meeting_day_changed'});
+    assert.equal((await run(scan(overnightId,122))).outcome,'checked_in');
+    const overnight=await Student.where({externalId:overnightId}).first();
+    const days=await AttendanceSession.where({studentId:overnight.id}).orderBy(x=>x.meetingDay.asc()).all();
+    assert.deepEqual(days.map(s=>[s.meetingDay,s.openSlot,s.creditedMs]),[
+      ['2026-12-17','open',0n],['2026-12-18','open',0n],
+    ]);
+    await assert.rejects(AttendanceSession.create({
+      studentId:overnight.id,meetingDay:'2026-12-18',checkInAt:now,openSlot:'open',
+    }));
+
+    // Failover wins the activation lock before a queued scan can read it.
+    let release, locked;
+    const wait=new Promise(resolve=>{release=resolve;});
+    const hasLocks=new Promise(resolve=>{locked=resolve;});
+    const switchDevice=db.transaction(async tx=>{
+      for (const lock of [6245,6244]){
+        await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, ${lock}::int)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
+      }
+      const A=tx.orm.public.KioskActivation;
+      await A.where({id:activation.id}).updateFirst({openSlot:null,closedAt:now,closedById:owner.id,closeReason:'switched'});
+      const next=await A.create({deviceId:standby.id,openSlot:'active',openedAt:now,openedById:owner.id});
+      locked();
+      await wait;
+      return next;
+    });
+    await Promise.race([hasLocks,switchDevice]);
+    const delayed=scan(newId,122);
+    const inFlight=run(delayed);
+    release();
+    const next=await switchDevice;
+    assert.deepEqual(await inFlight,{outcome:'review_required',reason:'activation_closed'});
+    assert.deepEqual(await run(delayed),{outcome:'review_required',reason:'activation_closed'});
+    assert.deepEqual(await run(first),outcomes[0]);
+    assert.equal((await run({...first,activationId:next.id},hashes[1])).outcome,'request_mismatch');
+    assert.equal((await run(scan(overnightId,122,next.id),hashes[1])).outcome,'duplicate_scan');
+    now=at(185);
+    assert.deepEqual(await run(scan(newId,123,next.id),hashes[1]),{outcome:'review_required',reason:'scan_time'});
+    await KioskDevice.where({id:active.id}).updateFirst({revokedAt:now,revokedById:owner.id});
+    assert.equal((await run(first)).outcome,'not_authenticated');
+    assert.ok(await AttendanceRequest.where({id:delayed.requestId}).first());
+    assert.equal(await AttendanceEvent.where({requestId:delayed.requestId}).first(),null);
+  } finally {
+    try {
+      await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT r.id FROM attendance_requests r JOIN kiosk_devices d ON r.device_id=d.id WHERE d.credential_hash=ANY($1::text[]))',[hashes]);
+      await cleanup.query('DELETE FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[]))',[hashes]);
+      await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id=ANY($1::text[]))',[ids]);
+      await cleanup.query('DELETE FROM student_audit WHERE actor_id=$1',[owner?.id??null]);
+      await cleanup.query('DELETE FROM students WHERE external_id=ANY($1::text[])',[ids]);
+      await cleanup.query('DELETE FROM kiosk_activations WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[]))',[hashes]);
+      await cleanup.query('DELETE FROM kiosk_devices WHERE credential_hash=ANY($1::text[])',[hashes]);
+      if(owner) await cleanup.query('DELETE FROM users WHERE id=$1',[owner.id]);
+    } finally {
+      await cleanup.end();
+      await db.close();
+    }
+  }
+});
