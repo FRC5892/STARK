@@ -1,10 +1,24 @@
 import { HttpError, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'react-admin';
+import { QueryClient } from '@tanstack/react-query';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 export const studentsResource='students';
 export const adminAccountsResource='adminAccounts';
 export const kiosksResource='kiosks';
-export const adminListOptions={retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false,gcTime:0};
+// This client belongs to the current document. Never persist private lists.
+export const adminQueryClient=new QueryClient();
+export const adminAccessEndedEvent='stark-admin-access-ended';
+export const adminListOptions={
+  retry:false,
+  refetchOnWindowFocus:false,
+  refetchOnReconnect:false,
+  staleTime:0,
+  gcTime:5*60_000,
+};
+
+export function isAdminAccessError(error:unknown) {
+  return error instanceof HttpError&&(error.status===401||error.status===403);
+}
 
 const studentsPath='/api/v1/admin/students';
 const accountsPath='/api/v1/admin/users';
@@ -12,7 +26,10 @@ const kiosksPath='/api/v1/admin/kiosks';
 
 async function request<T>(url:string,options?:RequestInit,privileged=false):Promise<T> {
   const response=await appFetch(url,{cache:'no-store',credentials:'same-origin',...options});
-  if(privileged&&(response.status===401||response.status===403))location.reload();
+  if(response.status===401||response.status===403){
+    window.dispatchEvent(new Event(adminAccessEndedEvent));
+    if(privileged&&response.status===403)location.reload();
+  }
   if(!response.ok){
     const body=await response.json().catch(()=>null);
     throw new HttpError(typeof body?.error==='string'?body.error:'request_failed',response.status,body);

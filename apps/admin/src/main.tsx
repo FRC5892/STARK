@@ -8,7 +8,7 @@ import { KioskManagement } from './kiosks.js';
 import { AdminAccountsManagement } from './staff.js';
 import './admin.css';
 import { appFetch, currentUpdate, subscribeToUpdate, onResume, reloadApp, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminDataProvider } from './data-provider.js';
+import { adminAccessEndedEvent, adminDataProvider, adminQueryClient } from './data-provider.js';
 
 interface HumanUser {
   id: string;
@@ -56,6 +56,11 @@ function AuthHome() {
   }, []);
   useEffect(() => {
     const abort = new AbortController();
+    function endSession() {
+      adminQueryClient.clear();
+      setState({status:'signed-out'});
+    }
+    window.addEventListener(adminAccessEndedEvent,endSession);
     appFetch('/api/v1/auth/me', { cache:'no-store', credentials:'same-origin', signal:abort.signal })
       .then(async response => {
         if (response.status === 401) { setState({status:'signed-out'}); return; }
@@ -64,7 +69,10 @@ function AuthHome() {
         const body = await response.json() as { user: HumanUser };
         setState({status:'signed-in', user:body.user});
       }).catch(() => { if (!abort.signal.aborted) setState({status:'unavailable'}); });
-    return () => abort.abort();
+    return () => {
+      abort.abort();
+      window.removeEventListener(adminAccessEndedEvent,endSession);
+    };
   }, []);
 
   async function signOut() {
@@ -74,6 +82,7 @@ function AuthHome() {
     try {
       const response = await appFetch('/api/v1/auth/logout', { method:'POST', credentials:'same-origin' });
       if (!response.ok) throw new Error('Sign-out failed');
+      adminQueryClient.clear();
       setState({status:'signed-out'});
     } catch { setError('Could not sign out. Please retry.'); }
     finally { setPending(false); }
@@ -123,4 +132,4 @@ function AuthHome() {
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root');
 
-createRoot(root).render(<Admin ready={AuthHome} title="STARK Admin" dataProvider={adminDataProvider} disableTelemetry />);
+createRoot(root).render(<Admin ready={AuthHome} title="STARK Admin" dataProvider={adminDataProvider} queryClient={adminQueryClient} disableTelemetry />);

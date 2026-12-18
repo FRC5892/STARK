@@ -3,7 +3,7 @@ import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useGetList, useUpdate } from 'react-admin';
-import { studentsResource } from './data-provider.js';
+import { adminListOptions, isAdminAccessError, studentsResource } from './data-provider.js';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import './students.css';
 
@@ -20,9 +20,10 @@ function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {ret
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement() {
-  const {data:students=[],isFetching:loading,error:listError,refetch:refresh}=useGetList<Student>(
-    studentsResource,{}, {retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false,gcTime:0},
-  );
+  const {data:roster,isFetching,error:listError,refetch:refresh}=useGetList<Student>(studentsResource,{},adminListOptions);
+  const accessDenied=isAdminAccessError(listError);
+  const students=accessDenied?[]:roster??[];
+  const loading=roster===undefined&&isFetching;
   const [createStudent,createState]=useCreate<StudentFields,Error,Student>(studentsResource,{}, {mutationMode:'pessimistic'});
   const [updateStudent,updateState]=useUpdate<Student>(studentsResource,{}, {mutationMode:'pessimistic'});
   const saving=createState.isPending||updateState.isPending;
@@ -47,7 +48,7 @@ export function StudentManagement() {
   }
   async function save(e:FormEvent) {
     e.preventDefault();
-    if(saving||loading)return;
+    if(saving||isFetching||accessDenied)return;
     setError('');setMessage('');
     try {
       const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:draft.graduationYear?Number(draft.graduationYear):null};
@@ -92,7 +93,7 @@ export function StudentManagement() {
           {field('graduationYear','Graduation year (optional)')}
           <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))} />
           {error&&<p role="alert">{error}</p>}{message&&<p className="stark-success" role="status">{message}</p>}
-          <div className="student-actions"><AdminButton type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton><AdminButton type="submit" disabled={saving||auditBusy||loading||(!dirty&&!!editing)}>{submitLabel}</AdminButton></div>
+          <div className="student-actions"><AdminButton type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton><AdminButton type="submit" disabled={saving||auditBusy||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminButton></div>
         </form>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
@@ -101,8 +102,8 @@ export function StudentManagement() {
   return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
     <div className="admin-management-actions" role="group" aria-label="Student actions">
-      <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy} onClick={()=>open(null)}>Add student</AdminButton>
-      <TabRefreshButton disabled={loading||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
+      <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminButton>
+      <TabRefreshButton disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
     </div>
     <div className="student-workspace">
       <div className="student-list-area">
@@ -112,7 +113,7 @@ export function StudentManagement() {
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </div>
         <span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span>
-        {listError&&<p role="alert">Could not load students. Please refresh.</p>}
+        {listError&&<p role="alert">{accessDenied?'You no longer have access to students.':roster?'Could not refresh students. Showing the last loaded list.':'Could not load students. Please refresh.'}</p>}
         {!loading&&visible.length===0&&!listError&&<p>No matching students.</p>}
         <ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id} className="stark-panel student-row">
@@ -121,7 +122,7 @@ export function StudentManagement() {
           </li>)}
         </ul>
       </div>
-      {editing&&<div ref={editorRef} className="student-editor stark-panel">
+      {!accessDenied&&editing&&<div ref={editorRef} className="student-editor stark-panel">
         <h3>Edit student</h3>
         {rosterForm}
         <div className="student-history">
@@ -135,7 +136,7 @@ export function StudentManagement() {
         </div>
       </div>}
     </div>
-    {editing===null&&<AddDialog id="student-add-dialog" labelledBy="student-add-heading" onDismiss={()=>open(undefined)}>
+    {!accessDenied&&editing===null&&<AddDialog id="student-add-dialog" labelledBy="student-add-heading" onDismiss={()=>open(undefined)}>
       <div className="student-form"><h3 id="student-add-heading">Add student</h3>{rosterForm}</div>
     </AddDialog>}
   </section>;
