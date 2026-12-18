@@ -63,15 +63,17 @@ AttendanceEvent: immutable original student/session, check-in/out type, occurren
 
 ScanRequest: UUID, authenticated device/activation, immutable payload, device timestamp, receipt time, terminal outcome and original response; separate audited review resolution. ReportingPeriod: inclusive dates, optional target milliseconds, kiosk visibility/order. Supporting entities: User, UserSession, KioskDevice, KioskActivation, KioskPairing, SystemSettings, AuditLog.
 
+Provisional attendance identity: an exact numeric ID with no roster details yet can carry attendance using a stable internal key. It shares the same logical ID namespace as named and inactive students; do not use placeholder names or a second identity for the same ID. The physical schema will be chosen with the attendance migration. Roster completion by an authorized mentor must retain the identity's original attendance history and record an audit entry. CSV preview should be able to distinguish completing an existing unnamed identity from adding a new one once that model exists. Enrollment is a separate flow, not a kiosk prerequisite.
+
 Constraints: unique external ID and request UUID; partial unique OPEN session per student/day and open activation globally; foreign keys, restricted deletes, nonnegative duration, ordered timestamps and reporting dates. Use reviewed SQL migrations for constraints Prisma cannot express. No cached totals.
 
 # 9. Atomic transaction and manual confirmation
 
-Authenticate device and check revocation. Under a shared PostgreSQL transaction-level lock, revalidate authorization, replay existing request only if payload and ownership match, then validate activation, freshness and student. Use the same lock for activation changes and conflicting mentor mutations. Commit session, event and immutable outcome together; acknowledge only after commit.
+Authenticate device and check revocation. Under a shared PostgreSQL transaction-level lock, revalidate authorization, replay existing request only if payload and ownership match, then validate activation, freshness and the numeric ID. Under that lock, resolve the existing identity or create a provisional one on the first accepted check-in. Invalid IDs and known inactive students do not create provisional identities. Use the same lock for activation changes and conflicting mentor mutations. Coordinate provisional ID creation with roster writers so concurrent first scans and roster edits cannot create duplicate identities. Commit session, event and immutable outcome together; acknowledge only after commit.
 
 Use server time for accepted attendance and local meeting day; device time is diagnostic. Suppress distinct accidental scans per student (proposed five seconds). Same-day OPEN closes; otherwise create a new session, leaving earlier OPEN sessions pending. Retry original UUID after unknown outcome; never create a second toggle. Proposed 60-second stale threshold; ambiguous uncommitted retries, cross-day or old activation go to review. If no trustworthy evidence rules out intervening changes, review rather than toggle.
 
-Manual lookup returns minimal identity and proposed action plus short-lived server-bound confirmation token. Bind student, device, activation, meeting date and relevant state version; revalidate on confirmation and require fresh confirmation if changed. Replay committed requests before checking token expiry. No custom keypad; native numeric keyboard, physical keypad, scanner prefix or explicit manual mode. Unknown input must not bypass confirmation.
+Manual lookup returns minimal identity and proposed action plus a short-lived server-bound confirmation token. For a new ID it allows the student to confirm the exact entered ID and proposed Check in without making a write. Bind the numeric ID and current identity or no-match state, device, activation, meeting day and relevant state version; revalidate on confirmation and require fresh confirmation if changed. Replay committed requests before checking token expiry. No custom keypad; native numeric keyboard, physical keypad, scanner prefix or explicit manual mode. Unknown input must not bypass confirmation.
 
 Persist pending UUID and payload in IndexedDB before send; same-student repeat retries pending request, other students independent. No new offline transactions. Standby may replay committed results; old uncommitted requests enter review; revoked device denied, local pending retained. Test lost response, concurrent retries, rollback, midnight/DST, manual state changes and failover races.
 
@@ -98,6 +100,8 @@ GET /auth/google (normal); POST /auth/google (same-origin opt-in); GET /auth/goo
 POST /kiosk/pair/start; POST /kiosk/pair/claim; GET /kiosk/status (configuration and activation); POST /kiosk/identify; POST /kiosk/scan; GET /kiosk/presence; GET /kiosk/health
 
 ## Public enrollment
+
+Self-service enrollment is separate from attendance with an unnamed school ID.
 
 GET and POST /enroll/:token
 

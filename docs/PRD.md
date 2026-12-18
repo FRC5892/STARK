@@ -114,7 +114,9 @@ The kiosk is always available at an HTTPS URL, but attendance and live-list acce
 
 - Show a brief, high-visibility confirmation with student name, action (CHECKED IN / CHECKED OUT), and timestamp.
 
-- Provide distinct feedback for unknown IDs, inactive students, duplicate scans, network failures, and prior-day pending attendance.
+- Accept check-in for a valid numeric ID not yet on the roster at the registered active kiosk. Capture attendance under that exact ID without requiring a name or enrollment first. The same ID can check out normally. Show “Checked in · Details pending” or “Checked out · Details pending” after the server confirms the transaction, without showing the full ID on a shared display.
+
+- Distinguish a new ID from a known inactive student, a malformed ID, a duplicate scan, a network failure, or prior-day pending attendance. Do not treat an inactive ID as new or reactivate it through attendance.
 
 - Use configurable confirmation duration and optional distinct sounds for check-in, check-out, and errors.
 
@@ -122,7 +124,7 @@ The kiosk is always available at an HTTPS URL, but attendance and live-list acce
 
 - Display the current checked-in list and count, using preferred first name when provided. Refresh automatically and adapt columns for large meetings. Never display hours or rankings in the persistent list.
 
-Manual entry requires a read-only identity lookup and explicit confirmation of the displayed name and proposed check-in/out before submission. Cancel or timeout records no attendance. Revalidate identity and action on submission; changed state requires renewed confirmation.
+Manual entry requires a read-only identity lookup and explicit confirmation of the proposed check-in/out before submission. Confirm the displayed name for a known student, or the entered ID when no name is available. An unconfirmed lookup creates neither an identity nor an attendance record. Cancel or timeout records no attendance. Revalidate identity and action on submission; changed state requires renewed confirmation.
 
 Use one text input with numeric input mode; no custom keypad. Configure a scanner prefix if supported; otherwise use explicit manual mode and never bypass confirmation for ambiguous input. A new recognized scan cancels an unconfirmed manual entry. Proposed confirmation timeout: 15 seconds.
 
@@ -220,7 +222,11 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 - Preview additions, updates, unchanged rows and conflicts before committing. Match existing students by numeric ID; flag duplicates and invalid rows. Leave students absent from the CSV unchanged.
 
-- Generate unique team numeric IDs for students without school-issued IDs.
+- Authorized mentors can complete names and other roster fields after a student's first check-in. Match by exact numeric string, including leading zeros. Keep original timestamps, check-in/out events and the audit trail; don't create a second identity or match by name alone.
+
+- Treat unnamed attendance as awaiting identification in Admin. Once a mentor identifies the student, apply the normal attendance and eligibility rules to the captured history. Identification does not approve missed checkout or award extra hours.
+
+- Team-generated IDs are deferred; current HISD students generally already have school-issued IDs.
 
 - Provide searchable, sortable, filterable roster with quick editing of names and other fields; bulk activation/deactivation. Preserve attendance history when names or IDs change using a permanent internal student key. No routine permanent deletion.
 
@@ -230,7 +236,9 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 - First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Kiosks has its own system-admin-only tab with the kiosk URL in its summary, registered device list and audit history; Admins contains admin account and security management and remains the default for system administrators until the operational dashboard is implemented. Students, Admins and Kiosks use the active tab as the visible section title. Add and the icon-only Refresh control sit together below the tabs. The Admins and Kiosks lists retain accessible names without separate visible headings. Add opens a modal with an Add submit button; closing a dirty form requires confirmation. Student edits remain inline. Kiosk device actions share one button row, with Revoke marked as destructive. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
 
-## Self-service enrollment (initial release)
+## Self-service enrollment (separate phase)
+
+Enrollment can fill in roster details earlier, but it is not required for first check-in and unknown-ID capture does not enroll anyone.
 
 Mentors create named temporary enrollment sessions with unique random QR URLs, configurable expiry (proposed 24 hours), early closure, and concurrent sessions. Students use their own phones without accounts. QR enrollment is independent of attendance kiosk activation.
 
@@ -433,7 +441,9 @@ The exact schema may change during implementation. The key design constraint is 
 
 # 15. Acceptance criteria
 
-- A student with a school barcode can scan and be checked in without clicking a submit button.
+- A student with a school barcode can scan and be checked in without clicking a submit button, even if the ID is not yet on the roster.
+
+- An unnamed student can check out with the same ID. An authorized mentor can later attach roster details to the exact ID and see the original attendance history. A known inactive ID cannot start a new provisional identity.
 
 - A student without a barcode can enter a numeric ID, confirm identity and intended action, and check in/out.
 
