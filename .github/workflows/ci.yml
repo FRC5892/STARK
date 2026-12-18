@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+# Supersede older commits within the same PR only. Pushes and manual runs
+# keep individual run IDs and the deploy job keeps its existing queue.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('stark-ci-pr-{0}', github.event.pull_request.number) || format('stark-ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
