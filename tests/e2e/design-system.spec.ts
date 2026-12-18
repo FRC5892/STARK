@@ -149,3 +149,34 @@ test('Admin and Kiosk controls grow together at a larger default text size',asyn
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
 });
+
+test('Kiosk keeps usable controls and layout without enhanced sizing rules',async({page})=>{
+  await page.setViewportSize({width:320,height:640});
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:{status:'unpaired'}}));
+  await page.goto('/kiosk/');
+  const pair=page.getByRole('button',{name:'Generate pairing code'});
+  await expect(pair).toBeVisible();
+  // Exercise the authored fallback in Chromium; this is not old-device certification.
+  const removed=await page.evaluate(()=>{
+    let count=0;
+    for(const sheet of document.styleSheets){
+      for(let i=sheet.cssRules.length-1;i>=0;i--){
+        const rule=sheet.cssRules[i];
+        if(rule instanceof CSSSupportsRule&&/(?:clamp\(|max\(|:focus-visible)/.test(rule.conditionText)){
+          sheet.deleteRule(i);count++;
+        }
+      }
+    }
+    return count;
+  });
+  expect(removed).toBeGreaterThan(0);
+  const reload=page.getByRole('button',{name:'Reload app'});
+  await expect(pair).toHaveCSS('min-height','44px');
+  await expect(reload).toHaveCSS('width','44px');
+  await expect(reload).toHaveCSS('height','44px');
+  await expect(page.locator('.kiosk-shell')).toHaveCSS('padding-left','16px');
+  await page.keyboard.press('Tab');
+  await expect(reload).toBeFocused();
+  await expect(reload).toHaveCSS('outline-style','solid');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

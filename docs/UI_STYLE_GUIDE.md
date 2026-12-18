@@ -17,6 +17,12 @@ Use the tokens in `gap` and padding, not ad hoc spacer elements or hard-coded ma
 
 Use `--stark-control-height` for buttons, single-line fields, selects, and square icon buttons: **44px minimum**, growing with larger text. Match heights in the same toolbar. Use shared control padding, control/panel radii, and visible focus. A checkbox can have a small glyph, but the label row is a full-sized target. Let rows wrap without shrinking the targets.
 
+## Kiosk browser compatibility
+
+Use native controls and established CSS: plain selectors, standard grid/flex layouts and shared tokens. The Kiosk must not require container queries, CSS anchoring, subgrid, `:has()`, scroll-driven animations, or newer color functions for layout or meaning. Keep critical spacing independent of flex gap on Kiosk; use ordinary margins or Grid gutters as appropriate. Add a usable default before fluid type, use `100vh` before dynamic viewport heights, feature-gate enhanced custom-property values, and keep a keyboard focus outline even without `:focus-visible`. Use the shared spacing tokens in fallbacks, too.
+
+The Kiosk build targets conservative CSS output and CI checks the resulting asset and its gzip budget. This is not a promise to run the whole app on unsupported browsers. Verify startup, pairing, and scanner behavior on the actual supported device before approval; no browser or OS downgrade is needed.
+
 ## Color, type and feedback
 
 - Admin and Enrollment follow the system theme; Kiosk stays dark. Keep the document, header, dock, and Home Screen theme color in sync. Use semantic tokens instead of local hex values.

@@ -28,11 +28,19 @@
   --stark-space-4: 1rem;
   --stark-space-6: 1.5rem;
   --stark-space-8: 2rem;
-  --stark-gutter: clamp(var(--stark-space-4), 3vw, var(--stark-space-8));
+  --stark-gutter: var(--stark-space-4);
   --stark-control-radius: 6px;
   --stark-panel-radius: 10px;
-  --stark-control-height: max(44px, 2.75rem);
+  --stark-control-height: 44px;
   --stark-control-padding: var(--stark-space-2) var(--stark-space-3);
+}
+/* Set a usable token first: an unsupported function inside var() would
+   otherwise invalidate the property using it at computed-value time. */
+@supports (width: clamp(1rem, 3vw, 2rem)) {
+  :root { --stark-gutter: clamp(var(--stark-space-4), 3vw, var(--stark-space-8)); }
+}
+@supports (min-height: max(44px, 2.75rem)) {
+  :root { --stark-control-height: max(44px, 2.75rem); }
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-stark-theme="dark"]) {
@@ -80,11 +88,13 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   font-weight: 400;
   letter-spacing: normal;
   line-height: 1.5;
+  overflow-wrap: break-word;
   overflow-wrap: anywhere;
 }
 .stark-ui *, .stark-ui *::before, .stark-ui *::after { box-sizing: border-box; }
 .stark-page-title {
   font-family: var(--stark-font);
+  font-size: 1.65rem;
   font-size: clamp(1.65rem, 4vw, 2.25rem);
   font-weight: 700;
   line-height: 1.2;
@@ -131,7 +141,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   border-color: var(--stark-accent);
 }
 .stark-ui .stark-danger { color:var(--stark-error); border-color:var(--stark-error); }
-.stark-ui :is(button,input,select):disabled {
+.stark-ui button:disabled, .stark-ui input:disabled, .stark-ui select:disabled {
   background: var(--stark-subtle);
   color: var(--stark-muted);
   border-color: var(--stark-divider);
@@ -150,9 +160,13 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 }
 .stark-ui button.stark-icon-button:hover:not(:disabled) { background:var(--stark-subtle); }
 .stark-ui button.stark-icon-button:disabled { opacity:.55; }
-.stark-ui :is(button, input, select, a):focus-visible {
+.stark-ui button:focus, .stark-ui input:focus, .stark-ui select:focus, .stark-ui a:focus {
   outline: 3px solid var(--stark-accent);
   outline-offset: 2px;
+}
+@supports selector(:focus-visible) {
+  .stark-ui button:focus:not(:focus-visible), .stark-ui input:focus:not(:focus-visible),
+  .stark-ui select:focus:not(:focus-visible), .stark-ui a:focus:not(:focus-visible) { outline: none; }
 }
 .stark-ui input[type=checkbox] { accent-color:var(--stark-accent); }
 .stark-panel {
@@ -168,7 +182,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 .stark-ui .stark-muted { color:var(--stark-muted); }
 
 /* Pending states always include readable status text; the ring is decorative. */
-.stark-pending { display:flex; align-items:center; justify-content:center; gap:var(--stark-space-2); }
-.stark-spinner { flex:0 0 1.1em; width:1.1em; height:1.1em; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:stark-spin 1.1s linear infinite; }
+.stark-pending { display:flex; align-items:center; justify-content:center; }
+.stark-spinner { flex:0 0 1.1em; width:1.1em; height:1.1em; margin-right:var(--stark-space-2); border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:stark-spin 1.1s linear infinite; }
 @keyframes stark-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .stark-spinner { animation:none; } }

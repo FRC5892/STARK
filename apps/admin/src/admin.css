@@ -141,11 +141,10 @@ html {
   width: fit-content;
   max-width: 100%;
   box-sizing: border-box;
-  gap: var(--stark-space-3);
   font-size: 1.125rem;
   font-weight: 600;
 }
-.admin-sign-in-status .stark-spinner { color: var(--stark-accent); }
+.admin-sign-in-status .stark-spinner { color: var(--stark-accent); margin-right: var(--stark-space-3); }
 
 .stark-ui .admin-section-heading {
   /* The active tab names the section visually; preserve heading navigation. */
