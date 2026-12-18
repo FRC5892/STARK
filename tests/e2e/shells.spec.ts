@@ -234,7 +234,7 @@ test('signed-out admin centers sign-in and keeps the week-long session opt-in',a
     expect(await center(signIn)).toBeCloseTo(shell,0);
     const buttonBounds=await signIn.boundingBox();
     const checkboxBounds=await remember.boundingBox();
-    const noteBounds=await page.getByText('Leave unchecked on shared devices.',{exact:true}).boundingBox();
+    const noteBounds=await page.getByText('Leave unchecked on shared devices',{exact:true}).boundingBox();
     expect(buttonBounds).not.toBeNull();
     expect(checkboxBounds).not.toBeNull();
     expect(noteBounds).not.toBeNull();
