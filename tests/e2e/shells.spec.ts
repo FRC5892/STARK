@@ -229,7 +229,9 @@ test('administrator can pair and explicitly activate from mobile device manageme
 
 test('signed-out admin centers sign-in and keeps the week-long session opt-in',async({page})=>{
   await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
-  await page.route(url=>url.pathname==='/api/v1/auth/google',route=>route.fulfill({contentType:'text/html',body:'<p>Simulated Google redirect</p>'}));
+  const google='https://accounts.google.com/o/oauth2/v2/auth?synthetic=1';
+  await page.route(google,route=>route.fulfill({contentType:'text/html',body:'<p>Simulated Google sign-in</p>'}));
+  await page.route(url=>url.pathname==='/api/v1/auth/google',route=>route.fulfill({status:302,headers:{location:google}}));
   const signIn=page.getByRole('button',{name:'Sign in with Google'});
   const remember=page.getByRole('checkbox',{name:'Keep me signed in'});
   const center=async (locator:typeof signIn)=>{
@@ -267,6 +269,6 @@ test('signed-out admin centers sign-in and keeps the week-long session opt-in',a
     const loginRequest=await request;
     expect(loginRequest.method()).toBe(width===951?'POST':'GET');
     if(width===951) expect(await loginRequest.headerValue('origin')).toBe(new URL(loginRequest.url()).origin);
-    await expect(page.getByText('Simulated Google redirect')).toBeVisible();
+    await expect(page.getByText('Simulated Google sign-in')).toBeVisible();
   }
 });
