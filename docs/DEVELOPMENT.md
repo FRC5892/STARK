@@ -1,6 +1,6 @@
 # Development setup — foundation
 
-Requires Node 24 LTS, npm and Docker Compose. The foundation implements Google authentication, roster and account management, and kiosk pairing and activation. Attendance, reporting, and public enrollment workflows are not implemented. The owner approved Prisma 8 as the ORM and migration system for the entire application, including while it is in release candidate. We pin CLI 8.0.0-rc.41 and PostgreSQL ORM 8.0.0-rc.28; use only synthetic data. The node-postgres package is the underlying driver and remains useful for independent transaction tests. The hosted environment is synthetic-only.
+Requires Node 24 LTS, npm and Docker Compose. The foundation implements Google authentication, roster and account management, and kiosk pairing and activation. Attendance, reporting, and public enrollment workflows are not implemented. The owner approved Prisma 8 as the ORM and migration system for the entire application, including while it is in release candidate. We pin CLI 8.0.0-rc.45 and PostgreSQL ORM 8.0.0-rc.29; use only synthetic data. The node-postgres package is the underlying driver and remains useful for independent transaction tests. The hosted environment is synthetic-only.
 
 Local full stack: `docker compose up --build`; open http://localhost:3000/kiosk/, /enrollment/ or /admin/. The health endpoint is /api/v1/health and returns 503 if the database cannot be reached. The kiosk and enrollment shells do not submit attendance or enrollment. Local Admin requires auth configuration; do not import student data.
 

@@ -74,7 +74,7 @@ export function createStaffAdmin(db: Database, origin: string) {
         if (!admins.some(a => a.id !== target.id && a.googleSubject)) return {status:409,error:'last_admin'};
       }
       if (nextRole === target.role && nextActive === target.active) return {status:200,user:view(target)};
-      const user = await users.where({id:target.id}).update({role:nextRole,active:nextActive});
+      const user = await users.where({id:target.id}).updateFirst({role:nextRole,active:nextActive});
       if (!user) throw new Error('Staff account changed unexpectedly');
       const audit = tx.orm.public.SecurityAudit;
       if (nextRole !== target.role) await audit.create({actorId,targetUserId:target.id,

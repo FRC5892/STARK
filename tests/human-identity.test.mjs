@@ -39,14 +39,14 @@ test('human identity binding, one-time bootstrap, role and revocation use the da
     assert.equal(await resolveGoogleIdentity(db, {...mentorIdentity, subject:'different-subject'}), null);
     assert.equal(await resolveGoogleIdentity(db, {...mentorIdentity, email:'changed@example.test'}), null);
     assert.equal((await loadHumanPrincipal(db, mentor.id)).role, 'MENTOR');
-    await db.orm.public.User.where({id:mentor.id}).update({role:'SYSTEM_ADMIN'});
+    await db.orm.public.User.where({id:mentor.id}).updateFirst({role:'SYSTEM_ADMIN'});
     assert.equal((await loadHumanPrincipal(db, mentor.id)).role, 'SYSTEM_ADMIN');
-    await db.orm.public.User.where({id:mentor.id}).update({active:false});
+    await db.orm.public.User.where({id:mentor.id}).updateFirst({active:false});
     assert.equal(await loadHumanPrincipal(db, mentor.id), null);
     assert.equal(await resolveGoogleIdentity(db, mentorIdentity), null);
     await assert.rejects(db.orm.public.User.create({email:'bad@example.test', role:'OWNER'}));
     await assert.rejects(db.orm.public.User.create({email:'Upper@example.test', role:'MENTOR'}));
-    await assert.rejects(db.orm.public.User.where({id:admin.id}).delete());
+    await assert.rejects(db.orm.public.User.where({id:admin.id}).deleteFirst());
   } finally {
     try {
       if (fixtureStarted) {
@@ -55,9 +55,9 @@ test('human identity binding, one-time bootstrap, role and revocation use the da
           const user = await db.orm.public.User.where({email}).first();
           if (!user) continue;
           await db.orm.public.SecurityAudit.where({actorId:user.id}).deleteAll();
-          await db.orm.public.User.where({id:user.id}).delete();
+          await db.orm.public.User.where({id:user.id}).deleteFirst();
         }
-        await db.orm.public.AuthBootstrap.where({id:'initial-admin'}).delete();
+        await db.orm.public.AuthBootstrap.where({id:'initial-admin'}).deleteFirst();
       }
     } finally {
       await Promise.all([db.close(), other.close()]);

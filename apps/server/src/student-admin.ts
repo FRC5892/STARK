@@ -56,7 +56,7 @@ export function createStudentAdmin(db: Database, origin: string) {
       if(duplicate&&duplicate.id!==id) return {status:409,error:'duplicate_id'};
       const before=previous?snapshot(previous):null;
       if(previous&&JSON.stringify(before)===JSON.stringify(snapshot(data))) return {status:200,student:previous};
-      const student=id?await students.where({id}).update(data):await students.create(data);
+      const student=id?await students.where({id}).updateFirst(data):await students.create(data);
       if(!student) throw new Error('Roster changed unexpectedly');
       await tx.orm.public.StudentAudit.create({studentId:student.id,actorId,
         action:!previous?'CREATED':previous.active!==student.active?(student.active?'REACTIVATED':'DEACTIVATED'):'UPDATED',
