@@ -23,6 +23,11 @@
 .kiosk-test-copy { display:grid; gap:var(--stark-space-1); }
 .kiosk-test-copy[data-testing="true"] strong { color:var(--stark-warning); }
 .kiosk-test-copy small { color:var(--stark-muted); }
+@container staff-accounts (width < 560px) {
+  .kiosk-card:not([data-kiosk-status="revoked"]) .kiosk-card-header { display:contents; }
+  .kiosk-card:not([data-kiosk-status="revoked"]) .kiosk-card-times { grid-column:1 / -1; grid-row:2; }
+  .kiosk-card .kiosk-edit-button { grid-column:2; grid-row:1; }
+}
 @container staff-accounts (min-width: 560px) {
   .kiosk-card-times { display:flex; flex-wrap:wrap; gap:var(--stark-space-6); }
   .kiosk-card-times small { display:grid; }
