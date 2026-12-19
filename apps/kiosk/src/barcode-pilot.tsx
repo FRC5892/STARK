@@ -320,7 +320,14 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   if(!destination&&!local.length&&!foreign&&!unconfirmed&&!writes&&!sending)return null;
   return <div className="barcode-pilot" data-reload-busy={writes>0||sending||looking} data-reload-dirty={manual&&!!digits}>
     {destination&&<form onSubmit={event=>void capture(event)} className="barcode-pilot-form" data-manual={manual}>
-        <h2 className="barcode-pilot-title"><label htmlFor="barcode-pilot-input">{manual?'Enter ID':'Scan a badge'}</label></h2>
+        <h2 className="barcode-pilot-title"><label htmlFor="barcode-pilot-input">{manual?'Student ID':'Scan a badge'}</label></h2>
+        {manual&&<small className="stark-muted barcode-manual-hint" id="barcode-pilot-hint">
+          <span className="barcode-manual-legend">
+            <span><strong className="barcode-manual-symbol">−</strong>{' '}Backspace</span>
+            <span><strong className="barcode-manual-symbol">×</strong>{' '}Cancel</span>
+            <span><strong>Enter</strong>{' '}{review?'Confirm':'Review'}</span>
+          </span>
+        </small>}
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
           inputMode={manual&&!review?'numeric':'none'} autoComplete="off" autoCapitalize="off" spellCheck={false}
           maxLength={96}
@@ -328,18 +335,12 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
           onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
           disabled={!ready} data-reload-value="" data-reload-idle-focus
           onChange={event=>manualInput(event.currentTarget.value)} onKeyDown={handleKey}/>
-        <small className="stark-muted" id="barcode-pilot-hint">{manual?
-          <span className="barcode-manual-legend">
-            <span><strong className="barcode-manual-symbol">−</strong>{' '}Backspace</span>
-            <span><strong className="barcode-manual-symbol">×</strong>{' '}Cancel</span>
-            <span><strong>Enter</strong>{' '}{review?'Confirm':'Review'}</span>
-          </span>:
-          'Scan to check in or out'}</small>
+        {!manual&&<small className="stark-muted" id="barcode-pilot-hint">Scan to check in or out</small>}
         {manual?<><div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">
           {review?<div className="stark-panel">
             <strong>Confirm {review.action==='checked_out'?'checkout':'check-in'}</strong>
             <span>{pilotStudentNames[digits===pilotIds[0]?0:1]}</span>
-          </div>:looking?<span>Checking test ID…</span>:<span>{digits.replace(/[^0-9]/g,'').length} of {pilotIds[0].length} digits</span>}
+          </div>:looking?<span>Checking test ID…</span>:null}
         </div><div className="barcode-manual-actions">
           <button type="button" onClick={cancelManual}>Cancel</button>
           <button className="stark-primary" type="submit" disabled={looking}>{review?manualLabel:'Review ID'}</button>
