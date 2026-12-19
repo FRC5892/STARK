@@ -35,6 +35,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   const count=roster.getByLabel('42 checked in now');
   await expect(count).toBeVisible();
   await expect(roster.getByText('56 checked in today',{exact:false})).toBeVisible();
+  await expect(roster.getByText('Times in Central Time')).toHaveCount(0);
   await expect(rows.filter({hasText:'Harper Adler'}).getByText('Out',{exact:true})).toBeVisible();
   await expect(rows.filter({hasText:'Avery Bennett'}).getByText('In',{exact:true})).toBeVisible();
   const state=page.getByRole('status',{name:'Kiosk activation status'});

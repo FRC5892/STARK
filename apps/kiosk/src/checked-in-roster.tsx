@@ -71,10 +71,10 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,action}:{s
         <h2 id="kiosk-roster-heading">{kind==='test'?'Checked in now · Test':'Checked in now'}</h2>
         {checkedIn!==undefined&&<span className="kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>}
       </div>
-      <p className="stark-muted">
-        {entries&&<><strong>{entries.length}</strong>{kind==='test'?(entries.length===1?' test badge today':' test badges today'):' checked in today'} · </>}
-        {kind==='test'?'No attendance recorded':'Times in Central Time'}
-      </p></div>
+      {(entries||kind==='test')&&<p className="stark-muted">
+        {entries&&<><strong>{entries.length}</strong>{kind==='test'?(entries.length===1?' test badge today':' test badges today'):' checked in today'}</>}
+        {kind==='test'&&(entries?' · No attendance recorded':'No attendance recorded')}
+      </p>}</div>
       {action}
     </header>
     {entries?.length?<ul className="kiosk-roster-list" role="list">
