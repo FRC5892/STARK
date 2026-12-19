@@ -41,7 +41,7 @@ test('resuming kiosk completes an approved pairing and refreshes activation with
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   await expect(page.getByRole('button',{name:'Reload app'})).toBeDisabled();
   await page.getByRole('button',{name:'Check approval'}).click();
-  await expect(page.getByText('Waiting for administrator approval.')).toBeVisible();
+  await expect(page.getByText('Waiting for administrator approval')).toBeVisible();
   await expect(page.getByRole('button',{name:'Check approval'})).toBeEnabled();
   approved=true;
   await page.clock.fastForward(2000);
@@ -155,7 +155,7 @@ test('kiosk automatically polls through approval and activation with accessible 
   });
   await page.goto('/kiosk/');
   await page.getByRole('button',{name:'Generate pairing code'}).click();
-  const pending=page.getByRole('status').filter({hasText:'Waiting for administrator approval.'});
+  const pending=page.getByRole('status').filter({hasText:'Waiting for administrator approval'});
   await expect(pending.locator('.stark-spinner')).toBeVisible();
   await expect(pending.locator('.stark-spinner')).toHaveCSS('animation-name','none');
   await page.clock.fastForward(6000);

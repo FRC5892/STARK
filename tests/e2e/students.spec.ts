@@ -44,7 +44,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(activeStudent).toHaveAttribute('data-reload-value','true');
   await activeStudent.uncheck();
   await page.getByRole('button',{name:'Save student'}).click();
-  await expect(page.getByText('Student updated.')).toBeVisible();
+  await expect(page.getByText('Student updated')).toBeVisible();
   await page.getByRole('button',{name:'View change history'}).click();
   await expect(page.getByText('Synthetic → Corrected')).toBeVisible();
   await page.getByRole('button',{name:'Close',exact:true}).click();
@@ -76,7 +76,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await studentId.fill('000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
-  await expect(page.getByText('Student added.')).toBeVisible();
+  await expect(page.getByText('Student added')).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize({width:951,height:600});
   await page.emulateMedia({colorScheme:'light'});

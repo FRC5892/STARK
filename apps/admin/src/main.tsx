@@ -104,7 +104,7 @@ function AuthHome() {
     <header className={state.status==='signed-out'?'stark-heading admin-heading admin-heading-signed-out':'stark-heading admin-heading'}>
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
-        <AdminIconButton aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading.')}>
+        <AdminIconButton aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading')}>
           <RefreshIcon />
         </AdminIconButton>
         {state.status === 'signed-in' && <AdminIconButton aria-label={pending ? 'Signing out…' : 'Sign out'} title={pending ? 'Signing out…' : 'Sign out'} disabled={pending} onClick={() => void signOut()}>
@@ -124,7 +124,7 @@ function AuthHome() {
         <span className="stark-spinner" aria-hidden="true" />
         <span>Checking sign-in…</span>
       </p> :
-      state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable.</p></> :
+      state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable</p></> :
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
       state.status === 'signed-out' ? <SignInForm /> :
       state.status === 'signed-in' ? <>

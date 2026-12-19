@@ -17,7 +17,7 @@ function toDraft(s:Student):Draft {
   return {externalId:s.externalId,firstName:s.firstName??'',lastName:s.lastName??'',preferredName:s.preferredName??'',graduationYear:s.graduationYear?.toString()??'',active:s.active};
 }
 function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {return [s.preferredName?.trim()||s.firstName?.trim(),s.lastName?.trim()].filter(Boolean).join(' ');}
-const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',provisional_id_locked:'Complete the roster details without changing the captured ID.',invalid_input:'Check the student ID, names and graduation year.',forbidden:'You no longer have permission to manage students.',not_authenticated:'Your session expired. Sign in again.'};
+const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',provisional_id_locked:'Complete the roster details without changing the captured ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement() {
   const {records:roster,updatedAt,isFetching,error:listError,refetch:refresh,accessDenied,loading}=useAdminList<Student>(studentsResource);
@@ -57,7 +57,7 @@ export function StudentManagement() {
         : await createStudent(studentsResource,{data:payload},{returnPromise:true});
       if(!student)throw new Error('Missing student response');
       setEditing(student);setDraft(toDraft(student));setAudit(null);
-      setMessage(editing?'Student updated.':'Student added.');
+      setMessage(editing?'Student updated':'Student added');
     }catch(cause){
       setError(cause instanceof HttpError?messages[cause.message]||'Could not save student. Please retry.':'Could not confirm the save. Refresh before retrying.');
     }
@@ -112,7 +112,7 @@ export function StudentManagement() {
         </div>
         <span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span>
         {listError&&(!roster||accessDenied)&&<p role="alert">{accessDenied?'You no longer have access to students':'Could not load students. Try Refresh'}</p>}
-        {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<p>No matching students.</p>}
+        {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<p>No matching students</p>}
         <ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id} className="stark-panel student-row">
             <div><strong>{name(s)||'Details pending'}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
@@ -128,7 +128,7 @@ export function StudentManagement() {
           {auditError&&<p role="alert">{auditError}</p>}
           {audit!==null&&<section aria-label="Student change history" className="student-history-content">
             <h3>Recent changes</h3>
-            {!audit.length&&<p>No recorded changes.</p>}
+            {!audit.length&&<p>No recorded changes</p>}
             <ul className="student-list">{audit.map(a=><li key={a.id} className="student-audit-entry"><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><dl>{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><div key={k}><dt>{label}</dt><dd>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</dd></div>)}</dl></li>)}</ul>
           </section>}
         </div>
