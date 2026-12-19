@@ -64,23 +64,26 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:Ro
   },[kind,id,revision,onAuthorizationChange]);
   const current=snapshot?.scope.id===id&&snapshot.scope.kind===kind?snapshot:null;
   const entries=current?.entries;
-  const checkedIn=entries?.filter(entry=>entry.state==='in').length;
+  if(!entries?.length){
+    return current?.problem?<p className="kiosk-roster-unavailable stark-muted" role="status">Roster unavailable · Retrying</p>:null;
+  }
+  const checkedIn=entries.filter(entry=>entry.state==='in').length;
   return <aside className="kiosk-roster" aria-labelledby="kiosk-roster-heading">
     <header className="kiosk-roster-header">
       <div><div className="kiosk-roster-title">
         <h2 id="kiosk-roster-heading">Checked in now</h2>
-        {checkedIn!==undefined&&<span className="kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>}
+        <span className="kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>
       </div>
-      {entries&&<p className="stark-muted"><strong>{entries.length}</strong> checked in today</p>}</div>
+      <p className="stark-muted"><strong>{entries.length}</strong> checked in today</p></div>
     </header>
-    {entries?.length?<ul className="kiosk-roster-list" role="list">
-      {entries.map((entry,index)=><li key={entry.changedAt+'-'+index}>
-        <span className="kiosk-roster-entry">
-          <span className="kiosk-roster-entry-state" data-state={entry.state}>{entry.state==='in'?'In':'Out'}</span>
-          <span className={entry.name?'':'stark-muted'}>{entry.name??'Name pending'}</span>
+    <ul className="kiosk-roster-list" role="list">
+      {entries.map((entry,index)=><li key={entry.changedAt+'-'+index} data-state={entry.state}>
+        <span className={entry.name?'kiosk-roster-entry':'kiosk-roster-entry stark-muted'}>{entry.name??'Name pending'}</span>
+        <span className="kiosk-roster-entry-meta">
+          <time dateTime={entry.changedAt}>{clock.format(new Date(entry.changedAt))}</time>
+          <span className="kiosk-roster-entry-state">{entry.state==='in'?'In':'Out'}</span>
         </span>
-        <time dateTime={entry.changedAt}>{clock.format(new Date(entry.changedAt))}</time>
       </li>)}
-    </ul>:<p className="kiosk-roster-empty stark-muted" role="status">{entries?'No check-ins yet today':current?.problem?'Roster unavailable · Retrying':'Loading roster…'}</p>}
+    </ul>
   </aside>;
 }
