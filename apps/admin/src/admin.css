@@ -87,6 +87,8 @@
    belongs only to the Admin entry. */
 html {
   --admin-tab-top-inset: env(safe-area-inset-top, 0px);
+  --admin-tab-gap: var(--stark-space-6);
+  --admin-shell-bottom: max(var(--stark-gutter), env(safe-area-inset-bottom, 0px));
   scroll-padding-top:calc(var(--admin-tab-top-inset) + var(--stark-control-height) + var(--stark-space-4));
 }
 
@@ -95,7 +97,16 @@ html {
   inset-block-start:0;
   z-index:10;
   padding-block-start:var(--admin-tab-top-inset);
-  margin-block:calc(var(--stark-space-6) - var(--admin-tab-top-inset)) var(--stark-space-6);
+  margin-block:calc(var(--admin-tab-gap) - var(--admin-tab-top-inset)) var(--admin-tab-gap);
+  --admin-dock-left: max(var(--stark-gutter), env(safe-area-inset-left, 0px));
+  --admin-dock-right: max(var(--stark-gutter), env(safe-area-inset-right, 0px));
+  margin-left:calc(-1 * var(--admin-dock-left));
+  margin-right:calc(-1 * var(--admin-dock-right));
+  padding-left:var(--admin-dock-left);
+  padding-right:var(--admin-dock-right);
+  /* Cover the full tab band, including the side gutters, but not the
+     in-flow space above it where the page heading scrolls past. */
+  background:linear-gradient(transparent var(--admin-tab-top-inset), var(--stark-bg) var(--admin-tab-top-inset));
   pointer-events:none;
 }
 /* Paint the system inset even while content is scrolling under it. The
@@ -135,6 +146,14 @@ html {
   color:var(--stark-accent);
 }
 .stark-ui .admin-nav button:focus-visible { outline-offset:-4px; }
+
+/* A full-height shell alone leaves zero scroll range for an empty list.
+   Reserve one viewport from the dock onward, counting the tab bar, gap,
+   and shell bottom padding. Long lists keep their natural height. */
+.admin-tab-content {
+  min-block-size: calc(100vh - var(--admin-tab-top-inset) - var(--stark-control-height) - var(--admin-tab-gap) - var(--admin-shell-bottom));
+  min-block-size: calc(100dvh - var(--admin-tab-top-inset) - var(--stark-control-height) - var(--admin-tab-gap) - var(--admin-shell-bottom));
+}
 
 .stark-ui .admin-sign-in-status {
   justify-content: flex-start;

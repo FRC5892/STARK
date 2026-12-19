@@ -137,7 +137,9 @@ function AuthHome() {
             </>}
           </nav>
         </div>
-        {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}</> : null}
+        <div className="admin-tab-content">
+          {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}
+        </div></> : null}
     </div>
   </main>;
 }
