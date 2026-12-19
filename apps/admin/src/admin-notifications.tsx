@@ -11,7 +11,7 @@ function InfoToast({title,detail}:{title:string;detail?:string}){
       width:'min(100%, 32rem)', boxSizing:'border-box',
       fontFamily:'var(--stark-font)', color:'#000', background:'#fff',
       border:0, borderRadius:'var(--stark-panel-radius)',
-      boxShadow:'0 4px 10px rgba(0, 0, 0, .44), 0 12px 32px rgba(0, 0, 0, .48)',
+      boxShadow:'0 3px 8px rgba(0, 0, 0, .78), 0 10px 28px 8px rgba(0, 0, 0, .62)',
       '@keyframes stark-toast-slide-in':{
         from:{transform:'translateY(12px)'},
         to:{transform:'translateY(0)'},

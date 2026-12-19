@@ -68,7 +68,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(started).toHaveCSS('background-color','rgb(255, 255, 255)');
   await expect(started).toHaveCSS('color','rgb(0, 0, 0)');
   await expect(started).toHaveCSS('border-top-width','0px');
-  await expect(started).not.toHaveCSS('box-shadow','none');
+  await expect(started).toHaveCSS('box-shadow',/rgba\(0, 0, 0, 0\.78\).*rgba\(0, 0, 0, 0\.62\)/);
   await expect(started.getByText('Test mode started',{exact:true})).toHaveCSS('color','rgb(23, 79, 130)');
   await expect(started.locator('.MuiAlert-icon')).toHaveCSS('color','rgb(23, 79, 130)');
   for(const width of [320,390,900]){
