@@ -88,8 +88,14 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const ownCard=page.getByRole('listitem').filter({hasText:admin.email});
       await expect(ownCard.getByText('You',{exact:true})).toHaveCount(0);
-      if(process.env.STARK_PREVIEW_DIR&&width===390&&colorScheme==='dark'){
-        await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin card - phone.png'});
+      const accountName=ownCard.getByText(admin.displayName,{exact:true});
+      const accountStatus=ownCard.getByText('Active',{exact:true});
+      await expect(accountStatus).toHaveCSS('border-radius','999px');
+      const [accountNameBox,accountStatusBox]=await Promise.all([accountName.boundingBox(),accountStatus.boundingBox()]);
+      expect(accountStatusBox!.x).toBeGreaterThan(accountNameBox!.x+accountNameBox!.width);
+      expect(Math.abs(accountStatusBox!.y+accountStatusBox!.height/2-accountNameBox!.y-accountNameBox!.height/2)).toBeLessThanOrEqual(1);
+      if(process.env.STARK_PREVIEW_DIR&&[390,951].includes(width)&&colorScheme==='dark'){
+        await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin card - '+(width===390?'phone':'wide')+'.png'});
       }
       const role=page.getByLabel('Role for '+mentor.email);
       await expect(role).toBeVisible();
@@ -97,8 +103,9 @@ for(const colorScheme of ['light','dark'] as const) {
       const saveAccess=page.getByRole('button',{name:'Save access for '+mentor.email});
       if(width===951){
         await expect.poll(async()=>{
-          const [select,save]=await Promise.all([role.boundingBox(),saveAccess.boundingBox()]);
-          return !!select&&!!save&&save.x>=select.x+select.width&&
+          const mentorCard=page.getByRole('listitem').filter({hasText:mentor.email});
+          const [select,enabled,save]=await Promise.all([role.boundingBox(),mentorCard.locator('.admin-checkbox').boundingBox(),saveAccess.boundingBox()]);
+          return !!select&&!!enabled&&!!save&&enabled.x>=select.x+select.width&&save.x>=enabled.x+enabled.width&&
             Math.abs(save.y+save.height-select.y-select.height)<=1&&save.width<select.width;
         }).toBe(true);
       }

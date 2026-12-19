@@ -117,7 +117,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   if(preview)await page.screenshot({path:preview+'/Kiosk cards - phone.png',animations:'disabled',fullPage:true});
   await page.setViewportSize({width:1200,height:844});
   const [title,dates,field,actions]=await Promise.all([
-    main.locator('.kiosk-card-title').boundingBox(),
+    main.locator('.management-card-title').boundingBox(),
     main.locator('.kiosk-card-times').boundingBox(),
     main.getByRole('textbox',{name:'Name for Main check-in kiosk'}).boundingBox(),
     main.getByRole('group',{name:'Actions for Main check-in kiosk'}).boundingBox(),

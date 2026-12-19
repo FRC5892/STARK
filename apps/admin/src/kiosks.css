@@ -12,20 +12,6 @@
 .kiosk-card-times { display:grid; gap:var(--stark-space-1); }
 .kiosk-card-times time { color:var(--stark-fg); white-space:nowrap; }
 .kiosk-card > .admin-field { min-width:0; }
-.kiosk-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); }
-.kiosk-card-title strong { min-width:0; overflow-wrap:anywhere; }
-.kiosk-card-badge {
-  flex:none;
-  border-radius:999px;
-  padding:var(--stark-space-1) var(--stark-space-2);
-  font-size:.75rem;
-  line-height:1.25;
-  font-weight:700;
-  color:var(--stark-muted);
-  background:var(--stark-subtle);
-}
-.kiosk-card-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
-.kiosk-card-badge[data-state="standby"] { background:var(--stark-warning); color:var(--stark-bg); }
 .kiosk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--stark-space-2); }
 
 .kiosk-test-controls {

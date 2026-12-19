@@ -39,9 +39,15 @@ function AdminAccountRow({user, busy, save}:{user:AdminAccount;busy:boolean;save
   const [active,setActive] = useState(user.active);
   useEffect(()=>{setRole(user.role);setActive(user.active);},[user.role,user.active]);
   const changed = role !== user.role || active !== user.active;
+  const status = !user.active?'disabled':user.bound?'active':'pending';
   return <li className="staff-card stark-panel" data-reload-dirty={changed}>
-    <div className="staff-identity"><strong>{user.displayName || user.email}</strong>{user.displayName && <small>{user.email}</small>}</div>
-    <div className="staff-status"><small>Status</small>{!user.active?'Disabled':user.bound?'Active':'Awaiting first sign-in'}</div>
+    <div className="staff-identity">
+      <div className="management-card-title">
+        <strong>{user.displayName || user.email}</strong>
+        <span className="management-card-badge" data-state={status}>{status==='disabled'?'Disabled':status==='active'?'Active':'Awaiting first sign-in'}</span>
+      </div>
+      {user.displayName && <small>{user.email}</small>}
+    </div>
     <AdminSelectField label="Role" aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
       <option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
     <AdminCheckbox label="Enabled" data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)} />

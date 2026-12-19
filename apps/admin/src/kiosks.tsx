@@ -51,9 +51,9 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
   const disabled=busy||device.status==='revoked';
   return <li className="kiosk-card stark-panel" data-kiosk-status={device.status} data-reload-dirty={name !== device.label}>
     <div className="kiosk-card-header">
-      <div className="kiosk-card-title">
+      <div className="management-card-title">
         <strong>{device.label}</strong>
-        <span className="kiosk-card-badge" data-state={device.status}>{device.status==='active'?'Active':device.status==='revoked'?'Revoked':'Standby'}</span>
+        <span className="management-card-badge" data-state={device.status}>{device.status==='active'?'Active':device.status==='revoked'?'Revoked':'Standby'}</span>
       </div>
       <div className="kiosk-card-times">
         <small><span>Registered</span>{' '}<KioskTimestamp value={device.registeredAt}/></small>
