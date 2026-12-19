@@ -394,12 +394,11 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
           <button className="stark-primary" type="submit" disabled={looking}>{review?manualLabel:'Review ID'}</button>
         </div>
       </form>:<div className="barcode-scanner-ready">
-        <h2 className="barcode-pilot-title">Scan a badge</h2>
-        {destination.kind==='test'&&<>
+        {destination.kind==='test'?<>
           <button className="barcode-manual-start" type="button" disabled={!ready}
-            onClick={()=>beginManual()}>Enter ID manually</button>
-          {ready&&<p className="barcode-keypad-hint stark-muted">or type your student ID</p>}
-        </>}
+            onClick={()=>beginManual()}>Scan or enter manually</button>
+          <p className="barcode-keypad-hint">Scan a badge or type your student ID</p>
+        </>:<p className="barcode-pilot-title barcode-scan-instruction">Scan a badge</p>}
       </div>)}
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
       {result&&destination?<div className="stark-panel barcode-pilot-result" data-outcome={confirmed?'success':'notice'}>

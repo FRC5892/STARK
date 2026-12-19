@@ -171,7 +171,7 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
   await expect(page.getByText('Test mode',{exact:true})).toHaveCount(1);
   await expect(page.getByText(/Test ends at|No attendance recorded/)).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Scan a badge or type your student ID',{exact:true})).toBeVisible();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(roster).toHaveCount(0);
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
@@ -209,7 +209,8 @@ test.describe('touch kiosk with a short roster',()=>{
     await page.goto('/kiosk/');
     await initial;
     const roster=page.getByRole('complementary',{name:'Checked in now'});
-    await expect(page.getByRole('button',{name:'Enter ID manually'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Scan or enter manually'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
     await expect(page.locator('.barcode-pilot-feedback')).toBeEmpty();
     await expect(roster).toHaveCount(0);
     if(preview)await page.screenshot({path:preview+'/STARK kiosk before first check-in.png',animations:'disabled'});
@@ -220,12 +221,11 @@ test.describe('touch kiosk with a short roster',()=>{
     for(const [width,height] of [[320,690],[390,844],[669,840]]){
       await page.setViewportSize({width,height});
       const header=page.locator('.kiosk-shell > header');
-      const scan=page.getByRole('heading',{name:'Scan a badge'});
-      const manual=page.getByRole('button',{name:'Enter ID manually'});
+      const manual=page.getByRole('button',{name:'Scan or enter manually'});
       await expect(manual).toBeVisible();
-      const [h,s,m,r]=await Promise.all([header.boundingBox(),scan.boundingBox(),manual.boundingBox(),roster.boundingBox()]);
-      expect(s!.y-h!.y-h!.height).toBeGreaterThanOrEqual(0);
-      expect(s!.y-h!.y-h!.height).toBeLessThanOrEqual(16);
+      const [h,m,r]=await Promise.all([header.boundingBox(),manual.boundingBox(),roster.boundingBox()]);
+      expect(m!.y-h!.y-h!.height).toBeGreaterThanOrEqual(0);
+      expect(m!.y-h!.y-h!.height).toBeLessThanOrEqual(16);
       expect(r!.y-m!.y-m!.height).toBeGreaterThanOrEqual(0);
       expect(r!.y-m!.y-m!.height).toBeLessThanOrEqual(16);
       if(preview&&width===390)await page.screenshot({path:preview+'/STARK kiosk after first check-in.png',animations:'disabled'});

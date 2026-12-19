@@ -34,7 +34,7 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
     await route.fulfill({json:{outcome:calls===1?'checked_in':'checked_out',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Scan a badge',{exact:true})).toBeVisible();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
   const reset=page.getByRole('button',{name:'Reset screen'});
@@ -92,7 +92,7 @@ test('a failed response keeps its original payload across reload; standby reconc
     await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Scan a badge',{exact:true})).toBeVisible();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
@@ -103,7 +103,7 @@ test('a failed response keeps its original payload across reload; standby reconc
   const attemptsBeforeReload=posts.length;
   await page.reload();
   await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
+  await expect(page.getByText('Scan a badge',{exact:true})).toHaveCount(0);
   await expect.poll(()=>posts.length).toBeGreaterThan(attemptsBeforeReload);
   await expect.poll(()=>pending(page)).toBe(0);
   for(const post of posts)expect(post).toEqual(posts[0]);
@@ -120,7 +120,7 @@ test('distinct barcodes can be captured back to back while the first scan is sen
     await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Scan a badge',{exact:true})).toBeVisible();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
