@@ -61,11 +61,14 @@
 .kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
 
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
-.barcode-pilot-form .barcode-manual-hint { margin:0 0 var(--stark-space-2); }
+.barcode-pilot-form .barcode-manual-hint { margin:0 0 var(--stark-space-3); }
 .barcode-manual-legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; }
 .barcode-manual-legend > span { display:inline-flex; align-items:center; white-space:nowrap; margin:0 var(--stark-space-2); }
 .barcode-manual-legend strong { font-weight:700; color:var(--stark-fg); margin-right:var(--stark-space-1); }
-.barcode-manual-legend .barcode-manual-symbol { font-size:1.5em; line-height:1; }
+.barcode-manual-legend .barcode-manual-symbol {
+  display:block; width:.95em; height:.95em; flex:none;
+  margin-right:var(--stark-space-1); color:var(--stark-fg);
+}
 /* The visible text input is reserved for manual entry. */
 .stark-ui .barcode-pilot-form input.barcode-pilot-input {
   display:block; width:100%; text-align:center;
