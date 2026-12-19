@@ -46,3 +46,13 @@ Admin data and mutations require authentication and server-side authorization. O
 - https://www.prisma.io/docs/compute/deploy-on-push
 - https://www.prisma.io/docs/compute/github
 - https://github.com/prisma/cloud-deploy-action/tree/85c7a2ff6a37729b1cbd24adb2f132037b70349a
+
+### Classroom kiosk roster
+
+Paired kiosks in Test mode show only synthetic test-badge entries. Production
+student names stay off by default. After the school approves classroom display,
+set `STARK_KIOSK_ROSTER=true` to show today's checked-in roster on the one
+active kiosk. The roster uses full display names (preferred first name when
+present), check-in times in Central Time, and an anonymous “Name pending”
+label for incomplete records. It does not include student identifiers or
+attendance history. This setting does not enable live attendance writes.

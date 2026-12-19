@@ -7,7 +7,7 @@ type Destination={kind:'local'|'test';id:string;expiresAt?:string};
 type Pending={deviceId:string;payload:Payload};
 type Outcome='checked_in'|'checked_out'|'duplicate_scan'|'inactive_student'|'review_required'|'test_ended'|'test_scan_expired';
 type Receipt={outcome:Outcome;detailsPending?:boolean};
-type ScanPanelProps={deviceId:string;destination:Destination|null;online:boolean;refreshStatus:()=>void;retryRef:RefObject<HTMLButtonElement|null>};
+type ScanPanelProps={deviceId:string;destination:Destination|null;online:boolean;refreshStatus:()=>void;onAttendanceChanged:()=>void;retryRef:RefObject<HTMLButtonElement|null>};
 const maximumPending=12;
 const storeName='pending-barcode';
 let database:Promise<IDBDatabase>|undefined;
@@ -62,7 +62,7 @@ const copy:Record<Outcome,string>={
   test_ended:'Test ended · Scan not recorded',test_scan_expired:'Scan expired · Scan the test badge again',
 };
 
-export function BarcodePilot({deviceId,destination,online,refreshStatus,retryRef}:ScanPanelProps){
+export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttendanceChanged,retryRef}:ScanPanelProps){
   const input=useRef<HTMLInputElement>(null);
   const [items,setItems]=useState<Pending[]|null>(null);
   const reservations=useRef(new Set<string>());
@@ -127,6 +127,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,retryRef
         if(!alive.current)return;
         setItems(old=>old?.filter(x=>x.payload.requestId!==next!.payload.requestId)??null);
         if(data.outcome==='test_ended')refreshStatus();
+        if(data.outcome==='checked_in'||data.outcome==='checked_out')onAttendanceChanged();
         if(activeDevice.current===next!.deviceId&&feedback===nextScan.current){
           setResult(data);
           clearTimeout(timer.current);
@@ -140,7 +141,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,retryRef
       }
     }
     void send();
-  },[deviceId,items,online,refreshStatus,sending,storageError,unconfirmed]);
+  },[deviceId,items,online,refreshStatus,onAttendanceChanged,sending,storageError,unconfirmed]);
 
   async function capture(event:FormEvent<HTMLFormElement>){
     event.preventDefault();

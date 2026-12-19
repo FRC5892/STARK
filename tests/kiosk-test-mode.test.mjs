@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash,randomBytes,randomUUID } from 'node:crypto';
 import { once } from 'node:events';
+import { get } from 'node:http';
 import express from 'express';
 import { Pool } from 'pg';
 import test from 'node:test';
@@ -98,5 +99,85 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
       await pool.query('DELETE FROM kiosk_devices WHERE credential_hash=ANY($1::text[])',[hashes]);
       if(actor)await pool.query('DELETE FROM users WHERE id=$1',[actor.id]);
     } finally {await pool.end();await db.close();await new Promise(resolve=>server.close(resolve));}
+  }
+});
+
+test('the classroom roster is opt-in, active-only, current-day, and isolated from test runs',async()=>{
+  assert.ok(process.env.DATABASE_URL,'Set DATABASE_URL to a disposable test database');
+  const db=createDatabase(process.env.DATABASE_URL);
+  const pool=new Pool({connectionString:process.env.DATABASE_URL});
+  const {User,KioskDevice,KioskActivation,KioskTestScan,Student,AttendanceSession}=db.orm.public;
+  const secrets=Array.from({length:3},()=>randomBytes(32).toString('base64url'));
+  const hashes=secrets.map(s=>createHash('sha256').update('kiosk:'+s).digest('hex'));
+  const cookies=secrets.map(s=>'stark-kiosk-local='+s);
+  const app=express(), server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const origin='http://127.0.0.1:'+server.address().port;
+  app.use('/off',createKioskAuth(db,origin));
+  app.use('/on',createKioskAuth(db,origin,false,true));
+  const roster=(mode,i,headers={})=>fetch(origin+'/'+mode+'/attendance/roster',{headers:{...(i===undefined?{}:{cookie:cookies[i]}),...headers}});
+  const status=async(mode,i)=>(await fetch(origin+'/'+mode+'/status',{headers:{cookie:cookies[i]}})).json();
+  const studentIds=[];
+  let actor;
+  try{
+    actor=await User.create({email:randomUUID()+'@example.test',googleSubject:randomUUID(),role:'SYSTEM_ADMIN'});
+    const devices=await Promise.all(hashes.map((credentialHash,i)=>KioskDevice.create({
+      label:'Fixture '+i,credentialHash,registeredById:actor.id,
+    })));
+    const active=await KioskActivation.create({deviceId:devices[0].id,openSlot:'active',openedById:actor.id});
+    const now=new Date();
+    const {meetingDay}=await import('../apps/server/dist/attendance.js');
+    const day=meetingDay(now);
+    for(const [i,details] of [{firstName:'Avery',lastName:'Chen',preferredName:'Ari'},{},
+      {firstName:'Checked',lastName:'Out'},{firstName:'Previous',lastName:'Meeting'},
+      {firstName:'Inactive',lastName:'Student',active:false}].entries()){
+      const id=(await Student.create({externalId:BigInt('0x'+randomUUID().replaceAll('-','')).toString(),...details})).id;
+      studentIds.push(id);
+      await AttendanceSession.create({studentId:id,meetingDay:i===3?'2000-01-01':day,checkInAt:now,
+        ...(i===2?{checkOutAt:now,openSlot:null}:{openSlot:'open'})});
+    }
+    assert.equal((await roster('on')).status,401);
+    assert.equal((await roster('on',2)).status,403);
+    const wrongHost=await new Promise((resolve,reject)=>{
+      get(origin+'/on/attendance/roster',{headers:{host:'wrong.example.test',cookie:cookies[0]}},res=>{
+        res.resume();resolve(res.statusCode);
+      }).on('error',reject);
+    });
+    assert.equal(wrongHost,421);
+    assert.equal((await roster('off',0)).status,403);
+    assert.equal((await status('off',0)).rosterAvailable,undefined);
+    assert.equal((await status('on',0)).rosterAvailable,true);
+    const live=await roster('on',0);
+    assert.equal(live.status,200);
+    assert.equal(live.headers.get('cache-control'),'no-store');
+    assert.deepEqual(await live.json(),{scope:'live',scopeId:active.id,entries:[
+      {name:'Ari Chen',checkedInAt:now.toISOString()},
+      {name:null,checkedInAt:now.toISOString()},
+    ]});
+
+    const testId=randomUUID(), testExpiresAt=new Date(now.getTime()+60000);
+    // Main stays active. The standby test cannot see any official entries,
+    // even when the separate live-display flag is enabled.
+    await KioskDevice.where({id:devices[1].id}).updateFirst({testId,testExpiresAt});
+    await KioskTestScan.create({id:randomUUID(),deviceId:devices[1].id,testId,badge:'00000000001234',
+      capturedAt:now,processedAt:now,outcome:'checked_in'});
+    assert.equal((await status('off',1)).rosterAvailable,true);
+    assert.deepEqual(await (await roster('on',1)).json(),{scope:'test',scopeId:testId,entries:[
+      {name:'Test badge A',checkedInAt:now.toISOString()},
+    ]});
+
+    await KioskDevice.where({id:devices[1].id}).updateFirst({testExpiresAt:new Date(now.getTime()-1000)});
+    assert.equal((await roster('on',1)).status,403);
+    await KioskDevice.where({id:devices[2].id}).updateFirst({revokedAt:now,revokedById:actor.id});
+    assert.equal((await roster('on',2)).status,401);
+  }finally{
+    try{
+      await pool.query('DELETE FROM kiosk_test_scans WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[]))',[hashes]);
+      await pool.query('DELETE FROM kiosk_activations WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[]))',[hashes]);
+      await pool.query('DELETE FROM kiosk_devices WHERE credential_hash=ANY($1::text[])',[hashes]);
+      await pool.query('DELETE FROM attendance_sessions WHERE student_id=ANY($1::uuid[])',[studentIds]);
+      await pool.query('DELETE FROM students WHERE id=ANY($1::uuid[])',[studentIds]);
+      if(actor)await pool.query('DELETE FROM users WHERE id=$1',[actor.id]);
+    }finally{await pool.end();await db.close();await new Promise(resolve=>server.close(resolve));}
   }
 });
