@@ -94,13 +94,10 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
 
   for(const width of [320,390]){
     await page.setViewportSize({width,height:844});
-    const title=await main.getByText('Main check-in kiosk',{exact:true}).boundingBox();
-    const activeBadge=main.getByText('Active',{exact:true});
-    await expect(activeBadge).toHaveCSS('background-color','rgb(149, 229, 177)');
-    await expect(activeBadge).toHaveCSS('border-radius','999px');
-    const badge=await activeBadge.boundingBox();
-    expect(badge!.x).toBeGreaterThanOrEqual(title!.x+title!.width);
-    expect(badge!.y).toBeLessThan(title!.y+title!.height);
+    await expect(main.getByRole('switch',{name:'Active kiosk: Main check-in kiosk'})).toBeChecked();
+    await expect(main.getByText('Active',{exact:true})).toHaveCSS('color','rgb(149, 229, 177)');
+    await expect(page.getByRole('switch',{name:'Active kiosk: iPhone'})).not.toBeChecked();
+    await expect(page.getByText('Standby',{exact:true})).toHaveCSS('color','rgb(255, 208, 134)');
     for(const label of ['Registered','Activated','Last seen']){
       const timestamp=main.locator('.kiosk-card-times small').filter({has:page.getByText(label,{exact:true})});
       await expect(timestamp.locator('time')).toHaveAttribute('datetime',now);

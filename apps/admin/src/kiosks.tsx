@@ -1,4 +1,4 @@
-import { AdminButton, AdminTextField } from './admin-controls.js';
+import { AdminButton, AdminSwitch, AdminTextField } from './admin-controls.js';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -53,7 +53,7 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
     <div className="kiosk-card-header">
       <div className="management-card-title">
         <strong>{device.label}</strong>
-        <span className="management-card-badge" data-state={device.status}>{device.status==='active'?'Active':device.status==='revoked'?'Revoked':'Standby'}</span>
+        {device.status==='revoked'&&<span className="management-card-badge">Revoked</span>}
       </div>
       <div className="kiosk-card-times">
         <small><span>Registered</span>{' '}<KioskTimestamp value={device.registeredAt}/></small>
@@ -65,7 +65,11 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
       <AdminTextField label="Kiosk name" aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)} />
       <div className="kiosk-actions" role="group" aria-label={'Actions for '+device.label}>
         <AdminButton type="button" disabled={disabled||!name.trim()||name.trim()===device.label} onClick={()=>rename(device,name.trim())}>Rename</AdminButton>
-        <AdminButton type="button" disabled={disabled} onClick={()=>command(device,device.status==='active'?'deactivate':'activate')}>{device.status==='active'?'Deactivate':'Activate'}</AdminButton>
+        <AdminSwitch label={'Active kiosk: '+device.label} tone={device.status==='active'?'success':'warning'}
+          checked={device.status==='active'} disabled={disabled}
+          onChange={event=>command(device,event.target.checked?'activate':'deactivate')}>
+          {device.status==='active'?'Active':'Standby'}
+        </AdminSwitch>
         <AdminButton className="stark-danger" type="button" disabled={disabled} onClick={()=>command(device,'revoke')}>Revoke</AdminButton>
       </div>
       <div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>

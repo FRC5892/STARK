@@ -186,17 +186,23 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByText(/Kiosk approved/)).toBeVisible();
   await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
-  page.once('dialog',dialog=>dialog.accept());
-  await page.getByRole('button',{name:'Activate',exact:true}).click();
   const kioskCard=page.getByRole('list',{name:'Registered kiosks'}).getByRole('listitem').filter({hasText:'Synthetic Pi'});
-  await expect(kioskCard.getByText('Active',{exact:true})).toHaveCSS('background-color','rgb(23, 100, 60)');
+  const activeSwitch=kioskCard.getByRole('switch',{name:'Active kiosk: Synthetic Pi'});
+  await expect(activeSwitch).not.toBeChecked();
+  page.once('dialog',dialog=>dialog.dismiss());
+  await activeSwitch.click();
+  await expect(activeSwitch).not.toBeChecked();
+  page.once('dialog',dialog=>dialog.accept());
+  await activeSwitch.click();
+  await expect(activeSwitch).toBeChecked();
+  await expect(kioskCard.getByText('Active',{exact:true})).toHaveCSS('color','rgb(23, 100, 60)');
   await expect(kioskCard).toHaveCSS('border-top-color','rgb(57, 128, 82)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(237, 248, 239)');
   await page.emulateMedia({colorScheme:'dark'});
   await expect(kioskCard).toHaveCSS('border-top-color','rgb(84, 172, 118)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(24, 46, 39)');
   const rowActions=page.getByRole('group',{name:'Actions for Synthetic Pi'});
-  await expect(rowActions.getByRole('button')).toHaveText(['Rename','Deactivate','Revoke']);
+  await expect(rowActions.getByRole('button')).toHaveText(['Rename','Revoke']);
   await expect(rowActions.getByRole('button',{name:'Revoke'})).toHaveClass(/\bstark-danger\b/);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // Model both a normal viewport and a Home Screen safe area. The dock
@@ -222,7 +228,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
     await page.setViewportSize({width,height:600});
     await expect.poll(async()=>{
       const input=await kioskName.boundingBox();
-      const buttons=await Promise.all(['Rename','Deactivate','Revoke'].map(name=>rowActions.getByRole('button',{name}).boundingBox()));
+      const buttons=await Promise.all([
+        rowActions.getByRole('button',{name:'Rename'}).boundingBox(),
+        rowActions.locator('.admin-access-switch').boundingBox(),
+        rowActions.getByRole('button',{name:'Revoke'}).boundingBox(),
+      ]);
       return !!input&&buttons.every(box=>!!box&&box.x>=input.x+input.width&&
         Math.abs(box.y+box.height-input.y-input.height)<=1&&Math.abs(box.height-input.height)<=1);
     }).toBe(true);
@@ -230,7 +240,8 @@ test('administrator can pair and explicitly activate from mobile device manageme
   }
   await expect(page.locator('.staff-workspace')).toHaveCSS('grid-template-columns',/^[\d.]+px$/);
   page.once('dialog',dialog=>dialog.accept());
-  await rowActions.getByRole('button',{name:'Deactivate',exact:true}).click();
+  await activeSwitch.click();
+  await expect(activeSwitch).not.toBeChecked();
   await expect(kioskCard.getByText('Standby',{exact:true})).toBeVisible();
   await expect(kioskCard).toHaveCSS('border-top-color','rgb(67, 85, 107)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(28, 41, 56)');

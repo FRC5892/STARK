@@ -22,6 +22,7 @@
 .kiosk-test-copy[data-testing="true"] strong { color:var(--stark-warning); }
 .kiosk-test-copy small { color:var(--stark-muted); }
 .kiosk-card .kiosk-actions > button { flex:1 0 auto; }
+.kiosk-actions > .admin-access-switch { padding-inline:var(--stark-space-1); }
 @container staff-accounts (min-width: 560px) {
   .kiosk-card { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
   .kiosk-card > :is(.kiosk-card-header, .kiosk-test-controls) { grid-column:1 / -1; }
