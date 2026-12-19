@@ -1,4 +1,4 @@
-import { useEffect,useRef,useState, type FormEvent, type KeyboardEvent as ReactKeyEvent, type RefObject } from 'react';
+import { useEffect,useEffectEvent,useLayoutEffect,useRef,useState, type FormEvent, type RefObject } from 'react';
 import { appFetch,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
 import { isPilotId,pilotIds,pilotPrefix,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
 
@@ -75,7 +75,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   const [items,setItems]=useState<Pending[]|null>(null);
   const reservations=useRef(new Set<string>());
   const [writes,setWrites]=useState(0);
-  const [focused,setFocused]=useState(false);
+  const scan=useRef({value:'',lastKey:0,terminatorUntil:0});
   const [sending,setSending]=useState(false);
   const [storageError,setStorageError]=useState(false);
   const [unconfirmed,setUnconfirmed]=useState<string|null>(null);
@@ -106,12 +106,10 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     resetLookup();
     if(input.current)input.current.value='';
     setManual(false);setDigits('');setMessage('');
-    input.current?.focus();
   }
   function beginManual(digit=''){
     if(!ready||destination?.kind!=='test')return;
     resetLookup();setManual(true);setDigits(digit);setResult(null);setMessage('');
-    if(input.current){input.current.value=digit;input.current.focus();}
   }
 
   useEffect(()=>{
@@ -145,9 +143,9 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     },delay);
     return()=>clearTimeout(expiry);
   },[manual,review,digits]);
-  useEffect(()=>{
-    if(ready&&(!document.activeElement||document.activeElement===document.body))input.current?.focus();
-  },[ready]);
+  useLayoutEffect(()=>{
+    if(manual)input.current?.focus();
+  },[manual]);
 
   useEffect(()=>{
     if(!online||!navigator.onLine||!items||storageError||unconfirmed||inFlight.current)return;
@@ -222,8 +220,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     if(!ready||destination?.kind!=='test'||!navigator.onLine||lookup.current)return;
     const id=input.current?.value??'';
     if(!id)return;
-    if(id.length!==pilotIds[0].length||!isPilotId(id)){
-      setMessage(id.length<pilotIds[0].length?'Enter the full ID':'Use one of the two test IDs · Real IDs are off');
+    if(!isPilotId(id)){
+      setMessage('Use a sample ID in Test mode');
       return;
     }
     if(review){
@@ -259,84 +257,126 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
       if(lookup.current===controller){lookup.current=null;setLooking(false);}
     }
   }
-  async function capture(event:FormEvent<HTMLFormElement>){
+  function submitScan(value:string){
+    const id=value.slice(pilotPrefix.length);
+    if(value.slice(0,pilotPrefix.length).toUpperCase()===pilotPrefix&&isPilotId(id)){
+      if(manual)cancelManual();
+      void enqueue(id);
+    }else{
+      setResult(null);setMessage('Use a STARK test barcode · Real student IDs are off');
+    }
+  }
+  function capture(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     const value=input.current?.value??'';
-    if(value.startsWith(pilotPrefix)){
-      cancelManual();
-      const id=value.slice(pilotPrefix.length);
-      if(isPilotId(id))await enqueue(id);
-      else {setResult(null);setMessage('Use a STARK test barcode · Real student IDs are off');}
-      return;
-    }
-    if(manual){await submitManual();return;}
-    if(input.current)input.current.value='';
-    if(value){setResult(null);setMessage('Use a STARK test barcode · Real student IDs are off');}
-  }
-  function handleKey(event:ReactKeyEvent<HTMLInputElement>){
-    if(event.nativeEvent.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
-    const field=event.currentTarget;
-    if(event.code==='NumpadAdd'){event.preventDefault();reloadApp();return;}
-    if(event.key==='Escape'||event.code==='NumpadDecimal'||event.code==='NumpadMultiply'){
-      event.preventDefault();cancelManual();return;
-    }
-    if(event.code==='NumpadSubtract'&&manual){
-      event.preventDefault();resetLookup();
-      field.value=field.value.slice(0,-1);setDigits(field.value);setMessage('');return;
-    }
-    if(event.key==='Enter'&&(event.repeat||!manual&&(event.code==='NumpadEnter'||event.location===3))){
-      event.preventDefault();return;
-    }
-    if(manual&&event.key.toUpperCase()===pilotPrefix[0]){
-      // A recognized prefix begins a new scanner sequence rather than editing the draft.
-      cancelManual();return;
-    }
-    if(destination?.kind==='test'&&/^Numpad[0-9]$/.test(event.code)&&(manual||!field.value)){
-      event.preventDefault();
-      if(event.repeat)return;
-      // Physical keypad codes are consistent even when Num Lock is off.
-      const digit=event.code.slice(-1);
-      if(!manual){beginManual(digit);return;}
-      const start=field.selectionStart??field.value.length, end=field.selectionEnd??start;
-      if(field.value.length-end+start<field.maxLength){
-        field.setRangeText(digit,start,end,'end');
-        manualInput(field.value);
-      }
-    }
+    if(value.toUpperCase().startsWith(pilotPrefix)){submitScan(value);return;}
+    void submitManual();
   }
   function manualInput(value:string){
-    if(!manual)return;
-    resetLookup();setMessage('');
-    if(value.startsWith(pilotPrefix)){
-      // Paste or scanner input can transition without a physical key event.
-      setManual(false);setDigits('');return;
-    }
-    setDigits(value);
+    resetLookup();setMessage('');setDigits(value);
     if(/[^0-9]/.test(value))setMessage('IDs contain digits only');
-    else if(value.length>pilotIds[0].length)setMessage('Too many digits · Delete the extra digits');
   }
+
+  // HID scanners send key events followed by Enter. Capture the short
+  // sequence on the page, not in a field; only known prefixed badges queue.
+  const onKioskKey=useEffectEvent((event:KeyboardEvent)=>{
+    if(!ready||!navigator.onLine||document.hidden||event.defaultPrevented||event.isComposing||
+      event.metaKey||event.ctrlKey||event.altKey)return;
+    const target=event.target instanceof Element?event.target:null;
+    const editor=target?.closest('input, textarea, select, [contenteditable], [role="textbox"]');
+    const frame=scan.current;
+    if(target?.closest('dialog, [role="dialog"]')||(editor&&editor!==input.current)){
+      frame.value='';return;
+    }
+    const now=performance.now();
+    if(now-frame.lastKey>1000)frame.value='';
+    const keypadDigit=/^Numpad[0-9]$/.test(event.code);
+    const keypadEnter=event.key==='Enter'&&(event.code==='NumpadEnter'||event.location===3);
+    if(event.key==='Enter'){
+      if(frame.value||now<frame.terminatorUntil){
+        event.preventDefault();
+        if(event.repeat||!frame.value)return;
+        const value=frame.value;
+        frame.value='';frame.terminatorUntil=now+150;
+        submitScan(value);return;
+      }
+      if(manual&&(keypadEnter||event.repeat)){
+        event.preventDefault();
+        if(!event.repeat)void submitManual();
+      }
+      return;
+    }
+    if(manual&&(event.key==='Escape'||['NumpadDecimal','NumpadMultiply','NumpadSubtract','NumpadAdd'].includes(event.code))){
+      event.preventDefault();frame.value='';
+      if(event.repeat)return;
+      if(event.code==='NumpadAdd'){reloadApp();return;}
+      if(event.code==='NumpadSubtract'&&input.current){
+        input.current.value=input.current.value.slice(0,-1);
+        manualInput(input.current.value);input.current.focus();return;
+      }
+      cancelManual();return;
+    }
+    if(event.key.length!==1&&!keypadDigit){
+      if(event.key!=='Shift')frame.value='';
+      return;
+    }
+    const key=keypadDigit?event.code.slice(-1):event.key;
+    if(frame.value||key.toUpperCase()===pilotPrefix[0]||(!manual&&!keypadDigit&&/^[0-9]$/.test(key))){
+      event.preventDefault();
+      if(!event.repeat){
+        // Bound an incomplete or unrecognized scan. It never leaves memory.
+        if(frame.value.length<97)frame.value+=key;
+        frame.lastKey=now;frame.terminatorUntil=0;
+      }
+      return;
+    }
+    if(keypadDigit&&destination?.kind==='test'){
+      event.preventDefault();
+      if(event.repeat)return;
+      if(!manual){beginManual(key);return;}
+      const field=input.current;
+      if(!field)return;
+      const start=field.selectionStart??field.value.length,end=field.selectionEnd??start;
+      if(field.value.length-end+start<field.maxLength){
+        field.setRangeText(key,start,end,'end');manualInput(field.value);
+      }
+      field.focus();
+    }
+  });
+  useEffect(()=>{
+    function resetScan(){scan.current={value:'',lastKey:0,terminatorUntil:0};}
+    function handleKey(event:KeyboardEvent){onKioskKey(event);}
+    resetScan();
+    window.addEventListener('keydown',handleKey,true);
+    window.addEventListener('blur',resetScan);
+    document.addEventListener('visibilitychange',resetScan);
+    return()=>{
+      resetScan();
+      window.removeEventListener('keydown',handleKey,true);
+      window.removeEventListener('blur',resetScan);
+      document.removeEventListener('visibilitychange',resetScan);
+    };
+  },[deviceId,modeId,ready]);
   const manualLabel=review?.action==='checked_out'?'Check out':'Check in';
   const confirmed=!!result&&['checked_in','checked_out'].includes(result.outcome);
   if(!destination&&!local.length&&!foreign&&!unconfirmed&&!writes&&!sending)return null;
   return <div className="barcode-pilot" data-reload-busy={writes>0||sending||looking} data-reload-dirty={manual&&!!digits}>
-    {destination&&<form onSubmit={event=>void capture(event)} className="barcode-pilot-form" data-manual={manual}>
-        <h2 className="barcode-pilot-title"><label htmlFor="barcode-pilot-input">{manual?'Student ID':'Scan a badge'}</label></h2>
-        {manual&&<small className="stark-muted barcode-manual-hint" id="barcode-pilot-hint">
+    {destination&&(manual?<form onSubmit={capture} className="barcode-pilot-form">
+        <h2 className="barcode-pilot-title"><label htmlFor="barcode-pilot-input">Student ID</label></h2>
+        <small className="stark-muted barcode-manual-hint" id="barcode-pilot-hint">
           <span className="barcode-manual-legend">
             <span><strong className="barcode-manual-symbol">−</strong>{' '}Backspace</span>
             <span><strong className="barcode-manual-symbol">×</strong>{' '}Cancel</span>
             <span><strong>Enter</strong>{' '}{review?'Confirm':'Review'}</span>
           </span>
-        </small>}
+        </small>
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
-          inputMode={manual&&!review?'numeric':'none'} autoComplete="off" autoCapitalize="off" spellCheck={false}
+          inputMode={review?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
           maxLength={96}
-          placeholder={manual?'Student ID':focused?'Scanner ready':'Tap here to focus the scanner'} aria-describedby="barcode-pilot-hint"
-          onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+          placeholder="Student ID" aria-describedby="barcode-pilot-hint"
           disabled={!ready} data-reload-value="" data-reload-idle-focus
-          onChange={event=>manualInput(event.currentTarget.value)} onKeyDown={handleKey}/>
-        {!manual&&<small className="stark-muted" id="barcode-pilot-hint">Scan to check in or out</small>}
-        {manual?<><div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">
+          onChange={event=>manualInput(event.currentTarget.value)}/>
+        <div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">
           {review?<div className="stark-panel">
             <strong>Confirm {review.action==='checked_out'?'checkout':'check-in'}</strong>
             <span>{pilotStudentNames[digits===pilotIds[0]?0:1]}</span>
@@ -344,9 +384,15 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         </div><div className="barcode-manual-actions">
           <button type="button" onClick={cancelManual}>Cancel</button>
           <button className="stark-primary" type="submit" disabled={looking}>{review?manualLabel:'Review ID'}</button>
-        </div></>:destination.kind==='test'&&<button className="barcode-manual-start" type="button" disabled={!ready}
-          onClick={()=>beginManual()}>Enter ID manually</button>}
-      </form>}
+        </div>
+      </form>:<div className="barcode-scanner-ready">
+        <h2 className="barcode-pilot-title">Scan a badge</h2>
+        {destination.kind==='test'&&<>
+          <button className="barcode-manual-start" type="button" disabled={!ready}
+            onClick={()=>beginManual()}>Enter ID manually</button>
+          {ready&&<p className="barcode-keypad-hint stark-muted">or type your student ID</p>}
+        </>}
+      </div>)}
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
       {result&&destination?<div className="stark-panel barcode-pilot-result" data-outcome={confirmed?'success':'notice'}>
         <strong>{copy[result.outcome]}</strong>{result.detailsPending&&<small>Details pending</small>}

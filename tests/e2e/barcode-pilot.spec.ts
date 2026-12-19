@@ -20,7 +20,7 @@ async function pending(page:Page) {
   }));
 }
 
-test('mobile test scanner ignores manual input and confirms only after sending a saved scan',async({page})=>{
+test('scanner works with no textbox and while Reset has focus',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
   let release!:()=>void;
@@ -34,24 +34,28 @@ test('mobile test scanner ignores manual input and confirms only after sending a
     await route.fulfill({json:{outcome:calls===1?'checked_in':'checked_out',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  const input=page.getByRole('textbox',{name:'Scan a badge'});
-  await expect(input).toBeEditable();
-  await expect(input).toBeFocused();
-  await expect(input).toHaveCSS('color','rgba(0, 0, 0, 0)');
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  const reset=page.getByRole('button',{name:'Reset screen'});
+  await reset.focus();
+  await expect(reset).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-ready-iphone.png'});
 
-  await input.fill(firstId);
-  await input.press('Enter');
+  await page.keyboard.type(firstId);
+  await page.keyboard.press('Enter');
   await expect(page.getByText('Use a STARK test barcode · Real student IDs are off')).toBeVisible();
   expect(calls).toBe(0);
-  await input.pressSequentially('STARK:'+firstId);
-  await input.press('Enter');
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter'); // A scanner can send a second terminator.
   try {
     await expect.poll(()=>calls).toBe(1);
+    await expect(reset).toBeFocused();
+    expect(new URL(page.url()).searchParams.has('stark_reload')).toBe(false);
     await expect.poll(()=>pending(page)).toBe(1);
     await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
-    await input.press('Enter'); // scanner can send a second terminator
     expect(calls).toBe(1);
   } finally { release(); }
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
@@ -61,8 +65,8 @@ test('mobile test scanner ignores manual input and confirms only after sending a
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-in-iphone.png'});
 
   await page.setViewportSize({width:1024,height:600});
-  await input.fill('STARK:'+firstId);
-  await input.press('Enter');
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
   await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-out-monitor.png'});
@@ -88,9 +92,10 @@ test('a failed response keeps its original payload across reload; standby reconc
     await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  const input=page.getByRole('textbox',{name:'Scan a badge'});
-  await input.fill('STARK:'+secondId);
-  await input.press('Enter');
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
+  await page.keyboard.type('STARK:'+secondId);
+  await page.keyboard.press('Enter');
   await expect(page.getByText('Scan not confirmed · Retry when connected')).toBeVisible();
   await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   expect(await pending(page)).toBe(1);
@@ -98,7 +103,7 @@ test('a failed response keeps its original payload across reload; standby reconc
   const attemptsBeforeReload=posts.length;
   await page.reload();
   await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
-  await expect(input).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
   await expect.poll(()=>posts.length).toBeGreaterThan(attemptsBeforeReload);
   await expect.poll(()=>pending(page)).toBe(0);
   for(const post of posts)expect(post).toEqual(posts[0]);
@@ -115,13 +120,14 @@ test('distinct barcodes can be captured back to back while the first scan is sen
     await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  const input=page.getByRole('textbox',{name:'Scan a badge'});
-  await input.fill('STARK:'+firstId);
-  await input.press('Enter');
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
   try {
     await expect.poll(()=>ids.length).toBe(1);
-    await input.fill('STARK:'+secondId);
-    await input.press('Enter');
+    await page.keyboard.type('STARK:'+secondId);
+    await page.keyboard.press('Enter');
     await expect.poll(()=>pending(page)).toBe(2);
     await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   } finally { release(); }

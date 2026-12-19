@@ -77,6 +77,7 @@ test('kiosk status stays beside the title on narrow phones and the station name 
   const status=page.getByRole('status',{name:'Kiosk activation status'});
   const reload=page.getByRole('button',{name:/Refresh kiosk status and roster|Reload app/});
   const station=page.locator('header').getByText(label,{exact:true});
+  const reset=page.getByRole('button',{name:'Reset screen'});
   await expect(status).toHaveText('Active');
   await expect(reload).toBeVisible();
   await expect(station).toBeVisible();
@@ -91,7 +92,10 @@ test('kiosk status stays beside the title on narrow phones and the station name 
     const heading=await title.boundingBox(), badge=await status.boundingBox(), icon=await reload.boundingBox(), name=await station.boundingBox();
     expect(badge!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
     expect(badge!.y).toBeLessThan(heading!.y+heading!.height);
-    expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height);
+    // Font line boxes can overlap by a few pixels across Chromium builds.
+    expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height-4);
+    expect(name!.y-(heading!.y+heading!.height)).toBeLessThanOrEqual(14);
+    expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(name!.x).toBe(heading!.x);
     expect(icon!.x).toBeGreaterThanOrEqual(badge!.x+badge!.width);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -165,18 +169,19 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
   await expect(page.getByText('Test mode',{exact:true})).toHaveCount(1);
   await expect(page.getByText(/Test ends at|No attendance recorded/)).toHaveCount(0);
-  const input=page.getByRole('textbox',{name:'Scan a badge'});
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(roster.getByText('No check-ins yet today')).toBeVisible();
-  await input.fill('STARK:00000000001234');await input.press('Enter');
+  await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
   await expect(roster.getByText('Casey Sample')).toBeVisible();
   await expect(roster.getByText('00000000001234')).toHaveCount(0);
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-roster-test.png'});
-  await input.fill('STARK:00000000001234');await input.press('Enter');
+  await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
   await expect(roster.getByRole('listitem').getByText('Out',{exact:true})).toBeVisible();
   await expect(roster.getByText('Casey Sample')).toBeVisible();
   await expect(roster.getByLabel('0 checked in now')).toBeVisible();
   await expect(roster.getByText('1 checked in today',{exact:false})).toBeVisible();
-  await input.fill('STARK:00000000001234');await input.press('Enter');
+  await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
   await expect(roster.getByRole('listitem').getByText('In',{exact:true})).toBeVisible();
   await expect(roster.getByRole('listitem')).toHaveCount(1);
   await expect(roster.getByLabel('1 checked in now')).toBeVisible();

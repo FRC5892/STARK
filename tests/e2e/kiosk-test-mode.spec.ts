@@ -100,9 +100,10 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await page.setViewportSize({width:390,height:844});
   await page.goto('/kiosk/');
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
-  const input=page.getByRole('textbox',{name:'Scan a badge'});
-  await input.fill('STARK:00000000001234');
-  await input.press('Enter');
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
+  await page.keyboard.type('STARK:00000000001234');
+  await page.keyboard.press('Enter');
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   await expect(page.getByText('Details pending',{exact:true})).toHaveCount(0);
   await expect(page.getByText('00000000001234',{exact:false})).toHaveCount(0);
@@ -116,7 +117,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
   await page.goto('/kiosk/');
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
-  await expect(input).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
   expect(testPosts).toBe(1);
 });
 
@@ -129,11 +130,12 @@ test('the kiosk closes its test screen when the session expires',async({page})=>
       test:testOpen?{id:testId,expiresAt:new Date(at+10000).toISOString()}:null}}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByRole('textbox',{name:'Scan a badge'})).toBeEditable();
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   testOpen=false;
   await page.clock.fastForward(11000);
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
-  await expect(page.getByRole('textbox',{name:'Scan a badge'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
 });
 
 test('Admin hides the barcode button and open dialog when the kiosk test expires',async({page})=>{
