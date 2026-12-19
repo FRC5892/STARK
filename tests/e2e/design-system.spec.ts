@@ -201,6 +201,12 @@ test('Admin and kiosk use the same header detail type and badge spacing',async({
   const adminRole=admin.getByText('System administrator',{exact:true});
   await expect(adminName).toHaveClass(/stark-header-subheading/);
   await expect(adminRole).toHaveClass(/stark-header-pill/);
+  const distanceBelowTitle=async (header:Locator,name:Locator)=>{
+    const title=await header.getByRole('heading',{level:1}).boundingBox();
+    const detail=await name.boundingBox();
+    return detail!.y-title!.y-title!.height;
+  };
+  const adminGap=await distanceBelowTitle(admin,adminName);
   const nameTokens=await props(adminName,textStyle);
   const pillTokens=await props(adminRole,pillStyle);
   const preview=process.env.STARK_PREVIEW_DIR;
@@ -212,6 +218,7 @@ test('Admin and kiosk use the same header detail type and badge spacing',async({
   await expect(kioskName).toHaveClass(/stark-header-subheading/);
   await expect(kioskStatus).toHaveClass(/stark-header-pill/);
   expect(await props(kioskName,textStyle)).toEqual(nameTokens);
+  expect(Math.abs(await distanceBelowTitle(kiosk,kioskName)-adminGap)).toBeLessThanOrEqual(3);
   expect(await props(kioskStatus,pillStyle)).toEqual(pillTokens);
   if(preview)await kiosk.screenshot({path:preview+'/STARK Kiosk header shared style.png'});
 });
