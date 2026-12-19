@@ -93,7 +93,7 @@
 .kiosk-roster-list {
   display:grid;
   grid-template-columns:minmax(0,1fr);
-  grid-column-gap:var(--stark-space-3);
+  grid-column-gap:var(--stark-space-4);
   padding:0; margin:0; list-style:none;
 }
 .kiosk-roster-list li {
@@ -128,7 +128,7 @@
 }
 @media (min-width: 1170px) {
   .kiosk-workspace-with-roster { grid-template-columns:17rem minmax(0,1fr); }
-  .kiosk-roster-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .kiosk-roster-list { grid-template-columns:repeat(3,minmax(0,1fr)); grid-column-gap:var(--stark-space-6); }
 }
 @media (min-width: 1390px) {
   .kiosk-roster-list { grid-template-columns:repeat(4,minmax(0,1fr)); }

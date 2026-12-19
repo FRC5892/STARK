@@ -62,6 +62,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
     await page.setViewportSize({width,height});
     expect(await roster.getByRole('list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(columns>1)await expect(roster.getByRole('list')).toHaveCSS('column-gap',key==='monitor'?'24px':'16px');
     if(key==='monitor')expect((await rows.last().boundingBox())!.y+(await rows.last().boundingBox())!.height).toBeLessThan(height);
     if(preview&&key!=='phone')await page.screenshot({path:preview+'/stark-kiosk-roster-'+key+'.png'});
   }
