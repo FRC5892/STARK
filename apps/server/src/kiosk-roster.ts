@@ -5,7 +5,7 @@ import { activationLock } from './transaction-locks.js';
 import type { createDatabase } from './database.js';
 
 type DB=ReturnType<typeof createDatabase>;
-type Entry={name:string|null;state:'in'|'out';changedAt:string};
+type Entry={name:string|null;maskedId?:string;state:'in'|'out';changedAt:string};
 type Result={scope:'test'|'live';scopeId:string;entries:Entry[]}|{status:401|403};
 
 export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:boolean,clock=()=>new Date()):Promise<Result>{
@@ -34,7 +34,7 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
     if(!liveEnabled)return {status:403};
     const active=await tx.orm.public.KioskActivation.where({deviceId:device.id,openSlot:'active'}).first();
     if(!active)return {status:403};
-    // Project no student identifiers or profile fields to the shop display.
+    // Mask in SQL so the kiosk response never includes a full student ID.
     const rows=await tx.query(tx.raw.sql`
       WITH latest AS (
         SELECT DISTINCT ON (student_id) student_id,check_in_at,check_out_at
@@ -42,15 +42,21 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
         WHERE meeting_day=${day}
         ORDER BY student_id, check_in_at DESC, id DESC
       )
-      SELECT trim(concat_ws(' ',COALESCE(s.preferred_name,s.first_name),s.last_name)) AS name,
+      SELECT display.name,
+        CASE WHEN display.name='' THEN '••••' ||
+          right(s.external_id, least(4, greatest(0, char_length(s.external_id)-2)))
+          ELSE '' END AS masked_id,
         CASE WHEN a.check_out_at IS NULL THEN 'in' ELSE 'out' END AS state,
         (extract(epoch from COALESCE(a.check_out_at,a.check_in_at))*1000)::text AS ms
       FROM latest a JOIN students s ON s.id=a.student_id
+      CROSS JOIN LATERAL (
+        SELECT trim(concat_ws(' ',COALESCE(s.preferred_name,s.first_name),s.last_name)) AS name
+      ) display
       WHERE s.active
       ORDER BY s.last_name ASC NULLS LAST, COALESCE(s.preferred_name,s.first_name), a.student_id
-    `.returnsRow({name:'pg/text@1',state:'pg/text@1',ms:'pg/text@1'}).build());
+    `.returnsRow({name:'pg/text@1',masked_id:'pg/text@1',state:'pg/text@1',ms:'pg/text@1'}).build());
     return {scope:'live',scopeId:active.id,entries:rows.map(row=>({
-      name:row.name||null,state:row.state==='in'?'in':'out',changedAt:new Date(Number(row.ms)).toISOString(),
+      name:row.name||null,...(row.masked_id?{maskedId:row.masked_id}:{}),state:row.state==='in'?'in':'out',changedAt:new Date(Number(row.ms)).toISOString(),
     }))};
   });
 }

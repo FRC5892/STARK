@@ -248,3 +248,25 @@ test.describe('touch kiosk with a short roster',()=>{
     await expect(roster).toHaveCount(0);
   });
 });
+
+test('shows a masked ID only for a student without a name',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
+    status:'active',rosterAvailable:true,device:{id:kioskId,label:'Classroom demo',activation:{id:activationId}},
+  }}));
+  await page.route('**/api/v1/kiosk/attendance/roster',r=>r.fulfill({json:{
+    scope:'live',scopeId:activationId,entries:[
+      {name:'Casey Sample',state:'in',changedAt:isoTime(0)},
+      {name:null,maskedId:'••••0123',state:'in',changedAt:isoTime(1)},
+      {name:null,state:'out',changedAt:isoTime(2)},
+    ],
+  }}));
+  await page.goto('/kiosk/');
+  const roster=page.getByRole('complementary',{name:'Checked in now'});
+  const named=roster.getByRole('listitem').filter({hasText:'Casey Sample'});
+  await expect(named).toBeVisible();
+  await expect(named).not.toContainText('••••');
+  await expect(roster.getByText('ID ••••0123',{exact:true})).toBeVisible();
+  await expect(roster.getByText('Name pending',{exact:true})).toBeVisible();
+  if(preview)await page.screenshot({path:preview+'/STARK masked student ID.png',animations:'disabled'});
+});
