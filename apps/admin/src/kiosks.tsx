@@ -47,7 +47,7 @@ function useCurrentTest(candidate:KioskTest|null|undefined){
   return test;
 }
 
-function KioskRow({device,busy,edit,editing}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean}) {
+function KioskRow({device,busy,edit,editing,revoke,setTestMode}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void;setTestMode:(device:Device,test:KioskTest|null)=>void}) {
   const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
   const barcodeDialogId='kiosk-test-barcodes-'+device.id;
   const test=useCurrentTest(device.test);
@@ -66,12 +66,16 @@ function KioskRow({device,busy,edit,editing}:{device:Device;busy:boolean;edit:(d
     </div>
     {device.status!=='revoked'&&<AdminButton className="kiosk-edit-button" aria-label={'Edit '+device.label} aria-haspopup="dialog"
       aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>}
-    {test&&device.status!=='revoked'&&<div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
-      <div className="kiosk-test-copy" data-testing="true"><strong>Test mode</strong>
-        <small>Ends at {new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small></div>
-      <AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
-        disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>
-      {barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
+    {device.status!=='revoked'&&<div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
+      <div className="kiosk-test-copy" data-testing={!!test}><strong>{test?'Test mode':'Scanner test'}</strong>
+        <small>{test?'Ends at '+new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Test scans don’t count toward attendance'}</small></div>
+      <div className="kiosk-card-operations">
+        {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
+          disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
+        <AdminButton disabled={busy} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test mode'}</AdminButton>
+        <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
+      </div>
+      {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
     </div>}
   </li>;
 }
@@ -82,7 +86,6 @@ export function KioskManagement(){
   const [showAdd,setShowAdd]=useState(false);
   const [draft,setDraft]=useState<{id:string;original:string;value:string;wasActive:boolean;active:boolean;expectedActivationId:string|null}|null>(null);
   const editedDevice=devices?.find(device=>device.id===draft?.id);
-  const editedTest=useCurrentTest(editedDevice?.test);
   const editDirty=!!draft&&(draft.original!==draft.value.trim()||draft.wasActive!==draft.active);
   const kioskUrl=new URL('/kiosk/',location.origin).href;
   const [code,setCode]=useState(''),[label,setLabel]=useState('');
@@ -141,22 +144,22 @@ export function KioskManagement(){
       await refresh();setDraft(null);showInfo(renaming&&!action?'Kiosk renamed':'Kiosk updated');
     },'edit');
   }
-  function revokeEdited(){
-    if(!draft||!editedDevice||busy||editDirty||!window.confirm('Revoke '+editedDevice.label+'? This device will need to be paired again.'))return;
+  function revoke(device:Device){
+    if(busy||!window.confirm('Revoke '+device.label+'? This device will need to be paired again.'))return;
     void run(async()=>{
-      await api('/'+draft.id+'/revoke','POST',{expectedActivationId:draft.expectedActivationId});
-      await refresh();setDraft(null);showInfo('Kiosk updated');
-    },'edit');
+      await api('/'+device.id+'/revoke','POST',{expectedActivationId:activeActivationId});
+      await refresh();showInfo('Kiosk updated');
+    });
   }
-  function setEditedTestMode(){
-    if(!editedDevice||busy||editDirty)return;
-    if(!editedTest&&editedDevice.status==='active'&&!window.confirm('Start test mode on the active kiosk? Until the test ends, scans on this kiosk won’t count toward attendance.'))return;
+  function setTestMode(device:Device,test:KioskTest|null){
+    if(busy)return;
+    if(!test&&device.status==='active'&&!window.confirm('Start test mode on the active kiosk? Until the test ends, scans on this kiosk won’t count toward attendance.'))return;
     void run(async()=>{
-      await api('/'+editedDevice.id+'/test','POST',{enabled:!editedTest,expectedTestId:editedTest?.id??null});
-      await refresh();setDraft(null);
-      showInfo(editedTest?'Test mode ended':'Test mode started',
-        'Refresh '+editedDevice.label+' from the kiosk screen to '+(editedTest?'see the change':'begin testing'));
-    },'edit');
+      await api('/'+device.id+'/test','POST',{enabled:!test,expectedTestId:test?.id??null});
+      await refresh();
+      showInfo(test?'Test mode ended':'Test mode started',
+        'Refresh '+device.label+' from the kiosk screen to '+(test?'see the change':'begin testing'));
+    });
   }
   function feedback(area:'pair'|'list'|'audit'|'edit'){
     return feedbackArea===area&&error&&<p role="alert">{error}</p>;
@@ -174,7 +177,7 @@ export function KioskManagement(){
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         {feedback('list')}
         {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
-        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:devices.length===0?<p>No registered kiosks</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id}/>)}</ul>}
+        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:devices.length===0?<p>No registered kiosks</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke} setTestMode={setTestMode}/>)}</ul>}
       </section>
     </div>
     {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>
@@ -199,11 +202,6 @@ export function KioskManagement(){
           <AdminButton type="button" disabled={actionBusy} onClick={closeEdit}>Cancel</AdminButton>
           <AdminButton className="stark-primary" type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminButton>
         </div>
-        <div className="kiosk-test-controls" role="group" aria-label="Kiosk operations">
-          <AdminButton disabled={busy||editDirty||!editedDevice||editedDevice.status==='revoked'} onClick={setEditedTestMode}>{editedTest?'End test':'Start test mode'}</AdminButton>
-          <AdminButton className="stark-danger" disabled={busy||editDirty||!editedDevice||editedDevice.status==='revoked'} onClick={revokeEdited}>Revoke</AdminButton>
-        </div>
-        {editDirty&&<small className="stark-muted">Save changes before using kiosk operations</small>}
         {feedback('edit')}
       </form>
     </AddDialog>}

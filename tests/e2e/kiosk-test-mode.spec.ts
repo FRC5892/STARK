@@ -60,11 +60,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       }
     });
   });
-  const editPhone=page.getByRole('button',{name:'Edit iPhone',exact:true});
-  const editKiosk=page.getByRole('dialog',{name:'Edit kiosk'});
-  await editPhone.click();
-  await editKiosk.getByRole('button',{name:'Start test mode'}).click();
-  await expect(editKiosk).toHaveCount(0);
+  await phone.getByRole('button',{name:'Start test mode'}).click();
+  await expect(phone.getByRole('button',{name:'End test'})).toBeVisible();
   await expect(page.getByText('Test mode',{exact:true})).toBeVisible();
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
   await expect(showBarcodes).toBeVisible();
@@ -175,9 +172,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
 
   await page.goto('/admin/?view=kiosks');
   await page.emulateMedia({reducedMotion:'reduce'});
-  await editPhone.click();
-  await editKiosk.getByRole('button',{name:'End test'}).click();
-  await expect(editKiosk).toHaveCount(0);
+  await phone.getByRole('button',{name:'End test'}).click();
+  await expect(phone.getByRole('button',{name:'Start test mode'})).toBeVisible();
   const ended=page.getByRole('status').filter({hasText:'Test mode ended'});
   await expect(ended).toContainText('Refresh iPhone from the kiosk screen to see the change');
   await expect(ended).toBeVisible();
@@ -228,6 +224,5 @@ test('Admin hides the barcode button and open dialog when the kiosk test expires
   await page.clock.fastForward(61000);
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toHaveCount(0);
-  await page.getByRole('button',{name:'Edit iPhone',exact:true}).click();
-  await expect(page.getByRole('dialog',{name:'Edit kiosk'}).getByRole('button',{name:'Start test mode'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Start test mode'})).toBeVisible();
 });

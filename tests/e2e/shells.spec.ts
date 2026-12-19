@@ -195,7 +195,8 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await editButton.click();
   await expect(activeSwitch).not.toBeChecked();
   await activeSwitch.click();
-  await expect(kioskEdit.getByRole('button',{name:'Start test mode'})).toBeDisabled();
+  await expect(kioskEdit.getByRole('button',{name:'Start test mode'})).toHaveCount(0);
+  await expect(kioskEdit.getByRole('button',{name:'Revoke'})).toHaveCount(0);
   page.once('dialog',dialog=>dialog.dismiss());
   await saveKiosk.click();
   await expect(kioskEdit).toBeVisible();
@@ -208,7 +209,10 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.emulateMedia({colorScheme:'dark'});
   await expect(kioskCard).toHaveCSS('border-top-color','rgb(84, 172, 118)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(24, 46, 39)');
-  await expect(kioskCard.getByRole('button')).toHaveText(['Edit']);
+  await expect(kioskCard.getByRole('button')).toHaveText(['Edit','Start test mode','Revoke']);
+  page.once('dialog',dialog=>dialog.dismiss());
+  await kioskCard.getByRole('button',{name:'Revoke'}).click();
+  await expect(kioskCard.getByText('Active',{exact:true})).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // Model both a normal viewport and a Home Screen safe area. The dock
   // should reach the viewport edge, with tab labels below the system inset.

@@ -20,6 +20,7 @@
   display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
   gap:var(--stark-space-2); border-top:1px solid var(--stark-divider); padding-top:var(--stark-space-3);
 }
+.kiosk-card-operations { display:flex; flex-wrap:wrap; gap:var(--stark-space-2); }
 .kiosk-test-copy { display:grid; gap:var(--stark-space-1); }
 .kiosk-test-copy[data-testing="true"] strong { color:var(--stark-warning); }
 .kiosk-test-copy small { color:var(--stark-muted); }
