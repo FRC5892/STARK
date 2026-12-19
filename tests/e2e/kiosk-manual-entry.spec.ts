@@ -54,8 +54,15 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await expect(input).toHaveValue(badgeId.slice(0,-1)+'9');
   await expect(input).toHaveAttribute('inputmode','numeric');
   const legend=page.locator('#barcode-pilot-hint');
-  const [hintBox,inputBox]=await Promise.all([legend.boundingBox(),input.boundingBox()]);
-  expect(hintBox!.y+hintBox!.height).toBeLessThanOrEqual(inputBox!.y);
+  const header=page.locator('.kiosk-shell > header');
+  const [hintBox,inputBox,headerBox,actionsBox]=await Promise.all([
+    legend.boundingBox(),input.boundingBox(),header.boundingBox(),page.locator('.barcode-manual-actions').boundingBox(),
+  ]);
+  const headerGap=inputBox!.y-headerBox!.y-headerBox!.height;
+  expect(headerGap).toBeGreaterThanOrEqual(0);
+  expect(headerGap).toBeLessThanOrEqual(24);
+  expect(hintBox!.y-inputBox!.y-inputBox!.height).toBeGreaterThanOrEqual(8);
+  expect(hintBox!.y+hintBox!.height).toBeLessThanOrEqual(actionsBox!.y);
   await expect(legend.locator('.barcode-manual-legend > span > span')).toHaveText(['Backspace','Cancel','Review']);
   await expect(legend.getByRole('img',{name:'Minus'})).toBeVisible();
   await expect(legend.getByRole('img',{name:'Multiply'})).toBeVisible();

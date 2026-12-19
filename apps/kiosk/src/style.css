@@ -61,7 +61,7 @@
 .kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
 
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
-.barcode-pilot-form .barcode-manual-hint { margin:0 0 var(--stark-space-3); }
+.barcode-pilot-form .barcode-manual-hint { margin:var(--stark-space-3) 0; }
 .barcode-manual-legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; }
 .barcode-manual-legend > span { display:inline-flex; align-items:center; white-space:nowrap; margin:0 var(--stark-space-2); }
 .barcode-manual-legend strong { font-weight:700; color:var(--stark-fg); margin-right:var(--stark-space-1); }
@@ -112,7 +112,8 @@
 }
 
 .kiosk-workspace { display:grid; min-width:0; align-items:center; }
-.kiosk-workspace[data-scanner="true"] > section { width:100%; }
+.kiosk-workspace[data-scanner="true"] { align-content:start; margin-top:var(--stark-space-3); }
+.kiosk-shell .kiosk-workspace[data-scanner="true"] > section { align-self:start; margin:0 auto; width:100%; }
 .kiosk-workspace-with-roster {
   /* Keep short roster rows together instead of distributing spare screen height. */
   align-content:start;
