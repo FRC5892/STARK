@@ -81,6 +81,7 @@ test('kiosk status stays beside the title on narrow phones and the station name 
   await expect(reload).toBeVisible();
   await expect(station).toBeVisible();
   await expect(page.getByText(label,{exact:true})).toHaveCount(1);
+  await expect(page.getByText('Student Time and Attendance Record Keeping',{exact:true})).toHaveCount(0);
   for(const {width,height,view} of [
     {width:320,height:568,view:'narrow'},
     {width:390,height:844,view:'phone'},

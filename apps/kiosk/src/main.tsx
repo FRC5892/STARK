@@ -228,7 +228,7 @@ function Kiosk(){
     {rosterScope&&<CheckedInRoster key={rosterScope.kind+rosterScope.id} scope={rosterScope}
       revision={rosterRevision} onAuthorizationChange={refresh} action={displayOnly?statusRefresh:null}/>}
     </div>
-    <footer>Student Time and Attendance Record Keeping</footer></main>;
+    </main>;
 }
 const root=document.getElementById('root');if(!root)throw new Error('Missing root');
 createRoot(root).render(<Kiosk/>);
