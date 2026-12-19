@@ -34,6 +34,7 @@ test('a previously opened kiosk relaunches offline and reconnects before accepti
   expect(navigation?.fromServiceWorker()).toBe(true);
   await expect(badge(reopened)).toHaveText('Offline');
   await expect(reopened.getByText('Reconnecting automatically')).toBeVisible();
+  await expect(reopened.getByText('Attendance is offline',{exact:true})).toHaveCount(0);
   await reopened.keyboard.type('STARK:00000000001234');
   await reopened.keyboard.press('Enter');
   expect(scans).toBe(0);

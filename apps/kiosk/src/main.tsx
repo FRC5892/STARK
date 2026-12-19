@@ -228,7 +228,7 @@ function Kiosk(){
     </header>
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{!displayOnly&&(!destination||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
-        <p className="stark-error">{connection==='offline'?'Attendance is offline':'STARK is temporarily unavailable'}</p>
+        {connection==='unavailable'&&<p className="stark-error">STARK is temporarily unavailable</p>}
         <p className="stark-muted" role="status">Reconnecting automatically</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
