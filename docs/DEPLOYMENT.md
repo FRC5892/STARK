@@ -53,6 +53,7 @@ Paired kiosks in Test mode show only synthetic test-badge entries. Production
 student names stay off by default. After the school approves classroom display,
 set `STARK_KIOSK_ROSTER=true` to show today's checked-in roster on the one
 active kiosk. The roster uses full display names (preferred first name when
-present), check-in times in Central Time, and an anonymous “Name pending”
-label for incomplete records. It does not include student identifiers or
-attendance history. This setting does not enable live attendance writes.
+present), the latest In/Out state and time in Central Time, and an anonymous
+“Name pending” label for incomplete records. Each student appears once per day,
+even if they check in again, and remains visible after checkout. The display
+never includes student identifiers or attendance from a prior day. This setting does not enable live attendance writes.

@@ -5,7 +5,7 @@ import { activationLock } from './transaction-locks.js';
 import type { createDatabase } from './database.js';
 
 type DB=ReturnType<typeof createDatabase>;
-type Entry={name:string|null;checkedInAt:string};
+type Entry={name:string|null;state:'in'|'out';changedAt:string};
 type Result={scope:'test'|'live';scopeId:string;entries:Entry[]}|{status:401|403};
 
 export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:boolean,clock=()=>new Date()):Promise<Result>{
@@ -26,7 +26,8 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
       const entries:Entry[]=[];
       pilotIds.forEach((badge,index)=>{
         const row=rows.find(row=>row.badge===badge);
-        if(row?.outcome==='checked_in')entries.push({name:index===0?'Test badge A':'Test badge B',checkedInAt:new Date(Number(row.ms)).toISOString()});
+        if(row)entries.push({name:index===0?'Test badge A':'Test badge B',
+          state:row.outcome==='checked_in'?'in':'out',changedAt:new Date(Number(row.ms)).toISOString()});
       });
       return {scope:'test',scopeId:test.id,entries};
     }
@@ -35,12 +36,21 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
     if(!active)return {status:403};
     // Project no student identifiers or profile fields to the shop display.
     const rows=await tx.query(tx.raw.sql`
+      WITH latest AS (
+        SELECT DISTINCT ON (student_id) student_id,check_in_at,check_out_at
+        FROM attendance_sessions
+        WHERE meeting_day=${day}
+        ORDER BY student_id, check_in_at DESC, id DESC
+      )
       SELECT trim(concat_ws(' ',COALESCE(s.preferred_name,s.first_name),s.last_name)) AS name,
-        (extract(epoch from a.check_in_at)*1000)::text AS ms
-      FROM attendance_sessions a JOIN students s ON s.id=a.student_id
-      WHERE a.meeting_day=${day} AND a.open_slot='open' AND s.active
-      ORDER BY s.last_name ASC NULLS LAST, COALESCE(s.preferred_name,s.first_name), a.check_in_at
-    `.returnsRow({name:'pg/text@1',ms:'pg/text@1'}).build());
-    return {scope:'live',scopeId:active.id,entries:rows.map(row=>({name:row.name||null,checkedInAt:new Date(Number(row.ms)).toISOString()}))};
+        CASE WHEN a.check_out_at IS NULL THEN 'in' ELSE 'out' END AS state,
+        (extract(epoch from COALESCE(a.check_out_at,a.check_in_at))*1000)::text AS ms
+      FROM latest a JOIN students s ON s.id=a.student_id
+      WHERE s.active
+      ORDER BY s.last_name ASC NULLS LAST, COALESCE(s.preferred_name,s.first_name), a.student_id
+    `.returnsRow({name:'pg/text@1',state:'pg/text@1',ms:'pg/text@1'}).build());
+    return {scope:'live',scopeId:active.id,entries:rows.map(row=>({
+      name:row.name||null,state:row.state==='in'?'in':'out',changedAt:new Date(Number(row.ms)).toISOString(),
+    }))};
   });
 }

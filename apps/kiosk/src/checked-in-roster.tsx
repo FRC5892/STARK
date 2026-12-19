@@ -2,7 +2,7 @@ import { useEffect,useState,type ReactNode } from 'react';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 export type RosterScope={kind:'test'|'live';id:string};
-type Entry={name:string|null;checkedInAt:string};
+type Entry={name:string|null;state:'in'|'out';changedAt:string};
 type Snapshot={scope:RosterScope;entries:Entry[]|null;problem:boolean};
 const clock=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'});
 const pollMs=30_000;
@@ -12,8 +12,8 @@ function entriesFrom(value:unknown,scope:RosterScope):Entry[]{
   const data=value as {scope?:unknown;scopeId?:unknown;entries?:unknown};
   if(data.scope!==scope.kind||data.scopeId!==scope.id)throw new Error('Roster changed');
   if(!Array.isArray(data.entries)||!data.entries.every(entry=>entry&&
-    (entry.name===null||typeof entry.name==='string')&&typeof entry.checkedInAt==='string'&&
-    Number.isFinite(Date.parse(entry.checkedInAt))))throw new Error('Unexpected roster');
+    (entry.name===null||typeof entry.name==='string')&&(entry.state==='in'||entry.state==='out')&&
+    typeof entry.changedAt==='string'&&Number.isFinite(Date.parse(entry.changedAt))))throw new Error('Unexpected roster');
   return data.entries as Entry[];
 }
 
@@ -64,20 +64,27 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,action}:{s
   },[kind,id,revision,onAuthorizationChange]);
   const current=snapshot?.scope.id===id&&snapshot.scope.kind===kind?snapshot:null;
   const entries=current?.entries;
+  const checkedIn=entries?.filter(entry=>entry.state==='in').length;
   return <aside className="kiosk-roster stark-panel" aria-labelledby="kiosk-roster-heading">
     <header className="kiosk-roster-header">
       <div><div className="kiosk-roster-title">
         <h2 id="kiosk-roster-heading">{kind==='test'?'Checked in now · Test':'Checked in now'}</h2>
-        {entries&&<span className="kiosk-status-badge" data-state="active" aria-label={entries.length+' checked in'}>{entries.length}</span>}
+        {checkedIn!==undefined&&<span className="kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>}
       </div>
-      <p className="stark-muted">{kind==='test'?'Test badges only · No attendance recorded':'Today’s meeting · Check-in times in Central Time'}</p></div>
+      <p className="stark-muted">
+        {entries&&<><strong>{entries.length}</strong>{kind==='test'?(entries.length===1?' test badge today':' test badges today'):' checked in today'} · </>}
+        {kind==='test'?'No attendance recorded':'Times in Central Time'}
+      </p></div>
       {action}
     </header>
     {entries?.length?<ul className="kiosk-roster-list" role="list">
-      {entries.map((entry,index)=><li key={entry.checkedInAt+'-'+index}>
-        <span className={entry.name?'':'stark-muted'}>{entry.name??'Name pending'}</span>
-        <time dateTime={entry.checkedInAt}>{clock.format(new Date(entry.checkedInAt))}</time>
+      {entries.map((entry,index)=><li key={entry.changedAt+'-'+index}>
+        <span className="kiosk-roster-entry">
+          <span className="kiosk-roster-entry-state" data-state={entry.state}>{entry.state==='in'?'In':'Out'}</span>
+          <span className={entry.name?'':'stark-muted'}>{entry.name??'Name pending'}</span>
+        </span>
+        <time dateTime={entry.changedAt}>{clock.format(new Date(entry.changedAt))}</time>
       </li>)}
-    </ul>:<p className="kiosk-roster-empty stark-muted" role="status">{entries?'No one checked in yet':current?.problem?'Roster unavailable · Retrying':'Loading roster…'}</p>}
+    </ul>:<p className="kiosk-roster-empty stark-muted" role="status">{entries?'No check-ins yet today':current?.problem?'Roster unavailable · Retrying':'Loading roster…'}</p>}
   </aside>;
 }

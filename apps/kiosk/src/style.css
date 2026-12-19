@@ -101,7 +101,16 @@
   padding:var(--stark-space-1) 0;
   min-width:0; border-top:1px solid var(--stark-divider);
 }
-.kiosk-roster-list li > span { min-width:0; overflow-wrap:break-word; }
+.kiosk-roster-entry { min-width:0; display:flex; align-items:baseline; }
+.kiosk-roster-entry > span:last-child { min-width:0; overflow-wrap:break-word; }
+.kiosk-roster-entry-state {
+  flex:none; min-width:2.05rem; margin-right:var(--stark-space-2);
+  text-align:center; font-size:.72rem; font-weight:700;
+  border-radius:var(--stark-control-radius);
+  background:var(--stark-subtle); color:var(--stark-muted);
+}
+.kiosk-roster-entry-state[data-state="in"] { background:var(--stark-success-surface); color:var(--stark-success); }
+.kiosk-roster-header p strong { color:var(--stark-fg); }
 .kiosk-roster-list time {
   flex:none;
   margin-left:var(--stark-space-2);

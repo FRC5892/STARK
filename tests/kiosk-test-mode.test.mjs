@@ -135,6 +135,8 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
       studentIds.push(id);
       await AttendanceSession.create({studentId:id,meetingDay:i===3?'2000-01-01':day,checkInAt:now,
         ...(i===2?{checkOutAt:now,openSlot:null}:{openSlot:'open'})});
+      if(i===0)await AttendanceSession.create({studentId:id,meetingDay:day,
+        checkInAt:new Date(now.getTime()-120000),checkOutAt:new Date(now.getTime()-60000),openSlot:null});
     }
     assert.equal((await roster('on')).status,401);
     assert.equal((await roster('on',2)).status,403);
@@ -151,8 +153,9 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
     assert.equal(live.status,200);
     assert.equal(live.headers.get('cache-control'),'no-store');
     assert.deepEqual(await live.json(),{scope:'live',scopeId:active.id,entries:[
-      {name:'Ari Chen',checkedInAt:now.toISOString()},
-      {name:null,checkedInAt:now.toISOString()},
+      {name:'Ari Chen',state:'in',changedAt:now.toISOString()},
+      {name:'Checked Out',state:'out',changedAt:now.toISOString()},
+      {name:null,state:'in',changedAt:now.toISOString()},
     ]});
 
     const testId=randomUUID(), testExpiresAt=new Date(now.getTime()+60000);
@@ -163,7 +166,14 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
       capturedAt:now,processedAt:now,outcome:'checked_in'});
     assert.equal((await status('off',1)).rosterAvailable,true);
     assert.deepEqual(await (await roster('on',1)).json(),{scope:'test',scopeId:testId,entries:[
-      {name:'Test badge A',checkedInAt:now.toISOString()},
+      {name:'Test badge A',state:'in',changedAt:now.toISOString()},
+    ]});
+
+    const later=new Date(now.getTime()+1);
+    await KioskTestScan.create({id:randomUUID(),deviceId:devices[1].id,testId,badge:'00000000001234',
+      capturedAt:later,processedAt:later,outcome:'checked_out'});
+    assert.deepEqual(await (await roster('off',1)).json(),{scope:'test',scopeId:testId,entries:[
+      {name:'Test badge A',state:'out',changedAt:later.toISOString()},
     ]});
 
     await KioskDevice.where({id:devices[1].id}).updateFirst({testExpiresAt:new Date(now.getTime()-1000)});
