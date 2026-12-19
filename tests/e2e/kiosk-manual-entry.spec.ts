@@ -35,13 +35,15 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await page.keyboard.press('NumpadEnter');
   expect(previewBodies).toEqual([]);
   for(const digit of badgeId.slice(0,-1)+'9')await page.keyboard.press('Numpad'+digit);
-  const input=page.getByRole('textbox',{name:'Enter ID'});
+  const input=page.getByRole('textbox',{name:'Student ID'});
   await expect(input).toHaveValue(badgeId.slice(0,-1)+'9');
   await expect(input).toHaveAttribute('inputmode','numeric');
   const legend=page.locator('#barcode-pilot-hint');
+  const [hintBox,inputBox]=await Promise.all([legend.boundingBox(),input.boundingBox()]);
+  expect(hintBox!.y+hintBox!.height).toBeLessThanOrEqual(inputBox!.y);
   await expect(legend.locator('.barcode-manual-legend > span')).toHaveText(['− Backspace','× Cancel','Enter Review']);
   await expect(legend.locator('strong')).toHaveText(['−','×','Enter']);
-  await expect(page.getByText('14 of 14 digits')).toBeVisible();
+  await expect(page.getByText(/\d+ of \d+ digits/)).toHaveCount(0);
   await page.keyboard.press('NumpadSubtract');
   await expect(input).toHaveValue(badgeId.slice(0,-1));
   await page.keyboard.press('NumpadEnter');
@@ -70,12 +72,12 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   const {confirmations,scans}=await setup(page);
   const begin=async()=>{
     await page.getByRole('button',{name:'Enter ID manually'}).click();
-    await page.getByRole('textbox',{name:'Enter ID'}).fill(badgeId);
+    await page.getByRole('textbox',{name:'Student ID'}).fill(badgeId);
     await page.getByRole('button',{name:'Review ID'}).click();
     await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
   };
   await begin();
-  await page.getByRole('textbox',{name:'Enter ID'}).press('NumpadMultiply');
+  await page.getByRole('textbox',{name:'Student ID'}).press('NumpadMultiply');
   await expect(page.getByRole('textbox',{name:'Scan a badge'})).toHaveValue('');
   expect(confirmations).toEqual([]);
   await begin();
@@ -83,7 +85,7 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   await expect(page.getByText('Confirmation expired · Enter the ID again',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([]);
   await begin();
-  const input=page.getByRole('textbox',{name:'Enter ID'});
+  const input=page.getByRole('textbox',{name:'Student ID'});
   await input.focus();
   await page.keyboard.type('STARK:'+badgeId);
   const scanner=page.getByRole('textbox',{name:'Scan a badge'});
@@ -105,7 +107,7 @@ test('a lost manual receipt retries the same saved request after reload',async({
     sent.push(r.request().postDataJSON());
     return reloaded?r.fulfill({json:{outcome:'checked_in'}}):r.abort();
   });
-  const input=page.getByRole('textbox',{name:'Enter ID'});
+  const input=page.getByRole('textbox',{name:'Student ID'});
   await page.getByRole('button',{name:'Enter ID manually'}).click();
   await input.fill(badgeId);
   await input.press('Enter');
@@ -124,14 +126,14 @@ test('a lost manual receipt retries the same saved request after reload',async({
 test('full keyboard Backspace erases a digit and invalidates the review',async({page})=>{
   const {previewBodies,confirmations}=await setup(page);
   await page.getByRole('button',{name:'Enter ID manually'}).click();
-  const input=page.getByRole('textbox',{name:'Enter ID'});
+  const input=page.getByRole('textbox',{name:'Student ID'});
   await input.fill(badgeId);
   await input.press('Enter');
   await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
   await input.press('End');
   await input.press('Backspace');
   await expect(input).toHaveValue(badgeId.slice(0,-1));
-  await expect(page.getByText('13 of 14 digits')).toBeVisible();
+  await expect(page.getByText(/\d+ of \d+ digits/)).toHaveCount(0);
   await expect(page.getByText('Confirm check-in',{exact:true})).toHaveCount(0);
   await input.press('Enter');
   await expect(page.getByText('Enter the full ID',{exact:true})).toBeVisible();
