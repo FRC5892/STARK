@@ -45,7 +45,20 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
   await expect(showBarcodes).toBeVisible();
   await expect(main.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
-  if(preview)await page.screenshot({path:preview+'/stark-test-mode-admin.png',fullPage:true});
+  const started=page.getByRole('status').filter({hasText:'Test mode started'});
+  await expect(started).toContainText('Refresh iPhone from the kiosk screen to begin testing');
+  await expect(started).toBeVisible();
+  for(const width of [320,390,900]){
+    await page.setViewportSize({width,height:780});
+    const toast=await started.boundingBox();
+    expect(toast!.x).toBeGreaterThanOrEqual(0);
+    expect(toast!.x+toast!.width).toBeLessThanOrEqual(width+1);
+    expect(Math.abs(toast!.x+toast!.width/2-width/2)).toBeLessThanOrEqual(1);
+    expect(toast!.y+toast!.height).toBeLessThanOrEqual(780);
+    if(preview&&width===390)await page.screenshot({path:preview+'/STARK test mode started.png',animations:'disabled'});
+  }
+  await started.getByRole('button',{name:'Dismiss notification'}).click();
+  await expect(started).toHaveCount(0);
 
   for(const width of [320,390]){
     await page.setViewportSize({width,height:844});
@@ -111,8 +124,13 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   if(preview)await page.screenshot({path:preview+'/stark-test-mode-iphone.png'});
 
   await page.goto('/admin/?view=kiosks');
+  await page.emulateMedia({reducedMotion:'reduce'});
   await phone.getByRole('button',{name:'End test'}).click();
   await expect(phone.getByRole('button',{name:'Start test mode'})).toBeVisible();
+  const ended=page.getByRole('status').filter({hasText:'Test mode ended'});
+  await expect(ended).toContainText('Refresh iPhone from the kiosk screen to see the change');
+  await expect(ended).toBeVisible();
+  if(preview)await page.screenshot({path:preview+'/STARK test mode ended.png',animations:'disabled'});
   await expect(showBarcodes).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
   await page.goto('/kiosk/');

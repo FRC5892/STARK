@@ -4,6 +4,7 @@ import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
 import { HttpError } from 'react-admin';
+import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
 import './staff.css';
 import './kiosks.css';
@@ -89,12 +90,13 @@ export function KioskManagement(){
   const [code,setCode]=useState(''),[label,setLabel]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
   const busy=isFetching||actionBusy||accessDenied;
-  const [error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [error,setError]=useState('');
+  const showInfo=useAdminInfo();
   const [logs,setLogs]=useState<Audit[]|null>(null);
   const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'audit'>('list');
   async function refresh(){await refetch({cancelRefetch:false});}
   async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'='list'){
-    setFeedbackArea(area);setActionBusy(true);setError('');setNotice('');
+    setFeedbackArea(area);setActionBusy(true);setError('');
     try{await action();}
     catch(e){setError(e instanceof HttpError?messages[e.message]||'Could not load kiosks. Please refresh.':e instanceof Error?e.message:'Request failed');}
     finally{setActionBusy(false);}
@@ -102,25 +104,26 @@ export function KioskManagement(){
   function closeAdd(){
     if(!canLeaveDraft())return;
     setCode('');setLabel('');setShowAdd(false);
-    if(feedbackArea==='pair'){setError('');setNotice('');}
+    if(feedbackArea==='pair'){setError('');}
   }
-  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');setNotice('Kiosk approved. Activate it when ready; the kiosk updates automatically.');await refresh();setFeedbackArea('list');setShowAdd(false);},'pair');}
+  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refresh();setShowAdd(false);showInfo('Kiosk approved','Activate it when ready; the kiosk updates automatically');},'pair');}
   function command(device:Device,action:'activate'|'deactivate'|'revoke'){
     const description=action==='activate'?'Activate '+device.label+'? Any current active kiosk will become standby.':action==='deactivate'?'Deactivate '+device.label+'? No kiosk will be active.':'Revoke '+device.label+'? This device will need to be paired again.';
     if(!window.confirm(description))return;
-    void run(async()=>{await api('/'+device.id+'/'+action,'POST',{expectedActivationId:activeActivationId});await refresh();setNotice('Kiosk updated');});
+    void run(async()=>{await api('/'+device.id+'/'+action,'POST',{expectedActivationId:activeActivationId});await refresh();showInfo('Kiosk updated');});
   }
   function setTestMode(device:Device,test:KioskTest|null){
     if(!test&&device.status==='active'&&!window.confirm('Start test mode on the active kiosk? It will accept only test badges until the test ends.'))return;
     void run(async()=>{
       await api('/'+device.id+'/test','POST',{enabled:!test,expectedTestId:test?.id??null});
       await refresh();
-      setNotice(test?'Test ended. Refresh status on the kiosk to see the change.':'Test mode started. Tap Refresh status on that kiosk to begin.');
+      showInfo(test?'Test mode ended':'Test mode started',
+        'Refresh '+device.label+' from the kiosk screen to '+(test?'see the change':'begin testing'));
     });
   }
-  function rename(device:Device,name:string){void run(async()=>{await api('/'+device.id,'PATCH',{label:name});await refresh();setNotice('Kiosk renamed');});}
+  function rename(device:Device,name:string){void run(async()=>{await api('/'+device.id,'PATCH',{label:name});await refresh();showInfo('Kiosk renamed');});}
   function feedback(area:'pair'|'list'|'audit'){
-    return feedbackArea===area&&<>{error&&<p role="alert">{error}</p>}{notice&&<p role="status" className="stark-success">{notice}</p>}</>;
+    return feedbackArea===area&&error&&<p role="alert">{error}</p>;
   }
   return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label}>
     <header className="admin-tab-intro">
@@ -128,7 +131,7 @@ export function KioskManagement(){
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
       <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminButton>
-        <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');setNotice('');void refresh();}} />
+        <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}} />
       </div>
     </header>
     <div className="staff-workspace">
