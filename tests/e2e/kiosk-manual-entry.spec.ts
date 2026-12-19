@@ -39,7 +39,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await expect(input).toHaveValue(badgeId.slice(0,-1)+'9');
   await expect(input).toHaveAttribute('inputmode','numeric');
   const legend=page.locator('#barcode-pilot-hint');
-  await expect(legend.locator('.barcode-manual-legend > span')).toHaveText(['− Erase digit','× Cancel','Enter Review']);
+  await expect(legend.locator('.barcode-manual-legend > span')).toHaveText(['− Backspace','× Cancel','Enter Review']);
   await expect(legend.locator('strong')).toHaveText(['−','×','Enter']);
   await expect(page.getByText('14 of 14 digits')).toBeVisible();
   await page.keyboard.press('NumpadSubtract');

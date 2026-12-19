@@ -332,7 +332,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
           onChange={event=>manualInput(event.currentTarget.value)} onKeyDown={handleKey}/>
         <small className="stark-muted" id="barcode-pilot-hint">{manual?
           <span className="barcode-manual-legend">
-            <span><strong>−</strong>{' '}Erase digit</span>
+            <span><strong>−</strong>{' '}Backspace</span>
             <span><strong>×</strong>{' '}Cancel</span>
             <span><strong>Enter</strong>{' '}{review?'Confirm':'Review'}</span>
           </span>:
