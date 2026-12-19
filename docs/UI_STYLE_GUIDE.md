@@ -35,7 +35,7 @@ The Kiosk build targets conservative CSS output and CI checks the resulting asse
 
 - Use `.stark-heading` and one `.stark-page-title` for the accented **STARK** wordmark plus the neutral app name. Keep header actions in the title row.
 - Put a person or device name under the title in `.stark-header-meta` with `.stark-header-subheading`. This is supporting text, not another heading. Use the name by itself, with the Admin role pill or kiosk Reset alongside it. Let long names wrap without squeezing the adjacent control or badge.
-- Use `.stark-header-pill` for the compact pill shape, type, and spacing. Roles stay neutral and in normal case. Kiosk status colors and responsive status sizing are app-specific; keep the status next to the main title. Use shared CSS rather than recreating the subheading or pill in each app.
+- Use `.stark-header-pill` for the compact pill shape, type, and spacing. Roles stay neutral and in normal case. On the compact badge, use **System admin**; keep **System administrator** in account settings. Kiosk status colors and responsive status sizing are app-specific; keep the status next to the main title. Use shared CSS rather than recreating the subheading or pill in each app.
 
 ## Reference patterns
 
