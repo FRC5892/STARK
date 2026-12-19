@@ -54,23 +54,21 @@
 .stark-ui button.kiosk-reset:hover:not(:disabled) { color:var(--stark-fg); background:transparent; }
 .kiosk-name-row {
   display:flex; flex-wrap:wrap; align-items:center;
-  margin-top:calc(-1 * var(--stark-space-2));
+  margin-top:calc(-1 * var(--stark-space-3));
 }
 .kiosk-name-row .kiosk-header-name { min-width:0; overflow-wrap:break-word; }
 .stark-ui .kiosk-name-row button.kiosk-reset { margin-left:var(--stark-space-2); padding:0 var(--stark-space-2); }
 .kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
 
-.stark-ui .barcode-pilot-form input.barcode-pilot-input { display:block; width:100%; color:transparent; caret-color:transparent; -webkit-text-fill-color:transparent; text-align:center; }
-.barcode-pilot-form .barcode-pilot-input::placeholder { color:var(--stark-muted); -webkit-text-fill-color:var(--stark-muted); opacity:1; }
-.barcode-pilot-input::selection { background:transparent; color:transparent; }
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
 .barcode-pilot-form .barcode-manual-hint { margin:0 0 var(--stark-space-2); }
 .barcode-manual-legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; }
 .barcode-manual-legend > span { display:inline-flex; align-items:center; white-space:nowrap; margin:0 var(--stark-space-2); }
 .barcode-manual-legend strong { font-weight:700; color:var(--stark-fg); margin-right:var(--stark-space-1); }
 .barcode-manual-legend .barcode-manual-symbol { font-size:1.5em; line-height:1; }
-/* Manual entry shares the scanner field; only the explicitly entered draft is visible. */
-.stark-ui .barcode-pilot-form[data-manual="true"] input.barcode-pilot-input {
+/* The visible text input is reserved for manual entry. */
+.stark-ui .barcode-pilot-form input.barcode-pilot-input {
+  display:block; width:100%; text-align:center;
   color:var(--stark-fg);
   -webkit-text-fill-color:var(--stark-fg);
   caret-color:var(--stark-fg);
@@ -79,10 +77,10 @@
   letter-spacing:.04em;
   border-color:var(--stark-accent);
 }
-.barcode-pilot-form[data-manual="true"] .barcode-pilot-input::selection {
+.barcode-pilot-form .barcode-pilot-input::selection {
   background:var(--stark-primary-fill); color:var(--stark-primary-text);
 }
-.barcode-manual-start { margin-top:var(--stark-space-3); }
+.barcode-manual-start { display:block; width:100%; margin-top:var(--stark-space-3); }
 .barcode-manual-review { margin:var(--stark-space-3) 0 0; color:var(--stark-muted); }
 .barcode-manual-review:empty { margin:0; }
 .barcode-manual-review strong, .barcode-manual-review span { display:block; }
@@ -97,6 +95,7 @@
 }
 
 .kiosk-workspace { display:grid; min-width:0; align-items:center; }
+.kiosk-workspace[data-scanner="true"] > section { width:100%; }
 .kiosk-workspace-with-roster {
   align-items:start;
   grid-gap:var(--stark-space-4);

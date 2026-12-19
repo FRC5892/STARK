@@ -26,12 +26,22 @@ async function setup(page:Page){
     return r.fulfill({json:{outcome:'checked_out'}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByRole('textbox',{name:'Scan a badge'})).toBeFocused();
+  await expect(page.getByText('Scanner ready',{exact:true})).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
   return {previewBodies,confirmations,scans};
 }
 
 test('number pad shows digits, corrects a typo, and reviews before recording',async({page})=>{
   const {previewBodies,confirmations}=await setup(page);
+  const manualButton=page.getByRole('button',{name:'Enter ID manually'});
+  await expect(manualButton).toBeVisible();
+  expect(await manualButton.evaluate(button=>{
+    const panel=button.closest('.barcode-pilot')!;
+    const workspace=panel.closest('.kiosk-workspace')!;
+    return Math.abs(button.getBoundingClientRect().width-
+      Math.min(workspace.getBoundingClientRect().width,parseFloat(getComputedStyle(panel).maxWidth)));
+  })).toBeLessThanOrEqual(1);
+  if(previewDir)await page.screenshot({path:previewDir+'/stark-scanner-no-field.png'});
   await page.keyboard.press('NumpadEnter');
   expect(previewBodies).toEqual([]);
   for(const digit of badgeId.slice(0,-1)+'9')await page.keyboard.press('Numpad'+digit);
@@ -64,7 +74,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([{requestId,testId,externalId:badgeId,
     confirmation:'fixture-confirmation',capturedAt:expect.any(String)}]);
-  await expect(page.getByRole('textbox',{name:'Scan a badge'})).toHaveValue('');
+  await expect(page.getByRole('textbox',{name:'Student ID'})).toHaveCount(0);
 });
 
 test('cancel and expiry write nothing; a prefixed scan still submits in one step',async({page})=>{
@@ -78,7 +88,7 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   };
   await begin();
   await page.getByRole('textbox',{name:'Student ID'}).press('NumpadMultiply');
-  await expect(page.getByRole('textbox',{name:'Scan a badge'})).toHaveValue('');
+  await expect(page.getByRole('textbox',{name:'Student ID'})).toHaveCount(0);
   expect(confirmations).toEqual([]);
   await begin();
   await page.clock.fastForward(16_000);
@@ -88,8 +98,7 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   const input=page.getByRole('textbox',{name:'Student ID'});
   await input.focus();
   await page.keyboard.type('STARK:'+badgeId);
-  const scanner=page.getByRole('textbox',{name:'Scan a badge'});
-  await scanner.press('Enter');
+  await page.keyboard.press('Enter');
   await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([]);
   expect(scans).toHaveLength(1);
@@ -153,8 +162,15 @@ test('top refresh keeps the focused draft, reset asks before discarding it',asyn
   await setup(page);
   const navigations:string[]=[];
   page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations.push(frame.url());});
+  const reset=page.getByRole('button',{name:'Reset screen'});
+  await reset.focus();
   await page.keyboard.press('Numpad1');
   const input=page.getByRole('textbox',{name:'Student ID'});
+  await expect(input).toBeFocused();
+  await reset.focus();
+  await page.keyboard.press('Numpad2');
+  await expect(input).toBeFocused();
+  await page.keyboard.press('NumpadSubtract');
   await expect(input).toHaveValue('1');
   await Promise.all([
     page.waitForResponse(r=>r.url().endsWith('/api/v1/kiosk/status')),
