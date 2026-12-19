@@ -11,7 +11,7 @@ const scanInput = z.strictObject({
   capturedAt: z.iso.datetime({precision:3}),
 });
 
-const duplicateMs = 5_000;
+export const duplicateScanMs = 5_000;
 const staleMs = 60_000;
 const futureToleranceMs = 5_000;
 const dayFormat = new Intl.DateTimeFormat('en-US', {
@@ -29,7 +29,7 @@ type ReviewReason = 'activation_closed' | 'scan_time' | 'meeting_day_changed' | 
 type Rejection = 'duplicate_scan' | 'inactive_student';
 type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date} |
   {outcome:'review_required'; reason:string} | {outcome:Rejection};
-type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'};
+type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'|'test_mode_active'};
 
 /**
  * Barcode transaction only. A future HTTP adapter must supply the hash of the
@@ -69,6 +69,7 @@ export async function recordBarcode(
       throw new Error('Unexpected attendance outcome');
     }
 
+    if(device.testId && device.testExpiresAt && device.testExpiresAt>receivedAt) return {outcome:'test_mode_active'};
     const activation = await KioskActivation.where({id:activationId,deviceId:device.id}).first();
     if(!activation) return {outcome:'activation_mismatch'};
     const request = {id:requestId,deviceId:device.id,activationId,externalId,capturedAt,receivedAt};
@@ -93,7 +94,7 @@ export async function recordBarcode(
     const last=student ? await AttendanceSession.where({studentId:student.id,meetingDay:day})
       .orderBy(s=>s.checkInAt.desc()).first() : null;
     const lastAt=last?.checkOutAt??last?.checkInAt;
-    if(lastAt && now.getTime()-lastAt.getTime()<duplicateMs) return reject('duplicate_scan');
+    if(lastAt && now.getTime()-lastAt.getTime()<duplicateScanMs) return reject('duplicate_scan');
     if((lastAt && lastAt>capturedAt) || (student && student.updatedAt>capturedAt)) return review('state_changed');
 
     // An ID renamed after capture is not a new identity just because it no

@@ -21,7 +21,7 @@
   white-space:nowrap;
 }
 .kiosk-status-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
-.kiosk-status-badge[data-state="standby"], .kiosk-status-badge[data-state="pairing"] { background:var(--stark-warning); color:var(--stark-bg); }
+.kiosk-status-badge[data-state="test"], .kiosk-status-badge[data-state="standby"], .kiosk-status-badge[data-state="pairing"] { background:var(--stark-warning); color:var(--stark-bg); }
 .kiosk-status-badge[data-state="offline"], .kiosk-status-badge[data-state="unavailable"] { background:var(--stark-error); color:var(--stark-bg); }
 .kiosk-shell section { align-self:center; text-align:center; max-width:36rem; margin:auto; min-width:0; }
 .kiosk-shell .kiosk-task-title { font-size:2rem; font-size:clamp(2rem, 5vw, 3.5rem); margin:0 0 var(--stark-space-4); }

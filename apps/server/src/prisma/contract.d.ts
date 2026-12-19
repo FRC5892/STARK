@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'dc88410623f5e33c67f72c964770aac7277bbad5493d4a327fe1a79c793441fb'>;
+  StorageHashBase<'1abffddc3de25c27fd1514afacd236f3f9910767569696c06dde419199e4b06c'>;
 export type ExecutionHash =
   ExecutionHashBase<'2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d'>;
 export type ProfileHash =
@@ -402,14 +402,23 @@ export namespace Models {
     registeredById: FieldOutputTypes['public']['KioskDevice']['registeredById'];
     revokedAt: FieldOutputTypes['public']['KioskDevice']['revokedAt'];
     revokedById: FieldOutputTypes['public']['KioskDevice']['revokedById'];
+    testExpiresAt: FieldOutputTypes['public']['KioskDevice']['testExpiresAt'];
+    testId: FieldOutputTypes['public']['KioskDevice']['testId'];
     activations: public_KioskActivation[];
     audit: public_KioskAudit[];
     pairing: public_KioskPairing | null;
     registeredBy: public_User;
     revokedBy: public_User | null;
     scanRequests: public_AttendanceRequest[];
+    testScans: public_KioskTestScan[];
     readonly [RelationKeys]?:
-      'activations' | 'audit' | 'pairing' | 'registeredBy' | 'revokedBy' | 'scanRequests';
+      | 'activations'
+      | 'audit'
+      | 'pairing'
+      | 'registeredBy'
+      | 'revokedBy'
+      | 'scanRequests'
+      | 'testScans';
   };
   export type public_KioskPairing = {
     browserHash: FieldOutputTypes['public']['KioskPairing']['browserHash'];
@@ -418,6 +427,17 @@ export namespace Models {
     expiresAt: FieldOutputTypes['public']['KioskPairing']['expiresAt'];
     id: FieldOutputTypes['public']['KioskPairing']['id'];
     device: public_KioskDevice | null;
+    readonly [RelationKeys]?: 'device';
+  };
+  export type public_KioskTestScan = {
+    badge: FieldOutputTypes['public']['KioskTestScan']['badge'];
+    capturedAt: FieldOutputTypes['public']['KioskTestScan']['capturedAt'];
+    deviceId: FieldOutputTypes['public']['KioskTestScan']['deviceId'];
+    id: FieldOutputTypes['public']['KioskTestScan']['id'];
+    outcome: FieldOutputTypes['public']['KioskTestScan']['outcome'];
+    processedAt: FieldOutputTypes['public']['KioskTestScan']['processedAt'];
+    testId: FieldOutputTypes['public']['KioskTestScan']['testId'];
+    device: public_KioskDevice;
     readonly [RelationKeys]?: 'device';
   };
   export type public_SecurityAudit = {
@@ -501,6 +521,7 @@ export declare const models: {
     KioskAudit: Models.public_KioskAudit;
     KioskDevice: Models.public_KioskDevice;
     KioskPairing: Models.public_KioskPairing;
+    KioskTestScan: Models.public_KioskTestScan;
     SecurityAudit: Models.public_SecurityAudit;
     Student: Models.public_Student;
     StudentAudit: Models.public_StudentAudit;
@@ -1096,6 +1117,19 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly test_expires_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly test_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
               };
               primaryKey: { readonly columns: readonly ['id'] };
               uniques: readonly [{ readonly columns: readonly ['credential_hash'] }];
@@ -1193,6 +1227,90 @@ type ContractBase = Omit<
                   readonly source: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'kiosk_pairings';
+                    readonly columns: readonly ['device_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_devices';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly kiosk_test_scans: {
+              columns: {
+                readonly badge: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly captured_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly device_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly outcome: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly processed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly test_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'kiosk_test_scans_device_id_idx_8f329912';
+                  readonly prefix: 'kiosk_test_scans_device_id_idx';
+                  readonly columns: readonly ['device_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'kiosk_test_scans_device_id_processed_at_idx_4d3e6445';
+                  readonly prefix: 'kiosk_test_scans_device_id_processed_at_idx';
+                  readonly columns: readonly ['device_id', 'processed_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'kiosk_test_scans_test_id_badge_processed_at_idx_bebf9c52';
+                  readonly prefix: 'kiosk_test_scans_test_id_badge_processed_at_idx';
+                  readonly columns: readonly ['test_id', 'badge', 'processed_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'kiosk_test_scans';
                     readonly columns: readonly ['device_id'];
                   };
                   readonly target: {
@@ -1558,6 +1676,10 @@ type ContractBase = Omit<
     readonly kiosk_pairings: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'KioskPairing';
+    };
+    readonly kiosk_test_scans: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'KioskTestScan';
     };
     readonly security_audit: {
       readonly namespace: 'public' & NamespaceId;
@@ -2062,6 +2184,18 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly testExpiresAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly testId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
             };
             readonly relations: {
               readonly activations: {
@@ -2127,6 +2261,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['deviceId'];
                 };
               };
+              readonly testScans: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskTestScan';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['deviceId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'kiosk_devices';
@@ -2140,6 +2285,8 @@ type ContractBase = Omit<
                 readonly registeredById: { readonly column: 'registered_by_id' };
                 readonly revokedAt: { readonly column: 'revoked_at' };
                 readonly revokedById: { readonly column: 'revoked_by_id' };
+                readonly testExpiresAt: { readonly column: 'test_expires_at' };
+                readonly testId: { readonly column: 'test_id' };
               };
             };
           };
@@ -2193,6 +2340,73 @@ type ContractBase = Omit<
                 readonly deviceId: { readonly column: 'device_id' };
                 readonly expiresAt: { readonly column: 'expires_at' };
                 readonly id: { readonly column: 'id' };
+              };
+            };
+          };
+          readonly KioskTestScan: {
+            readonly fields: {
+              readonly badge: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly capturedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly deviceId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly outcome: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly processedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly testId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly device: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'KioskDevice';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['deviceId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'kiosk_test_scans';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly badge: { readonly column: 'badge' };
+                readonly capturedAt: { readonly column: 'captured_at' };
+                readonly deviceId: { readonly column: 'device_id' };
+                readonly id: { readonly column: 'id' };
+                readonly outcome: { readonly column: 'outcome' };
+                readonly processedAt: { readonly column: 'processed_at' };
+                readonly testId: { readonly column: 'test_id' };
               };
             };
           };

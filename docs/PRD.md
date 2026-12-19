@@ -544,3 +544,7 @@ Every merge to protected main automatically deploys after required CI checks, wi
 Efficiency through simplicity: minimize unnecessary network requests, SQL operations, data transfer and client processing where practical. Prefer framework-native capabilities, efficient queries, request consolidation and standard browser caching. Correctness, security, reliability and maintainability take precedence over marginal savings. Do not introduce disproportionate complexity or additional infrastructure solely to reduce usage.
 
 Phase 1 measures request and SQL operation counts, presence refresh cost, projected monthly usage, cold starts and Pi resource consumption. Attendance transaction metrics are measured when the engine is implemented. Establish numerical usage budgets from measured results, not arbitrary query limits.
+
+### Paired kiosk test mode
+
+System administrators can start a 30-minute test on a paired kiosk or end it early. The same kiosk page clearly shows Test mode and accepts only the two printed test badges. A standby phone can run the test without changing which kiosk is active. Test check-ins and checkouts never create students or contribute to official hours. Test mode does not replace manual confirmation or authorize real student data.

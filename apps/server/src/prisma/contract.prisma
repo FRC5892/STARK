@@ -100,11 +100,15 @@ model KioskDevice {
   revokedById    Uuid?     @map("revoked_by_id")
   revokedBy      User?     @relation("KioskRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
   lastSeenAt     DateTime? @map("last_seen_at")
+  testId         Uuid?     @map("test_id")
+  testExpiresAt  DateTime? @map("test_expires_at")
   pairing        KioskPairing?
   activations    KioskActivation[]
   scanRequests   AttendanceRequest[]
+  testScans      KioskTestScan[]
   audit          KioskAudit[]
   @@check(expression: sql`(revoked_at IS NULL) = (revoked_by_id IS NULL)`, name: "kiosk_revocation_consistent")
+  @@check(expression: sql`(test_id IS NULL) = (test_expires_at IS NULL) AND (revoked_at IS NULL OR test_id IS NULL)`, name: "kiosk_test_settings_consistent")
   @@map("kiosk_devices")
 }
 
@@ -209,4 +213,22 @@ model AttendanceEvent {
   @@unique([sessionId, action])
   @@check(expression: sql`action IN ('checked_in', 'checked_out') AND source = 'kiosk_barcode'`, name: "attendance_original_event")
   @@map("attendance_events")
+}
+
+// Device-scoped synthetic receipts. They have no relation to the roster or
+// the official attendance ledger.
+model KioskTestScan {
+  id          Uuid     @id
+  deviceId    Uuid     @map("device_id")
+  device      KioskDevice @relation(fields: [deviceId], references: [id], onDelete: Restrict)
+  testId      Uuid     @map("test_id")
+  badge       String
+  capturedAt  DateTime @map("captured_at")
+  processedAt DateTime @map("processed_at")
+  outcome     String
+
+  @@index([testId, badge, processedAt])
+  @@index([deviceId, processedAt])
+  @@check(expression: sql`badge IN ('00000000001234','00000000001235') AND outcome IN ('checked_in','checked_out','duplicate_scan')`, name: "kiosk_test_synthetic_only")
+  @@map("kiosk_test_scans")
 }
