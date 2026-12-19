@@ -231,7 +231,7 @@ for (const colorScheme of ['light','dark'] as const) {
 }
 
 for (const width of [320, 951]) {
-  test(`all three interfaces share the same app title at ${width}px`, async ({page}) => {
+  test(`all three interfaces keep the shared title treatment at ${width}px`, async ({page}) => {
     await page.setViewportSize({width,height:720});
     await page.emulateMedia({colorScheme:'dark'});
     await page.route('**/api/v1/auth/me', route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
@@ -244,13 +244,23 @@ for (const width of [320, 951]) {
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       return title.evaluate(el=>{
         const style=getComputedStyle(el);
-        return [style.fontFamily,style.fontSize,style.fontWeight,style.lineHeight,style.letterSpacing];
+        return {
+          identity:[style.fontFamily,style.fontWeight,style.letterSpacing],
+          size:Number.parseFloat(style.fontSize),
+          lineHeight:Number.parseFloat(style.lineHeight),
+        };
       });
     }
     await page.goto('/admin/');
     const adminStyle=await titleStyle('STARK Admin');
     await page.goto('/kiosk/');
-    expect(await titleStyle('STARK Kiosk')).toEqual(adminStyle);
+    const kioskStyle=await titleStyle('STARK Kiosk');
+    if(width===320){
+      // The compact kiosk title leaves room for the state badge and Reload.
+      expect(kioskStyle.identity).toEqual(adminStyle.identity);
+      expect(kioskStyle.size).toBeLessThan(adminStyle.size);
+      expect(kioskStyle.lineHeight/kioskStyle.size).toBeCloseTo(adminStyle.lineHeight/adminStyle.size);
+    }else expect(kioskStyle).toEqual(adminStyle);
     await expect(page.getByRole('heading',{name:'Attendance kiosk',level:2})).toBeVisible();
     await page.goto('/enrollment/');
     expect(await titleStyle('STARK Enrollment')).toEqual(adminStyle);
