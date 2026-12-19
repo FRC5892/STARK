@@ -14,7 +14,7 @@ async function assertReadable(page:Page) {
       const rgb=values.slice(0,3).map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
       return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
     }
-    const checks = [...main.querySelectorAll('h1,h2,h3,p,small,strong,label,input:not([type=checkbox]),select,button,dt,dd,a,.stark-brand')].filter(el=>
+    const checks = [...main.querySelectorAll('h1,h2,h3,p,small,strong,label,input:not([type=checkbox]),select,button,dt,dd,a,.stark-brand,.admin-identity-name,.admin-role-badge')].filter(el=>
       (el as HTMLElement).offsetWidth>0 && (el as HTMLElement).offsetHeight>0 && !el.matches(':disabled'));
     return checks.map(el=>{
       const color=channels(getComputedStyle(el).color);
@@ -66,7 +66,16 @@ for(const colorScheme of ['light','dark'] as const) {
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
       const logoutBox=await page.getByRole('button',{name:'Sign out'}).boundingBox();
       const headerBox=await page.locator('.admin-heading').boundingBox();
-      const identityBox=await page.locator('.admin-identity').boundingBox();
+      const identity=page.locator('.admin-identity');
+      const name=identity.getByText(admin.displayName,{exact:true});
+      const roleBadge=identity.getByText('System administrator',{exact:true});
+      await expect(name).toBeVisible();
+      await expect(roleBadge).toHaveCSS('border-radius','999px');
+      await expect(identity).not.toContainText('Signed in as');
+      const [nameBox,badgeBox]=await Promise.all([name.boundingBox(),roleBadge.boundingBox()]);
+      expect(badgeBox!.x).toBeGreaterThan(nameBox!.x+nameBox!.width);
+      expect(Math.abs(badgeBox!.y+badgeBox!.height/2-nameBox!.y-nameBox!.height/2)).toBeLessThanOrEqual(1);
+      const identityBox=await identity.boundingBox();
       expect(titleBox && reloadBox && logoutBox && headerBox && identityBox).toBeTruthy();
       for(const box of [reloadBox!,logoutBox!]) {
         expect(box.width).toBe(44);
@@ -342,4 +351,30 @@ test('the narrow tab refresh row keeps the clock together after midnight',async 
   await expect(clock).toHaveCSS('white-space','nowrap');
   expect(await clock.evaluate(el=>el.getClientRects().length)).toBe(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('Admin header shows both role badges and uses email if the name is missing',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'dark'});
+  const preview=process.env.STARK_PREVIEW_DIR;
+  let actor:{id:string;email:string;displayName:string|null;role:string;active:boolean;bound:boolean}={...admin,displayName:'Casey Sample'};
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:actor}}));
+  await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[]}}));
+  await page.route('**/api/v1/admin/students**',route=>route.fulfill({json:{students:[]}}));
+  await page.goto('/admin/?view=admins');
+  const header=page.locator('.admin-heading');
+  await expect(header.getByText('Casey Sample',{exact:true})).toBeVisible();
+  await expect(header.locator('.admin-role-badge')).toHaveText('System administrator');
+  if(preview)await header.screenshot({path:preview+'/STARK Admin name and role.png'});
+  actor={...actor,displayName:null,role:'MENTOR'};
+  await page.setViewportSize({width:320,height:844});
+  await page.emulateMedia({colorScheme:'light'});
+  await page.reload();
+  await expect(header.getByText(email,{exact:true})).toBeVisible();
+  await expect(header.locator('.admin-role-badge')).toHaveText('Mentor');
+  const [name,role,heading]=await Promise.all([
+    header.locator('.admin-identity-name').boundingBox(),header.locator('.admin-role-badge').boundingBox(),header.boundingBox(),
+  ]);
+  expect(role!.x).toBeGreaterThanOrEqual(name!.x+name!.width);
+  expect(role!.x+role!.width).toBeLessThanOrEqual(heading!.x+heading!.width+1);
 });

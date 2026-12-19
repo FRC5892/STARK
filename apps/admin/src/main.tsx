@@ -112,8 +112,8 @@ function AuthHome() {
         </AdminIconButton>}
       </div>
       {state.status === 'signed-in' && <div className="admin-identity">
-        <p>Signed in as {state.user.displayName || state.user.email}</p>
-        <p>{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</p>
+        <span className="admin-identity-name">{state.user.displayName || state.user.email}</span>
+        <span className="admin-role-badge">{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</span>
       </div>}
       {error && <p className="admin-heading-error" role="alert">{error}</p>}
     </header>
