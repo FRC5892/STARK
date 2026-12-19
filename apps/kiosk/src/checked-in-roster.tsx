@@ -65,7 +65,7 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,action}:{s
   const current=snapshot?.scope.id===id&&snapshot.scope.kind===kind?snapshot:null;
   const entries=current?.entries;
   const checkedIn=entries?.filter(entry=>entry.state==='in').length;
-  return <aside className="kiosk-roster stark-panel" aria-labelledby="kiosk-roster-heading">
+  return <aside className="kiosk-roster" aria-labelledby="kiosk-roster-heading">
     <header className="kiosk-roster-header">
       <div><div className="kiosk-roster-title">
         <h2 id="kiosk-roster-heading">{kind==='test'?'Checked in now · Test':'Checked in now'}</h2>
