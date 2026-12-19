@@ -13,6 +13,12 @@ type KioskTest={id:string;expiresAt:string};
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
   revokedAt:string|null;activation:{id:string;openedAt:string}|null;test?:KioskTest|null};
 type Audit = {id:string;deviceId:string;actorId:string;action:string;detail:string|null;occurredAt:string};
+const cardDateTime=new Intl.DateTimeFormat(undefined,{
+  year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',
+});
+function KioskTimestamp({value}:{value:string}){
+  return <time dateTime={value}>{cardDateTime.format(new Date(value))}</time>;
+}
 const messages:Record<string,string> = {
   pairing_invalid:'The pairing code is invalid, expired or already used. Ask the kiosk for a new code.',
   test_changed:'Test mode changed on this kiosk. Refresh the list and try again.',
@@ -44,10 +50,16 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
   const disabled=busy||device.status==='revoked';
   return <li className="kiosk-card stark-panel" data-kiosk-status={device.status} data-reload-dirty={name !== device.label}>
     <div className="kiosk-card-header">
-      <div className="staff-identity"><strong>{device.label}</strong><small>Registered {new Date(device.registeredAt).toLocaleString()}</small>{device.activation&&<small>Activated {new Date(device.activation.openedAt).toLocaleString()}</small>}</div>
-      <strong className={device.status==='active'?'stark-success':device.status==='revoked'?'stark-muted':'stark-warning'}>{device.status==='active'?'Active kiosk':device.status==='revoked'?'Revoked':'Standby'}</strong>
+      <div className="kiosk-card-title">
+        <strong>{device.label}</strong>
+        <span className="kiosk-card-badge" data-state={device.status}>{device.status==='active'?'Active':device.status==='revoked'?'Revoked':'Standby'}</span>
+      </div>
+      <div className="kiosk-card-times">
+        <small>Registered <KioskTimestamp value={device.registeredAt}/></small>
+        {device.activation&&<small>Activated <KioskTimestamp value={device.activation.openedAt}/></small>}
+      </div>
     </div>
-    <div className="staff-status"><small>Last seen</small>{device.lastSeenAt?new Date(device.lastSeenAt).toLocaleString():'Not connected yet'}</div>
+    <div className="staff-status"><small>Last seen</small>{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</div>
     {device.status!=='revoked'&&<>
       <AdminTextField label="Kiosk name" aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)} />
       <div className="kiosk-actions" role="group" aria-label={'Actions for '+device.label}>
