@@ -1,9 +1,10 @@
 import { useCallback,useEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { appFetch,currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { BarcodePilot } from './barcode-pilot.js';
 import './style.css';
 
-type Status={status:'unpaired'}|{status:'active'|'standby';device:{label:string;activation:{id:string}|null}};
+type Status={status:'unpaired'}|{status:'active'|'standby';barcodePilot?:boolean;device:{id?:string;label:string;activation:{id:string}|null}};
 type Pair={code:string;expiresAt:string};
 type Connection='checking'|'online'|'offline'|'unavailable';
 class ApiError extends Error {
@@ -45,10 +46,12 @@ async function api<T>(path:string,signal:AbortSignal,validate:(value:unknown)=>v
 }
 function Kiosk(){
   const [status,setStatus]=useState<Status|null>(null);
+  const [lastPilotDevice,setLastPilotDevice]=useState<string|null>(null);
   const [pair,setPair]=useState<Pair|null>(null),[error,setError]=useState('');
   const [fastStandby,setFastStandby]=useState(false);
   const [busy,setBusy]=useState(false),[connection,setConnection]=useState<Connection>(()=>navigator.onLine?'checking':'offline');
   const update=useSyncExternalStore(subscribeToUpdate,currentUpdate);
+  const scanRetry=useRef<HTMLButtonElement|null>(null);
   const keypadAction=useRef<HTMLButtonElement|null>(null),reloadButton=useRef<HTMLButtonElement|null>(null);
   useEffect(()=>{
     function onKeyDown(event:KeyboardEvent){
@@ -64,7 +67,7 @@ function Kiosk(){
       // Enter on a focused control keeps its ordinary keyboard behavior.
       if(enter&&target?.closest('button, a, summary'))return;
       event.preventDefault();
-      const button=enter?keypadAction.current:reloadButton.current;
+      const button=enter?(scanRetry.current&&!scanRetry.current.disabled?scanRetry.current:keypadAction.current):reloadButton.current;
       if(button&&!button.disabled)button.click();
     }
     window.addEventListener('keydown',onKeyDown);
@@ -109,6 +112,7 @@ function Kiosk(){
     try{
       const result=await api('status',signal,isStatus);
       setStatus(result);
+      if(result.status!=='unpaired'&&result.barcodePilot===true&&typeof result.device.id==='string')setLastPilotDevice(result.device.id);
       if(result.status!=='unpaired')rememberPair(null);
       else if(expired)setError('Pairing expired or is unavailable. Generate a new code.');
     }catch(e){setStatus(null);throw e;}
@@ -160,6 +164,7 @@ function Kiosk(){
   },[refresh,pollInterval]);
   const badgeState=connection!=='online'?connection:pair?'pairing':deviceStatus??'unavailable';
   const badgeLabel={active:'Active',standby:'Standby',unpaired:'Setup required',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
+  const pilot=status&&status.status!=='unpaired'&&status.barcodePilot===true&&typeof status.device.id==='string'?status:null;
   const canReload=!busy&&!pair&&connection!=='offline';
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
     <div className="kiosk-title-row">
@@ -171,15 +176,14 @@ function Kiosk(){
     </button>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
     </header>
-    <section><h2 className="kiosk-task-title">Attendance kiosk</h2>
+    <section>{(!pilot?.device.activation||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
         <p className="stark-error">{connection==='offline'?'Attendance is offline.':'STARK is temporarily unavailable.'}</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
-        <h3 className="kiosk-device-title">{status.device.label}</h3>
+        {pilot?.device.activation?<p className="kiosk-device-caption stark-muted">{status.device.label}</p>:<h3 className="kiosk-device-title">{status.device.label}</h3>}
         {status.status==='standby'&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
-        {status.status==='active'?<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>}
-        <button ref={keypadAction} disabled={busy} onClick={()=>void refresh()}>Refresh status</button>
+        {status.status==='active'?!pilot&&<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>}
       </>:<>
         {status?.status==='unpaired'&&<>
           <p>Pair this browser with a system administrator. No staff sign-in is needed on the kiosk.</p>
@@ -188,7 +192,11 @@ function Kiosk(){
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}
       </>}
-      {connection!=='checking'&&<small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
+      {lastPilotDevice&&<BarcodePilot deviceId={lastPilotDevice} activationId={pilot?.device.activation?.id??null}
+        online={connection==='online'&&!!pilot} onUnauthorized={refresh} retryRef={scanRetry}/>}
+      {connection==='online'&&status&&status.status!=='unpaired'&&
+        <button ref={keypadAction} className={pilot?.device.activation?'barcode-refresh':''} disabled={busy} onClick={()=>void refresh()}>Refresh status</button>}
+      {connection!=='checking'&&!pilot?.device.activation&&<small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
       {error&&<p role="alert">{error}</p>}
     </section>
     <footer>Student Time and Attendance Record Keeping</footer></main>;

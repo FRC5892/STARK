@@ -30,6 +30,7 @@ const configSchema = z.object({
   clientSecret: z.string().min(1),
   sessionSecret: z.string().min(43), // at least 32 random bytes encoded as base64url
   bootstrapEmail: z.email(),
+  barcodePilot: z.boolean().optional(),
 });
 
 export type HumanAuthConfig = z.infer<typeof configSchema>;
@@ -43,7 +44,7 @@ export function authConfigFromEnv(env: NodeJS.ProcessEnv): HumanAuthConfig | und
     bootstrapEmail: env.STARK_BOOTSTRAP_EMAIL,
   };
   if (Object.values(values).every(value => !value)) return undefined;
-  const result = configSchema.safeParse(values);
+  const result = configSchema.safeParse({...values,barcodePilot:env.STARK_BARCODE_PILOT==='true'});
   if (!result.success) throw new Error('Invalid or incomplete human authentication configuration');
   return result.data;
 }
@@ -166,7 +167,7 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   });
   router.use('/admin/students', createStudentAdmin(db, config.origin));
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
-  router.use('/kiosk', createKioskAuth(db, config.origin));
+  router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot));
   router.use('/admin', createStaffAdmin(db, config.origin));
   const errors: ErrorRequestHandler = (_error, _req, res, next) => {
     if (res.headersSent) { next(new Error('Authentication request failed')); return; }

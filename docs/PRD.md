@@ -311,7 +311,7 @@ Minimize total code ownership, not package count alone. Prefer mature open-sourc
 
 ## Idempotent scan transaction contract
 
-The first synthetic implementation supplies the database and internal barcode transaction only. The kiosk connection, manual confirmation, review UI and production student-data rollout remain separate.
+The synthetic browser pilot connects the barcode transaction to the kiosk when explicitly enabled. It accepts only the two reserved test IDs and is off in the normal production configuration. Manual confirmation, mentor review and acceptance of real student IDs remain separate.
 
 A barcode request expresses a toggle; manual requests bind the confirmed identity and proposed action. The server determines the action from authoritative attendance state. Commit the request outcome and attendance event/session transition atomically in one database transaction. Enforce a unique request UUID, bind it to its original payload and authenticated kiosk, and reject mismatched reuse. Concurrent retries must wait for or retrieve the same committed outcome.
 

@@ -35,3 +35,26 @@
 .pair-actions { display:flex; flex-wrap:wrap; justify-content:center; }
 .kiosk-shell .update-message { grid-column:1 / -1; margin:0; font-size:1rem; color:var(--stark-muted); }
 .kiosk-keypad-hint { display:block; margin-top:var(--stark-space-3); }
+
+.kiosk-shell .kiosk-device-caption { margin:0 0 var(--stark-space-3); font-size:1rem; }
+.barcode-pilot { margin:0 auto; max-width:24rem; }
+.barcode-pilot + .barcode-refresh { margin-top:var(--stark-space-3); }
+.kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
+.barcode-pilot-tag {
+  display:inline-block; color:var(--stark-warning); background:var(--stark-subtle);
+  padding:var(--stark-space-1) var(--stark-space-3); border-radius:var(--stark-control-radius);
+  font-size:.875rem; font-weight:700;
+}
+.barcode-pilot-form { margin-top:var(--stark-space-4); }
+
+.stark-ui .barcode-pilot-form input.barcode-pilot-input { display:block; width:100%; color:transparent; caret-color:transparent; -webkit-text-fill-color:transparent; text-align:center; }
+.barcode-pilot-form .barcode-pilot-input::placeholder { color:var(--stark-muted); -webkit-text-fill-color:var(--stark-muted); opacity:1; }
+.barcode-pilot-input::selection { background:transparent; color:transparent; }
+.barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
+.barcode-pilot-feedback { min-height:6.25rem; padding-top:var(--stark-space-4); }
+.barcode-pilot-feedback .barcode-pilot-result { display:block; padding:var(--stark-space-3); }
+.barcode-pilot-result strong { display:block; font-size:1.35rem; }
+.barcode-pilot-result small { display:block; font-size:1rem; }
+.barcode-pilot-result[data-outcome="success"] {
+  background:var(--stark-success-surface); border-color:var(--stark-success-border); color:var(--stark-success);
+}

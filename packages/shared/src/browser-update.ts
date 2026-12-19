@@ -21,7 +21,11 @@ function dirty() {
   return [...document.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>('[data-reload-value]')].some(control =>
     (control instanceof HTMLInputElement && control.type === 'checkbox' ? String(control.checked) : control.value) !== control.dataset.reloadValue);
 }
-function editing() { return !!document.activeElement?.matches('input, select, textarea, [contenteditable="true"]'); }
+function editing() {
+  // The kiosk's scanner stays focused when empty. Its live data-reload-value
+  // still prevents a reload over an incomplete scan.
+  return !!document.activeElement?.matches('input:not([data-reload-idle-focus]), select, textarea, [contenteditable="true"]');
+}
 
 // A distinct document URL bypasses a retained Home Screen HTML response.
 // Preserve route/query/hash state and do not add a browser history entry.
