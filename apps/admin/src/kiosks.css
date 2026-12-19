@@ -11,7 +11,6 @@
 .kiosk-card-header { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-2); }
 .kiosk-card-times { display:grid; gap:var(--stark-space-1); }
 .kiosk-card-times time { color:var(--stark-fg); white-space:nowrap; }
-.kiosk-card > .admin-field { min-width:0; }
 .kiosk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--stark-space-2); }
 
 .kiosk-test-controls {
@@ -24,8 +23,9 @@
 .kiosk-card .kiosk-actions > button { flex:1 0 auto; }
 .kiosk-actions > .admin-access-switch { padding-inline:var(--stark-space-1); }
 @container staff-accounts (min-width: 560px) {
-  .kiosk-card { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
-  .kiosk-card > :is(.kiosk-card-header, .kiosk-test-controls) { grid-column:1 / -1; }
+  .kiosk-card { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .kiosk-card > .kiosk-test-controls,
+  .kiosk-card[data-kiosk-status="revoked"] > .kiosk-card-header { grid-column:1 / -1; }
   .kiosk-card-times { display:flex; flex-wrap:wrap; gap:var(--stark-space-6); }
   .kiosk-card-times small { display:grid; }
   .kiosk-card .kiosk-actions > button { flex:none; }

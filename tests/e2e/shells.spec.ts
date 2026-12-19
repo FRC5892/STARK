@@ -186,7 +186,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByText(/Kiosk approved/)).toBeVisible();
   await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
-  const kioskCard=page.getByRole('list',{name:'Registered kiosks'}).getByRole('listitem').filter({has:page.getByRole('textbox',{name:'Name for Synthetic Pi'})});
+  const kioskCard=page.getByRole('list',{name:'Registered kiosks'}).getByRole('listitem').filter({hasText:'Synthetic Pi'});
   const activeSwitch=kioskCard.getByRole('switch',{name:'Active kiosk: Synthetic Pi'});
   await expect(activeSwitch).not.toBeChecked();
   page.once('dialog',dialog=>dialog.dismiss());
@@ -223,18 +223,18 @@ test('administrator can pair and explicitly activate from mobile device manageme
     })).toEqual([0,inset,inset]);
   }
   await page.evaluate(()=>document.documentElement.style.removeProperty('--admin-tab-top-inset'));
-  const kioskName=page.getByRole('textbox',{name:'Name for Synthetic Pi'});
+  const kioskHeader=kioskCard.locator('.kiosk-card-header');
   for(const width of [669,951]){
     await page.setViewportSize({width,height:600});
     await expect.poll(async()=>{
-      const input=await kioskName.boundingBox();
+      const header=await kioskHeader.boundingBox();
       const buttons=await Promise.all([
         rowActions.getByRole('button',{name:'Rename'}).boundingBox(),
         rowActions.locator('.admin-access-switch').boundingBox(),
         rowActions.getByRole('button',{name:'Revoke'}).boundingBox(),
       ]);
-      return !!input&&buttons.every(box=>!!box&&box.x>=input.x+input.width&&
-        Math.abs(box.y+box.height-input.y-input.height)<=1&&Math.abs(box.height-input.height)<=1);
+      return !!header&&buttons.every(box=>!!box&&box.x>=header.x+header.width&&
+        Math.abs(box.y+box.height/2-header.y-header.height/2)<=1&&Math.abs(box.height-44)<=1);
     }).toBe(true);
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
@@ -245,6 +245,40 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(kioskCard.getByText('Standby',{exact:true})).toBeVisible();
   await expect(kioskCard).toHaveCSS('border-top-color','rgb(67, 85, 107)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(28, 41, 56)');
+  await expect(kioskCard.getByRole('textbox')).toHaveCount(0);
+  let renameWrites=0;
+  await page.route('**/api/v1/admin/kiosks/synthetic-pi',route=>{
+    expect(route.request().method()).toBe('PATCH');
+    expect(route.request().postDataJSON()).toEqual({label:'Workshop kiosk'});
+    renameWrites++;
+    if(renameWrites===1)return route.fulfill({status:503,json:{error:'unavailable'}});
+    devices[0]={...devices[0],label:'Workshop kiosk'};
+    return route.fulfill({json:{device:devices[0]}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  const renameButton=rowActions.getByRole('button',{name:'Rename'});
+  const renameDialog=page.getByRole('dialog',{name:'Rename kiosk'});
+  await renameButton.click();
+  const nameField=renameDialog.getByRole('textbox',{name:'Kiosk name'});
+  const saveName=renameDialog.getByRole('button',{name:'Save'});
+  await expect(nameField).toHaveValue('Synthetic Pi');
+  await expect(saveName).toBeDisabled();
+  await nameField.fill('Discarded edit');
+  await renameDialog.getByRole('button',{name:'Cancel'}).click();
+  await expect(renameDialog).toHaveCount(0);
+  await expect(renameButton).toBeFocused();
+  expect(renameWrites).toBe(0);
+  await renameButton.click();
+  await expect(nameField).toHaveValue('Synthetic Pi');
+  await nameField.fill('Workshop kiosk');
+  if(process.env.STARK_PREVIEW_DIR)await renameDialog.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Rename kiosk dialog.png'});
+  await saveName.click();
+  await expect(renameDialog.getByRole('alert')).toBeVisible();
+  await expect(nameField).toHaveValue('Workshop kiosk');
+  await saveName.click();
+  await expect(renameDialog).toHaveCount(0);
+  await expect(page.getByRole('listitem').filter({hasText:'Workshop kiosk'})).toBeVisible();
+  expect(renameWrites).toBe(2);
 });
 
 test('signed-out admin centers sign-in and keeps the week-long session opt-in',async({page})=>{

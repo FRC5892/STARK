@@ -36,13 +36,13 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
 
   await page.goto('/admin/?view=kiosks');
   const phone=page.getByRole('group',{name:'Test controls for iPhone'});
-  const main=page.getByRole('listitem').filter({has:page.getByRole('textbox',{name:'Name for Main check-in kiosk'})});
+  const main=page.getByRole('listitem').filter({hasText:'Main check-in kiosk'});
   const retired=page.getByRole('listitem').filter({hasText:'Retired kiosk'});
   await expect(retired.getByText('Retired kiosk',{exact:true})).toBeVisible();
   await expect(retired.getByText('Revoked',{exact:true})).toBeVisible();
   await expect(retired.getByRole('textbox')).toHaveCount(0);
-  await expect(main.getByText('Main check-in kiosk',{exact:true})).toHaveCount(0);
-  await expect(main.getByRole('textbox',{name:'Name for Main check-in kiosk'})).toHaveValue('Main check-in kiosk');
+  await expect(main.getByText('Main check-in kiosk',{exact:true})).toBeVisible();
+  await expect(main.getByRole('textbox')).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
   const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
   await expect(page.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
@@ -120,12 +120,12 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   }
   if(preview)await page.screenshot({path:preview+'/Kiosk cards - phone.png',animations:'disabled',fullPage:true});
   await page.setViewportSize({width:1200,height:844});
-  const [field,actions]=await Promise.all([
-    main.getByRole('textbox',{name:'Name for Main check-in kiosk'}).boundingBox(),
+  const [identity,actions]=await Promise.all([
+    main.locator('.kiosk-card-header').boundingBox(),
     main.getByRole('group',{name:'Actions for Main check-in kiosk'}).boundingBox(),
   ]);
-  expect(actions!.x).toBeGreaterThanOrEqual(field!.x+field!.width);
-  expect(Math.abs(actions!.y+actions!.height/2-field!.y-field!.height/2)).toBeLessThanOrEqual(1);
+  expect(actions!.x).toBeGreaterThanOrEqual(identity!.x+identity!.width);
+  expect(Math.abs(actions!.y+actions!.height/2-identity!.y-identity!.height/2)).toBeLessThanOrEqual(1);
   const datePositions=await main.locator('.kiosk-card-times small').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));
   expect(new Set(datePositions).size).toBe(1);
   if(preview)await page.screenshot({path:preview+'/Kiosk cards - wide.png',animations:'disabled',fullPage:true});

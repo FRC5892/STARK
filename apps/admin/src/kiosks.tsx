@@ -36,9 +36,7 @@ async function api<T>(path='',method='GET',body?:unknown):Promise<T> {
   if(!response.ok)throw new Error(messages[data.error]||'Could not complete the request. Try again.');
   return data as T;
 }
-function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:boolean;command:(d:Device,c:'activate'|'deactivate'|'revoke')=>void;rename:(d:Device,label:string)=>void;setTestMode:(d:Device,test:KioskTest|null)=>void}) {
-  const [name,setName]=useState(device.label);
-  useEffect(()=>setName(device.label),[device.label]);
+function KioskRow({device,busy,command,openRename,renaming,setTestMode}:{device:Device;busy:boolean;command:(d:Device,c:'activate'|'deactivate'|'revoke')=>void;openRename:(d:Device)=>void;renaming:boolean;setTestMode:(d:Device,test:KioskTest|null)=>void}) {
   const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
   const barcodeDialogId='kiosk-test-barcodes-'+device.id;
   const [expiredTestId,setExpiredTestId]=useState<string|null>(null);
@@ -49,12 +47,12 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
     return()=>clearTimeout(timer);
   },[test]);
   const disabled=busy||device.status==='revoked';
-  return <li className="kiosk-card stark-panel" data-kiosk-status={device.status} data-reload-dirty={name !== device.label}>
+  return <li className="kiosk-card stark-panel" data-kiosk-status={device.status}>
     <div className="kiosk-card-header">
-      {device.status==='revoked'&&<div className="management-card-title">
+      <div className="management-card-title">
         <strong>{device.label}</strong>
-        <span className="management-card-badge">Revoked</span>
-      </div>}
+        {device.status==='revoked'&&<span className="management-card-badge">Revoked</span>}
+      </div>
       <div className="kiosk-card-times">
         <small><span>Registered</span>{' '}<KioskTimestamp value={device.registeredAt}/></small>
         {device.activation&&<small><span>Activated</span>{' '}<KioskTimestamp value={device.activation.openedAt}/></small>}
@@ -62,9 +60,8 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
       </div>
     </div>
     {device.status!=='revoked'&&<>
-      <AdminTextField label="Kiosk name" aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)} />
       <div className="kiosk-actions" role="group" aria-label={'Actions for '+device.label}>
-        <AdminButton type="button" disabled={disabled||!name.trim()||name.trim()===device.label} onClick={()=>rename(device,name.trim())}>Rename</AdminButton>
+        <AdminButton type="button" disabled={disabled} aria-haspopup="dialog" aria-controls={renaming?'kiosk-rename-dialog':undefined} onClick={()=>openRename(device)}>Rename</AdminButton>
         <AdminSwitch label={'Active kiosk: '+device.label} tone={device.status==='active'?'success':'warning'}
           checked={device.status==='active'} disabled={disabled}
           onChange={event=>command(device,event.target.checked?'activate':'deactivate')}>
@@ -90,6 +87,7 @@ export function KioskManagement(){
   const activeActivationId:string|null=meta?.activeActivationId??null;
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
+  const [renameDraft,setRenameDraft]=useState<{id:string;original:string;value:string}|null>(null);
   const kioskUrl=new URL('/kiosk/',location.origin).href;
   const [code,setCode]=useState(''),[label,setLabel]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
@@ -97,9 +95,9 @@ export function KioskManagement(){
   const [error,setError]=useState('');
   const showInfo=useAdminInfo();
   const [logs,setLogs]=useState<Audit[]|null>(null);
-  const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'audit'>('list');
+  const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'audit'|'rename'>('list');
   async function refresh(){await refetch({cancelRefetch:false});}
-  async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'='list'){
+  async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'|'rename'='list'){
     setFeedbackArea(area);setActionBusy(true);setError('');
     try{await action();}
     catch(e){setError(e instanceof HttpError?messages[e.message]||'Could not load kiosks. Please refresh.':e instanceof Error?e.message:'Request failed');}
@@ -125,11 +123,31 @@ export function KioskManagement(){
         'Refresh '+device.label+' from the kiosk screen to '+(test?'see the change':'begin testing'));
     });
   }
-  function rename(device:Device,name:string){void run(async()=>{await api('/'+device.id,'PATCH',{label:name});await refresh();showInfo('Kiosk renamed');});}
-  function feedback(area:'pair'|'list'|'audit'){
+  function openRename(device:Device){
+    setError('');
+    setRenameDraft({id:device.id,original:device.label,value:device.label});
+  }
+  function closeRename(){
+    if(actionBusy)return;
+    setRenameDraft(null);
+    if(feedbackArea==='rename')setError('');
+  }
+  function saveRename(event:FormEvent){
+    event.preventDefault();
+    if(!renameDraft||busy)return;
+    const name=renameDraft.value.trim();
+    if(!name||name===renameDraft.original)return;
+    void run(async()=>{
+      await api('/'+renameDraft.id,'PATCH',{label:name});
+      await refresh();
+      setRenameDraft(null);
+      showInfo('Kiosk renamed');
+    },'rename');
+  }
+  function feedback(area:'pair'|'list'|'audit'|'rename'){
     return feedbackArea===area&&error&&<p role="alert">{error}</p>;
   }
-  return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label}>
+  return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label || !!renameDraft&&renameDraft.original!==renameDraft.value}>
     <header className="admin-tab-intro">
       <h2 className="admin-section-heading">Kiosks</h2>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
@@ -142,7 +160,7 @@ export function KioskManagement(){
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         {feedback('list')}
         {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
-        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:devices.length===0?<p>No registered kiosks</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename} setTestMode={setTestMode}/>)}</ul>}
+        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:devices.length===0?<p>No registered kiosks</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} openRename={openRename} renaming={renameDraft?.id===device.id} setTestMode={setTestMode}/>)}</ul>}
       </section>
     </div>
     {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>
@@ -152,6 +170,18 @@ export function KioskManagement(){
         <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy} />
         <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
         {feedback('pair')}
+      </form>
+    </AddDialog>}
+    {renameDraft&&<AddDialog id="kiosk-rename-dialog" labelledBy="kiosk-rename-heading" onDismiss={closeRename}>
+      <form className="staff-form" aria-labelledby="kiosk-rename-heading" onSubmit={saveRename}>
+        <div className="staff-intro"><h3 id="kiosk-rename-heading">Rename kiosk</h3></div>
+        <AdminTextField label="Kiosk name" value={renameDraft.value} data-reload-value={renameDraft.original}
+          onChange={e=>setRenameDraft({...renameDraft,value:e.target.value})} maxLength={80} required autoFocus disabled={busy} />
+        <div className="staff-toolbar">
+          <AdminButton type="button" disabled={actionBusy} onClick={closeRename}>Cancel</AdminButton>
+          <AdminButton className="stark-primary" type="submit" disabled={busy||!renameDraft.value.trim()||renameDraft.value.trim()===renameDraft.original}>{actionBusy?'Saving…':'Save'}</AdminButton>
+        </div>
+        {feedback('rename')}
       </form>
     </AddDialog>}
     <div className="staff-audit stark-panel">
