@@ -117,7 +117,7 @@
   /* Keep short roster rows together instead of distributing spare screen height. */
   align-content:start;
   align-items:start;
-  grid-gap:var(--stark-space-3) var(--stark-space-4);
+  grid-gap:var(--stark-space-4);
   margin:var(--stark-space-3) 0 0;
 }
 .kiosk-shell .kiosk-workspace-with-roster > section { align-self:start; margin:0 auto; width:100%; }
