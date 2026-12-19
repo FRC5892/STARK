@@ -163,10 +163,11 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
     const now=new Date();
     const {meetingDay}=await import('../apps/server/dist/attendance.js');
     const day=meetingDay(now);
+    const unnamedExternalId=BigInt('0x'+randomUUID().replaceAll('-','')).toString();
     for(const [i,details] of [{firstName:'Avery',lastName:'Chen',preferredName:'Ari'},{},
       {firstName:'Checked',lastName:'Out'},{firstName:'Previous',lastName:'Meeting'},
       {firstName:'Inactive',lastName:'Student',active:false}].entries()){
-      const id=(await Student.create({externalId:BigInt('0x'+randomUUID().replaceAll('-','')).toString(),...details})).id;
+      const id=(await Student.create({externalId:i===1?unnamedExternalId:BigInt('0x'+randomUUID().replaceAll('-','')).toString(),...details})).id;
       studentIds.push(id);
       await AttendanceSession.create({studentId:id,meetingDay:i===3?'2000-01-01':day,checkInAt:now,
         ...(i===2?{checkOutAt:now,openSlot:null}:{openSlot:'open'})});
@@ -190,8 +191,13 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
     assert.deepEqual(await live.json(),{scope:'live',scopeId:active.id,entries:[
       {name:'Ari Chen',state:'in',changedAt:now.toISOString()},
       {name:'Checked Out',state:'out',changedAt:now.toISOString()},
-      {name:null,state:'in',changedAt:now.toISOString()},
+      {name:null,maskedId:'••••'+unnamedExternalId.slice(-4),state:'in',changedAt:now.toISOString()},
     ]});
+
+    await Student.where({id:studentIds[1]}).updateFirst({externalId:'09'});
+    const shortIdEntries=(await (await roster('on',0)).json()).entries;
+    assert.deepEqual(shortIdEntries.find(entry=>entry.name===null),
+      {name:null,maskedId:'••••',state:'in',changedAt:now.toISOString()});
 
     const testId=randomUUID(), testExpiresAt=new Date(now.getTime()+60000);
     // Main stays active. The standby test cannot see any official entries,
