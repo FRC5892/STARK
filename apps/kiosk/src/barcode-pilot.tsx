@@ -1,6 +1,6 @@
 import { useEffect,useEffectEvent,useLayoutEffect,useRef,useState, type FormEvent, type RefObject } from 'react';
 import { appFetch,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
-import { isPilotId,pilotIds,pilotPrefix,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
+import { isPilotId,isTestStudentId,pilotIds,pilotPrefix,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
 
 type Payload={requestId:string;externalId:string;capturedAt:string}&({activationId:string}|{testId:string;confirmation?:string});
 type Destination={kind:'local'|'test';id:string};
@@ -220,8 +220,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     if(!ready||destination?.kind!=='test'||!navigator.onLine||lookup.current)return;
     const id=input.current?.value??'';
     if(!id)return;
-    if(!isPilotId(id)){
-      setMessage('Use a sample ID in Test mode');
+    if(!isTestStudentId(id)){
+      setMessage('Enter a numeric student ID');
       return;
     }
     if(review){
@@ -258,12 +258,13 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     }
   }
   function submitScan(value:string){
-    const id=value.slice(pilotPrefix.length);
-    if(value.slice(0,pilotPrefix.length).toUpperCase()===pilotPrefix&&isPilotId(id)){
+    const prefixed=value.slice(0,pilotPrefix.length).toUpperCase()===pilotPrefix;
+    const id=prefixed?value.slice(pilotPrefix.length):value;
+    if((prefixed&&isPilotId(id))||(!prefixed&&destination?.kind==='test'&&isTestStudentId(id))){
       if(manual)cancelManual();
       void enqueue(id);
     }else{
-      setResult(null);setMessage('Use a STARK test barcode · Real student IDs are off');
+      setResult(null);setMessage(destination?.kind==='test'?'Scan a numeric student badge or STARK test barcode':'Use a STARK test barcode · Real student IDs are off');
     }
   }
   function capture(event:FormEvent<HTMLFormElement>){
@@ -278,7 +279,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   }
 
   // HID scanners send key events followed by Enter. Capture the short
-  // sequence on the page, not in a field; only known prefixed badges queue.
+  // sequence on the page, not in a field. Numeric badges queue only in Test mode.
   const onKioskKey=useEffectEvent((event:KeyboardEvent)=>{
     if(!ready||!navigator.onLine||document.hidden||event.defaultPrevented||event.isComposing||
       event.metaKey||event.ctrlKey||event.altKey)return;
@@ -364,7 +365,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     {destination&&(manual?<form onSubmit={capture} className="barcode-pilot-form">
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
           inputMode={review?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
-          maxLength={96}
+          maxLength={64}
           placeholder="Student ID" aria-label="Student ID" aria-describedby="barcode-pilot-hint"
           disabled={!ready} data-reload-value="" data-reload-idle-focus
           onChange={event=>manualInput(event.currentTarget.value)}/>
@@ -386,7 +387,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         <div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">
           {review?<div className="stark-panel">
             <strong>Confirm {review.action==='checked_out'?'checkout':'check-in'}</strong>
-            <span>{pilotStudentNames[digits===pilotIds[0]?0:1]}</span>
+            <span>{digits===pilotIds[0]?pilotStudentNames[0]:digits===pilotIds[1]?pilotStudentNames[1]:'Test badge'}</span>
           </div>:looking?<span>Checking test ID…</span>:null}
         </div><div className="barcode-manual-actions">
           <button type="button" onClick={cancelManual}>Cancel</button>

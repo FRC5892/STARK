@@ -2733,9 +2733,9 @@
             "kiosk_test_scans": {
               "checks": [
                 {
-                  "expression": "badge IN ('00000000001234','00000000001235') AND outcome IN ('checked_in','checked_out','duplicate_scan')",
-                  "name": "kiosk_test_synthetic_only_66736f13",
-                  "prefix": "kiosk_test_synthetic_only"
+                  "expression": "badge ~ '^[0-9]+$' AND char_length(badge) <= 64 AND outcome IN ('checked_in','checked_out','duplicate_scan')",
+                  "name": "kiosk_test_valid_badge_and_outcome_f7864634",
+                  "prefix": "kiosk_test_valid_badge_and_outcome"
                 }
               ],
               "columns": {
@@ -3246,7 +3246,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1abffddc3de25c27fd1514afacd236f3f9910767569696c06dde419199e4b06c"
+    "storageHash": "9475bd0b6d122babca4470a57ae1fe2495eb36440efd3678bab6c83750ca3243"
   },
   "execution": {
     "executionHash": "2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d",

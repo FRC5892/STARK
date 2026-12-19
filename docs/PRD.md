@@ -317,7 +317,7 @@ Minimize total code ownership, not package count alone. Prefer mature open-sourc
 
 ## Idempotent scan transaction contract
 
-The synthetic browser pilot connects the barcode transaction to the kiosk when explicitly enabled. It accepts only the two reserved test IDs and is off in the normal production configuration. Manual confirmation is available in device-scoped Test mode with the same two synthetic IDs. Mentor review and acceptance of real student IDs remain separate.
+The synthetic browser pilot connects the barcode transaction to the kiosk when explicitly enabled. It accepts only the two reserved test IDs and is off in the normal production configuration. Device-scoped Test mode accepts both sample barcodes and numeric student IDs, by scan or manual confirmation. Test scans do not create student records or affect live attendance or eligibility. Live acceptance of real student IDs and mentor review remain separate.
 
 A barcode request expresses a toggle; manual requests bind the confirmed identity and proposed action. The server determines the action from authoritative attendance state. Commit the request outcome and attendance event/session transition atomically in one database transaction. Enforce a unique request UUID, bind it to its original payload and authenticated kiosk, and reject mismatched reuse. Concurrent retries must wait for or retrieve the same committed outcome.
 
