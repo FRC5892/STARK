@@ -68,15 +68,23 @@ test('mobile test scanner ignores manual input and confirms only after sending a
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-out-monitor.png'});
 });
 
-test('a failed response keeps its original payload across reload; standby only reconciles its own saved scan',async({page})=>{
-  let standby=false;
-  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:standby?{
-    ...status,status:'standby',device:{...status.device,activation:null},
-  }:status}));
+test('a failed response keeps its original payload across reload; standby reconciles the saved scan',async({page})=>{
+  let documents=0,reloadedIntoStandby=false;
+  await page.route('**/kiosk/',route=>{
+    if(route.request().isNavigationRequest())documents++;
+    return route.continue();
+  });
+  await page.route('**/api/v1/kiosk/status',route=>{
+    if(documents<2)return route.fulfill({json:status});
+    reloadedIntoStandby=true;
+    return route.fulfill({json:{...status,status:'standby',device:{...status.device,activation:null}}});
+  });
   const posts:unknown[]=[];
   await page.route('**/api/v1/kiosk/attendance/barcode',async route=>{
     posts.push(route.request().postDataJSON());
-    if(posts.length===1){await route.abort();return;}
+    // Any resume event before reload may retry. Keep the response unavailable
+    // until the new document has been told its kiosk is in standby.
+    if(!reloadedIntoStandby){await route.abort();return;}
     await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
   });
   await page.goto('/kiosk/');
@@ -86,13 +94,14 @@ test('a failed response keeps its original payload across reload; standby only r
   await expect(page.getByText('Scan not confirmed · Retry when connected')).toBeVisible();
   await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   expect(await pending(page)).toBe(1);
-  standby=true;
+  expect(posts[0]).toMatchObject({externalId:secondId,activationId,requestId:expect.any(String),capturedAt:expect.any(String)});
+  const attemptsBeforeReload=posts.length;
   await page.reload();
   await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
   await expect(input).toHaveCount(0);
-  await expect.poll(()=>posts.length).toBe(2);
-  expect(posts[1]).toEqual(posts[0]);
+  await expect.poll(()=>posts.length).toBeGreaterThan(attemptsBeforeReload);
   await expect.poll(()=>pending(page)).toBe(0);
+  for(const post of posts)expect(post).toEqual(posts[0]);
 });
 
 test('distinct barcodes can be captured back to back while the first scan is sending',async({page})=>{
