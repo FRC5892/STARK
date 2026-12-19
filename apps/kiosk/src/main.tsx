@@ -161,11 +161,26 @@ function Kiosk(){
     const timer=window.setTimeout(()=>setFastStandby(false),120_000);
     return()=>clearTimeout(timer);
   },[deviceStatus]);
+  const retryStep=useRef(0);
+  const reconnecting=connection==='offline'||connection==='unavailable';
+  useEffect(()=>{
+    if(connection==='online')retryStep.current=0;
+    if(!reconnecting||busy||!navigator.onLine||document.hidden)return;
+    // A cellular link can be broken while the browser still reports online.
+    // Retry with a cap; healthy kiosks keep their normal polling cadence.
+    const delay=[2000,5000,10000,30000][Math.min(retryStep.current,3)]!;
+    const timer=window.setTimeout(()=>{
+      if(document.hidden||!navigator.onLine)return;
+      retryStep.current++;
+      void refresh();
+    },delay);
+    return()=>clearTimeout(timer);
+  },[connection,reconnecting,busy,refresh]);
   const pollInterval=pair||(deviceStatus==='standby'&&fastStandby)?5_000:5*60_000;
   useEffect(()=>{
-    const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},pollInterval);
+    const timer=window.setInterval(()=>{if(!document.hidden&&!reconnecting)void refresh();},pollInterval);
     return()=>clearInterval(timer);
-  },[refresh,pollInterval]);
+  },[refresh,pollInterval,reconnecting]);
   const [rosterRevision,setRosterRevision]=useState(0);
   const invalidateRoster=useCallback(()=>setRosterRevision(n=>n+1),[]);
   const paired=status&&status.status!=='unpaired'?status:null;
@@ -214,6 +229,7 @@ function Kiosk(){
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{!displayOnly&&(!destination||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
         <p className="stark-error">{connection==='offline'?'Attendance is offline':'STARK is temporarily unavailable'}</p>
+        <p className="stark-muted" role="status">Reconnecting automatically</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
         {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
@@ -238,3 +254,8 @@ function Kiosk(){
 }
 const root=document.getElementById('root');if(!root)throw new Error('Missing root');
 createRoot(root).render(<Kiosk/>);
+if('serviceWorker' in navigator&&window.isSecureContext){
+  // Unsupported browsers, storage restrictions, and failed installs are safe:
+  // the online kiosk still runs even without an offline copy.
+  void navigator.serviceWorker.register('/kiosk/sw.js',{scope:'/kiosk/',updateViaCache:'none'}).catch(()=>{});
+}
