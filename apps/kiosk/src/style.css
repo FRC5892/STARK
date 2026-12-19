@@ -81,7 +81,8 @@
   background:var(--stark-primary-fill); color:var(--stark-primary-text);
 }
 .barcode-manual-start { display:block; width:100%; margin-top:var(--stark-space-3); }
-.barcode-keypad-hint { margin:0; }
+.kiosk-shell .barcode-scanner-ready .barcode-pilot-title { margin-bottom:var(--stark-space-1); line-height:1.15; }
+.kiosk-shell .barcode-keypad-hint { margin:0; line-height:1.25; }
 @media (any-pointer: coarse) {
   .barcode-keypad-hint { display:none; }
 }

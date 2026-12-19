@@ -195,7 +195,10 @@ test.describe('non-touch keypad kiosk',()=>{
   test.use({hasTouch:false,isMobile:false});
   test('shows a typing hint and needs no click or focus change',async({page})=>{
     const {previewBodies,confirmations}=await setup(page);
-    await expect(page.getByText('Or type your student ID')).toBeVisible();
+    const hint=page.getByText('Or type your student ID');
+    await expect(hint).toBeVisible();
+    const [titleBox,hintBox]=await Promise.all([page.getByRole('heading',{name:'Scan a badge'}).boundingBox(),hint.boundingBox()]);
+    expect(hintBox!.y-titleBox!.y-titleBox!.height).toBeLessThanOrEqual(5);
     const manualButton=page.getByRole('button',{name:'Enter ID manually'});
     await expect(manualButton).toHaveCSS('position','absolute');
     if(previewDir)await page.screenshot({path:previewDir+'/stark-scanner-keypad.png'});
