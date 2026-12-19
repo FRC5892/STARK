@@ -34,13 +34,13 @@ async function readSecurityAudit():Promise<{logs:Audit[]}> {
   return await response.json() as {logs:Audit[]};
 }
 
-function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:string;busy:boolean;save:(id:string,role:Role,active:boolean)=>void}) {
+function AdminAccountRow({user, busy, save}:{user:AdminAccount;busy:boolean;save:(id:string,role:Role,active:boolean)=>void}) {
   const [role,setRole] = useState(user.role);
   const [active,setActive] = useState(user.active);
   useEffect(()=>{setRole(user.role);setActive(user.active);},[user.role,user.active]);
   const changed = role !== user.role || active !== user.active;
   return <li className="staff-card stark-panel" data-reload-dirty={changed}>
-    <div className="staff-identity"><strong>{user.displayName || user.email}</strong>{user.displayName && <small>{user.email}</small>}{user.id===ownId && <small>You</small>}</div>
+    <div className="staff-identity"><strong>{user.displayName || user.email}</strong>{user.displayName && <small>{user.email}</small>}</div>
     <div className="staff-status"><small>Status</small>{!user.active?'Disabled':user.bound?'Active':'Awaiting first sign-in'}</div>
     <AdminSelectField label="Role" aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
       <option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
@@ -122,7 +122,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
       {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</p>}
-      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}
+      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} busy={busy} save={save}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}
     </section>
     </div>
     {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>

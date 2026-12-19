@@ -8,7 +8,10 @@
   border-color:var(--stark-success-border);
   background-color:var(--stark-success-surface);
 }
-.kiosk-card-header { display:grid; gap:var(--stark-space-2); }
+.kiosk-card-header { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-2); }
+.kiosk-card-times { display:grid; gap:var(--stark-space-1); }
+.kiosk-card-times time { color:var(--stark-fg); white-space:nowrap; }
+.kiosk-card > .admin-field { min-width:0; }
 .kiosk-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); }
 .kiosk-card-title strong { min-width:0; overflow-wrap:anywhere; }
 .kiosk-card-badge {
@@ -24,11 +27,6 @@
 .kiosk-card-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
 .kiosk-card-badge[data-state="standby"] { background:var(--stark-warning); color:var(--stark-bg); }
 .kiosk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--stark-space-2); }
-@container staff-accounts (min-width: 560px) {
-  .kiosk-card { grid-template-columns: minmax(0,1fr) auto; align-items: end; }
-  .kiosk-card > :is(.kiosk-card-header, .staff-status, .kiosk-test-controls) { grid-column: 1 / -1; }
-  .kiosk-actions { justify-content: flex-end; }
-}
 
 .kiosk-test-controls {
   display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
@@ -37,7 +35,18 @@
 .kiosk-test-copy { display:grid; gap:var(--stark-space-1); }
 .kiosk-test-copy[data-testing="true"] strong { color:var(--stark-warning); }
 .kiosk-test-copy small { color:var(--stark-muted); }
-.kiosk-test-actions { justify-content: start; }
+.kiosk-card .kiosk-actions > button { flex:1 0 auto; }
+@container staff-accounts (min-width: 560px) {
+  .kiosk-card { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+  .kiosk-card > :is(.kiosk-card-header, .kiosk-test-controls) { grid-column:1 / -1; }
+  .kiosk-card-times { display:flex; flex-wrap:wrap; gap:var(--stark-space-6); }
+  .kiosk-card-times small { display:grid; }
+  .kiosk-card .kiosk-actions > button { flex:none; }
+  .kiosk-actions { justify-content:flex-end; }
+}
+@container staff-accounts (min-width: 850px) {
+  .kiosk-card-header { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--stark-space-6); }
+}
 /* Keep the scanner view white, even when the surrounding Admin is dark. */
 .kiosk-test-barcodes-dialog {
   color-scheme: light;

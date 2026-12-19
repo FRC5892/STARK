@@ -56,11 +56,11 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
         <span className="kiosk-card-badge" data-state={device.status}>{device.status==='active'?'Active':device.status==='revoked'?'Revoked':'Standby'}</span>
       </div>
       <div className="kiosk-card-times">
-        <small>Registered <KioskTimestamp value={device.registeredAt}/></small>
-        {device.activation&&<small>Activated <KioskTimestamp value={device.activation.openedAt}/></small>}
+        <small><span>Registered</span>{' '}<KioskTimestamp value={device.registeredAt}/></small>
+        {device.activation&&<small><span>Activated</span>{' '}<KioskTimestamp value={device.activation.openedAt}/></small>}
+        <small><span>Last seen</span>{' '}{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:<span>Not connected yet</span>}</small>
       </div>
     </div>
-    <div className="staff-status"><small>Last seen</small>{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</div>
     {device.status!=='revoked'&&<>
       <AdminTextField label="Kiosk name" aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)} />
       <div className="kiosk-actions" role="group" aria-label={'Actions for '+device.label}>
@@ -70,7 +70,7 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
       </div>
       <div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
         <div className="kiosk-test-copy" data-testing={!!test}><strong>{test?'Test mode':'Scanner test'}</strong>
-          <small>{test?'Ends at '+new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+' · Test badges only':'Test scans don’t count toward attendance'}</small></div>
+          <small>{test?'Ends at '+new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Test scans don’t count toward attendance'}</small></div>
         <div className="kiosk-actions kiosk-test-actions">
           {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
             onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}

@@ -86,6 +86,11 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(logoutBox!.x).toBeGreaterThanOrEqual(reloadBox!.x+reloadBox!.width);
       expect(logoutBox!.x+logoutBox!.width).toBeCloseTo(headerBox!.x+headerBox!.width,0);
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
+      const ownCard=page.getByRole('listitem').filter({hasText:admin.email});
+      await expect(ownCard.getByText('You',{exact:true})).toHaveCount(0);
+      if(process.env.STARK_PREVIEW_DIR&&width===390&&colorScheme==='dark'){
+        await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin card - phone.png'});
+      }
       const role=page.getByLabel('Role for '+mentor.email);
       await expect(role).toBeVisible();
       await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Administrator');
