@@ -37,15 +37,15 @@ async function api<T>(path:string,signal:AbortSignal,validate:(value:unknown)=>v
   // A captive portal or proxy may return HTML with 200. Only a valid JSON
   // response from the expected API can establish that STARK is reachable.
   if(!res.headers.get('content-type')?.includes('application/json')) {
-    if(res.headers.has('x-stark-version'))throw new ApiError('STARK returned an unexpected response.',res.status);
+    if(res.headers.has('x-stark-version'))throw new ApiError('STARK returned an unexpected response',res.status);
     throw offlineError();
   }
   const data:unknown=await res.json().catch(()=>null);
-  if(res.status===421)throw new ApiError('Open the official STARK kiosk at app.energy-stark.com/kiosk/.',res.status);
+  if(res.status===421)throw new ApiError('Open the official STARK kiosk at app.energy-stark.com/kiosk/',res.status);
   if(res.status===409)throw new ApiError('Pairing expired or is unavailable. Generate a new code.',res.status);
   if(res.status===429)throw new ApiError('Too many attempts. Wait a minute.',res.status);
   if(!res.ok)throw new ApiError('STARK is unavailable. Check the connection and try again.',res.status);
-  if(!validate(data))throw new ApiError('STARK returned an unexpected response.',res.status,res.headers.has('x-stark-version')?'unavailable':'offline');
+  if(!validate(data))throw new ApiError('STARK returned an unexpected response',res.status,res.headers.has('x-stark-version')?'unavailable':'offline');
   return data;
 }
 function Kiosk(){
@@ -90,7 +90,7 @@ function Kiosk(){
       if(!controller.signal.aborted&&navigator.onLine)setConnection('online');
     }catch(e){
       setConnection(controller.signal.aborted?'offline':e instanceof ApiError?e.connection:'unavailable');
-      setError(e instanceof Error?e.message:'Request failed.');
+      setError(e instanceof Error?e.message:'Request failed');
     }finally{
       clearTimeout(timeout);
       inFlight.current=null;setBusy(false);
@@ -206,15 +206,15 @@ function Kiosk(){
     </header>
     <div className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{!displayOnly&&(!destination||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
-        <p className="stark-error">{connection==='offline'?'Attendance is offline.':'STARK is temporarily unavailable.'}</p>
+        <p className="stark-error">{connection==='offline'?'Attendance is offline':'STARK is temporarily unavailable'}</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
         {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
-        {!displayOnly&&!destination&&(status.status==='active'?<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
+        {!displayOnly&&!destination&&(status.status==='active'?<p>Attendance scanning will be enabled in a later release</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
       </>:<>
         {status?.status==='unpaired'&&<>
           <p>Pair this browser with a system administrator. No staff sign-in is needed on the kiosk.</p>
-          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Waiting to retry approval.':'Waiting for administrator approval.'}</p><small>Once approved, the kiosk will wait for activation automatically.</small></div>}
+          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Waiting to retry approval':'Waiting for administrator approval'}</p><small>Once approved, the kiosk will wait for activation automatically</small></div>}
           <div className="pair-actions">{pair?<button ref={keypadAction} disabled={busy} onClick={()=>void refresh()}>Check approval</button>:<button ref={keypadAction} className="stark-primary" disabled={busy} onClick={()=>void run(async(signal)=>rememberPair(await api('pair/start',signal,isPair,'POST')))}>Generate pairing code</button>}</div>
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}

@@ -12,12 +12,12 @@ type AdminAccount = {id:string; email:string; displayName:string|null; role:Role
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
 
 const messages:Record<string,string> = {
-  already_exists:'An admin account with this email already exists.',
-  last_admin:'Keep at least one active system administrator who has signed in.',
-  invalid_input:'Check the email address and role.',
-  forbidden:'You no longer have permission to manage admin accounts.',
+  already_exists:'An admin account with this email already exists',
+  last_admin:'Keep at least one active system administrator who has signed in',
+  invalid_input:'Check the email address and role',
+  forbidden:'You no longer have permission to manage admin accounts',
   not_authenticated:'Your session has ended. Sign in again.',
-  not_found:'This admin account was not found.',
+  not_found:'This admin account was not found',
 };
 
 async function readSecurityAudit():Promise<{logs:Audit[]}> {
@@ -79,7 +79,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
     setFeedbackArea(area);setActionBusy(true);setError('');setNotice('');
     try {await action();}
-    catch(e){setError(e instanceof HttpError?messages[e.message]||'Request failed. Please retry.':e instanceof Error?e.message:'Request failed.');}
+    catch(e){setError(e instanceof HttpError?messages[e.message]||'Request failed. Please retry.':e instanceof Error?e.message:'Request failed');}
     finally{setActionBusy(false);}
   }
   function closeAdd() {
@@ -100,10 +100,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   function save(id:string,role:Role,active:boolean) {
     void run('accounts',async()=>{
       const previousData=users.find(user=>user.id===id);
-      if(!previousData)throw new Error('This admin account was not found.');
+      if(!previousData)throw new Error('This admin account was not found');
       await updateAccount(adminAccountsResource,{id,previousData,data:{role,active}},{returnPromise:true});
       if(id===ownId){location.reload();return;}
-      setNotice('Access updated.');await refreshAudit();
+      setNotice('Access updated');await refreshAudit();
     });
   }
   const feedback=(area:typeof feedbackArea)=>feedbackArea===area && <>
@@ -114,7 +114,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   return <section className="staff" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR'}>
     <header className="admin-tab-intro">
       <h2 className="admin-section-heading">Admins</h2>
-      <p>Mentors manage team operations; system administrators also manage admin access and kiosks.</p>
+      <p>Mentors manage team operations; system administrators also manage admin access and kiosks</p>
       <div className="admin-management-actions" role="group" aria-label="Admin actions">
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
         <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
@@ -124,7 +124,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
       {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</p>}
-      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable.'}</p>}
+      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} ownId={ownId} busy={busy} save={save}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}
     </section>
     </div>
     {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>
@@ -142,7 +142,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         setLogs((await readSecurityAudit()).logs);setShowLogs(true);
       })}><span className="staff-audit-label">{showLogs?'Hide security audit':'View security audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/></AdminButton>
       {feedbackArea==='audit' && error && <div className="staff-audit-feedback">{feedback('audit')}</div>}
-      {showLogs && <section className="staff-audit-section" id="staff-security-audit" aria-labelledby="staff-audit-heading"><header className="staff-audit-heading"><h3 id="staff-audit-heading">Recent security activity</h3><p>Latest 100 entries, displayed in your local time.</p></header>
+      {showLogs && <section className="staff-audit-section" id="staff-security-audit" aria-labelledby="staff-audit-heading"><header className="staff-audit-heading"><h3 id="staff-audit-heading">Recent security activity</h3><p>Latest 100 entries, displayed in your local time</p></header>
         <ul className="staff-list staff-audit-list" aria-label="Security audit">{logs.map(log=><li key={log.id}><dl className="staff-audit-row stark-panel"><div><dt>Time</dt><dd>{new Date(log.occurredAt).toLocaleString()}</dd></div><div><dt>Action</dt><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></div><div><dt>Actor</dt><dd>{name(log.actorId)}</dd></div><div><dt>Account</dt><dd>{name(log.targetUserId)}</dd></div></dl></li>)}</ul></section>}
     </div>
   </section>;

@@ -23,14 +23,14 @@ const messages:Record<string,string> = {
   pairing_invalid:'The pairing code is invalid, expired or already used. Ask the kiosk for a new code.',
   test_changed:'Test mode changed on this kiosk. Refresh the list and try again.',
   activation_changed:'The active kiosk has changed. Refresh the list before trying again.',
-  invalid_input:'Check the pairing code and kiosk name.',
-  not_found:'This kiosk is unavailable or revoked.',
+  invalid_input:'Check the pairing code and kiosk name',
+  not_found:'This kiosk is unavailable or revoked',
   rate_limited:'Too many attempts. Wait a minute and try again.',
 };
 async function api<T>(path='',method='GET',body?:unknown):Promise<T> {
   const response=await appFetch('/api/v1/admin/kiosks'+path,{method,cache:'no-store',credentials:'same-origin',
     ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
-  if(response.status===401||response.status===403) {location.reload();throw new Error('Access ended.');}
+  if(response.status===401||response.status===403) {location.reload();throw new Error('Access ended');}
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(messages[data.error]||'Could not complete the request. Try again.');
   return data as T;
@@ -96,7 +96,7 @@ export function KioskManagement(){
   async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'='list'){
     setFeedbackArea(area);setActionBusy(true);setError('');setNotice('');
     try{await action();}
-    catch(e){setError(e instanceof HttpError?messages[e.message]||'Could not load kiosks. Please refresh.':e instanceof Error?e.message:'Request failed.');}
+    catch(e){setError(e instanceof HttpError?messages[e.message]||'Could not load kiosks. Please refresh.':e instanceof Error?e.message:'Request failed');}
     finally{setActionBusy(false);}
   }
   function closeAdd(){
@@ -108,7 +108,7 @@ export function KioskManagement(){
   function command(device:Device,action:'activate'|'deactivate'|'revoke'){
     const description=action==='activate'?'Activate '+device.label+'? Any current active kiosk will become standby.':action==='deactivate'?'Deactivate '+device.label+'? No kiosk will be active.':'Revoke '+device.label+'? This device will need to be paired again.';
     if(!window.confirm(description))return;
-    void run(async()=>{await api('/'+device.id+'/'+action,'POST',{expectedActivationId:activeActivationId});await refresh();setNotice('Kiosk updated.');});
+    void run(async()=>{await api('/'+device.id+'/'+action,'POST',{expectedActivationId:activeActivationId});await refresh();setNotice('Kiosk updated');});
   }
   function setTestMode(device:Device,test:KioskTest|null){
     if(!test&&device.status==='active'&&!window.confirm('Start test mode on the active kiosk? It will accept only test badges until the test ends.'))return;
@@ -118,7 +118,7 @@ export function KioskManagement(){
       setNotice(test?'Test ended. Refresh status on the kiosk to see the change.':'Test mode started. Tap Refresh status on that kiosk to begin.');
     });
   }
-  function rename(device:Device,name:string){void run(async()=>{await api('/'+device.id,'PATCH',{label:name});await refresh();setNotice('Kiosk renamed.');});}
+  function rename(device:Device,name:string){void run(async()=>{await api('/'+device.id,'PATCH',{label:name});await refresh();setNotice('Kiosk renamed');});}
   function feedback(area:'pair'|'list'|'audit'){
     return feedbackArea===area&&<>{error&&<p role="alert">{error}</p>}{notice&&<p role="status" className="stark-success">{notice}</p>}</>;
   }
@@ -135,7 +135,7 @@ export function KioskManagement(){
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         {feedback('list')}
         {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
-        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable.'}</p>:devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename} setTestMode={setTestMode}/>)}</ul>}
+        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:devices.length===0?<p>No registered kiosks</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename} setTestMode={setTestMode}/>)}</ul>}
       </section>
     </div>
     {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>
@@ -155,7 +155,7 @@ export function KioskManagement(){
         {feedback('audit')}
         {logs&&<section aria-label="Recent kiosk activity" className="staff-audit-heading">
           <h3>Recent kiosk activity</h3>
-          {logs.length===0?<p>No recorded kiosk activity.</p>:<ul className="staff-list" aria-label="Kiosk audit">{logs.map(log=><li className="staff-audit-row stark-panel" key={log.id}><strong>{log.action.replaceAll('_',' ')}</strong><span>{devices?.find(d=>d.id===log.deviceId)?.label||log.deviceId}</span><span>{log.detail}</span><small>{new Date(log.occurredAt).toLocaleString()} · {log.actorId}</small></li>)}</ul>}
+          {logs.length===0?<p>No recorded kiosk activity</p>:<ul className="staff-list" aria-label="Kiosk audit">{logs.map(log=><li className="staff-audit-row stark-panel" key={log.id}><strong>{log.action.replaceAll('_',' ')}</strong><span>{devices?.find(d=>d.id===log.deviceId)?.label||log.deviceId}</span><span>{log.detail}</span><small>{new Date(log.occurredAt).toLocaleString()} · {log.actorId}</small></li>)}</ul>}
         </section>}
       </div>
     </div>

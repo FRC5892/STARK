@@ -166,7 +166,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Registered kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
-  await expect(page.getByText('No registered kiosks.')).toBeVisible();
+  await expect(page.getByText('No registered kiosks')).toBeVisible();
   const initialKioskReads=kioskListReads;
   await kioskActions.getByRole('button',{name:'Refresh'}).click();
   await expect.poll(()=>kioskListReads).toBe(initialKioskReads+1);

@@ -90,7 +90,7 @@ for(const colorScheme of ['light','dark'] as const) {
       await role.selectOption('SYSTEM_ADMIN');
       page.once('dialog',dialog=>dialog.accept());
       await saveAccess.click();
-      await expect(page.getByText('Access updated.')).toBeVisible();
+      await expect(page.getByText('Access updated')).toBeVisible();
       const panel=page.locator('.staff-audit').filter({has:page.getByRole('button',{name:/security audit/i})});
       async function assertChevronAlignment() {
         const label=await panel.locator('.staff-audit-label').boundingBox();
@@ -115,7 +115,7 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(panelBounds && headerBounds).toBeTruthy();
       expect(Math.abs(panelBounds!.width-headerBounds!.width-2)).toBeLessThanOrEqual(1);
       expect(headerBounds!.y-panelBounds!.y).toBeCloseTo(1,0);
-      const description=page.getByText('Latest 100 entries, displayed in your local time.');
+      const description=page.getByText('Latest 100 entries, displayed in your local time');
       const bounds=await Promise.all([toggle.boundingBox(),heading.boundingBox(),description.boundingBox(),auditList.boundingBox()]);
       const [trigger,title,copy,list]=bounds;
       expect(trigger && title && copy && list).toBeTruthy();
