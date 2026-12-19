@@ -44,7 +44,10 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(activeStudent).toHaveAttribute('data-reload-value','true');
   await activeStudent.uncheck();
   await page.getByRole('button',{name:'Save student'}).click();
-  await expect(page.getByRole('status').filter({hasText:'Student updated'})).toBeVisible();
+  const updatedToast=page.getByRole('status').filter({hasText:'Student updated'});
+  await expect(updatedToast).toBeVisible();
+  await updatedToast.getByRole('button',{name:'Dismiss notification'}).click();
+  await expect(updatedToast).toHaveCount(0);
   await page.getByRole('button',{name:'View change history'}).click();
   await expect(page.getByText('Synthetic → Corrected')).toBeVisible();
   await page.getByRole('button',{name:'Close',exact:true}).click();
