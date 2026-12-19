@@ -139,3 +139,13 @@
   .staff-card > .admin-access-switch { grid-column: 2; }
   .staff-card > button { grid-column: 3; justify-self: end; width: auto; }
 }
+
+@container staff-accounts (min-width: 850px) {
+  .staff-card {
+    grid-template-columns: minmax(0,1fr) minmax(13rem,.66fr) fit-content(13rem) auto;
+  }
+  .staff-card > .staff-identity { grid-column: 1; align-self: center; }
+  .staff-card > .admin-field { grid-column: 2; min-width: 0; }
+  .staff-card > .admin-access-switch { grid-column: 3; }
+  .staff-card > button { grid-column: 4; }
+}

@@ -94,6 +94,16 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(ownCard.getByText('Active',{exact:true})).toBeVisible();
       await expect(ownSave).toBeDisabled();
       const capture=process.env.STARK_PREVIEW_DIR&&[390,951].includes(width)&&colorScheme==='dark';
+      const [cardIdentityBox,roleBox]=await Promise.all([
+        ownCard.locator('.staff-identity').boundingBox(),
+        ownCard.getByLabel('Role for '+admin.email).boundingBox(),
+      ]);
+      if(width>=951){
+        expect(roleBox!.x).toBeGreaterThanOrEqual(cardIdentityBox!.x+cardIdentityBox!.width);
+        expect(roleBox!.y).toBeLessThan(cardIdentityBox!.y+cardIdentityBox!.height);
+      }else{
+        expect(roleBox!.y).toBeGreaterThanOrEqual(cardIdentityBox!.y+cardIdentityBox!.height);
+      }
       if(capture)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin toggle - '+(width===390?'phone':'wide')+'.png'});
       await access.focus();
       await page.keyboard.press('Space');
