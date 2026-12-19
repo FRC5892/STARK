@@ -66,9 +66,11 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:Ro
   const entries=current?.entries;
   return <aside className="kiosk-roster stark-panel" aria-labelledby="kiosk-roster-heading">
     <header className="kiosk-roster-header">
-      <div><h2 id="kiosk-roster-heading">{kind==='test'?'Checked in now · Test':'Checked in now'}</h2>
-        <p className="stark-muted">{kind==='test'?'Test badges only · No attendance recorded':'Today’s meeting · Check-in times in Central Time'}</p></div>
-      {entries&&<span className="kiosk-roster-count" aria-label={entries.length+' checked in'}>{entries.length}</span>}
+      <div className="kiosk-roster-title">
+        <h2 id="kiosk-roster-heading">{kind==='test'?'Checked in now · Test':'Checked in now'}</h2>
+        {entries&&<span className="kiosk-status-badge" data-state="active" aria-label={entries.length+' checked in'}>{entries.length}</span>}
+      </div>
+      <p className="stark-muted">{kind==='test'?'Test badges only · No attendance recorded':'Today’s meeting · Check-in times in Central Time'}</p>
     </header>
     {entries?.length?<ul className="kiosk-roster-list" role="list">
       {entries.map((entry,index)=><li key={entry.checkedInAt+'-'+index}>

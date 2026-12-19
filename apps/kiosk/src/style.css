@@ -67,22 +67,10 @@
 }
 .kiosk-shell .kiosk-workspace-with-roster > section { margin:0 auto; width:100%; }
 .kiosk-roster { min-width:0; }
-.kiosk-roster-header {
-  display:flex;
-  align-items:flex-start;
-  justify-content:space-between;
-  margin-bottom:var(--stark-space-3);
-}
+.kiosk-roster-header { margin-bottom:var(--stark-space-3); }
+.kiosk-roster-title { display:flex; flex-wrap:wrap; align-items:center; }
 .kiosk-roster-header h2,.kiosk-roster-header p { margin:0; }
 .kiosk-roster-header p { font-size:.875rem; }
-.kiosk-roster-count {
-  padding:var(--stark-space-1) var(--stark-space-3);
-  margin-left:var(--stark-space-2);
-  border-radius:var(--stark-control-radius);
-  font-weight:700;
-  background:var(--stark-success-surface);
-  color:var(--stark-success);
-}
 .kiosk-roster-list {
   display:grid;
   grid-template-columns:minmax(0,1fr);

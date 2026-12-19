@@ -26,7 +26,17 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   const rows=roster.getByRole('listitem');
   await expect(rows).toHaveCount(56);
   await expect(roster.getByText('Alexandra Adler-Santiago')).toBeVisible();
-  await expect(roster.getByLabel('56 checked in')).toBeVisible();
+  const count=roster.getByLabel('56 checked in');
+  await expect(count).toBeVisible();
+  const active=page.getByRole('status',{name:'Kiosk activation status'});
+  for(const property of ['background-color','color','border-radius']){
+    await expect(count).toHaveCSS(property,await active.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),property));
+  }
+  const heading=await roster.getByRole('heading').boundingBox();
+  const badge=await count.boundingBox();
+  expect(badge!.x-heading!.x-heading!.width).toBeLessThanOrEqual(12);
+  expect(badge!.x).toBeGreaterThan(heading!.x);
+  expect(Math.abs(badge!.y+badge!.height/2-heading!.y-heading!.height/2)).toBeLessThan(2);
   await expect(roster.locator('time').first()).toHaveText('3:12 PM');
   for(const {width,height,columns,key} of [
     {width:1440,height:900,columns:4,key:'monitor'},
