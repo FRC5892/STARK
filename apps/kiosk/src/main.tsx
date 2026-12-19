@@ -186,7 +186,7 @@ function Kiosk(){
       !paired.device.test&&paired.status==='active'&&paired.device.activation?{kind:'live',id:paired.device.activation.id}:null:null;
   const displayOnly=rosterScope?.kind==='live'&&!destination;
   const badgeState=connection!=='online'?connection:pair?'pairing':test?'test':displayOnly?'view-only':deviceStatus??'unavailable';
-  const badgeLabel={test:'Test mode','view-only':'View only',active:'Active',standby:'Standby',unpaired:'Setup required',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
+  const badgeLabel={test:'Test mode','view-only':'View only',active:'Active',standby:'Standby',unpaired:'Needs setup',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
   const statusRefresh=connection==='online'&&paired?
     <button ref={keypadAction} className={destination?'barcode-refresh':''} disabled={busy}
       onClick={()=>{void refresh();invalidateRoster();}}>Refresh status</button>:null;

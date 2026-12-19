@@ -95,8 +95,56 @@ test('kiosk status stays beside the title on narrow phones and the station name 
     expect(name!.x).toBe(heading!.x);
     expect(icon!.x).toBeGreaterThanOrEqual(badge!.x+badge!.width);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if(preview&&view!=='narrow')await page.screenshot({path:preview+'/stark-kiosk-subheading-'+view+'.png'});
+    if(preview)await page.screenshot({path:preview+'/stark-kiosk-subheading-'+view+'.png'});
   }
+});
+
+test('every kiosk status fits beside the title at 320 pixels',async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  const device={id:kioskId,label:'Backup classroom iPhone',activation:{id:activationId}};
+  const testSession={id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()};
+  const states=[
+    {label:'Active',body:{status:'active',device}},
+    {label:'View only',body:{status:'active',device,rosterAvailable:true}},
+    {label:'Standby',body:{status:'standby',device:{...device,activation:null}}},
+    {label:'Test mode',body:{status:'active',device:{...device,test:testSession}}},
+    {label:'Unavailable',code:503,body:{error:'unavailable'}},
+    {label:'Needs setup',body:{status:'unpaired'}},
+  ];
+  let response=states[0];
+  let release!:()=>void;
+  const initial=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/v1/kiosk/status',async r=>{
+    await initial;
+    await r.fulfill({status:response.code??200,json:response.body});
+  });
+  await page.route('**/api/v1/kiosk/attendance/roster',r=>r.fulfill({json:{scope:'live',scopeId:activationId,entries:[]}}));
+  await page.route('**/api/v1/kiosk/pair/start',r=>r.fulfill({json:{code:'876543',expiresAt:testSession.expiresAt}}));
+  await page.route('**/api/v1/kiosk/pair/claim',r=>r.fulfill({json:{pending:true}}));
+  const title=page.getByRole('heading',{name:'STARK Kiosk'});
+  const badge=page.getByRole('status',{name:'Kiosk activation status'});
+  const reload=page.getByRole('button',{name:'Reload app'});
+  async function expectAlongside(label:string){
+    await expect(badge).toHaveText(label);
+    const heading=await title.boundingBox(), status=await badge.boundingBox(), icon=await reload.boundingBox();
+    expect(status!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
+    expect(status!.y).toBeLessThan(heading!.y+heading!.height);
+    expect(icon!.x).toBeGreaterThanOrEqual(status!.x+status!.width);
+  }
+  await page.goto('/kiosk/');
+  try{await expectAlongside('Checking');}finally{release();}
+  await expectAlongside('Active');
+  for(const state of states.slice(1)){
+    response=state;
+    await page.reload();
+    await expectAlongside(state.label);
+  }
+  if(preview)await page.screenshot({path:preview+'/stark-kiosk-setup-320.png'});
+  await page.getByRole('button',{name:'Generate pairing code'}).click();
+  await expectAlongside('Pairing');
+  await page.context().setOffline(true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await expectAlongside('Offline');
 });
 
 test('test roster reflects confirmed check-ins and checkouts and clears on standby',async({page})=>{

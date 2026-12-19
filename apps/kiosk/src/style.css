@@ -21,6 +21,19 @@
   padding:var(--stark-space-1) var(--stark-space-2);
   white-space:nowrap;
 }
+/* Give longer status labels room without reducing the reload touch target. */
+@media (max-width: 359px) {
+  .kiosk-shell .stark-heading { grid-column-gap:var(--stark-space-1); }
+  .kiosk-shell .stark-page-title { font-size:1.25rem; }
+  .kiosk-title-row .kiosk-status-badge {
+    margin-left:var(--stark-space-1);
+    padding-right:var(--stark-space-1);
+    padding-left:var(--stark-space-1);
+    font-size:.6875rem;
+    letter-spacing:normal;
+    text-transform:none;
+  }
+}
 .kiosk-status-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
 .kiosk-status-badge[data-state="test"], .kiosk-status-badge[data-state="standby"], .kiosk-status-badge[data-state="pairing"] { background:var(--stark-warning); color:var(--stark-bg); }
 .kiosk-status-badge[data-state="offline"], .kiosk-status-badge[data-state="unavailable"] { background:var(--stark-error); color:var(--stark-bg); }
