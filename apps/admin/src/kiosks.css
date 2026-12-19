@@ -43,6 +43,7 @@
 }
 .kiosk-test-barcodes { display:grid; gap:var(--stark-space-4); }
 .kiosk-test-barcodes figure { display:grid; gap:var(--stark-space-2); margin:0; }
+.kiosk-test-barcodes figure + figure { margin-block-start:var(--stark-space-6); }
 .kiosk-test-barcodes figcaption { font-weight:600; }
 /* One CSS px per barcode module on mobile, two at full dialog width. */
 .kiosk-test-barcodes svg { display:block; width:213px; max-width:100%; height:auto; }

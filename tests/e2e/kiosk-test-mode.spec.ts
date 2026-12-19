@@ -60,6 +60,10 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     await expect(barcode).toBeVisible();
     if(preview)await barcode.screenshot({path:preview+'/badge-'+badge+'.png',scale:'device'});
   }
+  const badges=await barcodes.getByRole('figure').all();
+  const first=await badges[0].boundingBox();
+  const second=await badges[1].boundingBox();
+  expect(second!.y-first!.y-first!.height).toBeGreaterThanOrEqual(40);
   const bounds=await barcodes.boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(390);
