@@ -119,7 +119,7 @@ function AuthHome() {
     </header>
     {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}
-    <div key="admin-content">
+    <div key="admin-content" className={state.status==='signed-in'?'admin-workspace':undefined}>
     {state.status === 'loading' ? <p className="stark-panel stark-pending admin-sign-in-status" role="status">
         <span className="stark-spinner" aria-hidden="true" />
         <span>Checking sign-in…</span>
