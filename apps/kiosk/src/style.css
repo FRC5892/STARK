@@ -60,9 +60,8 @@
 .barcode-pilot-form .barcode-pilot-input::placeholder { color:var(--stark-muted); -webkit-text-fill-color:var(--stark-muted); opacity:1; }
 .barcode-pilot-input::selection { background:transparent; color:transparent; }
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
-.barcode-manual-legend { display:flex; flex-wrap:wrap; align-items:center; }
-.barcode-manual-legend > span { display:inline-flex; align-items:center; white-space:nowrap; margin-right:var(--stark-space-4); }
-.barcode-manual-legend > span:last-child { margin-right:0; }
+.barcode-manual-legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; }
+.barcode-manual-legend > span { display:inline-flex; align-items:center; white-space:nowrap; margin:0 var(--stark-space-2); }
 .barcode-manual-legend strong { font-weight:700; color:var(--stark-fg); margin-right:var(--stark-space-1); }
 .barcode-manual-legend .barcode-manual-symbol { font-size:1.5em; line-height:1; }
 /* Manual entry shares the scanner field; only the explicitly entered draft is visible. */
