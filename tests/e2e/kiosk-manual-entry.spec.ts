@@ -116,3 +116,21 @@ test('a lost manual receipt retries the same saved request after reload',async({
   for(const body of sent)expect(body).toEqual(sent[0]);
   await expect(page.getByText('Saved scans are waiting for the original kiosk connection',{exact:true})).toHaveCount(0);
 });
+
+test('full keyboard Backspace erases a digit and invalidates the review',async({page})=>{
+  const {previewBodies,confirmations}=await setup(page);
+  await page.getByRole('button',{name:'Enter ID manually'}).click();
+  const input=page.getByRole('textbox',{name:'Enter test ID'});
+  await input.fill(badgeId);
+  await input.press('Enter');
+  await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
+  await input.press('End');
+  await input.press('Backspace');
+  await expect(input).toHaveValue(badgeId.slice(0,-1));
+  await expect(page.getByText('13 of 14 digits')).toBeVisible();
+  await expect(page.getByText('Confirm check-in',{exact:true})).toHaveCount(0);
+  await input.press('Enter');
+  await expect(page.getByText('Enter the full test ID',{exact:true})).toBeVisible();
+  expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
+  expect(confirmations).toEqual([]);
+});
