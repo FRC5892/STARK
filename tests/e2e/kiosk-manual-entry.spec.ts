@@ -38,6 +38,9 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   const input=page.getByRole('textbox',{name:'Enter test ID'});
   await expect(input).toHaveValue(badgeId.slice(0,-1)+'9');
   await expect(input).toHaveAttribute('inputmode','numeric');
+  const legend=page.locator('#barcode-pilot-hint');
+  await expect(legend.locator('.barcode-manual-legend > span')).toHaveText(['− Erase digit','× Cancel','Enter Review']);
+  await expect(legend.locator('strong')).toHaveText(['−','×','Enter']);
   await expect(page.getByText('14 of 14 digits')).toBeVisible();
   await page.keyboard.press('NumpadSubtract');
   await expect(input).toHaveValue(badgeId.slice(0,-1));
@@ -49,6 +52,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await page.keyboard.press('NumpadEnter');
   await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
   await expect(page.getByText('Test badge A',{exact:true})).toBeVisible();
+  await expect(legend.locator('.barcode-manual-legend > span').last()).toHaveText('Enter Confirm');
   expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
   expect(confirmations).toEqual([]);
   await input.dispatchEvent('keydown',{key:'Enter',code:'NumpadEnter',location:3,repeat:true});

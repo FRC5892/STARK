@@ -331,7 +331,11 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
           disabled={!ready} data-reload-value="" data-reload-idle-focus
           onChange={event=>manualInput(event.currentTarget.value)} onKeyDown={handleKey}/>
         <small className="stark-muted" id="barcode-pilot-hint">{manual?
-          '− Delete digit · × Cancel · Enter '+(review?'Confirm':'Review'):
+          <span className="barcode-manual-legend">
+            <span><strong>−</strong>{' '}Erase digit</span>
+            <span><strong>×</strong>{' '}Cancel</span>
+            <span><strong>Enter</strong>{' '}{review?'Confirm':'Review'}</span>
+          </span>:
           destination.kind==='test'?'Scan a test badge or start typing on the number pad':'Use a STARK test barcode · No real student IDs'}</small>
         {manual?<><div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">
           {review?<div className="stark-panel">

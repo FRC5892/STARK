@@ -60,6 +60,10 @@
 .barcode-pilot-form .barcode-pilot-input::placeholder { color:var(--stark-muted); -webkit-text-fill-color:var(--stark-muted); opacity:1; }
 .barcode-pilot-input::selection { background:transparent; color:transparent; }
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
+.barcode-manual-legend { display:flex; flex-wrap:wrap; }
+.barcode-manual-legend > span { white-space:nowrap; margin-right:var(--stark-space-4); }
+.barcode-manual-legend > span:last-child { margin-right:0; }
+.barcode-manual-legend strong { font-weight:700; color:var(--stark-fg); }
 /* Manual entry shares the scanner field; only the explicitly entered draft is visible. */
 .stark-ui .barcode-pilot-form[data-manual="true"] input.barcode-pilot-input {
   color:var(--stark-fg);
