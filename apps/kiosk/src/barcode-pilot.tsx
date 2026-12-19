@@ -404,7 +404,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
       {result&&destination?<div className="stark-panel barcode-pilot-result" data-outcome={confirmed?'success':'notice'}>
         <strong>{copy[result.outcome]}</strong>{result.detailsPending&&<small>Details pending</small>}
-      </div>:!message&&!storageError&&!unconfirmed&&destination&&<span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':online?'':'Scanner offline'}</span>}
+      </div>:!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
+        <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p className="stark-warning">{message}</p>}
       {storageError&&<p className="stark-error">Scanner storage unavailable · No new scans accepted</p>}
       {unconfirmed&&<p className="stark-warning">{unconfirmed}</p>}
