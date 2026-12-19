@@ -37,11 +37,33 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   const phone=page.getByRole('group',{name:'Test controls for iPhone'});
   const main=page.getByRole('listitem').filter({hasText:'Main check-in kiosk'});
   await expect(main.getByText('Active kiosk',{exact:true})).toBeVisible();
+  const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
+  await expect(page.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
   await phone.getByRole('button',{name:'Start test mode'}).click();
   await expect(phone.getByRole('button',{name:'End test'})).toBeVisible();
   await expect(page.getByText('Test mode',{exact:true})).toBeVisible();
   await expect(main.getByText('Active kiosk',{exact:true})).toBeVisible();
-  if(preview)await page.screenshot({path:preview+'/stark-test-mode-admin.png'});
+  await expect(showBarcodes).toBeVisible();
+  await expect(main.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
+  if(preview)await page.screenshot({path:preview+'/stark-test-mode-admin.png',fullPage:true});
+
+  await page.setViewportSize({width:390,height:844});
+  await showBarcodes.click();
+  const barcodes=page.getByRole('dialog',{name:'Test barcodes'});
+  await expect(barcodes).toBeVisible();
+  await expect(barcodes).toContainText('scanner connected to iPhone');
+  for(const badge of ['A','B']){
+    const barcode=barcodes.getByRole('img',{name:'Test badge '+badge+' barcode'});
+    await expect(barcode).toBeVisible();
+    if(preview)await barcode.screenshot({path:preview+'/badge-'+badge+'.png',scale:'device'});
+  }
+  const bounds=await barcodes.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(390);
+  if(preview)await page.screenshot({path:preview+'/stark-test-barcodes-admin.png'});
+  await page.keyboard.press('Escape');
+  await expect(barcodes).toHaveCount(0);
+  await expect(showBarcodes).toBeFocused();
 
   await page.setViewportSize({width:390,height:844});
   await page.goto('/kiosk/');
@@ -58,6 +80,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await page.goto('/admin/?view=kiosks');
   await phone.getByRole('button',{name:'End test'}).click();
   await expect(phone.getByRole('button',{name:'Start test mode'})).toBeVisible();
+  await expect(showBarcodes).toHaveCount(0);
   await expect(main.getByText('Active kiosk',{exact:true})).toBeVisible();
   await page.goto('/kiosk/');
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
@@ -79,4 +102,24 @@ test('the kiosk closes its test screen when the session expires',async({page})=>
   await page.clock.fastForward(11000);
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
   await expect(page.getByRole('textbox',{name:'Scan a test badge'})).toHaveCount(0);
+});
+
+test('Admin hides the barcode button and open dialog when the kiosk test expires',async({page})=>{
+  await page.clock.install();
+  const now=await page.evaluate(()=>Date.now());
+  const actor={id:'synthetic-admin',displayName:'Synthetic Admin',email:'admin@example.test',role:'SYSTEM_ADMIN',active:true,bound:true};
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:actor}}));
+  await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({json:{activeActivationId:null,devices:[
+    {id:phoneId,label:'iPhone',status:'standby',registeredAt:new Date(now).toISOString(),lastSeenAt:null,
+      revokedAt:null,activation:null,test:{id:testId,expiresAt:new Date(now+60000).toISOString()}},
+  ]}}));
+  await page.goto('/admin/?view=kiosks');
+  const trigger=page.getByRole('button',{name:'Show test barcodes'});
+  await trigger.click();
+  const dialog=page.getByRole('dialog',{name:'Test barcodes'});
+  await expect(dialog).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Start test mode'})).toBeVisible();
 });

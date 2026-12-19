@@ -1,4 +1,5 @@
 import { AdminButton, AdminTextField } from './admin-controls.js';
+import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
@@ -31,6 +32,8 @@ async function api<T>(path='',method='GET',body?:unknown):Promise<T> {
 function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:boolean;command:(d:Device,c:'activate'|'deactivate'|'revoke')=>void;rename:(d:Device,label:string)=>void;setTestMode:(d:Device,test:KioskTest|null)=>void}) {
   const [name,setName]=useState(device.label);
   useEffect(()=>setName(device.label),[device.label]);
+  const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
+  const barcodeDialogId='kiosk-test-barcodes-'+device.id;
   const [expiredTestId,setExpiredTestId]=useState<string|null>(null);
   const test=device.test&&device.test.id!==expiredTestId&&Date.parse(device.test.expiresAt)>Date.now()?device.test:null;
   useEffect(()=>{
@@ -55,7 +58,12 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
       <div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
         <div className="kiosk-test-copy" data-testing={!!test}><strong>{test?'Test mode':'Scanner test'}</strong>
           <small>{test?'Ends at '+new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+' · Test badges only':'Test scans don’t count toward attendance'}</small></div>
-        <AdminButton type="button" disabled={disabled} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test mode'}</AdminButton>
+        <div className="kiosk-actions kiosk-test-actions">
+          {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
+            onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
+          <AdminButton disabled={disabled} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test mode'}</AdminButton>
+        </div>
+        {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} kioskName={device.label} onDismiss={()=>setBarcodeTestId(null)} />}
       </div>
     </>}
   </li>;
