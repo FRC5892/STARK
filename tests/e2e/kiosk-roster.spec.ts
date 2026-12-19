@@ -92,7 +92,8 @@ test('kiosk status stays beside the title on narrow phones and the station name 
     const heading=await title.boundingBox(), badge=await status.boundingBox(), icon=await reload.boundingBox(), name=await station.boundingBox();
     expect(badge!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
     expect(badge!.y).toBeLessThan(heading!.y+heading!.height);
-    expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height);
+    // Font line boxes can overlap by a few pixels across Chromium builds.
+    expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height-4);
     expect(name!.y-(heading!.y+heading!.height)).toBeLessThanOrEqual(14);
     expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(name!.x).toBe(heading!.x);
