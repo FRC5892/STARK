@@ -185,8 +185,11 @@ function Kiosk(){
     test?{kind:'test',id:test.id}:
       !paired.device.test&&paired.status==='active'&&paired.device.activation?{kind:'live',id:paired.device.activation.id}:null:null;
   const displayOnly=rosterScope?.kind==='live'&&!destination;
-  const badgeState=connection!=='online'?connection:pair?'pairing':test?'test':deviceStatus??'unavailable';
-  const badgeLabel={test:'Test mode',active:'Active',standby:'Standby',unpaired:'Setup required',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
+  const badgeState=connection!=='online'?connection:pair?'pairing':test?'test':displayOnly?'view-only':deviceStatus??'unavailable';
+  const badgeLabel={test:'Test mode','view-only':'View only',active:'Active',standby:'Standby',unpaired:'Setup required',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
+  const statusRefresh=connection==='online'&&paired?
+    <button ref={keypadAction} className={destination?'barcode-refresh':''} disabled={busy}
+      onClick={()=>{void refresh();invalidateRoster();}}>Refresh status</button>:null;
   const canReload=!busy&&!pair&&connection!=='offline';
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
     <div className="kiosk-title-row">
@@ -201,12 +204,11 @@ function Kiosk(){
     </div>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
     </header>
-    <div className={rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section className={displayOnly?'kiosk-display-controls':undefined}>{!displayOnly&&(!destination||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
+    <div className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{!displayOnly&&(!destination||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
         <p className="stark-error">{connection==='offline'?'Attendance is offline.':'STARK is temporarily unavailable.'}</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
-        {displayOnly&&<p className="kiosk-display-label stark-muted">Live scanner not enabled</p>}
         {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
         {!displayOnly&&!destination&&(status.status==='active'?<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
       </>:<>
@@ -219,13 +221,12 @@ function Kiosk(){
       </>}
       {lastRegisteredDevice&&<BarcodePilot deviceId={lastRegisteredDevice} destination={destination}
         online={connection==='online'&&paired?.device.id===lastRegisteredDevice} refreshStatus={refresh} onAttendanceChanged={invalidateRoster} retryRef={scanRetry}/>}
-      {connection==='online'&&status&&status.status!=='unpaired'&&
-        <button ref={keypadAction} className={destination?'barcode-refresh':''} disabled={busy} onClick={()=>{void refresh();invalidateRoster();}}>Refresh status</button>}
+      {!displayOnly&&statusRefresh}
       {!displayOnly&&connection!=='checking'&&!destination&&<small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
       {error&&<p role="alert">{error}</p>}
     </section>
     {rosterScope&&<CheckedInRoster key={rosterScope.kind+rosterScope.id} scope={rosterScope}
-      revision={rosterRevision} onAuthorizationChange={refresh}/>}
+      revision={rosterRevision} onAuthorizationChange={refresh} action={displayOnly?statusRefresh:null}/>}
     </div>
     <footer>Student Time and Attendance Record Keeping</footer></main>;
 }

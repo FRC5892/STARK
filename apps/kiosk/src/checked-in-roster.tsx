@@ -1,4 +1,4 @@
-import { useEffect,useState } from 'react';
+import { useEffect,useState,type ReactNode } from 'react';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 export type RosterScope={kind:'test'|'live';id:string};
@@ -17,7 +17,7 @@ function entriesFrom(value:unknown,scope:RosterScope):Entry[]{
   return data.entries as Entry[];
 }
 
-export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:RosterScope;revision:number;onAuthorizationChange:()=>void}){
+export function CheckedInRoster({scope,revision,onAuthorizationChange,action}:{scope:RosterScope;revision:number;onAuthorizationChange:()=>void;action?:ReactNode}){
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const {kind,id}=scope;
   useEffect(()=>{
@@ -66,11 +66,12 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:Ro
   const entries=current?.entries;
   return <aside className="kiosk-roster stark-panel" aria-labelledby="kiosk-roster-heading">
     <header className="kiosk-roster-header">
-      <div className="kiosk-roster-title">
+      <div><div className="kiosk-roster-title">
         <h2 id="kiosk-roster-heading">{kind==='test'?'Checked in now · Test':'Checked in now'}</h2>
         {entries&&<span className="kiosk-status-badge" data-state="active" aria-label={entries.length+' checked in'}>{entries.length}</span>}
       </div>
-      <p className="stark-muted">{kind==='test'?'Test badges only · No attendance recorded':'Today’s meeting · Check-in times in Central Time'}</p>
+      <p className="stark-muted">{kind==='test'?'Test badges only · No attendance recorded':'Today’s meeting · Check-in times in Central Time'}</p></div>
+      {action}
     </header>
     {entries?.length?<ul className="kiosk-roster-list" role="list">
       {entries.map((entry,index)=><li key={entry.checkedInAt+'-'+index}>

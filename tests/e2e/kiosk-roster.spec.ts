@@ -34,10 +34,13 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   await expect(roster.getByText('Alexandra Adler-Santiago')).toBeVisible();
   const count=roster.getByLabel('56 checked in');
   await expect(count).toBeVisible();
-  const active=page.getByRole('status',{name:'Kiosk activation status'});
-  for(const property of ['background-color','color','border-radius']){
-    await expect(count).toHaveCSS(property,await active.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),property));
-  }
+  const state=page.getByRole('status',{name:'Kiosk activation status'});
+  await expect(state).toHaveText('View only');
+  await expect(page.getByText('Live scanner not enabled')).toHaveCount(0);
+  await expect(count).toHaveClass('kiosk-status-badge');
+  await expect(count).toHaveAttribute('data-state','active');
+  await expect(count).toHaveCSS('border-radius','999px');
+  await expect(roster.getByRole('button',{name:'Refresh status'})).toBeVisible();
   const heading=await roster.getByRole('heading').boundingBox();
   const badge=await count.boundingBox();
   expect(badge!.x-heading!.x-heading!.width).toBeLessThanOrEqual(12);

@@ -82,7 +82,11 @@
 }
 .kiosk-shell .kiosk-workspace-with-roster > section { margin:0 auto; width:100%; }
 .kiosk-roster { min-width:0; }
-.kiosk-roster-header { margin-bottom:var(--stark-space-3); }
+.kiosk-roster-header {
+  display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between;
+  margin-bottom:var(--stark-space-3);
+}
+.kiosk-roster-header button { margin-top:var(--stark-space-1); }
 .kiosk-roster-title { display:flex; flex-wrap:wrap; align-items:center; }
 .kiosk-roster-header h2,.kiosk-roster-header p { margin:0; }
 .kiosk-roster-header p { font-size:.875rem; }
@@ -120,16 +124,5 @@
 @media (min-width: 1390px) {
   .kiosk-roster-list { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
-.kiosk-shell .kiosk-display-controls {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  text-align:left;
-  max-width:none;
-}
-.kiosk-shell .kiosk-display-label { margin:0; padding-right:var(--stark-space-2); font-size:.875rem; }
-.kiosk-display-controls button { flex:none; }
-@media (min-width: 900px) {
-  .kiosk-shell .kiosk-display-controls { display:block; }
-  .kiosk-display-controls button { margin-top:var(--stark-space-3); }
-}
+.kiosk-workspace-view-only { align-content:start; margin:var(--stark-space-4) 0; }
+.kiosk-workspace-view-only > section:empty { display:none; }
