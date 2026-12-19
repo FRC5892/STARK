@@ -56,7 +56,7 @@ Success measures: a student can scan and move on without navigating forms; the n
 
 - Student directory with unique numeric IDs, official and preferred names, active status and optional graduation year. The optional preferred first name replaces only the official first name in the displayed full name. Student editing previews that full name live when a preferred name is entered.
 
-- CSV roster import and export; support for a roster sourced from Google Sheets by exporting it to CSV initially.
+- Direct Google Sheets roster import and export from Admin, without a CSV download or upload. Keep CSV as an alternative.
 
 - Rapid barcode scanning and manual numeric ID entry.
 
@@ -264,6 +264,12 @@ Public responses disclose no existing roster details; rate-limit submissions, va
 
 - Import/export tools; system configuration is restricted to system administrators.
 
+## Direct Google Sheets import and export
+
+- Authorized staff can select a Google spreadsheet and worksheet they can access. Import roster data directly into STARK and export roster data, attendance, and filtered reports directly to the selected worksheet. These are staff-initiated actions, not background sync.
+- Preview roster additions, updates, and conflicts before applying changes. Match by numeric student ID as text, preserving leading zeros, and keep existing attendance history attached to the student. Do not clear existing fields just because a source cell is blank.
+- Show the destination and warn before replacing existing cells. Do not make a sheet public, change sharing permissions, or write to other worksheets. Use only the Google permissions needed for the selected sheet and keep import and export access behind Admin roles.
+
 ## Required reports
 
 - Student participation report: normal approved hours, mentor-approved/manual hours, unresolved session count, total approved hours, and meeting/session counts.
@@ -276,7 +282,7 @@ Public responses disclose no existing roster details; rate-limit submissions, va
 
 - Audit report: original check-in and checkout sources independently, kiosk ID, approvals and adjustments, actor, timestamp, affected student/session, previous/new values and reason/type. Filter by source and include source fields in CSV exports.
 
-- CSV export for all major reports; Excel-compatible output is acceptable.
+- Direct Google Sheets and CSV export for all major reports; Excel-compatible downloads are acceptable.
 
 ## Reporting periods and thresholds
 
@@ -303,7 +309,7 @@ Use a single production application and managed PostgreSQL database. Local devel
 | **Database**       | Managed PostgreSQL with Prisma ORM and reviewed versioned migrations.                                                                                                                    |
 | **Authentication** | Google OAuth with approved email allowlist; fixed mentor and system administrator roles; backend named permissions.                                                                      |
 | **Kiosk access**   | One-time pairing; persistent opaque device credential, hashed server-side, no scheduled expiration; restricted and immediately revocable.                                                |
-| **Import/export**  | CSV import and CSV/Excel-compatible exports.                                                                                                                                             |
+| **Import/export**  | Direct Google Sheets roster import and roster/report export; CSV remains available.                                                                                                                                             |
 | **Time handling**  | Store timestamps consistently (UTC recommended); calculate calendar-day boundaries in configured team timezone.                                                                          |
 | **Reliability**    | Database backups, server-side validation, transaction-safe attendance changes, and clear offline/network error feedback. Online-only launch with persistent unresolved request recovery. |
 
@@ -427,6 +433,8 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Confirm retention period and who is authorized to access student attendance records.
 
+- Confirm whether importing historical attendance from Google Sheets is needed in addition to roster import. Historical attendance import is not assumed; it requires separate reconciliation rules to avoid double-counting hours.
+
 - Confirm actual reporting-period names, dates, targets and display selections with administrators; periods may overlap.
 
 # 14. Phased delivery plan
@@ -435,12 +443,12 @@ The exact schema may change during implementation. The key design constraint is 
 |-------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 1\. Foundation                | First validate Prisma hosting, PostgreSQL, custom domain, CI-gated merge deployment and migrations; then establish workspaces, frontend shells, local development and hardware performance baseline before attendance implementation. |
 | 2\. Authentication            | Google login, fixed roles, pairing, activation and revocation.                                                                                                                                                                        |
-| 3\. Roster                    | Student management, generated IDs, CSV preview/import/export.                                                                                                                                                                         |
+| 3\. Roster                    | Student management, generated IDs, roster preview/import/export via Google Sheets or CSV.                                                                                                                                                                         |
 | 4\. Attendance engine         | Atomic transactions, duplicate suppression, manual confirmation, retries and integration tests.                                                                                                                                       |
 | 5\. Kiosk                     | Scanner, live presence, checkout progress, network recovery and iPhone failover.                                                                                                                                                      |
 | 6\. Enrollment                | Temporary QR sessions, automatic enrollment, exception review.                                                                                                                                                                        |
 | 7\. Attendance administration | Approvals, bulk operations, corrections, reversals and audit.                                                                                                                                                                         |
-| 8\. Reporting                 | Overlapping periods, thresholds, dashboards and CSV exports.                                                                                                                                                                          |
+| 8\. Reporting                 | Overlapping periods, thresholds, dashboards and direct Google Sheets or CSV exports.                                                                                                                                                                          |
 | 9\. Production readiness      | Hardware tests, security review, backups, recovery and documentation.                                                                                                                                                                 |
 
 # 15. Acceptance criteria
@@ -471,7 +479,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Concurrent retries cannot create contradictory attendance states; unauthorized devices cannot submit attendance or retrieve the live list.
 
-- An administrator can export roster, attendance, and report data in a spreadsheet-compatible format.
+- Authorized staff can import a roster and export roster, attendance, and filtered report data directly to a selected Google worksheet without an intermediate file. Imports validate IDs and preserve existing attendance history; exports preview the destination and require confirmation before overwriting existing cells. CSV remains an alternative.
 
 - Verify name and ID corrections preserve attendance history; CSV preview handles additions, updates and conflicts. Verify event source and kiosk ID are retained independently for each check-in/out and exported. Verify no anonymous attendance submission or attendance QR route is enabled; enrollment is separate.
 
