@@ -194,7 +194,7 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   expect(checks).toBe(1);
   await page.clock.fastForward(61_000);
   await expect.poll(()=>checks).toBe(2);
-  await expect(page.getByRole('button',{name:'Reload app'})).toBeEnabled();
+  await expect(page.getByRole('button',{name:'Reset screen'})).toBeEnabled();
   expect(navigations).toBe(1);
   expect(probes).toBe(0);
   deployed=true;
@@ -216,7 +216,7 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   const previousChecks=checks;
   await page.clock.fastForward(5*60_000);
   await expect.poll(()=>checks).toBeGreaterThan(previousChecks);
-  await expect(page.getByRole('button',{name:'Reload app'})).toBeEnabled();
+  await expect(page.getByRole('button',{name:'Reset screen'})).toBeEnabled();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(3);
   await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();

@@ -179,7 +179,7 @@ function Kiosk(){
     },Math.max(0,Date.parse(test.expiresAt)-Date.now()));
     return()=>clearTimeout(timer);
   },[test,refresh]);
-  const destination=test?{id:test.id,kind:'test' as const,expiresAt:test.expiresAt}:
+  const destination=test?{id:test.id,kind:'test' as const}:
     paired?.barcodePilot===true&&paired.device.activation?{id:paired.device.activation.id,kind:'local' as const}:null;
   const rosterScope:RosterScope|null=connection==='online'&&paired?.rosterAvailable===true?
     test?{kind:'test',id:test.id}:
@@ -187,19 +187,26 @@ function Kiosk(){
   const displayOnly=rosterScope?.kind==='live'&&!destination;
   const badgeState=connection!=='online'?connection:pair?'pairing':test?'test':displayOnly?'view-only':deviceStatus??'unavailable';
   const badgeLabel={test:'Test mode','view-only':'View only',active:'Active',standby:'Standby',unpaired:'Needs setup',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
-  const statusRefresh=connection==='online'&&paired?
-    <button ref={keypadAction} className={destination?'barcode-refresh':''} disabled={busy}
-      onClick={()=>{void refresh();invalidateRoster();}}>Refresh status</button>:null;
+  const canRefresh=connection==='online'&&!!paired;
   const canReload=!busy&&!pair&&connection!=='offline';
+  const headerAction=canRefresh?'Refresh kiosk status and roster':'Reload app';
+  const resetScreen=canRefresh?<button ref={reloadButton} type="button" className="kiosk-reset" aria-label="Reset screen" title="Reset screen"
+    disabled={!canReload} onClick={()=>reloadApp()}>Reset</button>:null;
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
     <div>
       <div className="kiosk-title-row">
         <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
         <span className="kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
       </div>
-      {paired&&connection==='online'&&<p className="kiosk-header-name">{paired.device.label}</p>}
+      {paired&&connection==='online'&&<div className="kiosk-name-row">
+        <p className="kiosk-header-name">{paired.device.label}</p>{resetScreen}
+      </div>}
     </div>
-    <button ref={reloadButton} type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" disabled={!canReload} onClick={()=>reloadApp()}>
+    <button ref={canRefresh?keypadAction:reloadButton} type="button" className="stark-icon-button"
+      aria-label={headerAction} title={canRefresh?'Refresh status and roster':headerAction}
+      disabled={canRefresh?busy:!canReload}
+      onMouseDown={event=>{if(canRefresh&&document.activeElement?.matches('[data-reload-idle-focus]'))event.preventDefault();}}
+      onClick={()=>{if(canRefresh){void refresh();invalidateRoster();}else reloadApp();}}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
     </button>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
@@ -221,12 +228,11 @@ function Kiosk(){
       </>}
       {lastRegisteredDevice&&<BarcodePilot deviceId={lastRegisteredDevice} destination={destination}
         online={connection==='online'&&paired?.device.id===lastRegisteredDevice} refreshStatus={refresh} onAttendanceChanged={invalidateRoster} retryRef={scanRetry}/>}
-      {!displayOnly&&statusRefresh}
       {!displayOnly&&connection!=='checking'&&!destination&&<small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
       {error&&<p role="alert">{error}</p>}
     </section>
     {rosterScope&&<CheckedInRoster key={rosterScope.kind+rosterScope.id} scope={rosterScope}
-      revision={rosterRevision} onAuthorizationChange={refresh} action={displayOnly?statusRefresh:null}/>}
+      revision={rosterRevision} onAuthorizationChange={refresh}/>}
     </div>
     </main>;
 }

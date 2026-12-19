@@ -8,4 +8,4 @@ export const readinessSchema = z.object({
 
 export type Readiness = z.infer<typeof readinessSchema>;
 
-export { isPilotId, pilotIds } from './barcode-pilot.js';
+export { isPilotId, pilotIds, pilotStudentNames } from './barcode-pilot.js';

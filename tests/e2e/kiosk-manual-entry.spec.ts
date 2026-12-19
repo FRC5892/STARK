@@ -26,7 +26,7 @@ async function setup(page:Page){
     return r.fulfill({json:{outcome:'checked_out'}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByRole('textbox',{name:'Scan a test badge'})).toBeFocused();
+  await expect(page.getByRole('textbox',{name:'Scan a badge'})).toBeFocused();
   return {previewBodies,confirmations,scans};
 }
 
@@ -35,23 +35,25 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await page.keyboard.press('NumpadEnter');
   expect(previewBodies).toEqual([]);
   for(const digit of badgeId.slice(0,-1)+'9')await page.keyboard.press('Numpad'+digit);
-  const input=page.getByRole('textbox',{name:'Enter test ID'});
+  const input=page.getByRole('textbox',{name:'Student ID'});
   await expect(input).toHaveValue(badgeId.slice(0,-1)+'9');
   await expect(input).toHaveAttribute('inputmode','numeric');
   const legend=page.locator('#barcode-pilot-hint');
+  const [hintBox,inputBox]=await Promise.all([legend.boundingBox(),input.boundingBox()]);
+  expect(hintBox!.y+hintBox!.height).toBeLessThanOrEqual(inputBox!.y);
   await expect(legend.locator('.barcode-manual-legend > span')).toHaveText(['− Backspace','× Cancel','Enter Review']);
   await expect(legend.locator('strong')).toHaveText(['−','×','Enter']);
-  await expect(page.getByText('14 of 14 digits')).toBeVisible();
+  await expect(page.getByText(/\d+ of \d+ digits/)).toHaveCount(0);
   await page.keyboard.press('NumpadSubtract');
   await expect(input).toHaveValue(badgeId.slice(0,-1));
   await page.keyboard.press('NumpadEnter');
-  await expect(page.getByText('Enter the full test ID',{exact:true})).toBeVisible();
+  await expect(page.getByText('Enter the full ID',{exact:true})).toBeVisible();
   expect(previewBodies).toEqual([]);
   await page.keyboard.press('Numpad4');
   if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-entry.png'});
   await page.keyboard.press('NumpadEnter');
   await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
-  await expect(page.getByText('Test badge A',{exact:true})).toBeVisible();
+  await expect(page.getByText('Casey Sample',{exact:true})).toBeVisible();
   await expect(legend.locator('.barcode-manual-legend > span').last()).toHaveText('Enter Confirm');
   expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
   expect(confirmations).toEqual([]);
@@ -62,7 +64,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([{requestId,testId,externalId:badgeId,
     confirmation:'fixture-confirmation',capturedAt:expect.any(String)}]);
-  await expect(page.getByRole('textbox',{name:'Scan a test badge'})).toHaveValue('');
+  await expect(page.getByRole('textbox',{name:'Scan a badge'})).toHaveValue('');
 });
 
 test('cancel and expiry write nothing; a prefixed scan still submits in one step',async({page})=>{
@@ -70,23 +72,23 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   const {confirmations,scans}=await setup(page);
   const begin=async()=>{
     await page.getByRole('button',{name:'Enter ID manually'}).click();
-    await page.getByRole('textbox',{name:'Enter test ID'}).fill(badgeId);
+    await page.getByRole('textbox',{name:'Student ID'}).fill(badgeId);
     await page.getByRole('button',{name:'Review ID'}).click();
     await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
   };
   await begin();
-  await page.getByRole('textbox',{name:'Enter test ID'}).press('NumpadMultiply');
-  await expect(page.getByRole('textbox',{name:'Scan a test badge'})).toHaveValue('');
+  await page.getByRole('textbox',{name:'Student ID'}).press('NumpadMultiply');
+  await expect(page.getByRole('textbox',{name:'Scan a badge'})).toHaveValue('');
   expect(confirmations).toEqual([]);
   await begin();
   await page.clock.fastForward(16_000);
   await expect(page.getByText('Confirmation expired · Enter the ID again',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([]);
   await begin();
-  const input=page.getByRole('textbox',{name:'Enter test ID'});
+  const input=page.getByRole('textbox',{name:'Student ID'});
   await input.focus();
   await page.keyboard.type('STARK:'+badgeId);
-  const scanner=page.getByRole('textbox',{name:'Scan a test badge'});
+  const scanner=page.getByRole('textbox',{name:'Scan a badge'});
   await scanner.press('Enter');
   await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([]);
@@ -105,7 +107,7 @@ test('a lost manual receipt retries the same saved request after reload',async({
     sent.push(r.request().postDataJSON());
     return reloaded?r.fulfill({json:{outcome:'checked_in'}}):r.abort();
   });
-  const input=page.getByRole('textbox',{name:'Enter test ID'});
+  const input=page.getByRole('textbox',{name:'Student ID'});
   await page.getByRole('button',{name:'Enter ID manually'}).click();
   await input.fill(badgeId);
   await input.press('Enter');
@@ -124,17 +126,39 @@ test('a lost manual receipt retries the same saved request after reload',async({
 test('full keyboard Backspace erases a digit and invalidates the review',async({page})=>{
   const {previewBodies,confirmations}=await setup(page);
   await page.getByRole('button',{name:'Enter ID manually'}).click();
-  const input=page.getByRole('textbox',{name:'Enter test ID'});
+  const input=page.getByRole('textbox',{name:'Student ID'});
   await input.fill(badgeId);
   await input.press('Enter');
   await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
   await input.press('End');
   await input.press('Backspace');
   await expect(input).toHaveValue(badgeId.slice(0,-1));
-  await expect(page.getByText('13 of 14 digits')).toBeVisible();
+  await expect(page.getByText(/\d+ of \d+ digits/)).toHaveCount(0);
   await expect(page.getByText('Confirm check-in',{exact:true})).toHaveCount(0);
   await input.press('Enter');
-  await expect(page.getByText('Enter the full test ID',{exact:true})).toBeVisible();
+  await expect(page.getByText('Enter the full ID',{exact:true})).toBeVisible();
   expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
   expect(confirmations).toEqual([]);
+});
+
+test('top refresh keeps the focused draft, reset asks before discarding it',async({page})=>{
+  await setup(page);
+  const navigations:string[]=[];
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations.push(frame.url());});
+  await page.keyboard.press('Numpad1');
+  const input=page.getByRole('textbox',{name:'Student ID'});
+  await expect(input).toHaveValue('1');
+  await Promise.all([
+    page.waitForResponse(r=>r.url().endsWith('/api/v1/kiosk/status')),
+    page.getByRole('button',{name:'Refresh kiosk status and roster'}).click()
+  ]);
+  await expect(input).toHaveValue('1');
+  await expect(input).toBeFocused();
+  expect(navigations).toEqual([]);
+  let warned=false;
+  page.once('dialog',async dialog=>{warned=dialog.message().includes('discard unsaved changes');await dialog.dismiss();});
+  await page.getByRole('button',{name:'Reset screen'}).click();
+  expect(warned).toBe(true);
+  await expect(input).toHaveValue('1');
+  expect(navigations).toEqual([]);
 });

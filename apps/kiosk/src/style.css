@@ -47,19 +47,21 @@
 .kiosk-keypad-hint { display:block; margin-top:var(--stark-space-3); }
 
 .barcode-pilot { margin:0 auto; max-width:24rem; }
-.barcode-pilot + .barcode-refresh { margin-top:var(--stark-space-3); }
-.kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
-.barcode-pilot-tag {
-  display:inline-block; color:var(--stark-warning); background:var(--stark-subtle);
-  padding:var(--stark-space-1) var(--stark-space-3); border-radius:var(--stark-control-radius);
-  font-size:.875rem; font-weight:700;
+.stark-ui button.kiosk-reset {
+  border-color:transparent; background:transparent; color:var(--stark-muted);
+  font-size:.875rem; font-weight:600; text-decoration:underline;
 }
-.barcode-pilot-form { margin-top:var(--stark-space-4); }
+.stark-ui button.kiosk-reset:hover:not(:disabled) { color:var(--stark-fg); background:transparent; }
+.kiosk-name-row { display:flex; flex-wrap:wrap; align-items:center; }
+.kiosk-name-row .kiosk-header-name { min-width:0; overflow-wrap:break-word; }
+.stark-ui .kiosk-name-row button.kiosk-reset { margin-left:var(--stark-space-2); padding:0 var(--stark-space-2); }
+.kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
 
 .stark-ui .barcode-pilot-form input.barcode-pilot-input { display:block; width:100%; color:transparent; caret-color:transparent; -webkit-text-fill-color:transparent; text-align:center; }
 .barcode-pilot-form .barcode-pilot-input::placeholder { color:var(--stark-muted); -webkit-text-fill-color:var(--stark-muted); opacity:1; }
 .barcode-pilot-input::selection { background:transparent; color:transparent; }
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
+.barcode-pilot-form .barcode-manual-hint { margin:0 0 var(--stark-space-2); }
 .barcode-manual-legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; }
 .barcode-manual-legend > span { display:inline-flex; align-items:center; white-space:nowrap; margin:0 var(--stark-space-2); }
 .barcode-manual-legend strong { font-weight:700; color:var(--stark-fg); margin-right:var(--stark-space-1); }
@@ -78,10 +80,11 @@
   background:var(--stark-primary-fill); color:var(--stark-primary-text);
 }
 .barcode-manual-start { margin-top:var(--stark-space-3); }
-.barcode-manual-review { margin:var(--stark-space-3) 0; color:var(--stark-muted); }
+.barcode-manual-review { margin:var(--stark-space-3) 0 0; color:var(--stark-muted); }
+.barcode-manual-review:empty { margin:0; }
 .barcode-manual-review strong, .barcode-manual-review span { display:block; }
 .barcode-manual-review strong { color:var(--stark-fg); font-size:1.125rem; }
-.barcode-manual-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-gap:var(--stark-space-2); }
+.barcode-manual-actions { margin-top:var(--stark-space-3); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-gap:var(--stark-space-2); }
 .barcode-pilot-feedback { min-height:6.25rem; padding-top:var(--stark-space-4); }
 .barcode-pilot-feedback .barcode-pilot-result { display:block; padding:var(--stark-space-3); }
 .barcode-pilot-result strong { display:block; font-size:1.35rem; }
@@ -102,7 +105,6 @@
   display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between;
   margin-bottom:var(--stark-space-3);
 }
-.kiosk-roster-header button { margin-top:var(--stark-space-1); }
 .kiosk-roster-title { display:flex; flex-wrap:wrap; align-items:center; }
 .kiosk-roster-header h2,.kiosk-roster-header p { margin:0; }
 .kiosk-roster-header p { font-size:.875rem; }
