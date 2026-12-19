@@ -85,8 +85,12 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(started).toHaveCSS('color','rgb(0, 0, 0)');
   await expect(started.locator('.MuiAlert-icon')).toHaveCSS('color','rgb(23, 79, 130)');
   await page.emulateMedia({colorScheme:'dark'});
-  await started.getByRole('button',{name:'Dismiss notification'}).click();
+  await page.setViewportSize({width:390,height:780});
+  await page.mouse.click(4,4);
+  await expect(started).toBeVisible();
+  await started.getByText('Test mode started',{exact:true}).click();
   await expect(started).toHaveCount(0);
+  if(preview)await page.screenshot({path:preview+'/STARK after tapping toast.png',animations:'disabled'});
 
   for(const width of [320,390]){
     await page.setViewportSize({width,height:844});
@@ -161,6 +165,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(ended).toHaveCSS('animation-name','none');
   await expect(ended.locator('..')).toHaveCSS('transition-duration','0s');
   if(preview)await page.screenshot({path:preview+'/STARK test mode ended.png',animations:'disabled'});
+  await ended.getByRole('button',{name:'Dismiss notification'}).click();
+  await expect(ended).toHaveCount(0);
   await expect(showBarcodes).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
   await page.goto('/kiosk/');
