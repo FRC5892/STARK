@@ -47,7 +47,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await page.keyboard.press('NumpadSubtract');
   await expect(input).toHaveValue(badgeId.slice(0,-1));
   await page.keyboard.press('NumpadEnter');
-  await expect(page.getByText('Enter the full ID',{exact:true})).toBeVisible();
+  await expect(page.getByText('Use a sample ID in Test mode',{exact:true})).toBeVisible();
   expect(previewBodies).toEqual([]);
   await page.keyboard.press('Numpad4');
   if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-entry.png'});
@@ -136,9 +136,17 @@ test('full keyboard Backspace erases a digit and invalidates the review',async({
   await expect(page.getByText(/\d+ of \d+ digits/)).toHaveCount(0);
   await expect(page.getByText('Confirm check-in',{exact:true})).toHaveCount(0);
   await input.press('Enter');
-  await expect(page.getByText('Enter the full ID',{exact:true})).toBeVisible();
+  await expect(page.getByText('Use a sample ID in Test mode',{exact:true})).toBeVisible();
   expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
   expect(confirmations).toEqual([]);
+  await input.fill(badgeId+'9');
+  await expect(input).toHaveValue(badgeId+'9');
+  await expect(page.getByText(/too many digits|enter the full id/i)).toHaveCount(0);
+  await input.press('Enter');
+  await expect(page.getByText('Use a sample ID in Test mode',{exact:true})).toBeVisible();
+  expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
+  expect(confirmations).toEqual([]);
+  if(previewDir)await page.screenshot({path:previewDir+'/stark-sample-id-feedback.png'});
 });
 
 test('top refresh keeps the focused draft, reset asks before discarding it',async({page})=>{

@@ -222,8 +222,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     if(!ready||destination?.kind!=='test'||!navigator.onLine||lookup.current)return;
     const id=input.current?.value??'';
     if(!id)return;
-    if(id.length!==pilotIds[0].length||!isPilotId(id)){
-      setMessage(id.length<pilotIds[0].length?'Enter the full ID':'Use one of the two test IDs · Real IDs are off');
+    if(!isPilotId(id)){
+      setMessage('Use a sample ID in Test mode');
       return;
     }
     if(review){
@@ -313,7 +313,6 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     }
     setDigits(value);
     if(/[^0-9]/.test(value))setMessage('IDs contain digits only');
-    else if(value.length>pilotIds[0].length)setMessage('Too many digits · Delete the extra digits');
   }
   const manualLabel=review?.action==='checked_out'?'Check out':'Check in';
   const confirmed=!!result&&['checked_in','checked_out'].includes(result.outcome);
