@@ -1,3 +1,4 @@
+import { useAdminInfo } from './admin-notifications.js';
 import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -31,7 +32,7 @@ export function StudentManagement() {
   const [filter,setFilter]=useState('active');
   const [sort,setSort]=useState('name');
   const [error,setError]=useState('');
-  const [message,setMessage]=useState('');
+  const showInfo=useAdminInfo();
   const [audit,setAudit]=useState<Audit[]|null>(null);
   const [auditBusy,setAuditBusy]=useState(false);
   const [auditError,setAuditError]=useState('');
@@ -42,12 +43,12 @@ export function StudentManagement() {
   const dirty=editing!==undefined&&JSON.stringify(draft)!==JSON.stringify(baseline);
   function open(student:Student|null|undefined) {
     if(!canLeaveDraft())return;
-    setEditing(student);setDraft(student?toDraft(student):empty);setMessage('');setError('');setAudit(null);setAuditError('');
+    setEditing(student);setDraft(student?toDraft(student):empty);setError('');setAudit(null);setAuditError('');
   }
   async function save(e:FormEvent) {
     e.preventDefault();
     if(saving||isFetching||accessDenied)return;
-    setError('');setMessage('');
+    setError('');
     try {
       const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:draft.graduationYear?Number(draft.graduationYear):null};
       const editPayload={...payload,expectedUpdatedAt:editing?.updatedAt};
@@ -57,7 +58,7 @@ export function StudentManagement() {
         : await createStudent(studentsResource,{data:payload},{returnPromise:true});
       if(!student)throw new Error('Missing student response');
       setEditing(student);setDraft(toDraft(student));setAudit(null);
-      setMessage(editing?'Student updated':'Student added');
+      showInfo(editing?'Student updated':'Student added');
     }catch(cause){
       setError(cause instanceof HttpError?messages[cause.message]||'Could not save student. Please retry.':'Could not confirm the save. Refresh before retrying.');
     }
@@ -90,7 +91,7 @@ export function StudentManagement() {
           </div>
           {field('graduationYear','Graduation year (optional)')}
           <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))} />
-          {error&&<p role="alert">{error}</p>}{message&&<p className="stark-success" role="status">{message}</p>}
+          {error&&<p role="alert">{error}</p>}
           <div className="student-actions"><AdminButton type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton><AdminButton type="submit" disabled={saving||auditBusy||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminButton></div>
         </form>;
   const query=search.trim().toLocaleLowerCase();
