@@ -1,0 +1,122 @@
+import { expect,test,type Page } from '@playwright/test';
+
+const firstId='00000000001234';
+const secondId='00000000001235';
+const activationId='6a85d6e6-fa98-4c08-ad5b-c40fb456fce6';
+const deviceId='3857e21b-97ba-4aca-b522-f10724aec698';
+const preview=process.env.STARK_PREVIEW_DIR;
+const status={status:'active',barcodePilot:true,device:{id:deviceId,label:'Main check-in kiosk',activation:{id:activationId}}};
+
+async function pending(page:Page) {
+  return page.evaluate(()=>new Promise<number>((resolve,reject)=>{
+    const open=indexedDB.open('stark-kiosk-pilot',1);
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result;
+      const count=db.transaction('pending-barcode','readonly').objectStore('pending-barcode').count();
+      count.onsuccess=()=>{db.close();resolve(count.result);};
+      count.onerror=()=>{db.close();reject(count.error);};
+    };
+  }));
+}
+
+test('mobile test scanner ignores manual input and confirms only after sending a saved scan',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
+  let release!:()=>void;
+  const hold=new Promise<void>(resolve=>{release=resolve;});
+  let calls=0;
+  await page.route('**/api/v1/kiosk/attendance/barcode',async route=>{
+    const body=route.request().postDataJSON();
+    expect(body).toMatchObject({externalId:firstId,activationId,requestId:expect.any(String),capturedAt:expect.any(String)});
+    calls++;
+    if(calls===1)await hold;
+    await route.fulfill({json:{outcome:calls===1?'checked_in':'checked_out',detailsPending:true}});
+  });
+  await page.goto('/kiosk/');
+  const input=page.getByRole('textbox',{name:'Scan a test badge'});
+  await expect(input).toBeEditable();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS('color','rgba(0, 0, 0, 0)');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  if(preview)await page.screenshot({path:preview+'/stark-kiosk-ready-iphone.png'});
+
+  await input.fill(firstId);
+  await input.press('Enter');
+  await expect(page.getByText('Use a STARK test barcode · Real student IDs are off')).toBeVisible();
+  expect(calls).toBe(0);
+  await input.pressSequentially('STARK:'+firstId);
+  await input.press('Enter');
+  try {
+    await expect.poll(()=>calls).toBe(1);
+    await expect.poll(()=>pending(page)).toBe(1);
+    await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+    await input.press('Enter'); // scanner can send a second terminator
+    expect(calls).toBe(1);
+  } finally { release(); }
+  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.getByText('Details pending',{exact:true})).toBeVisible();
+  await expect(page.getByText(firstId,{exact:false})).toHaveCount(0);
+  await expect.poll(()=>pending(page)).toBe(0);
+  if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-in-iphone.png'});
+
+  await page.setViewportSize({width:1024,height:600});
+  await input.fill('STARK:'+firstId);
+  await input.press('Enter');
+  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
+  if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-out-monitor.png'});
+});
+
+test('a failed response keeps its original payload across reload; standby only reconciles its own saved scan',async({page})=>{
+  let standby=false;
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:standby?{
+    ...status,status:'standby',device:{...status.device,activation:null},
+  }:status}));
+  const posts:unknown[]=[];
+  await page.route('**/api/v1/kiosk/attendance/barcode',async route=>{
+    posts.push(route.request().postDataJSON());
+    if(posts.length===1){await route.abort();return;}
+    await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
+  });
+  await page.goto('/kiosk/');
+  const input=page.getByRole('textbox',{name:'Scan a test badge'});
+  await input.fill('STARK:'+secondId);
+  await input.press('Enter');
+  await expect(page.getByText('Scan not confirmed · Retry when connected')).toBeVisible();
+  await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+  expect(await pending(page)).toBe(1);
+  standby=true;
+  await page.reload();
+  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await expect.poll(()=>posts.length).toBe(2);
+  expect(posts[1]).toEqual(posts[0]);
+  await expect.poll(()=>pending(page)).toBe(0);
+});
+
+test('distinct barcodes can be captured back to back while the first scan is sending',async({page})=>{
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
+  let release!:()=>void;
+  const hold=new Promise<void>(resolve=>{release=resolve;});
+  const ids:string[]=[];
+  await page.route('**/api/v1/kiosk/attendance/barcode',async route=>{
+    ids.push(route.request().postDataJSON().externalId);
+    if(ids.length===1)await hold;
+    await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
+  });
+  await page.goto('/kiosk/');
+  const input=page.getByRole('textbox',{name:'Scan a test badge'});
+  await input.fill('STARK:'+firstId);
+  await input.press('Enter');
+  try {
+    await expect.poll(()=>ids.length).toBe(1);
+    await input.fill('STARK:'+secondId);
+    await input.press('Enter');
+    await expect.poll(()=>pending(page)).toBe(2);
+    await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+  } finally { release(); }
+  await expect.poll(()=>ids).toEqual([firstId,secondId]);
+  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect.poll(()=>pending(page)).toBe(0);
+});

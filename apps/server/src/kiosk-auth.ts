@@ -2,6 +2,8 @@ import express from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
+import { isPilotId } from '@stark/shared';
+import { recordBarcode } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { activationLock, rosterLock, type Transaction as Tx } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -130,7 +132,7 @@ export function createKioskAdmin(db:DB, origin:string) {
   return router;
 }
 
-export function createKioskAuth(db:DB, origin:string) {
+export function createKioskAuth(db:DB, origin:string, barcodePilot=false) {
   const router=express.Router(), secure=origin.startsWith('https:');
   const deviceName=secure?'__Host-stark-kiosk':'stark-kiosk-local';
   const pairName=secure?'__Host-stark-pair':'stark-pair-local';
@@ -158,8 +160,30 @@ export function createKioskAuth(db:DB, origin:string) {
     });
     if(!data){res.clearCookie(deviceName,cookie);res.json({status:'unpaired'});return;}
     res.cookie(deviceName,secret,{...cookie,maxAge:cookieLifetime});
-    res.json({status:data.status,device:data});
+    res.json({status:data.status,device:data,...(barcodePilot?{barcodePilot:true}:{})});
   });
+  if(barcodePilot) router.post('/attendance/barcode',
+    (req,res,next)=>{
+      // Unpaired traffic never reaches the parser or database.
+      if(!cookieValue(req,deviceName)){res.status(401).json({error:'not_authenticated'});return;}
+      next();
+    },
+    limiter('barcode-pilot',300),
+    express.json({limit:'1kb'}),
+    async(req,res)=>{
+      if(!isPilotId(req.body?.externalId)){res.status(400).json({error:'not_pilot_id'});return;}
+      const result=await recordBarcode(db,credentialHash(cookieValue(req,deviceName)!),req.body);
+      switch(result.outcome){
+        case 'not_authenticated': res.status(401).json({error:result.outcome});return;
+        case 'invalid_input': res.status(400).json({error:result.outcome});return;
+        case 'activation_mismatch':
+        case 'request_mismatch': res.status(409).json({error:result.outcome});return;
+        case 'checked_in':
+        case 'checked_out': res.json({outcome:result.outcome,detailsPending:result.detailsPending});return;
+        default: res.json({outcome:result.outcome});
+      }
+    },
+  );
   router.post('/pair/start',limiter('kiosk-start',30),async(req,res)=>{
     const current=cookieValue(req,deviceName);
     const data=await db.transaction(async tx=>{

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { randomBytes, createHash, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import express from 'express';
+import { Pool } from 'pg';
+import test from 'node:test';
+import { createDatabase } from '../apps/server/dist/database.js';
+import { createKioskAuth } from '../apps/server/dist/kiosk-auth.js';
+
+test('barcode HTTP pilot is opt-in and accepts only reserved IDs from a paired kiosk',async()=>{
+  assert.ok(process.env.DATABASE_URL,'Set DATABASE_URL to a disposable test database');
+  const db=createDatabase(process.env.DATABASE_URL);
+  const cleanup=new Pool({connectionString:process.env.DATABASE_URL});
+  const {User,KioskDevice,KioskActivation,Student,AttendanceRequest}=db.orm.public;
+  const secret=randomBytes(32).toString('base64url');
+  const credentialHash=createHash('sha256').update('kiosk:'+secret).digest('hex');
+  const id='00000000001234', notReserved='00765432109876';
+  const cookie='stark-kiosk-local='+secret;
+  const app=express();
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const origin='http://127.0.0.1:'+server.address().port;
+  app.use('/off',createKioskAuth(db,origin));
+  app.use('/on',createKioskAuth(db,origin,true));
+  let administrator,device;
+  const scan=(body,headers={},prefix='/on')=>fetch(origin+prefix+'/attendance/barcode',{
+    method:'POST',headers:{origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body),
+  });
+  try {
+    administrator=await User.create({email:randomUUID()+'@example.test',role:'SYSTEM_ADMIN'});
+    device=await KioskDevice.create({label:'Synthetic preview',credentialHash,registeredById:administrator.id});
+    const activation=await KioskActivation.create({deviceId:device.id,openSlot:'active',openedById:administrator.id});
+    const payload={externalId:id,requestId:randomUUID(),activationId:activation.id,capturedAt:new Date().toISOString()};
+    const enabled=await fetch(origin+'/on/status',{headers:{cookie}});
+    assert.equal((await enabled.json()).barcodePilot,true);
+    assert.equal((await (await fetch(origin+'/off/status',{headers:{cookie}})).json()).barcodePilot,undefined);
+    assert.equal((await scan(payload,{cookie},'/off')).status,404);
+    assert.equal((await scan(payload)).status,401);
+    assert.equal((await scan(payload,{cookie,origin:'https://not-stark.example'})).status,403);
+    assert.equal((await scan({...payload,externalId:notReserved},{cookie})).status,400);
+    assert.equal(await AttendanceRequest.where({id:payload.requestId}).first(),null);
+    assert.equal(await Student.where({externalId:notReserved}).first(),null);
+    const committed=await scan(payload,{cookie});
+    assert.equal(committed.status,200);
+    assert.equal(committed.headers.get('cache-control'),'no-store');
+    assert.deepEqual(await committed.json(),{outcome:'checked_in',detailsPending:true});
+    assert.deepEqual(await (await scan(payload,{cookie})).json(),{outcome:'checked_in',detailsPending:true});
+    assert.equal((await Student.where({externalId:id}).all()).length,1);
+  } finally {
+    try{
+      if(device){
+        await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT id FROM attendance_requests WHERE device_id=$1)',[device.id]);
+        await cleanup.query('DELETE FROM attendance_requests WHERE device_id=$1',[device.id]);
+        await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id=$1)',[id]);
+        await cleanup.query('DELETE FROM students WHERE external_id=$1',[id]);
+        await cleanup.query('DELETE FROM kiosk_activations WHERE device_id=$1',[device.id]);
+        await cleanup.query('DELETE FROM kiosk_devices WHERE id=$1',[device.id]);
+      }
+      if(administrator)await cleanup.query('DELETE FROM users WHERE id=$1',[administrator.id]);
+    }finally{await cleanup.end();await db.close();await new Promise(resolve=>server.close(resolve));}
+  }
+});
