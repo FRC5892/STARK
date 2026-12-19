@@ -21,7 +21,7 @@ function bars(pattern:string){
 }
 
 export function KioskTestBarcodes({id,kioskName,onDismiss}:{id:string;kioskName:string;onDismiss:()=>void}){
-  return <AddDialog id={id} labelledBy={id+'-heading'} onDismiss={onDismiss}>
+  return <AddDialog className="kiosk-test-barcodes-dialog" id={id} labelledBy={id+'-heading'} onDismiss={onDismiss}>
     <div className="kiosk-test-barcodes">
       <header className="staff-intro">
         <h3 id={id+'-heading'}>Test barcodes</h3>

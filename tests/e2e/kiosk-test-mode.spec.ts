@@ -51,6 +51,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await showBarcodes.click();
   const barcodes=page.getByRole('dialog',{name:'Test barcodes'});
   await expect(barcodes).toBeVisible();
+  await expect(barcodes).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(barcodes.getByRole('button',{name:'Close'})).toHaveCSS('color','rgb(24, 37, 54)');
   await expect(barcodes).toContainText('scanner connected to iPhone');
   for(const badge of ['A','B']){
     const barcode=barcodes.getByRole('img',{name:'Test badge '+badge+' barcode'});
@@ -60,7 +62,11 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   const bounds=await barcodes.boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(390);
-  if(preview)await page.screenshot({path:preview+'/stark-test-barcodes-admin.png'});
+  if(preview)await page.screenshot({path:preview+'/stark-test-barcodes-admin-dark.png'});
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(barcodes).toHaveCSS('background-color','rgb(255, 255, 255)');
+  if(preview)await page.screenshot({path:preview+'/stark-test-barcodes-admin-light.png'});
+  await page.emulateMedia({colorScheme:'dark'});
   await page.keyboard.press('Escape');
   await expect(barcodes).toHaveCount(0);
   await expect(showBarcodes).toBeFocused();

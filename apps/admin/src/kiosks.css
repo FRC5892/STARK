@@ -31,6 +31,16 @@
 .kiosk-test-copy[data-testing="true"] strong { color:var(--stark-warning); }
 .kiosk-test-copy small { color:var(--stark-muted); }
 .kiosk-test-actions { justify-content: start; }
+/* Keep the scanner view white, even when the surrounding Admin is dark. */
+.kiosk-test-barcodes-dialog {
+  color-scheme: light;
+  --stark-surface: #fff;
+  --stark-fg: #182536;
+  --stark-border: #728398;
+  --stark-divider: #c2cdd9;
+  --stark-subtle: #eaf0f6;
+  --stark-accent: var(--stark-accent-light);
+}
 .kiosk-test-barcodes { display:grid; gap:var(--stark-space-4); }
 .kiosk-test-barcodes figure { display:grid; gap:var(--stark-space-2); margin:0; }
 .kiosk-test-barcodes figcaption { font-weight:600; }
