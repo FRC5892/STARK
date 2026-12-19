@@ -89,7 +89,15 @@ for(const colorScheme of ['light','dark'] as const) {
       const ownCard=page.getByRole('listitem').filter({hasText:admin.email});
       await expect(ownCard.getByText('You',{exact:true})).toHaveCount(0);
       await expect(ownCard.getByRole('switch')).toHaveCount(0);
-      await expect(ownCard.getByText('Active',{exact:true})).toHaveCSS('border-radius','999px');
+      const cardTitle=ownCard.locator('.management-card-title');
+      const cardBadge=cardTitle.getByText('Active',{exact:true});
+      await expect(cardBadge).toHaveCSS('border-radius','999px');
+      const [cardNameBox,cardBadgeBox]=await Promise.all([
+        cardTitle.getByText(admin.displayName,{exact:true}).boundingBox(),
+        cardBadge.boundingBox(),
+      ]);
+      expect(cardBadgeBox!.x).toBeGreaterThanOrEqual(cardNameBox!.x+cardNameBox!.width);
+      expect(Math.abs(cardBadgeBox!.y+cardBadgeBox!.height/2-cardNameBox!.y-cardNameBox!.height/2)).toBeLessThanOrEqual(1);
       const capture=process.env.STARK_PREVIEW_DIR&&[390,650].includes(width)&&colorScheme==='dark';
       const [cardIdentityBox,roleBox]=await Promise.all([
         ownCard.locator('.staff-identity').boundingBox(),

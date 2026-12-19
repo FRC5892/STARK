@@ -44,13 +44,13 @@ function AdminAccountRow({user,busy,editing,edit}:{user:AdminAccount;busy:boolea
   const status=accountStatus(user.active,user.bound);
   return <li className="staff-card stark-panel">
     <div className="staff-identity">
-      <strong>{user.displayName || user.email}</strong>
+      <div className="management-card-title">
+        <strong>{user.displayName || user.email}</strong>
+        <span className="management-card-badge" data-state={status.state}>{status.label}</span>
+      </div>
       {user.displayName && <small>{user.email}</small>}
     </div>
-    <div className="staff-card-meta">
-      <small>{adminRoleLabels[user.role]}</small>
-      <span className="management-card-badge" data-state={status.state}>{status.label}</span>
-    </div>
+    <div className="staff-card-meta"><small>{adminRoleLabels[user.role]}</small></div>
     <AdminButton aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={editing?'admin-edit-dialog':undefined} disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>
   </li>;
 }
