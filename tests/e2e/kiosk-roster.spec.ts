@@ -164,14 +164,16 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
     attended=true;checkedIn=!checkedIn;
     return r.fulfill({json:{outcome:checkedIn?'checked_in':'checked_out'}});
   });
+  const initialRoster=page.waitForResponse(r=>r.url().endsWith('/api/v1/kiosk/attendance/roster'));
   await page.goto('/kiosk/');
+  await initialRoster;
   const roster=page.getByRole('complementary',{name:'Checked in now'});
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
   await expect(page.getByText('Test mode',{exact:true})).toHaveCount(1);
   await expect(page.getByText(/Test ends at|No attendance recorded/)).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
-  await expect(roster.getByText('No check-ins yet today')).toBeVisible();
+  await expect(roster).toHaveCount(0);
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
   await expect(roster.getByText('Casey Sample')).toBeVisible();
   await expect(roster.getByText('00000000001234')).toHaveCount(0);
@@ -197,26 +199,39 @@ test.describe('touch kiosk with a short roster',()=>{
       status:'standby',rosterAvailable:true,device:{id:kioskId,label:'Classroom demo',activation:null,
         test:{id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()}},
     }}));
+    let entries: {name:string;state:'in'|'out';changedAt:string}[]=[];
+    const rosterLoaded=()=>page.waitForResponse(r=>r.url().endsWith('/api/v1/kiosk/attendance/roster'));
     await page.route('**/api/v1/kiosk/attendance/roster',r=>r.fulfill({json:{
-      scope:'test',scopeId:testId,entries:[],
+      scope:'test',scopeId:testId,entries,
     }}));
     await page.setViewportSize({width:390,height:844});
+    const initial=rosterLoaded();
     await page.goto('/kiosk/');
-    await expect(page.getByText('No check-ins yet today')).toBeVisible();
+    await initial;
+    const roster=page.getByRole('complementary',{name:'Checked in now'});
+    await expect(page.getByRole('button',{name:'Enter ID manually'})).toBeVisible();
     await expect(page.locator('.barcode-pilot-feedback')).toBeEmpty();
+    await expect(roster).toHaveCount(0);
+    if(preview)await page.screenshot({path:preview+'/STARK kiosk before first check-in.png',animations:'disabled'});
+    entries=[{name:'Casey Sample',state:'in',changedAt:isoTime(0)}];
+    const refresh=page.getByRole('button',{name:'Refresh kiosk status and roster'});
+    await Promise.all([rosterLoaded(),refresh.click()]);
+    await expect(roster.getByText('Casey Sample')).toBeVisible();
     for(const [width,height] of [[320,690],[390,844],[669,840]]){
       await page.setViewportSize({width,height});
       const header=page.locator('.kiosk-shell > header');
       const scan=page.getByRole('heading',{name:'Scan a badge'});
       const manual=page.getByRole('button',{name:'Enter ID manually'});
-      const roster=page.getByRole('complementary',{name:'Checked in now'});
       await expect(manual).toBeVisible();
       const [h,s,m,r]=await Promise.all([header.boundingBox(),scan.boundingBox(),manual.boundingBox(),roster.boundingBox()]);
       expect(s!.y-h!.y-h!.height).toBeGreaterThanOrEqual(0);
       expect(s!.y-h!.y-h!.height).toBeLessThanOrEqual(16);
       expect(r!.y-m!.y-m!.height).toBeGreaterThanOrEqual(0);
       expect(r!.y-m!.y-m!.height).toBeLessThanOrEqual(16);
-      if(preview&&width!==320)await page.screenshot({path:preview+'/STARK compact kiosk - '+width+'.png',animations:'disabled'});
+      if(preview&&width===390)await page.screenshot({path:preview+'/STARK kiosk after first check-in.png',animations:'disabled'});
     }
+    entries=[];
+    await Promise.all([rosterLoaded(),refresh.click()]);
+    await expect(roster).toHaveCount(0);
   });
 });

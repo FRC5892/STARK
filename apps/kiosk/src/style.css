@@ -159,13 +159,14 @@
   color:var(--stark-muted);
   white-space:nowrap;
 }
-.kiosk-roster .kiosk-roster-empty { margin:0; }
+.kiosk-shell .kiosk-roster-unavailable { margin:0; }
 @media (min-width: 580px) {
   .kiosk-roster-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
 @media (min-width: 900px) {
   .kiosk-workspace-with-roster { grid-template-columns:15rem minmax(0,1fr); }
   .kiosk-shell .kiosk-workspace-with-roster > section { position:sticky; top:var(--stark-gutter); }
+  .kiosk-workspace-with-roster > section:only-child { grid-column:1 / -1; }
 }
 @media (min-width: 1170px) {
   .kiosk-workspace-with-roster { grid-template-columns:17rem minmax(0,1fr); }
