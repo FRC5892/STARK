@@ -189,3 +189,34 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
   await expect(roster).toHaveCount(0);
 });
+
+test.describe('touch kiosk with a short roster',()=>{
+  test.use({hasTouch:true,isMobile:true});
+  test('scan controls and roster stay together on tall mobile screens',async({page})=>{
+    await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
+      status:'standby',rosterAvailable:true,device:{id:kioskId,label:'Classroom demo',activation:null,
+        test:{id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()}},
+    }}));
+    await page.route('**/api/v1/kiosk/attendance/roster',r=>r.fulfill({json:{
+      scope:'test',scopeId:testId,entries:[],
+    }}));
+    await page.setViewportSize({width:390,height:844});
+    await page.goto('/kiosk/');
+    await expect(page.getByText('No check-ins yet today')).toBeVisible();
+    await expect(page.locator('.barcode-pilot-feedback')).toBeEmpty();
+    for(const [width,height] of [[320,690],[390,844],[669,840]]){
+      await page.setViewportSize({width,height});
+      const header=page.locator('.kiosk-shell > header');
+      const scan=page.getByRole('heading',{name:'Scan a badge'});
+      const manual=page.getByRole('button',{name:'Enter ID manually'});
+      const roster=page.getByRole('complementary',{name:'Checked in now'});
+      await expect(manual).toBeVisible();
+      const [h,s,m,r]=await Promise.all([header.boundingBox(),scan.boundingBox(),manual.boundingBox(),roster.boundingBox()]);
+      expect(s!.y-h!.y-h!.height).toBeGreaterThanOrEqual(0);
+      expect(s!.y-h!.y-h!.height).toBeLessThanOrEqual(16);
+      expect(r!.y-m!.y-m!.height).toBeGreaterThanOrEqual(0);
+      expect(r!.y-m!.y-m!.height).toBeLessThanOrEqual(16);
+      if(preview&&width!==320)await page.screenshot({path:preview+'/STARK compact kiosk - '+width+'.png',animations:'disabled'});
+    }
+  });
+});
