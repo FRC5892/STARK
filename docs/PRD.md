@@ -279,6 +279,13 @@ Public responses disclose no existing roster details; rate-limit submissions, va
 - Show the last successful refresh time and its timezone in the worksheet. On failure, preserve the last successful data, do not advance the timestamp, and surface the failure in STARK. Retrying must not duplicate rows or overwrite other worksheets.
 - STARK remains the source of truth. Edits in the shared reporting Sheet never change official attendance. Manual Google Sheets import/export remains available separately.
 
+### Configure and authorize Sheets without redeploying
+
+- In Admin, a System Administrator can connect Google, select and validate a spreadsheet, select a worksheet, replace the destination, reconnect an expired grant, and disconnect. Save the destination, refresh settings, and connection status as runtime configuration. Switching or disconnecting stops writes to the old destination. Initial OAuth application setup is separate; routine configuration changes do not require new environment variables, a restart, or a deployment.
+- Preferred design: separate Sheets consent from STARK sign-in. Evaluate Google Picker with the Sheets API and the per-file `drive.file` scope under the school’s Workspace policy. Google grants access to the spreadsheet file, not an individual worksheet; STARK must enforce the selected worksheet in every read or write. Do not request access to an entire Drive or use domain-wide delegation for this feature.
+- For scheduled publishing, use a school-approved durable Google connection with server-side OAuth offline access. Store refresh credentials encrypted in server-only storage; never expose tokens in the browser, logs, or audit records. Limit access to the publishing process. On revocation or expired authorization, mark the connection as needing reconnection and stop future writes until authorized again, without changing STARK sign-in.
+- Audit configuration changes and show the latest successful refresh and any reconnect requirement in Admin. Do not serialize or log student data as part of credential status and error reporting.
+
 ## Required reports
 
 - Student participation report: normal approved hours, mentor-approved/manual hours, unresolved session count, total approved hours, and meeting/session counts.
@@ -446,7 +453,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Confirm actual reporting-period names, dates, targets and display selections with administrators; periods may overlap.
 
-- Confirm the shared attendance Sheet’s required fields, reporting scope, refresh target, destination owner, and approved school audience before enabling automatic publishing.
+- Confirm the shared attendance Sheet’s required fields, reporting scope, refresh target, destination owner, and approved school audience before enabling automatic publishing. Confirm the school Workspace allows the proposed per-file authorization and identify a custodian for the Google connection.
 
 # 14. Phased delivery plan
 
