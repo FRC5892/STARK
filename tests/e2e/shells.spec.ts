@@ -183,8 +183,8 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Activate',exact:true}).click();
-  await expect(page.getByText('Active kiosk',{exact:true})).toBeVisible();
   const kioskCard=page.getByRole('list',{name:'Registered kiosks'}).getByRole('listitem').filter({hasText:'Synthetic Pi'});
+  await expect(kioskCard.getByText('Active',{exact:true})).toHaveCSS('background-color','rgb(23, 100, 60)');
   await expect(kioskCard).toHaveCSS('border-top-color','rgb(57, 128, 82)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(237, 248, 239)');
   await page.emulateMedia({colorScheme:'dark'});
