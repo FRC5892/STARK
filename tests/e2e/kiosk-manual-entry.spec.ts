@@ -83,8 +83,6 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await expect(page.getByText(/\d+ of \d+ digits/)).toHaveCount(0);
   await page.keyboard.press('NumpadSubtract');
   await expect(input).toHaveValue(badgeId.slice(0,-1));
-  await page.keyboard.press('NumpadEnter');
-  await expect(page.getByText('Use a sample ID in Test mode',{exact:true})).toBeVisible();
   expect(previewBodies).toEqual([]);
   await page.keyboard.press('Numpad4');
   if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-entry.png'});
@@ -176,18 +174,16 @@ test('full keyboard Backspace erases a digit and invalidates the review',async({
   await expect(input).toHaveValue(badgeId.slice(0,-1));
   await expect(page.getByText(/\d+ of \d+ digits/)).toHaveCount(0);
   await expect(page.getByText('Confirm check-in',{exact:true})).toHaveCount(0);
-  await input.press('Enter');
-  await expect(page.getByText('Use a sample ID in Test mode',{exact:true})).toBeVisible();
   expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
   expect(confirmations).toEqual([]);
   await input.fill(badgeId+'9');
   await expect(input).toHaveValue(badgeId+'9');
   await expect(page.getByText(/too many digits|enter the full id/i)).toHaveCount(0);
   await input.press('Enter');
-  await expect(page.getByText('Use a sample ID in Test mode',{exact:true})).toBeVisible();
-  expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
+  await expect(page.getByText('Test badge',{exact:true})).toBeVisible();
+  expect(previewBodies).toEqual([{testId,externalId:badgeId},{testId,externalId:badgeId+'9'}]);
   expect(confirmations).toEqual([]);
-  if(previewDir)await page.screenshot({path:previewDir+'/stark-sample-id-feedback.png'});
+  if(previewDir)await page.screenshot({path:previewDir+'/STARK real badge manual review.png'});
 });
 
 test('top refresh keeps the focused draft, reset asks before discarding it',async({page})=>{
@@ -243,4 +239,16 @@ test.describe('non-touch keypad kiosk',()=>{
     await page.keyboard.press('Enter');
     await expect(page.getByRole('textbox',{name:'Student ID'})).toBeFocused();
   });
+});
+
+test('an unprefixed student barcode is captured in Test mode without a focused field',async({page})=>{
+  const {scans,previewBodies}=await setup(page);
+  const externalId='00987654321';
+  await page.getByRole('button',{name:'Reset screen'}).focus();
+  await page.keyboard.type(externalId);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  expect(scans).toEqual([{testId,externalId,requestId:expect.any(String),capturedAt:expect.any(String)}]);
+  expect(previewBodies).toEqual([]);
+  await expect(page.getByRole('textbox')).toHaveCount(0);
 });

@@ -59,7 +59,7 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     const confirmPath='/kiosk/attendance/test/manual/confirm';
     assert.equal((await post(previewPath,manual)).status,401);
     assert.equal((await post(previewPath,manual,{cookie:cookies[1],origin:'https://wrong.example'})).status,403);
-    assert.equal((await post(previewPath,{...manual,externalId:'123456'},{cookie:cookies[1]})).status,400);
+    assert.equal((await post(previewPath,{...manual,externalId:'123ABC'},{cookie:cookies[1]})).status,400);
     assert.equal((await post(previewPath,manual,{cookie:cookies[0]})).status,409);
     const preview=await post(previewPath,manual,{cookie:cookies[1]});
     assert.equal(preview.status,200);
@@ -91,7 +91,7 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     const request={externalId:good,testId:current.id,requestId:randomUUID(),capturedAt:new Date().toISOString()};
     assert.equal((await post('/kiosk/attendance/test',request)).status,401);
     assert.equal((await scan(request,1,{origin:'https://wrong.example'})).status,403);
-    assert.equal((await scan({...request,externalId:'00000099999999'})).status,400);
+    assert.equal((await scan({...request,externalId:'123ABC'})).status,400);
     assert.deepEqual(await (await scan(request,0)).json(),{outcome:'test_ended'});
     assert.equal(await KioskTestScan.where({id:request.requestId}).first(),null);
     const response=await scan(request);
@@ -105,6 +105,18 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.deepEqual(await (await scan(checkout)).json(),{outcome:'checked_out'});
     assert.equal(await Student.where({externalId:good}).first(),null);
     assert.equal(await AttendanceRequest.where({id:request.requestId}).first(),null);
+    const raw='00987654321';
+    const realScan={...request,externalId:raw,requestId:randomUUID(),capturedAt:new Date().toISOString()};
+    assert.deepEqual(await (await scan(realScan)).json(),{outcome:'checked_in'});
+    assert.deepEqual(await (await scan(realScan)).json(),{outcome:'checked_in'});
+    assert.equal((await KioskTestScan.where({id:realScan.requestId}).first()).badge,raw);
+    const realReview=await (await post(previewPath,{testId:current.id,externalId:raw},{cookie:cookies[1]})).json();
+    assert.equal(realReview.action,'checked_out');
+    const manualRaw={...realScan,requestId:realReview.requestId,confirmation:realReview.confirmation,capturedAt:new Date().toISOString()};
+    assert.deepEqual(await (await post(confirmPath,manualRaw,{cookie:cookies[1]})).json(),{outcome:'duplicate_scan'});
+    assert.equal(await Student.where({externalId:raw}).first(),null);
+    assert.equal(await AttendanceRequest.where({id:realScan.requestId}).first(),null);
+    assert.equal(await AttendanceRequest.where({id:manualRaw.requestId}).first(),null);
     // After expiration the old UUID may replay, but an unseen UUID never writes.
     await KioskDevice.where({id:phone.id}).updateFirst({testExpiresAt:new Date(Date.now()-1000)});
     assert.equal((await status(1)).device.test,null);
@@ -217,6 +229,12 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
       {name:'Casey Sample',state:'out',changedAt:later.toISOString()},
     ]});
 
+    await KioskTestScan.create({id:randomUUID(),deviceId:devices[1].id,testId,badge:'00987654321',
+      capturedAt:later,processedAt:later,outcome:'checked_in'});
+    const testRoster=(await (await roster('on',1)).json()).entries;
+    assert.deepEqual(testRoster.find(row=>row.name===null),
+      {name:null,maskedId:'••••4321',state:'in',changedAt:later.toISOString()});
+    assert.ok(!JSON.stringify(testRoster).includes('00987654321'));
     await KioskDevice.where({id:devices[1].id}).updateFirst({testExpiresAt:new Date(now.getTime()-1000)});
     assert.equal((await roster('on',1)).status,403);
     await KioskDevice.where({id:devices[2].id}).updateFirst({revokedAt:now,revokedById:actor.id});

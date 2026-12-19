@@ -16,18 +16,20 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
     const now=clock(),day=meetingDay(now),test=currentKioskTest(device,now);
     if(test){
       const rows=await tx.query(tx.raw.sql`
-        SELECT DISTINCT ON (badge) badge, outcome, (extract(epoch from processed_at)*1000)::text AS ms
+        SELECT DISTINCT ON (badge)
+          CASE WHEN badge IN (${pilotIds[0]},${pilotIds[1]}) THEN badge ELSE '' END AS sample_id,
+          '••••' || right(badge, least(4, greatest(0, char_length(badge)-2))) AS masked_id,
+          outcome, (extract(epoch from processed_at)*1000)::text AS ms
         FROM kiosk_test_scans
         WHERE device_id=${device.id}::uuid AND test_id=${test.id}::uuid
           AND outcome IN ('checked_in','checked_out')
           AND (processed_at AT TIME ZONE 'America/Chicago')::date=${day}::date
-        ORDER BY badge,processed_at DESC
-      `.returnsRow({badge:'pg/text@1',outcome:'pg/text@1',ms:'pg/text@1'}).build());
-      const entries:Entry[]=[];
-      pilotIds.forEach((badge,index)=>{
-        const row=rows.find(row=>row.badge===badge);
-        if(row)entries.push({name:pilotStudentNames[index]??null,
-          state:row.outcome==='checked_in'?'in':'out',changedAt:new Date(Number(row.ms)).toISOString()});
+        ORDER BY badge,processed_at DESC,id DESC
+      `.returnsRow({sample_id:'pg/text@1',masked_id:'pg/text@1',outcome:'pg/text@1',ms:'pg/text@1'}).build());
+      const entries:Entry[]=rows.map(row=>{
+        const name=row.sample_id===pilotIds[0]?pilotStudentNames[0]:row.sample_id===pilotIds[1]?pilotStudentNames[1]:null;
+        return {name,...(name===null?{maskedId:row.masked_id}:{}),
+          state:row.outcome==='checked_in'?'in':'out',changedAt:new Date(Number(row.ms)).toISOString()};
       });
       return {scope:'test',scopeId:test.id,entries};
     }

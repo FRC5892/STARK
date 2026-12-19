@@ -49,7 +49,7 @@ Admin data and mutations require authentication and server-side authorization. O
 
 ### Classroom kiosk roster
 
-Paired kiosks in Test mode show only synthetic test-badge entries. Production
+Paired kiosks in Test mode show only that device’s test entries, including numeric student badges. The test log stores the scanned ID, but the kiosk roster displays only a masked ID for non-sample badges. Production
 student names stay off by default. After the school approves classroom display,
 set `STARK_KIOSK_ROSTER=true` to show today's checked-in roster on the one
 active kiosk. The roster uses full display names (preferred first name when

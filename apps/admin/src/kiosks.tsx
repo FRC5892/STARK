@@ -113,7 +113,7 @@ export function KioskManagement(){
     void run(async()=>{await api('/'+device.id+'/'+action,'POST',{expectedActivationId:activeActivationId});await refresh();showInfo('Kiosk updated');});
   }
   function setTestMode(device:Device,test:KioskTest|null){
-    if(!test&&device.status==='active'&&!window.confirm('Start test mode on the active kiosk? It will accept only test badges until the test ends.'))return;
+    if(!test&&device.status==='active'&&!window.confirm('Start test mode on the active kiosk? Until the test ends, scans on this kiosk won’t count toward attendance.'))return;
     void run(async()=>{
       await api('/'+device.id+'/test','POST',{enabled:!test,expectedTestId:test?.id??null});
       await refresh();

@@ -215,7 +215,7 @@ model AttendanceEvent {
   @@map("attendance_events")
 }
 
-// Device-scoped synthetic receipts. They have no relation to the roster or
+// Device-scoped test receipts. They have no relation to the roster or
 // the official attendance ledger.
 model KioskTestScan {
   id          Uuid     @id
@@ -229,6 +229,6 @@ model KioskTestScan {
 
   @@index([testId, badge, processedAt])
   @@index([deviceId, processedAt])
-  @@check(expression: sql`badge IN ('00000000001234','00000000001235') AND outcome IN ('checked_in','checked_out','duplicate_scan')`, name: "kiosk_test_synthetic_only")
+  @@check(expression: sql`badge ~ '^[0-9]+$' AND char_length(badge) <= 64 AND outcome IN ('checked_in','checked_out','duplicate_scan')`, name: "kiosk_test_valid_badge_and_outcome")
   @@map("kiosk_test_scans")
 }

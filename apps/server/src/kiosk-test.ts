@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { isPilotId } from '@stark/shared';
+import { isTestStudentId } from '@stark/shared';
 import type { createDatabase } from './database.js';
 import { activationLock } from './transaction-locks.js';
 import { duplicateScanMs, meetingDay } from './attendance.js';
@@ -15,14 +15,14 @@ export function currentKioskTest(device:TestSettings,now=new Date()){
 
 const testBarcode=z.strictObject({
   requestId:z.uuid().transform(s=>s.toLowerCase()),testId:z.uuid().transform(s=>s.toLowerCase()),
-  externalId:z.string().refine(isPilotId),capturedAt:z.iso.datetime({precision:3}),
+  externalId:z.string().refine(isTestStudentId),capturedAt:z.iso.datetime({precision:3}),
 });
 const manualInput=testBarcode.pick({testId:true,externalId:true});
 const manualConfirm=testBarcode.extend({confirmation:z.string().max(768)});
 const confirmationMs=15_000;
 const fallbackKey=randomBytes(32);
 const confirmationData=z.strictObject({
-  deviceId:z.uuid(),testId:z.uuid(),requestId:z.uuid(),externalId:z.string().refine(isPilotId),
+  deviceId:z.uuid(),testId:z.uuid(),requestId:z.uuid(),externalId:z.string().refine(isTestStudentId),
   previousId:z.uuid().nullable(),action:z.enum(['checked_in','checked_out']),day:z.string(),expiresAt:z.number().int(),
 });
 type Confirmation=z.infer<typeof confirmationData>;

@@ -1,0 +1,99 @@
+[
+  {
+    "id": "dropCheckConstraint.kiosk_test_scans.kiosk_test_synthetic_only_66736f13",
+    "label": "Drop check constraint \"kiosk_test_synthetic_only_66736f13\" on \"kiosk_test_scans\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "kiosk_test_synthetic_only_66736f13",
+        "table": "kiosk_test_scans"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"kiosk_test_synthetic_only_66736f13\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_test_synthetic_only_66736f13",
+          "public",
+          "\"public\".\"kiosk_test_scans\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"kiosk_test_synthetic_only_66736f13\" on \"kiosk_test_scans\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"kiosk_test_synthetic_only_66736f13\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_test_scans\" DROP CONSTRAINT \"kiosk_test_synthetic_only_66736f13\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"kiosk_test_synthetic_only_66736f13\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_test_synthetic_only_66736f13",
+          "public",
+          "\"public\".\"kiosk_test_scans\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"kiosk_test_synthetic_only_66736f13\" on \"kiosk_test_scans\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.kiosk_test_scans.kiosk_test_valid_badge_and_outcome_f7864634",
+    "label": "Add check constraint \"kiosk_test_valid_badge_and_outcome_f7864634\" on \"kiosk_test_scans\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "kiosk_test_valid_badge_and_outcome_f7864634",
+        "table": "kiosk_test_scans"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"kiosk_test_valid_badge_and_outcome_f7864634\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "kiosk_test_valid_badge_and_outcome_f7864634",
+          "public",
+          "\"public\".\"kiosk_test_scans\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"kiosk_test_valid_badge_and_outcome_f7864634\" on \"kiosk_test_scans\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"kiosk_test_valid_badge_and_outcome_f7864634\"",
+        "sql": "ALTER TABLE \"public\".\"kiosk_test_scans\" ADD CONSTRAINT \"kiosk_test_valid_badge_and_outcome_f7864634\" CHECK (badge ~ '^[0-9]+$' AND char_length(badge) <= 64 AND outcome IN ('checked_in','checked_out','duplicate_scan'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"kiosk_test_valid_badge_and_outcome_f7864634\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "kiosk_test_valid_badge_and_outcome_f7864634",
+          "public",
+          "\"public\".\"kiosk_test_scans\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

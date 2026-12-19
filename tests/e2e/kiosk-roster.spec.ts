@@ -212,7 +212,7 @@ test.describe('touch kiosk with a short roster',()=>{
       status:'standby',rosterAvailable:true,device:{id:kioskId,label:'Classroom demo',activation:null,
         test:{id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()}},
     }}));
-    let entries: {name:string;state:'in'|'out';changedAt:string}[]=[];
+    let entries: {name:string|null;maskedId?:string;state:'in'|'out';changedAt:string}[]=[];
     const rosterLoaded=()=>page.waitForResponse(r=>r.url().endsWith('/api/v1/kiosk/attendance/roster'));
     await page.route('**/api/v1/kiosk/attendance/roster',r=>r.fulfill({json:{
       scope:'test',scopeId:testId,entries,
@@ -227,10 +227,12 @@ test.describe('touch kiosk with a short roster',()=>{
     await expect(page.locator('.barcode-pilot-feedback')).toBeEmpty();
     await expect(roster).toHaveCount(0);
     if(preview)await page.screenshot({path:preview+'/STARK kiosk before first check-in.png',animations:'disabled'});
-    entries=[{name:'Casey Sample',state:'in',changedAt:isoTime(0)}];
+    entries=[{name:'Casey Sample',state:'in',changedAt:isoTime(0)},
+      {name:null,maskedId:'••••4321',state:'in',changedAt:isoTime(1)}];
     const refresh=page.getByRole('button',{name:'Refresh kiosk status and roster'});
     await Promise.all([rosterLoaded(),refresh.click()]);
     await expect(roster.getByText('Casey Sample')).toBeVisible();
+    await expect(roster.getByText('ID ••••4321',{exact:true})).toBeVisible();
     for(const [width,height] of [[320,690],[390,844],[669,840]]){
       await page.setViewportSize({width,height});
       const header=page.locator('.kiosk-shell > header');
