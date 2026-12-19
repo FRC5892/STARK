@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test';
 
 test('kiosk, enrollment and admin shells load independently', async ({ page }) => {
   await page.goto('/kiosk/');
-  await expect(page.getByRole('heading', { name: 'Attendance kiosk' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'STARK Kiosk',level:1 })).toBeVisible();
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Unavailable');
   await page.goto('/enrollment/');
   await expect(page.getByRole('heading', { name: 'Enrollment unavailable' })).toBeVisible();
