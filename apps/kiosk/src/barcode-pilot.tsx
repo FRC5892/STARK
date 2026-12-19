@@ -387,8 +387,11 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         </div>
       </form>:<div>
         <h2 className="barcode-pilot-title">Scan a badge</h2>
-        {destination.kind==='test'&&<button className="barcode-manual-start" type="button" disabled={!ready}
-          onClick={()=>beginManual()}>Enter ID manually</button>}
+        {destination.kind==='test'&&<>
+          <button className="barcode-manual-start" type="button" disabled={!ready}
+            onClick={()=>beginManual()}>Enter ID manually</button>
+          {ready&&<p className="barcode-keypad-hint stark-muted">Or type your student ID</p>}
+        </>}
       </div>)}
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
       {result&&destination?<div className="stark-panel barcode-pilot-result" data-outcome={confirmed?'success':'notice'}>

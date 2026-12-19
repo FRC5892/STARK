@@ -81,6 +81,19 @@
   background:var(--stark-primary-fill); color:var(--stark-primary-text);
 }
 .barcode-manual-start { display:block; width:100%; margin-top:var(--stark-space-3); }
+.barcode-keypad-hint { margin:0; }
+@media (any-pointer: coarse) {
+  .barcode-keypad-hint { display:none; }
+}
+@media not all and (any-pointer: coarse) {
+  /* Keypad users can start typing; keep the button discoverable with Tab
+     for a full keyboard without relying on pointer detection for access. */
+  .stark-ui button.barcode-manual-start:not(:focus) {
+    position:absolute; width:1px; height:1px; min-height:0; min-width:0;
+    padding:0; margin:0; overflow:hidden; clip:rect(0,0,0,0); border:0;
+  }
+  .barcode-manual-start:focus + .barcode-keypad-hint { display:none; }
+}
 .barcode-manual-review { margin:var(--stark-space-3) 0 0; color:var(--stark-muted); }
 .barcode-manual-review:empty { margin:0; }
 .barcode-manual-review strong, .barcode-manual-review span { display:block; }

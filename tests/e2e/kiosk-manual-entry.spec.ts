@@ -1,5 +1,7 @@
 import { test,expect,type Page } from '@playwright/test';
 
+test.use({hasTouch:true,isMobile:true});
+
 const badgeId='00000000001234';
 const deviceId='98c0a0bc-3bb3-4a4b-b7f8-af9c596ff060';
 const testId='72010de8-9229-4a82-9ab2-ee90c14a5f40';
@@ -36,13 +38,14 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   const {previewBodies,confirmations}=await setup(page);
   const manualButton=page.getByRole('button',{name:'Enter ID manually'});
   await expect(manualButton).toBeVisible();
+  await expect(page.getByText('Or type your student ID')).not.toBeVisible();
   expect(await manualButton.evaluate(button=>{
     const panel=button.closest('.barcode-pilot')!;
     const workspace=panel.closest('.kiosk-workspace')!;
     return Math.abs(button.getBoundingClientRect().width-
       Math.min(workspace.getBoundingClientRect().width,parseFloat(getComputedStyle(panel).maxWidth)));
   })).toBeLessThanOrEqual(1);
-  if(previewDir)await page.screenshot({path:previewDir+'/stark-scanner-no-field.png'});
+  if(previewDir)await page.screenshot({path:previewDir+'/stark-scanner-touch.png'});
   await page.keyboard.press('NumpadEnter');
   expect(previewBodies).toEqual([]);
   for(const digit of badgeId.slice(0,-1)+'9')await page.keyboard.press('Numpad'+digit);
@@ -186,4 +189,29 @@ test('top refresh keeps the focused draft, reset asks before discarding it',asyn
   expect(warned).toBe(true);
   await expect(input).toHaveValue('1');
   expect(navigations).toEqual([]);
+});
+
+test.describe('non-touch keypad kiosk',()=>{
+  test.use({hasTouch:false,isMobile:false});
+  test('shows a typing hint and needs no click or focus change',async({page})=>{
+    const {previewBodies,confirmations}=await setup(page);
+    await expect(page.getByText('Or type your student ID')).toBeVisible();
+    const manualButton=page.getByRole('button',{name:'Enter ID manually'});
+    await expect(manualButton).toHaveCSS('position','absolute');
+    if(previewDir)await page.screenshot({path:previewDir+'/stark-scanner-keypad.png'});
+    await page.getByRole('button',{name:'Reset screen'}).focus();
+    for(const digit of badgeId)await page.keyboard.press('Numpad'+digit);
+    await expect(page.getByRole('textbox',{name:'Student ID'})).toHaveValue(badgeId);
+    await page.keyboard.press('NumpadEnter');
+    await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
+    expect(previewBodies).toHaveLength(1);
+    expect(confirmations).toHaveLength(0);
+    await page.keyboard.press('NumpadEnter');
+    await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+    expect(confirmations).toHaveLength(1);
+    await manualButton.focus();
+    await expect(manualButton).toHaveCSS('position','static');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('textbox',{name:'Student ID'})).toBeFocused();
+  });
 });
