@@ -196,12 +196,9 @@ function Kiosk(){
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
       <span className="kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
     </div>
-    <div className="kiosk-header-controls">
-      {paired&&connection==='online'&&<span className="kiosk-header-name stark-muted" title={paired.device.label}>{paired.device.label}</span>}
     <button ref={reloadButton} type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" disabled={!canReload} onClick={()=>reloadApp()}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
     </button>
-    </div>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
     </header>
     <div className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{!displayOnly&&(!destination||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
@@ -228,7 +225,10 @@ function Kiosk(){
     {rosterScope&&<CheckedInRoster key={rosterScope.kind+rosterScope.id} scope={rosterScope}
       revision={rosterRevision} onAuthorizationChange={refresh} action={displayOnly?statusRefresh:null}/>}
     </div>
-    <footer>Student Time and Attendance Record Keeping</footer></main>;
+    <footer>
+      {paired&&connection==='online'&&<><span>{paired.device.label}</span><span className="kiosk-footer-separator" aria-hidden="true">·</span></>}
+      <span>Student Time and Attendance Record Keeping</span>
+    </footer></main>;
 }
 const root=document.getElementById('root');if(!root)throw new Error('Missing root');
 createRoot(root).render(<Kiosk/>);

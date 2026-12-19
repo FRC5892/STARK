@@ -28,12 +28,6 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   await expect(roster).toHaveCSS('border-top-width','0px');
   await expect(roster).toHaveCSS('padding-left','0px');
   await expect(rows.first()).toHaveCSS('border-top-width','1px');
-  const kioskName=page.locator('.stark-heading').getByText('Main check-in kiosk',{exact:true});
-  const reload=page.getByRole('button',{name:'Reload app'});
-  await expect(kioskName).toBeVisible();
-  await expect(page.getByText('Main check-in kiosk',{exact:true})).toHaveCount(1);
-  const nameBox=await kioskName.boundingBox(), iconBox=await reload.boundingBox();
-  expect(iconBox!.x-nameBox!.x-nameBox!.width).toBeLessThanOrEqual(12);
   await expect(roster.getByText('Alexandra Adler-Santiago')).toBeVisible();
   const count=roster.getByLabel('42 checked in now');
   await expect(count).toBeVisible();
@@ -70,6 +64,38 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   await page.context().setOffline(true);
   await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
   await expect(roster).toHaveCount(0);
+});
+
+test('kiosk status stays beside the title on narrow phones and station details are centered in the footer',async({page})=>{
+  const label='Backup classroom iPhone';
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
+    status:'active',device:{id:kioskId,label,activation:{id:activationId}},
+  }}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/kiosk/');
+  const title=page.getByRole('heading',{name:'STARK Kiosk'});
+  const status=page.getByRole('status',{name:'Kiosk activation status'});
+  const reload=page.getByRole('button',{name:'Reload app'});
+  const footer=page.locator('footer');
+  await expect(status).toHaveText('Active');
+  await expect(reload).toBeVisible();
+  await expect(footer.getByText(label,{exact:true})).toBeVisible();
+  await expect(footer.getByText('Student Time and Attendance Record Keeping',{exact:true})).toBeVisible();
+  await expect(footer).toHaveCSS('text-align','center');
+  await expect(page.getByText(label,{exact:true})).toHaveCount(1);
+  for(const {width,height,view} of [
+    {width:320,height:568,view:'narrow'},
+    {width:390,height:844,view:'phone'},
+    {width:744,height:840,view:'unfolded'},
+  ]){
+    await page.setViewportSize({width,height});
+    const heading=await title.boundingBox(), badge=await status.boundingBox(), icon=await reload.boundingBox();
+    expect(badge!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
+    expect(badge!.y).toBeLessThan(heading!.y+heading!.height);
+    expect(icon!.x).toBeGreaterThanOrEqual(badge!.x+badge!.width);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(preview&&view!=='narrow')await page.screenshot({path:preview+'/stark-kiosk-footer-'+view+'.png'});
+  }
 });
 
 test('test roster reflects confirmed check-ins and checkouts and clears on standby',async({page})=>{
