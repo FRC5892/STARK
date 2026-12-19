@@ -37,14 +37,48 @@
 .staff-list { list-style: none; display: grid; gap: var(--stark-space-3); padding: 0; margin: 0; }
 .staff-card {
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-  align-items: start;
+  grid-template-columns: minmax(0,1fr) minmax(0,.75fr);
+  align-items: end;
   gap: var(--stark-space-4);
 }
-.staff-card > :is(.staff-identity, .staff-status, .admin-field) { grid-column: 1 / -1; }
-.staff-identity, .staff-status { min-width: 0; overflow-wrap: anywhere; }
+.staff-card > :is(.staff-identity, .admin-field) { grid-column: 1 / -1; }
+.staff-identity { display:grid; gap:var(--stark-space-1); min-width:0; overflow-wrap:anywhere; }
+.management-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); }
+.management-card-title strong { min-width:0; overflow-wrap:anywhere; }
+.management-card-badge {
+  flex:none;
+  border-radius:999px;
+  padding:var(--stark-space-1) var(--stark-space-2);
+  font-size:.75rem;
+  line-height:1.25;
+  font-weight:700;
+  color:var(--stark-muted);
+  background:var(--stark-subtle);
+}
+.management-card-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
+.management-card-badge[data-state="standby"] { background:var(--stark-warning); color:var(--stark-bg); }
 .staff small { display: block; color: var(--stark-muted); font-size: .875rem; }
 .staff-card button { align-self: end; width:100%; }
+.admin-access-switch {
+  --access-tone:var(--stark-muted);
+  min-height:var(--stark-control-height);
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:var(--stark-space-1);
+  color:var(--access-tone);
+  font-size:.875rem;
+  font-weight:700;
+  cursor:pointer;
+}
+.admin-access-switch[data-tone="success"] { --access-tone:var(--stark-success); }
+.admin-access-switch[data-tone="warning"] { --access-tone:var(--stark-warning); }
+.admin-access-switch .MuiSwitch-root { flex:none; margin-inline-start:-6px; }
+.admin-access-switch .MuiSwitch-switchBase,
+.admin-access-switch .MuiSwitch-switchBase.Mui-checked { color:var(--stark-bg); }
+.admin-access-switch .MuiSwitch-track,
+.admin-access-switch .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track { background-color:var(--access-tone); opacity:1; }
+.admin-access-switch .MuiSwitch-switchBase.Mui-focusVisible .MuiSwitch-thumb { outline:3px solid var(--stark-accent); outline-offset:2px; }
 .staff-audit-row {
   display: grid;
   grid-template-columns: minmax(0,1fr);
@@ -95,14 +129,23 @@
   .staff-audit-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 /* Account cards adapt to their own column rather than the full screen width. */
-@container staff-accounts (min-width: 480px) {
+@container staff-accounts (min-width: 560px) {
   .staff-card {
-    grid-template-columns: minmax(0,2fr) minmax(0,1fr) minmax(0,.7fr);
+    grid-template-columns: minmax(0,1fr) auto auto;
     align-items: end;
   }
-  .staff-card > .staff-identity { grid-column: 1 / 3; align-self: start; }
-  .staff-card > .staff-status { grid-column: 3; align-self: start; }
+  .staff-card > .staff-identity { align-self: start; }
   .staff-card > .admin-field { grid-column: 1; }
-  .staff-card > .admin-checkbox { grid-column: 2; }
+  .staff-card > .admin-access-switch { grid-column: 2; }
   .staff-card > button { grid-column: 3; justify-self: end; width: auto; }
+}
+
+@container staff-accounts (min-width: 850px) {
+  .staff-card {
+    grid-template-columns: minmax(0,1fr) minmax(13rem,.66fr) fit-content(13rem) auto;
+  }
+  .staff-card > .staff-identity { grid-column: 1; align-self: center; }
+  .staff-card > .admin-field { grid-column: 2; min-width: 0; }
+  .staff-card > .admin-access-switch { grid-column: 3; }
+  .staff-card > button { grid-column: 4; }
 }

@@ -101,8 +101,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     const badge=await activeBadge.boundingBox();
     expect(badge!.x).toBeGreaterThanOrEqual(title!.x+title!.width);
     expect(badge!.y).toBeLessThan(title!.y+title!.height);
-    for(const label of ['Registered','Activated']){
-      const timestamp=main.getByText(new RegExp('^'+label+' '));
+    for(const label of ['Registered','Activated','Last seen']){
+      const timestamp=main.locator('.kiosk-card-times small').filter({has:page.getByText(label,{exact:true})});
       await expect(timestamp.locator('time')).toHaveAttribute('datetime',now);
       const lines=await timestamp.evaluate(element=>{
         const range=document.createRange();
@@ -114,6 +114,22 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(preview)await main.screenshot({path:preview+'/stark-admin-kiosk-card-'+width+'.png'});
   }
+  if(preview)await page.screenshot({path:preview+'/Kiosk cards - phone.png',animations:'disabled',fullPage:true});
+  await page.setViewportSize({width:1200,height:844});
+  const [title,dates,field,actions]=await Promise.all([
+    main.locator('.management-card-title').boundingBox(),
+    main.locator('.kiosk-card-times').boundingBox(),
+    main.getByRole('textbox',{name:'Name for Main check-in kiosk'}).boundingBox(),
+    main.getByRole('group',{name:'Actions for Main check-in kiosk'}).boundingBox(),
+  ]);
+  expect(dates!.x).toBeGreaterThanOrEqual(title!.x+title!.width);
+  expect(Math.abs(dates!.y+dates!.height/2-title!.y-title!.height/2)).toBeLessThanOrEqual(1);
+  expect(actions!.x).toBeGreaterThanOrEqual(field!.x+field!.width);
+  expect(Math.abs(actions!.y+actions!.height/2-field!.y-field!.height/2)).toBeLessThanOrEqual(1);
+  const datePositions=await main.locator('.kiosk-card-times small').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));
+  expect(new Set(datePositions).size).toBe(1);
+  if(preview)await page.screenshot({path:preview+'/Kiosk cards - wide.png',animations:'disabled',fullPage:true});
+  await page.setViewportSize({width:390,height:844});
   await showBarcodes.click();
   const barcodes=page.getByRole('dialog',{name:'Test barcodes'});
   await expect(barcodes).toBeVisible();

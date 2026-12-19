@@ -86,14 +86,43 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(logoutBox!.x).toBeGreaterThanOrEqual(reloadBox!.x+reloadBox!.width);
       expect(logoutBox!.x+logoutBox!.width).toBeCloseTo(headerBox!.x+headerBox!.width,0);
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
+      const ownCard=page.getByRole('listitem').filter({hasText:admin.email});
+      await expect(ownCard.getByText('You',{exact:true})).toHaveCount(0);
+      const access=ownCard.getByRole('switch',{name:'Account access for '+admin.email});
+      const ownSave=ownCard.getByRole('button',{name:'Save access for '+admin.email});
+      await expect(access).toBeChecked();
+      await expect(ownCard.getByText('Active',{exact:true})).toBeVisible();
+      await expect(ownSave).toBeDisabled();
+      const capture=process.env.STARK_PREVIEW_DIR&&[390,951].includes(width)&&colorScheme==='dark';
+      const [cardIdentityBox,roleBox]=await Promise.all([
+        ownCard.locator('.staff-identity').boundingBox(),
+        ownCard.getByLabel('Role for '+admin.email).boundingBox(),
+      ]);
+      if(width>=951){
+        expect(roleBox!.x).toBeGreaterThanOrEqual(cardIdentityBox!.x+cardIdentityBox!.width);
+        expect(roleBox!.y).toBeLessThan(cardIdentityBox!.y+cardIdentityBox!.height);
+      }else{
+        expect(roleBox!.y).toBeGreaterThanOrEqual(cardIdentityBox!.y+cardIdentityBox!.height);
+      }
+      if(capture)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin toggle - '+(width===390?'phone':'wide')+'.png'});
+      await access.focus();
+      await page.keyboard.press('Space');
+      await expect(access).not.toBeChecked();
+      await expect(ownCard.getByText('Disabled',{exact:true})).toBeVisible();
+      await expect(ownSave).toBeEnabled();
+      if(capture&&width===390)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin toggle - off.png'});
+      await ownCard.getByText('Disabled',{exact:true}).click();
+      await expect(access).toBeChecked();
+      await expect(ownSave).toBeDisabled();
       const role=page.getByLabel('Role for '+mentor.email);
       await expect(role).toBeVisible();
       await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Administrator');
       const saveAccess=page.getByRole('button',{name:'Save access for '+mentor.email});
       if(width===951){
         await expect.poll(async()=>{
-          const [select,save]=await Promise.all([role.boundingBox(),saveAccess.boundingBox()]);
-          return !!select&&!!save&&save.x>=select.x+select.width&&
+          const mentorCard=page.getByRole('listitem').filter({hasText:mentor.email});
+          const [select,enabled,save]=await Promise.all([role.boundingBox(),mentorCard.locator('.admin-access-switch').boundingBox(),saveAccess.boundingBox()]);
+          return !!select&&!!enabled&&!!save&&enabled.x>=select.x+select.width&&save.x>=enabled.x+enabled.width&&
             Math.abs(save.y+save.height-select.y-select.height)<=1&&save.width<select.width;
         }).toBe(true);
       }

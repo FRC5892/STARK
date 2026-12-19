@@ -4,6 +4,7 @@ import Checkbox from '@mui/material/Checkbox';
 import IconButton, { type IconButtonProps } from '@mui/material/IconButton';
 import InputBase from '@mui/material/InputBase';
 import NativeSelect from '@mui/material/NativeSelect';
+import Switch from '@mui/material/Switch';
 
 type DraftBaseline = {'data-reload-value'?: string};
 type FieldProps = {label:string; className?:string};
@@ -35,6 +36,17 @@ export function AdminCheckbox({label,checked,disabled,onChange,'data-reload-valu
   return <label className="admin-checkbox">
     <Checkbox checked={checked} disabled={disabled} onChange={onChange} slotProps={{input}} disableRipple />
     {label}
+  </label>;
+}
+
+type SwitchProps = CheckboxProps & {tone:'success'|'warning'|'neutral';children:string};
+
+export function AdminSwitch({label,tone,children,checked,disabled,onChange,'data-reload-value':baseline}:SwitchProps) {
+  const statusId=useId();
+  const input={role:'switch','aria-label':label,'aria-describedby':statusId,'data-reload-value':baseline};
+  return <label className="admin-access-switch" data-tone={tone}>
+    <Switch checked={checked} disabled={disabled} onChange={onChange} slotProps={{input}} disableRipple />
+    <span id={statusId}>{children}</span>
   </label>;
 }
 
