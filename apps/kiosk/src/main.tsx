@@ -193,9 +193,12 @@ function Kiosk(){
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
       <span className="kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
     </div>
+    <div className="kiosk-header-controls">
+      {paired&&connection==='online'&&<span className="kiosk-header-name stark-muted" title={paired.device.label}>{paired.device.label}</span>}
     <button ref={reloadButton} type="button" className="stark-icon-button" aria-label="Reload app" title="Reload app" disabled={!canReload} onClick={()=>reloadApp()}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
     </button>
+    </div>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
     </header>
     <div className={rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section className={displayOnly?'kiosk-display-controls':undefined}>{!displayOnly&&(!destination||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
@@ -203,8 +206,7 @@ function Kiosk(){
         <p className="stark-error">{connection==='offline'?'Attendance is offline.':'STARK is temporarily unavailable.'}</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
-        {displayOnly?<div className="kiosk-display-label"><h2>{status.device.label}</h2><p className="stark-muted">Live scanner not enabled</p></div>:
-          destination?<p className="kiosk-device-caption stark-muted">{status.device.label}</p>:<h3 className="kiosk-device-title">{status.device.label}</h3>}
+        {displayOnly&&<p className="kiosk-display-label stark-muted">Live scanner not enabled</p>}
         {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
         {!displayOnly&&!destination&&(status.status==='active'?<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
       </>:<>

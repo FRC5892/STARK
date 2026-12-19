@@ -25,6 +25,12 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   const roster=page.getByRole('complementary',{name:'Checked in now'});
   const rows=roster.getByRole('listitem');
   await expect(rows).toHaveCount(56);
+  const kioskName=page.locator('.stark-heading').getByText('Main check-in kiosk',{exact:true});
+  const reload=page.getByRole('button',{name:'Reload app'});
+  await expect(kioskName).toBeVisible();
+  await expect(page.getByText('Main check-in kiosk',{exact:true})).toHaveCount(1);
+  const nameBox=await kioskName.boundingBox(), iconBox=await reload.boundingBox();
+  expect(iconBox!.x-nameBox!.x-nameBox!.width).toBeLessThanOrEqual(12);
   await expect(roster.getByText('Alexandra Adler-Santiago')).toBeVisible();
   const count=roster.getByLabel('56 checked in');
   await expect(count).toBeVisible();
