@@ -1,18 +1,20 @@
 import { Alert, AlertTitle, useMediaQuery } from '@mui/material';
 import { Notification, useCloseNotification, useNotify } from 'react-admin';
 
+const infoAccent='#174f82';
+
 function InfoToast({title,detail}:{title:string;detail?:string}){
   const close=useCloseNotification();
-  return <Alert severity="info" variant="outlined" role="status" onClose={close} closeText="Dismiss notification"
+  return <Alert severity="info" role="status" onClose={close} closeText="Dismiss notification"
     sx={{
       width:'min(100%, 32rem)', boxSizing:'border-box',
-      fontFamily:'var(--stark-font)', color:'var(--stark-fg)', background:'var(--stark-surface)',
-      borderColor:'var(--stark-link)', borderInlineStartWidth:4, borderRadius:'var(--stark-panel-radius)',
-      boxShadow:'0 8px 24px rgba(0, 0, 0, .3)',
-      '& .MuiAlert-icon':{color:'var(--stark-link)'},
+      fontFamily:'var(--stark-font)', color:'#000', background:'#fff',
+      border:0, borderRadius:'var(--stark-panel-radius)',
+      boxShadow:'0 4px 10px rgba(0, 0, 0, .44), 0 12px 32px rgba(0, 0, 0, .48)',
+      '& .MuiAlert-icon':{color:infoAccent,opacity:1},
       '& .MuiAlert-message':{minWidth:0,overflowWrap:'anywhere'},
     }}>
-    <AlertTitle sx={{fontWeight:700,marginBottom:detail?'var(--stark-space-1)':0}}>{title}</AlertTitle>
+    <AlertTitle sx={{color:infoAccent,fontWeight:700,marginBottom:detail?'var(--stark-space-1)':0}}>{title}</AlertTitle>
     {detail}
   </Alert>;
 }

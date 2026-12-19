@@ -48,6 +48,12 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   const started=page.getByRole('status').filter({hasText:'Test mode started'});
   await expect(started).toContainText('Refresh iPhone from the kiosk screen to begin testing');
   await expect(started).toBeVisible();
+  await expect(started).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(started).toHaveCSS('color','rgb(0, 0, 0)');
+  await expect(started).toHaveCSS('border-top-width','0px');
+  await expect(started).not.toHaveCSS('box-shadow','none');
+  await expect(started.getByText('Test mode started',{exact:true})).toHaveCSS('color','rgb(23, 79, 130)');
+  await expect(started.locator('.MuiAlert-icon')).toHaveCSS('color','rgb(23, 79, 130)');
   for(const width of [320,390,900]){
     await page.setViewportSize({width,height:780});
     const toast=await started.boundingBox();
@@ -57,6 +63,11 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     expect(toast!.y+toast!.height).toBeLessThanOrEqual(780);
     if(preview&&width===390)await page.screenshot({path:preview+'/STARK test mode started.png',animations:'disabled'});
   }
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(started).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(started).toHaveCSS('color','rgb(0, 0, 0)');
+  await expect(started.locator('.MuiAlert-icon')).toHaveCSS('color','rgb(23, 79, 130)');
+  await page.emulateMedia({colorScheme:'dark'});
   await started.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(started).toHaveCount(0);
 
