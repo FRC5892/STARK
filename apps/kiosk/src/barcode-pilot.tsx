@@ -387,7 +387,6 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         </div>
       </form>:<div>
         <h2 className="barcode-pilot-title">Scan a badge</h2>
-        {ready&&<small className="stark-muted" role="status">Scanner ready</small>}
         {destination.kind==='test'&&<button className="barcode-manual-start" type="button" disabled={!ready}
           onClick={()=>beginManual()}>Enter ID manually</button>}
       </div>)}

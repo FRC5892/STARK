@@ -26,7 +26,8 @@ async function setup(page:Page){
     return r.fulfill({json:{outcome:'checked_out'}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByText('Scanner ready',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('textbox')).toHaveCount(0);
   return {previewBodies,confirmations,scans};
 }

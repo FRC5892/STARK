@@ -168,7 +168,8 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
   await expect(page.getByText('Test mode',{exact:true})).toHaveCount(1);
   await expect(page.getByText(/Test ends at|No attendance recorded/)).toHaveCount(0);
-  await expect(page.getByText('Scanner ready',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(roster.getByText('No check-ins yet today')).toBeVisible();
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
   await expect(roster.getByText('Casey Sample')).toBeVisible();

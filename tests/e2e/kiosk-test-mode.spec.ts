@@ -100,7 +100,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await page.setViewportSize({width:390,height:844});
   await page.goto('/kiosk/');
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
-  await expect(page.getByText('Scanner ready',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await page.keyboard.type('STARK:00000000001234');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
@@ -129,7 +130,8 @@ test('the kiosk closes its test screen when the session expires',async({page})=>
       test:testOpen?{id:testId,expiresAt:new Date(at+10000).toISOString()}:null}}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByText('Scanner ready',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Scan a badge'})).toBeVisible();
+  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   testOpen=false;
   await page.clock.fastForward(11000);
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
