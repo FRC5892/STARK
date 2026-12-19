@@ -1,3 +1,4 @@
+import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -7,7 +8,6 @@ import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
-type Role = 'MENTOR' | 'SYSTEM_ADMIN';
 type AdminAccount = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
 
@@ -42,7 +42,7 @@ function AdminAccountRow({user, ownId, busy, save}:{user:AdminAccount;ownId:stri
     <div className="staff-identity"><strong>{user.displayName || user.email}</strong>{user.displayName && <small>{user.email}</small>}{user.id===ownId && <small>You</small>}</div>
     <div className="staff-status"><small>Status</small>{!user.active?'Disabled':user.bound?'Active':'Awaiting first sign-in'}</div>
     <AdminSelectField label="Role" aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
-      <option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></AdminSelectField>
+      <option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
     <AdminCheckbox label="Enabled" data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)} />
     <AdminButton aria-label={'Save access for '+user.email} type="button" disabled={busy||!changed} onClick={()=>{
       if (window.confirm('Save access changes for '+user.email+'?')) save(user.id,role,active);
@@ -131,7 +131,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       <form onSubmit={add} className="staff-approve staff-form" aria-labelledby="staff-approve-heading">
         <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Add a Google email and assign a role. No invitation email is sent.</p></div>
         <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
-        <AdminSelectField label="Role" data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">Mentor</option><option value="SYSTEM_ADMIN">System administrator</option></AdminSelectField>
+        <AdminSelectField label="Role" data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
         <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
         {feedback('approve')}
       </form>

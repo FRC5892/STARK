@@ -198,7 +198,7 @@ test('Admin and kiosk use the same header detail type and badge spacing',async({
   await page.goto('/admin/?view=admins');
   const admin=page.locator('.admin-heading');
   const adminName=admin.getByText('Casey Sample',{exact:true});
-  const adminRole=admin.getByText('System admin',{exact:true});
+  const adminRole=admin.getByText('System Admin',{exact:true});
   await expect(adminName).toHaveClass(/stark-header-subheading/);
   await expect(adminRole).toHaveClass(/stark-header-pill/);
   const distanceBelowTitle=async (header:Locator,name:Locator)=>{

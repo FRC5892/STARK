@@ -68,7 +68,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const headerBox=await page.locator('.admin-heading').boundingBox();
       const identity=page.locator('.admin-identity');
       const name=identity.getByText(admin.displayName,{exact:true});
-      const roleBadge=identity.getByText('System admin',{exact:true});
+      const roleBadge=identity.getByText('System Admin',{exact:true});
       await expect(name).toBeVisible();
       await expect(roleBadge).toHaveCSS('border-radius','999px');
       await expect(identity).not.toContainText('Signed in as');
@@ -88,6 +88,7 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const role=page.getByLabel('Role for '+mentor.email);
       await expect(role).toBeVisible();
+      await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Administrator');
       const saveAccess=page.getByRole('button',{name:'Save access for '+mentor.email});
       if(width===951){
         await expect.poll(async()=>{
@@ -364,7 +365,7 @@ test('Admin header shows both role badges and uses email if the name is missing'
   await page.goto('/admin/?view=admins');
   const header=page.locator('.admin-heading');
   await expect(header.getByText('Casey Sample',{exact:true})).toBeVisible();
-  await expect(header.locator('.admin-role-badge')).toHaveText('System admin');
+  await expect(header.locator('.admin-role-badge')).toHaveText('System Admin');
   if(preview)await header.screenshot({path:preview+'/STARK Admin name and role.png'});
   actor={...actor,displayName:null,role:'MENTOR'};
   await page.setViewportSize({width:320,height:844});
