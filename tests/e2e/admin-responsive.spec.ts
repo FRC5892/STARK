@@ -99,7 +99,10 @@ for(const colorScheme of ['light','dark'] as const) {
       await role.selectOption('SYSTEM_ADMIN');
       page.once('dialog',dialog=>dialog.accept());
       await saveAccess.click();
-      await expect(page.getByText('Access updated')).toBeVisible();
+      const toast=page.getByRole('status').filter({hasText:'Access updated'});
+      await expect(toast).toBeVisible();
+      await toast.getByRole('button',{name:'Dismiss notification'}).click();
+      await expect(toast).toHaveCount(0);
       const panel=page.locator('.staff-audit').filter({has:page.getByRole('button',{name:/security audit/i})});
       async function assertChevronAlignment() {
         const label=await panel.locator('.staff-audit-label').boundingBox();

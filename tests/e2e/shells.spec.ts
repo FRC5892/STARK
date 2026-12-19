@@ -86,7 +86,12 @@ test('Admins screen is restricted to system administrators and supports approval
   await addAdmin.getByLabel('Google email').fill('synthetic-mentor@gmail.com');
   await addAdmin.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addAdmin).toHaveCount(0);
-  await expect(page.getByText(/Admin account approved/)).toBeVisible();
+  const toast=page.getByRole('status').filter({hasText:'Admin account approved'});
+  await expect(toast).toContainText('They can sign in with Google once permitted by Google OAuth');
+  await expect(toast.getByRole('button',{name:'Dismiss notification'})).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK admin approved toast.png',animations:'disabled'});
+  await toast.getByRole('button',{name:'Dismiss notification'}).click();
+  await expect(toast).toHaveCount(0);
   await expect(page.getByText('Awaiting first sign-in')).toBeVisible();
   await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
