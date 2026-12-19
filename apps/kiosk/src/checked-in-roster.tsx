@@ -72,7 +72,7 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:Ro
     <header className="kiosk-roster-header">
       <div><div className="kiosk-roster-title">
         <h2 id="kiosk-roster-heading">Checked in now</h2>
-        <span className="kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>
+        <span className="stark-header-pill kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>
       </div>
       <p className="stark-muted"><strong>{entries.length}</strong> checked in today</p></div>
     </header>

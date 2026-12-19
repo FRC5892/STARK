@@ -3,23 +3,12 @@
 .kiosk-shell { display:grid; grid-template-rows:auto 1fr; }
 .kiosk-shell .stark-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; grid-gap:var(--stark-space-2); }
 .kiosk-shell .stark-page-title { margin:0; }
-.kiosk-shell .kiosk-header-name { margin:0; font-size:.875rem; color:var(--stark-muted); }
 .kiosk-title-row { display:flex; flex-wrap:wrap; align-items:center; align-content:center; min-height:var(--stark-control-height); }
 .kiosk-status-badge {
-  display:inline-flex;
-  align-items:center;
-  border-radius:999px;
-  background:var(--stark-subtle);
-  color:var(--stark-muted);
   margin:var(--stark-space-1) 0 var(--stark-space-1) var(--stark-space-2);
-  font-size:.75rem;
   font-size:clamp(.75rem, 2vw, 1rem);
-  line-height:1.25;
-  font-weight:700;
   text-transform:uppercase;
   letter-spacing:.03em;
-  padding:var(--stark-space-1) var(--stark-space-2);
-  white-space:nowrap;
 }
 /* Give longer status labels room without reducing the reload touch target. */
 @media (max-width: 359px) {
@@ -52,12 +41,8 @@
   font-size:.875rem; font-weight:600; text-decoration:underline;
 }
 .stark-ui button.kiosk-reset:hover:not(:disabled) { color:var(--stark-fg); background:transparent; }
-.kiosk-name-row {
-  display:flex; flex-wrap:wrap; align-items:center;
-  margin-top:calc(-1 * var(--stark-space-3));
-}
-.kiosk-name-row .kiosk-header-name { min-width:0; overflow-wrap:break-word; }
-.stark-ui .kiosk-name-row button.kiosk-reset { margin-left:var(--stark-space-2); padding:0 var(--stark-space-2); }
+.kiosk-name-row { margin-top:calc(-1 * var(--stark-space-3)); }
+.stark-ui .kiosk-name-row button.kiosk-reset { padding:0 var(--stark-space-2); }
 .kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
 
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }

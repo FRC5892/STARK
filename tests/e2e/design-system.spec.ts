@@ -181,3 +181,37 @@ test('Kiosk keeps usable controls and layout without enhanced sizing rules',asyn
   await expect(reload).toHaveCSS('outline-style','solid');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('Admin and kiosk use the same header detail type and badge spacing',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{
+    id:'synthetic-admin',displayName:'Casey Sample',email:'casey@example.test',role:'SYSTEM_ADMIN',active:true,bound:true,
+  }}}));
+  await page.route('**/api/v1/admin/users',r=>r.fulfill({json:{users:[]}}));
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
+    status:'active',device:{label:'Classroom kiosk',activation:{id:'activation'}},
+  }}));
+  const props=(item:Locator,fields:string[])=>item.evaluate((el,keys)=>keys.map(k=>getComputedStyle(el).getPropertyValue(k)),fields);
+  const textStyle=['font-family','font-size','font-weight','line-height','color'];
+  const pillStyle=['border-radius','padding','font-size','font-weight','line-height'];
+  await page.goto('/admin/?view=admins');
+  const admin=page.locator('.admin-heading');
+  const adminName=admin.getByText('Casey Sample',{exact:true});
+  const adminRole=admin.getByText('System administrator',{exact:true});
+  await expect(adminName).toHaveClass(/stark-header-subheading/);
+  await expect(adminRole).toHaveClass(/stark-header-pill/);
+  const nameTokens=await props(adminName,textStyle);
+  const pillTokens=await props(adminRole,pillStyle);
+  const preview=process.env.STARK_PREVIEW_DIR;
+  if(preview)await admin.screenshot({path:preview+'/STARK Admin header shared style.png'});
+  await page.goto('/kiosk/');
+  const kiosk=page.locator('.kiosk-shell > header');
+  const kioskName=kiosk.getByText('Classroom kiosk',{exact:true});
+  const kioskStatus=kiosk.getByRole('status',{name:'Kiosk activation status'});
+  await expect(kioskName).toHaveClass(/stark-header-subheading/);
+  await expect(kioskStatus).toHaveClass(/stark-header-pill/);
+  expect(await props(kioskName,textStyle)).toEqual(nameTokens);
+  expect(await props(kioskStatus,pillStyle)).toEqual(pillTokens);
+  if(preview)await kiosk.screenshot({path:preview+'/STARK Kiosk header shared style.png'});
+});

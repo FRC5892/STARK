@@ -116,6 +116,34 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   gap: var(--stark-space-4);
 }
 .stark-heading > div { min-width: 0; }
+.stark-header-meta {
+  display:grid;
+  grid-template-columns:minmax(0,max-content) max-content;
+  align-items:center;
+  grid-column-gap:var(--stark-space-2);
+}
+.stark-ui .stark-header-subheading {
+  min-width:0;
+  margin:0;
+  font-size:.875rem;
+  font-weight:400;
+  line-height:1.5;
+  color:var(--stark-muted);
+  overflow-wrap:break-word;
+  overflow-wrap:anywhere;
+}
+.stark-header-pill {
+  display:inline-flex;
+  align-items:center;
+  border-radius:999px;
+  background:var(--stark-subtle);
+  color:var(--stark-muted);
+  padding:var(--stark-space-1) var(--stark-space-2);
+  font-size:.75rem;
+  font-weight:700;
+  line-height:1.25;
+  white-space:nowrap;
+}
 .stark-heading-actions { display:flex; flex-wrap:wrap; gap:var(--stark-space-2); align-items:center; }
 @media (min-width:600px) {
   .stark-heading { align-items:flex-start; flex-direction:row; }

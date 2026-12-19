@@ -31,6 +31,12 @@ The Kiosk build targets conservative CSS output and CI checks the resulting asse
 - Match the state with a text label: **Active**, **Standby**, **Pairing**, **Offline**, or **Unavailable**. Only verified Active is green. Keep feedback beside the action that caused it; announce a real state change, not every background poll. Keep text contrast at least 4.5:1 and meaningful non-text control/focus contrast at least 3:1. Respect reduced motion.
 - Use a verb for action labels. Use **Add** consistently for Add-dialog submissions; use **Save** for existing edits, and clear labels like **Revoke** for destructive actions. Omit trailing periods on short standalone labels, hints, empty states, and feedback messages. Use normal punctuation for longer prose and multi-sentence instructions. Use **Admins** for the account tab, **Mentor** and **System administrator** for roles, and reserve **Settings** for actual system configuration.
 
+## App headers
+
+- Use `.stark-heading` and one `.stark-page-title` for the accented **STARK** wordmark plus the neutral app name. Keep header actions in the title row.
+- Put a person or device name under the title in `.stark-header-meta` with `.stark-header-subheading`. This is supporting text, not another heading. Use the name by itself, with the Admin role pill or kiosk Reset alongside it. Let long names wrap without squeezing the adjacent control or badge.
+- Use `.stark-header-pill` for the compact pill shape, type, and spacing. Roles stay neutral and in normal case. Kiosk status colors and responsive status sizing are app-specific; keep the status next to the main title. Use shared CSS rather than recreating the subheading or pill in each app.
+
 ## Reference patterns
 
 See the [Admin management screen](ui/ui-admin-example.png) and [native Kiosk setup screen](ui/ui-kiosk-example.png), captured at phone width with synthetic data. Treat these as examples of the patterns below, not the source of exact values.
