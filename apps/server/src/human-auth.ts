@@ -26,28 +26,43 @@ const canonicalOrigin = 'https://app.energy-stark.com';
 
 const configSchema = z.object({
   origin: z.enum([canonicalOrigin, localOrigin]),
-  clientId: z.string().min(1),
-  clientSecret: z.string().min(1),
+  clientId: z.string().min(1).optional(),
+  clientSecret: z.string().min(1).optional(),
   sessionSecret: z.string().min(43), // at least 32 random bytes encoded as base64url
   bootstrapEmail: z.email(),
   barcodePilot: z.boolean().optional(),
   liveKioskRoster: z.boolean().optional(),
-});
+  // Local development only: sign in as an approved account without Google.
+  devAuthBypass: z.boolean().optional(),
+  devAuthEmail: z.email().optional(),
+}).refine(config => config.devAuthBypass
+  ? config.origin === localOrigin
+  : Boolean(config.clientId && config.clientSecret) && !config.devAuthEmail);
 
 export type HumanAuthConfig = z.infer<typeof configSchema>;
 
 export function authConfigFromEnv(env: NodeJS.ProcessEnv): HumanAuthConfig | undefined {
+  const devAuthBypass = env.STARK_DEV_AUTH_BYPASS === 'true';
   const values = {
     origin: env.STARK_ORIGIN,
-    clientId: env.GOOGLE_CLIENT_ID,
-    clientSecret: env.GOOGLE_CLIENT_SECRET,
+    clientId: env.GOOGLE_CLIENT_ID || undefined,
+    clientSecret: env.GOOGLE_CLIENT_SECRET || undefined,
     sessionSecret: env.STARK_SESSION_SECRET,
     bootstrapEmail: env.STARK_BOOTSTRAP_EMAIL,
+    devAuthEmail: env.STARK_DEV_AUTH_EMAIL || undefined,
   };
-  if (Object.values(values).every(value => !value)) return undefined;
-  const result = configSchema.safeParse({...values,barcodePilot:env.STARK_BARCODE_PILOT==='true',liveKioskRoster:env.STARK_KIOSK_ROSTER==='true'});
+  if (!devAuthBypass && Object.values(values).every(value => !value)) return undefined;
+  if (devAuthBypass && env.NODE_ENV === 'production') {
+    throw new Error('The development authentication bypass cannot run with NODE_ENV=production');
+  }
+  const result = configSchema.safeParse({...values,devAuthBypass,barcodePilot:env.STARK_BARCODE_PILOT==='true',liveKioskRoster:env.STARK_KIOSK_ROSTER==='true'});
   if (!result.success) throw new Error('Invalid or incomplete human authentication configuration');
   return result.data;
+}
+
+/** Synthetic Google subject for development sign-in; never issued by Google. */
+export function devAuthSubject(email: string): string {
+  return 'stark-dev-bypass:' + email.trim().toLowerCase();
 }
 
 /** Only call with the profile returned by Passport's Google userinfo request. */
@@ -76,21 +91,28 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
     errorLog: () => console.error('STARK session store error') });
 
   const auth = new passport.Passport();
-  auth.use(new GoogleStrategy({
-    clientID: config.clientId,
-    clientSecret: config.clientSecret,
-    callbackURL: config.origin + '/api/v1/auth/google/callback',
-    state: true,
-    pkce: true,
-  }, (_accessToken, _refreshToken, profile, done) => {
-    const identity = googleIdentityFromProfile(profile);
-    if (!identity) { done(null, false); return; }
-    // No provider tokens are persisted. Session serialization stores only the user ID.
-    void resolveGoogleIdentity(db, identity, config.bootstrapEmail).then(
-      user => done(null, user || false),
-      () => done(new Error('Identity verification unavailable')),
-    );
-  }));
+  const devAuthBypass = config.devAuthBypass === true;
+  if (devAuthBypass) {
+    if (config.origin !== localOrigin) throw new Error('Development authentication bypass requires the local origin');
+    console.warn('STARK development authentication bypass is enabled; Google sign-in is disabled');
+  } else {
+    if (!config.clientId || !config.clientSecret) throw new Error('Invalid human authentication configuration');
+    auth.use(new GoogleStrategy({
+      clientID: config.clientId,
+      clientSecret: config.clientSecret,
+      callbackURL: config.origin + '/api/v1/auth/google/callback',
+      state: true,
+      pkce: true,
+    }, (_accessToken, _refreshToken, profile, done) => {
+      const identity = googleIdentityFromProfile(profile);
+      if (!identity) { done(null, false); return; }
+      // No provider tokens are persisted. Session serialization stores only the user ID.
+      void resolveGoogleIdentity(db, identity, config.bootstrapEmail).then(
+        user => done(null, user || false),
+        () => done(new Error('Identity verification unavailable')),
+      );
+    }));
+  }
 
   auth.serializeUser((user, done) => done(null, (user as HumanPrincipal).id));
   auth.deserializeUser((id: string, done) => {
@@ -131,11 +153,30 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
     req.session.rememberHumanSignIn = remember;
     next();
   };
-  const redirectToGoogle = auth.authenticate('google', { scope: ['openid', 'email', 'profile'] });
+  // Development bypass: sign in as an approved account (or the bootstrap email)
+  // through the normal identity binding, roles, session and audit paths.
+  const devSignIn: RequestHandler = (req, res, next) => {
+    const requested = typeof req.query.email === 'string' ? req.query.email : undefined;
+    const email = requested || config.devAuthEmail || config.bootstrapEmail;
+    const remember = req.session.rememberHumanSignIn === true;
+    resolveGoogleIdentity(db, { subject: devAuthSubject(email), email, emailVerified: true },
+      config.bootstrapEmail).then(user => {
+      if (!user) { res.redirect(303, '/admin/?auth=denied'); return; }
+      req.logIn(user, error => {
+        if (error) { next(error); return; }
+        if (remember) req.session.cookie.maxAge = rememberedSessionLifetime;
+        req.session.save(saveError => {
+          if (saveError) { next(saveError); return; }
+          res.redirect(303, '/admin/');
+        });
+      });
+    }, () => next(new Error('Identity verification unavailable')));
+  };
+  const redirectToGoogle = devAuthBypass ? devSignIn : auth.authenticate('google', { scope: ['openid', 'email', 'profile'] });
   router.route('/auth/google')
     .get(startGoogleSignIn, redirectToGoogle)
     .post(startGoogleSignIn, redirectToGoogle);
-  router.get('/auth/google/callback',
+  if (!devAuthBypass) router.get('/auth/google/callback',
     (req, res, next) => {
       // Carry the server-side preference through Passport's session rotation.
       res.locals.rememberHumanSignIn = req.session.rememberHumanSignIn === true;
