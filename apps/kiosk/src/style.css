@@ -27,8 +27,6 @@
   .kiosk-shell .stark-page-title { font-size:1.25rem; }
   .kiosk-title-row .kiosk-status-badge {
     margin-left:var(--stark-space-1);
-    padding-right:var(--stark-space-1);
-    padding-left:var(--stark-space-1);
     font-size:.6875rem;
     letter-spacing:normal;
     text-transform:none;
