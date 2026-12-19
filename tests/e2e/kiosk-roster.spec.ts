@@ -77,6 +77,7 @@ test('kiosk status stays beside the title on narrow phones and the station name 
   const status=page.getByRole('status',{name:'Kiosk activation status'});
   const reload=page.getByRole('button',{name:/Refresh kiosk status and roster|Reload app/});
   const station=page.locator('header').getByText(label,{exact:true});
+  const reset=page.getByRole('button',{name:'Reset screen'});
   await expect(status).toHaveText('Active');
   await expect(reload).toBeVisible();
   await expect(station).toBeVisible();
@@ -92,6 +93,8 @@ test('kiosk status stays beside the title on narrow phones and the station name 
     expect(badge!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
     expect(badge!.y).toBeLessThan(heading!.y+heading!.height);
     expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height);
+    expect(name!.y-(heading!.y+heading!.height)).toBeLessThanOrEqual(18);
+    expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(name!.x).toBe(heading!.x);
     expect(icon!.x).toBeGreaterThanOrEqual(badge!.x+badge!.width);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
