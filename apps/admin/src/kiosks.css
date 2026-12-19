@@ -19,6 +19,35 @@
 .kiosk-actions { display:flex; flex-wrap:wrap; align-items:center; gap:var(--stark-space-2); }
 @container staff-accounts (min-width: 560px) {
   .kiosk-card { grid-template-columns: minmax(0,1fr) auto; align-items: end; }
-  .kiosk-card > :is(.kiosk-card-header, .staff-status) { grid-column: 1 / -1; }
+  .kiosk-card > :is(.kiosk-card-header, .staff-status, .kiosk-test-controls) { grid-column: 1 / -1; }
   .kiosk-actions { justify-content: flex-end; }
 }
+
+.kiosk-test-controls {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+  gap:var(--stark-space-2); border-top:1px solid var(--stark-divider); padding-top:var(--stark-space-3);
+}
+.kiosk-test-copy { display:grid; gap:var(--stark-space-1); }
+.kiosk-test-copy[data-testing="true"] strong { color:var(--stark-warning); }
+.kiosk-test-copy small { color:var(--stark-muted); }
+.kiosk-test-actions { justify-content: start; }
+/* Keep the scanner view white, even when the surrounding Admin is dark. */
+.kiosk-test-barcodes-dialog {
+  color-scheme: light;
+  --stark-surface: #fff;
+  --stark-fg: #182536;
+  --stark-border: #728398;
+  --stark-divider: #c2cdd9;
+  --stark-subtle: #eaf0f6;
+  --stark-accent: var(--stark-accent-light);
+}
+.kiosk-test-barcodes { display:grid; gap:var(--stark-space-4); }
+.kiosk-test-barcodes figure { display:grid; gap:var(--stark-space-2); margin:0; }
+.kiosk-test-barcodes figure + figure { margin-block-start:var(--stark-space-6); }
+.kiosk-test-barcodes figcaption { font-weight:600; }
+/* One CSS px per barcode module on mobile, two at full dialog width. */
+.kiosk-test-barcodes svg { display:block; width:213px; max-width:100%; height:auto; }
+@media (min-width: 550px) {
+  .kiosk-test-barcodes svg { width:426px; }
+}
+.kiosk-test-barcodes .staff-toolbar { justify-content:flex-end; }

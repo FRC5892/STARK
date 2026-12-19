@@ -40,6 +40,10 @@
       "model": "KioskPairing",
       "namespace": "public"
     },
+    "kiosk_test_scans": {
+      "model": "KioskTestScan",
+      "namespace": "public"
+    },
     "security_audit": {
       "model": "SecurityAudit",
       "namespace": "public"
@@ -811,6 +815,23 @@
                   "codecId": "pg/uuid@1",
                   "kind": "scalar"
                 }
+              },
+              "testExpiresAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "testId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {
@@ -906,6 +927,21 @@
                   "model": "AttendanceRequest",
                   "namespace": "public"
                 }
+              },
+              "testScans": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "deviceId"
+                  ]
+                },
+                "to": {
+                  "model": "KioskTestScan",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -933,6 +969,12 @@
                 },
                 "revokedById": {
                   "column": "revoked_by_id"
+                },
+                "testExpiresAt": {
+                  "column": "test_expires_at"
+                },
+                "testId": {
+                  "column": "test_id"
                 }
               },
               "namespaceId": "public",
@@ -1018,6 +1060,110 @@
               },
               "namespaceId": "public",
               "table": "kiosk_pairings"
+            }
+          },
+          "KioskTestScan": {
+            "fields": {
+              "badge": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "capturedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "deviceId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "outcome": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "processedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "testId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "device": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "deviceId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "KioskDevice",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "badge": {
+                  "column": "badge"
+                },
+                "capturedAt": {
+                  "column": "captured_at"
+                },
+                "deviceId": {
+                  "column": "device_id"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "outcome": {
+                  "column": "outcome"
+                },
+                "processedAt": {
+                  "column": "processed_at"
+                },
+                "testId": {
+                  "column": "test_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "kiosk_test_scans"
             }
           },
           "SecurityAudit": {
@@ -2348,6 +2494,11 @@
                   "expression": "(revoked_at IS NULL) = (revoked_by_id IS NULL)",
                   "name": "kiosk_revocation_consistent_e38d8245",
                   "prefix": "kiosk_revocation_consistent"
+                },
+                {
+                  "expression": "(test_id IS NULL) = (test_expires_at IS NULL) AND (revoked_at IS NULL OR test_id IS NULL)",
+                  "name": "kiosk_test_settings_consistent_cecc6b60",
+                  "prefix": "kiosk_test_settings_consistent"
                 }
               ],
               "columns": {
@@ -2400,6 +2551,19 @@
                   }
                 },
                 "revoked_by_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "test_expires_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "test_id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": true
@@ -2565,6 +2729,115 @@
                   ]
                 }
               ]
+            },
+            "kiosk_test_scans": {
+              "checks": [
+                {
+                  "expression": "badge IN ('00000000001234','00000000001235') AND outcome IN ('checked_in','checked_out','duplicate_scan')",
+                  "name": "kiosk_test_synthetic_only_66736f13",
+                  "prefix": "kiosk_test_synthetic_only"
+                }
+              ],
+              "columns": {
+                "badge": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "captured_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "device_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "outcome": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "processed_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "test_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "kiosk_test_scans_device_id_idx_8f329912"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "device_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "kiosk_test_scans"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "kiosk_devices"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "device_id"
+                  ],
+                  "name": "kiosk_test_scans_device_id_idx_8f329912",
+                  "prefix": "kiosk_test_scans_device_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "device_id",
+                    "processed_at"
+                  ],
+                  "name": "kiosk_test_scans_device_id_processed_at_idx_4d3e6445",
+                  "prefix": "kiosk_test_scans_device_id_processed_at_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "test_id",
+                    "badge",
+                    "processed_at"
+                  ],
+                  "name": "kiosk_test_scans_test_id_badge_processed_at_idx_bebf9c52",
+                  "prefix": "kiosk_test_scans_test_id_badge_processed_at_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
             },
             "security_audit": {
               "columns": {
@@ -2973,7 +3246,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "dc88410623f5e33c67f72c964770aac7277bbad5493d4a327fe1a79c793441fb"
+    "storageHash": "1abffddc3de25c27fd1514afacd236f3f9910767569696c06dde419199e4b06c"
   },
   "execution": {
     "executionHash": "2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d",

@@ -1,0 +1,136 @@
+import { expect,test } from '@playwright/test';
+
+const activeId='87cf00a6-f73f-4599-b484-598565ccadb1';
+const phoneId='98c0a0bc-3bb3-4a4b-b7f8-af9c596ff060';
+const activeActivation='984a50e2-d13f-47d8-a2e2-94de8197bc31';
+const testId='72010de8-9229-4a82-9ab2-ee90c14a5f40';
+const preview=process.env.STARK_PREVIEW_DIR;
+
+test('Admin starts and ends a standby phone test while the main kiosk remains active',async({page})=>{
+  await page.setViewportSize({width:900,height:780});
+  await page.emulateMedia({colorScheme:'dark'});
+  let running:{id:string;expiresAt:string}|null=null;
+  const now=new Date().toISOString();
+  const actor={id:'synthetic-admin',displayName:'Synthetic Admin',email:'admin@example.test',role:'SYSTEM_ADMIN',active:true,bound:true};
+  const devices=()=>[
+    {id:activeId,label:'Main check-in kiosk',status:'active',registeredAt:now,lastSeenAt:now,revokedAt:null,activation:{id:activeActivation,openedAt:now},test:null},
+    {id:phoneId,label:'iPhone',status:'standby',registeredAt:now,lastSeenAt:now,revokedAt:null,activation:null,test:running},
+  ];
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:actor}}));
+  await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({json:{devices:devices(),activeActivationId:activeActivation}}));
+  await page.route('**/api/v1/admin/kiosks/'+phoneId+'/test',async r=>{
+    const body=r.request().postDataJSON();
+    expect(body).toEqual({enabled:!running,expectedTestId:running?.id??null});
+    running=running?null:{id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()};
+    await r.fulfill({json:{test:running}});
+  });
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{status:'standby',device:devices()[1]}}));
+  let testPosts=0;
+  await page.route('**/api/v1/kiosk/attendance/test',async r=>{
+    expect(r.request().postDataJSON()).toMatchObject({testId,externalId:'00000000001234'});
+    expect(r.request().postDataJSON()).not.toHaveProperty('activationId');
+    testPosts++;
+    await r.fulfill({json:{outcome:testPosts===1?'checked_in':'checked_out'}});
+  });
+
+  await page.goto('/admin/?view=kiosks');
+  const phone=page.getByRole('group',{name:'Test controls for iPhone'});
+  const main=page.getByRole('listitem').filter({hasText:'Main check-in kiosk'});
+  await expect(main.getByText('Active kiosk',{exact:true})).toBeVisible();
+  const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
+  await expect(page.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
+  await phone.getByRole('button',{name:'Start test mode'}).click();
+  await expect(phone.getByRole('button',{name:'End test'})).toBeVisible();
+  await expect(page.getByText('Test mode',{exact:true})).toBeVisible();
+  await expect(main.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await expect(showBarcodes).toBeVisible();
+  await expect(main.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
+  if(preview)await page.screenshot({path:preview+'/stark-test-mode-admin.png',fullPage:true});
+
+  await page.setViewportSize({width:390,height:844});
+  await showBarcodes.click();
+  const barcodes=page.getByRole('dialog',{name:'Test barcodes'});
+  await expect(barcodes).toBeVisible();
+  await expect(barcodes).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(barcodes.getByRole('button',{name:'Close'})).toHaveCSS('color','rgb(24, 37, 54)');
+  await expect(barcodes.getByText('Test scans don’t count toward attendance',{exact:true})).toBeVisible();
+  await expect(barcodes).not.toContainText('iPhone');
+  for(const badge of ['A','B']){
+    const barcode=barcodes.getByRole('img',{name:'Test badge '+badge+' barcode'});
+    await expect(barcode).toBeVisible();
+    if(preview)await barcode.screenshot({path:preview+'/badge-'+badge+'.png',scale:'device'});
+  }
+  const badges=await barcodes.getByRole('figure').all();
+  const first=await badges[0].boundingBox();
+  const second=await badges[1].boundingBox();
+  expect(second!.y-first!.y-first!.height).toBeGreaterThanOrEqual(40);
+  const bounds=await barcodes.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(390);
+  if(preview)await page.screenshot({path:preview+'/stark-test-barcodes-admin-dark.png'});
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(barcodes).toHaveCSS('background-color','rgb(255, 255, 255)');
+  if(preview)await page.screenshot({path:preview+'/stark-test-barcodes-admin-light.png'});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.keyboard.press('Escape');
+  await expect(barcodes).toHaveCount(0);
+  await expect(showBarcodes).toBeFocused();
+
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/kiosk/');
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
+  const input=page.getByRole('textbox',{name:'Scan a test badge'});
+  await input.fill('STARK:00000000001234');
+  await input.press('Enter');
+  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.getByText('Details pending',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('00000000001234',{exact:false})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  if(preview)await page.screenshot({path:preview+'/stark-test-mode-iphone.png'});
+
+  await page.goto('/admin/?view=kiosks');
+  await phone.getByRole('button',{name:'End test'}).click();
+  await expect(phone.getByRole('button',{name:'Start test mode'})).toBeVisible();
+  await expect(showBarcodes).toHaveCount(0);
+  await expect(main.getByText('Active kiosk',{exact:true})).toBeVisible();
+  await page.goto('/kiosk/');
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
+  await expect(input).toHaveCount(0);
+  expect(testPosts).toBe(1);
+});
+
+test('the kiosk closes its test screen when the session expires',async({page})=>{
+  await page.clock.install();
+  const at=await page.evaluate(()=>Date.now());
+  let testOpen=true;
+  await page.route('**/api/v1/kiosk/status',r=>{
+    return r.fulfill({json:{status:'standby',device:{id:phoneId,label:'iPhone',activation:null,
+      test:testOpen?{id:testId,expiresAt:new Date(at+10000).toISOString()}:null}}});
+  });
+  await page.goto('/kiosk/');
+  await expect(page.getByRole('textbox',{name:'Scan a test badge'})).toBeEditable();
+  testOpen=false;
+  await page.clock.fastForward(11000);
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
+  await expect(page.getByRole('textbox',{name:'Scan a test badge'})).toHaveCount(0);
+});
+
+test('Admin hides the barcode button and open dialog when the kiosk test expires',async({page})=>{
+  await page.clock.install();
+  const now=await page.evaluate(()=>Date.now());
+  const actor={id:'synthetic-admin',displayName:'Synthetic Admin',email:'admin@example.test',role:'SYSTEM_ADMIN',active:true,bound:true};
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:actor}}));
+  await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({json:{activeActivationId:null,devices:[
+    {id:phoneId,label:'iPhone',status:'standby',registeredAt:new Date(now).toISOString(),lastSeenAt:null,
+      revokedAt:null,activation:null,test:{id:testId,expiresAt:new Date(now+60000).toISOString()}},
+  ]}}));
+  await page.goto('/admin/?view=kiosks');
+  const trigger=page.getByRole('button',{name:'Show test barcodes'});
+  await trigger.click();
+  const dialog=page.getByRole('dialog',{name:'Test barcodes'});
+  await expect(dialog).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Start test mode'})).toBeVisible();
+});

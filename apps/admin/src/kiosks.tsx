@@ -1,4 +1,5 @@
 import { AdminButton, AdminTextField } from './admin-controls.js';
+import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
@@ -8,11 +9,13 @@ import './staff.css';
 import './kiosks.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
+type KioskTest={id:string;expiresAt:string};
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
-  revokedAt:string|null;activation:{id:string;openedAt:string}|null};
+  revokedAt:string|null;activation:{id:string;openedAt:string}|null;test?:KioskTest|null};
 type Audit = {id:string;deviceId:string;actorId:string;action:string;detail:string|null;occurredAt:string};
 const messages:Record<string,string> = {
   pairing_invalid:'The pairing code is invalid, expired or already used. Ask the kiosk for a new code.',
+  test_changed:'Test mode changed on this kiosk. Refresh the list and try again.',
   activation_changed:'The active kiosk has changed. Refresh the list before trying again.',
   invalid_input:'Check the pairing code and kiosk name.',
   not_found:'This kiosk is unavailable or revoked.',
@@ -26,9 +29,18 @@ async function api<T>(path='',method='GET',body?:unknown):Promise<T> {
   if(!response.ok)throw new Error(messages[data.error]||'Could not complete the request. Try again.');
   return data as T;
 }
-function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;command:(d:Device,c:'activate'|'deactivate'|'revoke')=>void;rename:(d:Device,label:string)=>void}) {
+function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:boolean;command:(d:Device,c:'activate'|'deactivate'|'revoke')=>void;rename:(d:Device,label:string)=>void;setTestMode:(d:Device,test:KioskTest|null)=>void}) {
   const [name,setName]=useState(device.label);
   useEffect(()=>setName(device.label),[device.label]);
+  const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
+  const barcodeDialogId='kiosk-test-barcodes-'+device.id;
+  const [expiredTestId,setExpiredTestId]=useState<string|null>(null);
+  const test=device.test&&device.test.id!==expiredTestId&&Date.parse(device.test.expiresAt)>Date.now()?device.test:null;
+  useEffect(()=>{
+    if(!test)return;
+    const timer=window.setTimeout(()=>setExpiredTestId(test.id),Math.max(0,Date.parse(test.expiresAt)-Date.now()));
+    return()=>clearTimeout(timer);
+  },[test]);
   const disabled=busy||device.status==='revoked';
   return <li className="kiosk-card stark-panel" data-kiosk-status={device.status} data-reload-dirty={name !== device.label}>
     <div className="kiosk-card-header">
@@ -42,6 +54,16 @@ function KioskRow({device,busy,command,rename}:{device:Device;busy:boolean;comma
         <AdminButton type="button" disabled={disabled||!name.trim()||name.trim()===device.label} onClick={()=>rename(device,name.trim())}>Rename</AdminButton>
         <AdminButton type="button" disabled={disabled} onClick={()=>command(device,device.status==='active'?'deactivate':'activate')}>{device.status==='active'?'Deactivate':'Activate'}</AdminButton>
         <AdminButton className="stark-danger" type="button" disabled={disabled} onClick={()=>command(device,'revoke')}>Revoke</AdminButton>
+      </div>
+      <div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
+        <div className="kiosk-test-copy" data-testing={!!test}><strong>{test?'Test mode':'Scanner test'}</strong>
+          <small>{test?'Ends at '+new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+' · Test badges only':'Test scans don’t count toward attendance'}</small></div>
+        <div className="kiosk-actions kiosk-test-actions">
+          {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
+            onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
+          <AdminButton disabled={disabled} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test mode'}</AdminButton>
+        </div>
+        {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
       </div>
     </>}
   </li>;
@@ -76,6 +98,14 @@ export function KioskManagement(){
     if(!window.confirm(description))return;
     void run(async()=>{await api('/'+device.id+'/'+action,'POST',{expectedActivationId:activeActivationId});await refresh();setNotice('Kiosk updated.');});
   }
+  function setTestMode(device:Device,test:KioskTest|null){
+    if(!test&&device.status==='active'&&!window.confirm('Start test mode on the active kiosk? It will accept only test badges until the test ends.'))return;
+    void run(async()=>{
+      await api('/'+device.id+'/test','POST',{enabled:!test,expectedTestId:test?.id??null});
+      await refresh();
+      setNotice(test?'Test ended. Refresh status on the kiosk to see the change.':'Test mode started. Tap Refresh status on that kiosk to begin.');
+    });
+  }
   function rename(device:Device,name:string){void run(async()=>{await api('/'+device.id,'PATCH',{label:name});await refresh();setNotice('Kiosk renamed.');});}
   function feedback(area:'pair'|'list'|'audit'){
     return feedbackArea===area&&<>{error&&<p role="alert">{error}</p>}{notice&&<p role="status" className="stark-success">{notice}</p>}</>;
@@ -93,7 +123,7 @@ export function KioskManagement(){
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         {feedback('list')}
         {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
-        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable.'}</p>:devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename}/>)}</ul>}
+        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable.'}</p>:devices.length===0?<p>No registered kiosks.</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename} setTestMode={setTestMode}/>)}</ul>}
       </section>
     </div>
     {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>

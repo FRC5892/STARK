@@ -276,7 +276,7 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
       {method:'GET',path:devices+'/audit',mentor:false},
       {method:'POST',path:devices+'/pair',mentor:false},
       {method:'PATCH',path:devices+'/'+pi.id,mentor:false},
-      ...['activate','deactivate','revoke'].map(command=>({
+      ...['activate','deactivate','revoke','test'].map(command=>({
         method:'POST',path:devices+'/'+pi.id+'/'+command,mentor:false,
       })),
     ];

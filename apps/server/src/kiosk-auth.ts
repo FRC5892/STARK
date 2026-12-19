@@ -1,9 +1,10 @@
 import express from 'express';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { isPilotId } from '@stark/shared';
 import { recordBarcode } from './attendance.js';
+import { currentKioskTest, recordKioskTest, testDurationMs } from './kiosk-test.js';
 import type { createDatabase } from './database.js';
 import { activationLock, rosterLock, type Transaction as Tx } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -18,6 +19,7 @@ const secretFormat = /^[A-Za-z0-9_-]{43}$/;
 const label = z.string().trim().min(1).max(80);
 const registration = z.strictObject({code:z.string().trim().toUpperCase().regex(/^[0-9A-F]{10}$/),label});
 const expected = z.strictObject({expectedActivationId:z.uuid().nullable()});
+const testCommand = z.strictObject({enabled:z.boolean(),expectedTestId:z.uuid().nullable()});
 
 async function authorizedAdmin(tx:Tx, actorId:string) {
   // Order matters: staff identity lock first, then activation lock.
@@ -32,10 +34,11 @@ function cookieValue(req:express.Request, name:string) {
   const values=(req.headers.cookie ?? '').split(';').map(s=>s.trim()).filter(s=>s.startsWith(name+'=')).map(s=>s.slice(name.length+1));
   return values.length===1 && secretFormat.test(values[0]!) ? values[0]! : null;
 }
-type Device = {id:string;label:string;registeredAt:Date;revokedAt:Date|null;lastSeenAt:Date|null};
+type Device = {id:string;label:string;registeredAt:Date;revokedAt:Date|null;lastSeenAt:Date|null;testId:string|null;testExpiresAt:Date|null};
 type Activation = {id:string;deviceId:string;openedAt:Date};
 function view(device:Device, active:Activation|null) {
   return {id:device.id,label:device.label,registeredAt:device.registeredAt,revokedAt:device.revokedAt,lastSeenAt:device.lastSeenAt,
+    test:currentKioskTest(device),
     status:device.revokedAt?'revoked':active?.deviceId===device.id?'active':'standby',
     activation:active?.deviceId===device.id?{id:active.id,openedAt:active.openedAt}:null};
 }
@@ -60,7 +63,7 @@ export function createKioskAdmin(db:DB, origin:string) {
     const data=await db.transaction(async tx=>{
       await activationLock(tx);
       const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).first();
-      const devices=await tx.orm.public.KioskDevice.select('id','label','registeredAt','revokedAt','lastSeenAt').orderBy(d=>d.registeredAt.desc()).all();
+      const devices=await tx.orm.public.KioskDevice.select('id','label','registeredAt','revokedAt','lastSeenAt','testId','testExpiresAt').orderBy(d=>d.registeredAt.desc()).all();
       return {devices:devices.map(d=>view(d,active)),activeActivationId:active?.id??null};
     });
     res.json(data);
@@ -100,6 +103,30 @@ export function createKioskAdmin(db:DB, origin:string) {
     });
     res.status(result.status).json(result.error?{error:result.error}:{ok:true});
   });
+  router.post('/:id/test',limiter('kiosk-test-control',40),async(req,res)=>{
+    const id=z.uuid().safeParse(req.params.id), parsed=testCommand.safeParse(req.body);
+    if(!id.success||!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const actorId=(req.user as HumanPrincipal).id;
+    const result=await db.transaction(async tx=>{
+      if(!await authorizedAdmin(tx,actorId))return {status:403,error:'forbidden'};
+      const {KioskDevice,KioskAudit}=tx.orm.public;
+      const device=await KioskDevice.where({id:id.data}).first();
+      if(!device||device.revokedAt)return {status:404,error:'not_found'};
+      const now=new Date(), prior=currentKioskTest(device,now);
+      if((prior?.id??null)!==parsed.data.expectedTestId)return {status:409,error:'test_changed'};
+      if(!!prior===parsed.data.enabled)return {status:200,test:prior};
+      const test=parsed.data.enabled?{id:randomUUID(),expiresAt:new Date(now.getTime()+testDurationMs)}:null;
+      await KioskDevice.where({id:device.id}).updateFirst({testId:test?.id??null,testExpiresAt:test?.expiresAt??null});
+      if(test){
+        const cutoff=new Date(now.getTime()-24*60*60_000).toISOString();
+        await tx.execute(tx.raw.sql`DELETE FROM kiosk_test_scans WHERE device_id=${device.id}::uuid AND processed_at<${cutoff}::timestamptz`.affectedCount().build());
+      }
+      await KioskAudit.create({deviceId:device.id,actorId,action:test?'KIOSK_TEST_STARTED':'KIOSK_TEST_ENDED',
+        detail:test?'Expires '+test.expiresAt.toISOString():null});
+      return {status:200,test};
+    });
+    res.status(result.status).json(result.error?{error:result.error}:{test:result.test});
+  });
   router.post('/:id/:command',async(req,res)=>{
     const id=z.uuid().safeParse(req.params.id);
     const command=z.enum(['activate','deactivate','revoke']).safeParse(req.params.command);
@@ -122,7 +149,7 @@ export function createKioskAdmin(db:DB, origin:string) {
         await closeActivation(tx,active,actorId,'maintenance');
       }else{
         if(active?.deviceId===device.id)await closeActivation(tx,active,actorId,'revoked');
-        await tx.orm.public.KioskDevice.where({id:device.id}).updateFirst({revokedAt:new Date(),revokedById:actorId});
+        await tx.orm.public.KioskDevice.where({id:device.id}).updateFirst({revokedAt:new Date(),revokedById:actorId,testId:null,testExpiresAt:null});
         await tx.orm.public.KioskAudit.create({deviceId:device.id,actorId,action:'KIOSK_REVOKED'});
       }
       return {status:200};
@@ -162,12 +189,21 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false) {
     res.cookie(deviceName,secret,{...cookie,maxAge:cookieLifetime});
     res.json({status:data.status,device:data,...(barcodePilot?{barcodePilot:true}:{})});
   });
+  const requireDeviceCookie:express.RequestHandler=(req,res,next)=>{
+    // Unpaired traffic never reaches the parser or database.
+    if(!cookieValue(req,deviceName)){res.status(401).json({error:'not_authenticated'});return;}
+    next();
+  };
+  router.post('/attendance/test',requireDeviceCookie,limiter('kiosk-test-barcode',300),express.json({limit:'1kb'}),async(req,res)=>{
+    const result=await recordKioskTest(db,credentialHash(cookieValue(req,deviceName)!),req.body);
+    if('error' in result){
+      res.status(result.error==='not_authenticated'?401:result.error==='request_mismatch'?409:400).json(result);
+      return;
+    }
+    res.json(result);
+  });
   if(barcodePilot) router.post('/attendance/barcode',
-    (req,res,next)=>{
-      // Unpaired traffic never reaches the parser or database.
-      if(!cookieValue(req,deviceName)){res.status(401).json({error:'not_authenticated'});return;}
-      next();
-    },
+    requireDeviceCookie,
     limiter('barcode-pilot',300),
     express.json({limit:'1kb'}),
     async(req,res)=>{
@@ -177,6 +213,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false) {
         case 'not_authenticated': res.status(401).json({error:result.outcome});return;
         case 'invalid_input': res.status(400).json({error:result.outcome});return;
         case 'activation_mismatch':
+        case 'test_mode_active':
         case 'request_mismatch': res.status(409).json({error:result.outcome});return;
         case 'checked_in':
         case 'checked_out': res.json({outcome:result.outcome,detailsPending:result.detailsPending});return;

@@ -4,7 +4,8 @@ import { appFetch,currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../
 import { BarcodePilot } from './barcode-pilot.js';
 import './style.css';
 
-type Status={status:'unpaired'}|{status:'active'|'standby';barcodePilot?:boolean;device:{id?:string;label:string;activation:{id:string}|null}};
+type KioskTest={id:string;expiresAt:string};
+type Status={status:'unpaired'}|{status:'active'|'standby';barcodePilot?:boolean;device:{id?:string;label:string;activation:{id:string}|null;test?:KioskTest|null}};
 type Pair={code:string;expiresAt:string};
 type Connection='checking'|'online'|'offline'|'unavailable';
 class ApiError extends Error {
@@ -18,6 +19,8 @@ function isStatus(value:unknown):value is Status {
   if(!isRecord(value))return false;
   if(value.status==='unpaired')return true;
   if((value.status!=='active'&&value.status!=='standby')||!isRecord(value.device)||typeof value.device.label!=='string')return false;
+  const test=value.device.test;
+  if(test!==null&&test!==undefined&&(!isRecord(test)||typeof test.id!=='string'||typeof test.expiresAt!=='string'||!Number.isFinite(Date.parse(test.expiresAt))))return false;
   return value.status==='active'?isRecord(value.device.activation)&&typeof value.device.activation.id==='string':value.device.activation===null;
 }
 function isPair(value:unknown):value is Pair {
@@ -46,7 +49,7 @@ async function api<T>(path:string,signal:AbortSignal,validate:(value:unknown)=>v
 }
 function Kiosk(){
   const [status,setStatus]=useState<Status|null>(null);
-  const [lastPilotDevice,setLastPilotDevice]=useState<string|null>(null);
+  const [lastRegisteredDevice,setLastRegisteredDevice]=useState<string|null>(null);
   const [pair,setPair]=useState<Pair|null>(null),[error,setError]=useState('');
   const [fastStandby,setFastStandby]=useState(false);
   const [busy,setBusy]=useState(false),[connection,setConnection]=useState<Connection>(()=>navigator.onLine?'checking':'offline');
@@ -112,7 +115,7 @@ function Kiosk(){
     try{
       const result=await api('status',signal,isStatus);
       setStatus(result);
-      if(result.status!=='unpaired'&&result.barcodePilot===true&&typeof result.device.id==='string')setLastPilotDevice(result.device.id);
+      if(result.status!=='unpaired'&&typeof result.device.id==='string')setLastRegisteredDevice(result.device.id);
       if(result.status!=='unpaired')rememberPair(null);
       else if(expired)setError('Pairing expired or is unavailable. Generate a new code.');
     }catch(e){setStatus(null);throw e;}
@@ -162,9 +165,21 @@ function Kiosk(){
     const timer=window.setInterval(()=>{if(!document.hidden)void refresh();},pollInterval);
     return()=>clearInterval(timer);
   },[refresh,pollInterval]);
-  const badgeState=connection!=='online'?connection:pair?'pairing':deviceStatus??'unavailable';
-  const badgeLabel={active:'Active',standby:'Standby',unpaired:'Setup required',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
-  const pilot=status&&status.status!=='unpaired'&&status.barcodePilot===true&&typeof status.device.id==='string'?status:null;
+  const paired=status&&status.status!=='unpaired'?status:null;
+  const [expiredTestId,setExpiredTestId]=useState<string|null>(null);
+  const test=paired?.device.test&&paired.device.test.id!==expiredTestId?paired.device.test:null;
+  useEffect(()=>{
+    if(!test)return;
+    const timer=window.setTimeout(()=>{
+      setExpiredTestId(test.id);
+      void refresh();
+    },Math.max(0,Date.parse(test.expiresAt)-Date.now()));
+    return()=>clearTimeout(timer);
+  },[test,refresh]);
+  const destination=test?{id:test.id,kind:'test' as const,expiresAt:test.expiresAt}:
+    paired?.barcodePilot===true&&paired.device.activation?{id:paired.device.activation.id,kind:'local' as const}:null;
+  const badgeState=connection!=='online'?connection:pair?'pairing':test?'test':deviceStatus??'unavailable';
+  const badgeLabel={test:'Test mode',active:'Active',standby:'Standby',unpaired:'Setup required',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
   const canReload=!busy&&!pair&&connection!=='offline';
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
     <div className="kiosk-title-row">
@@ -176,14 +191,14 @@ function Kiosk(){
     </button>
     {update&&<p className="update-message" role="status">Update available. STARK will reload when idle{pair?' after pairing':''}.</p>}
     </header>
-    <section>{(!pilot?.device.activation||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
+    <section>{(!destination||connection!=='online')&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
         <p className="stark-error">{connection==='offline'?'Attendance is offline.':'STARK is temporarily unavailable.'}</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
-        {pilot?.device.activation?<p className="kiosk-device-caption stark-muted">{status.device.label}</p>:<h3 className="kiosk-device-title">{status.device.label}</h3>}
-        {status.status==='standby'&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
-        {status.status==='active'?!pilot&&<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>}
+        {destination?<p className="kiosk-device-caption stark-muted">{status.device.label}</p>:<h3 className="kiosk-device-title">{status.device.label}</h3>}
+        {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
+        {!destination&&(status.status==='active'?<p>Attendance scanning will be enabled in a later release.</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
       </>:<>
         {status?.status==='unpaired'&&<>
           <p>Pair this browser with a system administrator. No staff sign-in is needed on the kiosk.</p>
@@ -192,11 +207,11 @@ function Kiosk(){
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}
       </>}
-      {lastPilotDevice&&<BarcodePilot deviceId={lastPilotDevice} activationId={pilot?.device.activation?.id??null}
-        online={connection==='online'&&!!pilot} onUnauthorized={refresh} retryRef={scanRetry}/>}
+      {lastRegisteredDevice&&<BarcodePilot deviceId={lastRegisteredDevice} destination={destination}
+        online={connection==='online'&&paired?.device.id===lastRegisteredDevice} refreshStatus={refresh} retryRef={scanRetry}/>}
       {connection==='online'&&status&&status.status!=='unpaired'&&
-        <button ref={keypadAction} className={pilot?.device.activation?'barcode-refresh':''} disabled={busy} onClick={()=>void refresh()}>Refresh status</button>}
-      {connection!=='checking'&&!pilot?.device.activation&&<small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
+        <button ref={keypadAction} className={destination?'barcode-refresh':''} disabled={busy} onClick={()=>void refresh()}>Refresh status</button>}
+      {connection!=='checking'&&!destination&&<small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
       {error&&<p role="alert">{error}</p>}
     </section>
     <footer>Student Time and Attendance Record Keeping</footer></main>;
