@@ -55,8 +55,23 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   const legend=page.locator('#barcode-pilot-hint');
   const [hintBox,inputBox]=await Promise.all([legend.boundingBox(),input.boundingBox()]);
   expect(hintBox!.y+hintBox!.height).toBeLessThanOrEqual(inputBox!.y);
-  await expect(legend.locator('.barcode-manual-legend > span')).toHaveText(['− Backspace','× Cancel','Enter Review']);
-  await expect(legend.locator('strong')).toHaveText(['−','×','Enter']);
+  await expect(legend.locator('.barcode-manual-legend > span > span')).toHaveText(['Backspace','Cancel','Review']);
+  await expect(legend.getByRole('img',{name:'Minus'})).toBeVisible();
+  await expect(legend.getByRole('img',{name:'Multiply'})).toBeVisible();
+  await expect(legend.locator('strong')).toHaveText('Enter');
+  for(const width of [320,390,669]){
+    await page.setViewportSize({width,height:844});
+    const pairs=await legend.locator('.barcode-manual-legend > span').evaluateAll(elements=>elements.map(pair=>{
+      const [key,label]=Array.from(pair.children).map(child=>child.getBoundingClientRect());
+      return {offset:Math.abs(key.y+key.height/2-label.y-label.height/2),left:key.left,right:label.right};
+    }));
+    for(const {offset,left,right} of pairs){
+      expect(offset).toBeLessThanOrEqual(1);
+      expect(left).toBeGreaterThanOrEqual(0);
+      expect(right).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
   await expect(page.getByText(/\d+ of \d+ digits/)).toHaveCount(0);
   await page.keyboard.press('NumpadSubtract');
   await expect(input).toHaveValue(badgeId.slice(0,-1));
@@ -68,7 +83,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await page.keyboard.press('NumpadEnter');
   await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
   await expect(page.getByText('Casey Sample',{exact:true})).toBeVisible();
-  await expect(legend.locator('.barcode-manual-legend > span').last()).toHaveText('Enter Confirm');
+  await expect(legend.locator('.barcode-manual-legend > span > span').last()).toHaveText('Confirm');
   expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
   expect(confirmations).toEqual([]);
   await input.dispatchEvent('keydown',{key:'Enter',code:'NumpadEnter',location:3,repeat:true});

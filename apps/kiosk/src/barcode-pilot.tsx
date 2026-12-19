@@ -365,9 +365,17 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         <h2 className="barcode-pilot-title"><label htmlFor="barcode-pilot-input">Student ID</label></h2>
         <small className="stark-muted barcode-manual-hint" id="barcode-pilot-hint">
           <span className="barcode-manual-legend">
-            <span><strong className="barcode-manual-symbol">−</strong>{' '}Backspace</span>
-            <span><strong className="barcode-manual-symbol">×</strong>{' '}Cancel</span>
-            <span><strong>Enter</strong>{' '}{review?'Confirm':'Review'}</span>
+            <span>
+              <svg className="barcode-manual-symbol" viewBox="0 0 16 16" role="img" aria-label="Minus">
+                <path d="M2 8h12" fill="none" stroke="currentColor" strokeWidth="3"/>
+              </svg>{' '}<span>Backspace</span>
+            </span>
+            <span>
+              <svg className="barcode-manual-symbol" viewBox="0 0 16 16" role="img" aria-label="Multiply">
+                <path d="m3 3 10 10M13 3 3 13" fill="none" stroke="currentColor" strokeWidth="3"/>
+              </svg>{' '}<span>Cancel</span>
+            </span>
+            <span><strong>Enter</strong>{' '}<span>{review?'Confirm':'Review'}</span></span>
           </span>
         </small>
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
