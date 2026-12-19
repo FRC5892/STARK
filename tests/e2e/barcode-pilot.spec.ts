@@ -34,7 +34,7 @@ test('mobile test scanner ignores manual input and confirms only after sending a
     await route.fulfill({json:{outcome:calls===1?'checked_in':'checked_out',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  const input=page.getByRole('textbox',{name:'Scan a test badge'});
+  const input=page.getByRole('textbox',{name:'Scan a badge'});
   await expect(input).toBeEditable();
   await expect(input).toBeFocused();
   await expect(input).toHaveCSS('color','rgba(0, 0, 0, 0)');
@@ -88,7 +88,7 @@ test('a failed response keeps its original payload across reload; standby reconc
     await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  const input=page.getByRole('textbox',{name:'Scan a test badge'});
+  const input=page.getByRole('textbox',{name:'Scan a badge'});
   await input.fill('STARK:'+secondId);
   await input.press('Enter');
   await expect(page.getByText('Scan not confirmed · Retry when connected')).toBeVisible();
@@ -115,7 +115,7 @@ test('distinct barcodes can be captured back to back while the first scan is sen
     await route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
   });
   await page.goto('/kiosk/');
-  const input=page.getByRole('textbox',{name:'Scan a test badge'});
+  const input=page.getByRole('textbox',{name:'Scan a badge'});
   await input.fill('STARK:'+firstId);
   await input.press('Enter');
   try {

@@ -179,7 +179,7 @@ function Kiosk(){
     },Math.max(0,Date.parse(test.expiresAt)-Date.now()));
     return()=>clearTimeout(timer);
   },[test,refresh]);
-  const destination=test?{id:test.id,kind:'test' as const,expiresAt:test.expiresAt}:
+  const destination=test?{id:test.id,kind:'test' as const}:
     paired?.barcodePilot===true&&paired.device.activation?{id:paired.device.activation.id,kind:'local' as const}:null;
   const rosterScope:RosterScope|null=connection==='online'&&paired?.rosterAvailable===true?
     test?{kind:'test',id:test.id}:

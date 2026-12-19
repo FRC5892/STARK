@@ -1,4 +1,4 @@
-import { pilotIds } from '@stark/shared';
+import { pilotIds, pilotStudentNames } from '@stark/shared';
 import { meetingDay } from './attendance.js';
 import { currentKioskTest } from './kiosk-test.js';
 import { activationLock } from './transaction-locks.js';
@@ -26,7 +26,7 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
       const entries:Entry[]=[];
       pilotIds.forEach((badge,index)=>{
         const row=rows.find(row=>row.badge===badge);
-        if(row)entries.push({name:index===0?'Test badge A':'Test badge B',
+        if(row)entries.push({name:pilotStudentNames[index]??null,
           state:row.outcome==='checked_in'?'in':'out',changedAt:new Date(Number(row.ms)).toISOString()});
       });
       return {scope:'test',scopeId:test.id,entries};

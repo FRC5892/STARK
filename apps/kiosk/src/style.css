@@ -49,12 +49,6 @@
 .barcode-pilot { margin:0 auto; max-width:24rem; }
 .barcode-pilot + .barcode-refresh { margin-top:var(--stark-space-3); }
 .kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
-.barcode-pilot-tag {
-  display:inline-block; color:var(--stark-warning); background:var(--stark-subtle);
-  padding:var(--stark-space-1) var(--stark-space-3); border-radius:var(--stark-control-radius);
-  font-size:.875rem; font-weight:700;
-}
-.barcode-pilot-form { margin-top:var(--stark-space-4); }
 
 .stark-ui .barcode-pilot-form input.barcode-pilot-input { display:block; width:100%; color:transparent; caret-color:transparent; -webkit-text-fill-color:transparent; text-align:center; }
 .barcode-pilot-form .barcode-pilot-input::placeholder { color:var(--stark-muted); -webkit-text-fill-color:var(--stark-muted); opacity:1; }

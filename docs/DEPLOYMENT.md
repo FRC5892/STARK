@@ -61,7 +61,7 @@ never includes student identifiers or attendance from a prior day. This setting 
 
 ### Keypad fallback trial
 
-Start Test mode on a paired kiosk from Admin. Type either printed test badge's
+Start Test mode on a paired kiosk from Admin. Printed badge A displays as Casey Sample and B as Jordan Sample on the kiosk. Type either printed test badge's
 digits (`00000000001234` or `00000000001235`), preserving leading zeros. On a phone,
 tap **Enter ID manually** for the native number keyboard. Keypad **−** deletes the
 last digit; **×** or **Decimal/Delete** cancels. Press **Enter** once to review

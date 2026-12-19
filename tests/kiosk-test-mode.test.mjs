@@ -201,14 +201,14 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
       capturedAt:now,processedAt:now,outcome:'checked_in'});
     assert.equal((await status('off',1)).rosterAvailable,true);
     assert.deepEqual(await (await roster('on',1)).json(),{scope:'test',scopeId:testId,entries:[
-      {name:'Test badge A',state:'in',changedAt:now.toISOString()},
+      {name:'Casey Sample',state:'in',changedAt:now.toISOString()},
     ]});
 
     const later=new Date(now.getTime()+1);
     await KioskTestScan.create({id:randomUUID(),deviceId:devices[1].id,testId,badge:'00000000001234',
       capturedAt:later,processedAt:later,outcome:'checked_out'});
     assert.deepEqual(await (await roster('off',1)).json(),{scope:'test',scopeId:testId,entries:[
-      {name:'Test badge A',state:'out',changedAt:later.toISOString()},
+      {name:'Casey Sample',state:'out',changedAt:later.toISOString()},
     ]});
 
     await KioskDevice.where({id:devices[1].id}).updateFirst({testExpiresAt:new Date(now.getTime()-1000)});

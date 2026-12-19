@@ -1,9 +1,9 @@
 import { useEffect,useRef,useState, type FormEvent, type KeyboardEvent as ReactKeyEvent, type RefObject } from 'react';
 import { appFetch,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
-import { isPilotId,pilotIds,pilotPrefix } from '../../../packages/shared/src/barcode-pilot.js';
+import { isPilotId,pilotIds,pilotPrefix,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
 
 type Payload={requestId:string;externalId:string;capturedAt:string}&({activationId:string}|{testId:string;confirmation?:string});
-type Destination={kind:'local'|'test';id:string;expiresAt?:string};
+type Destination={kind:'local'|'test';id:string};
 type Pending={deviceId:string;payload:Payload};
 type Outcome='checked_in'|'checked_out'|'duplicate_scan'|'inactive_student'|'review_required'|'test_ended'|'test_scan_expired'|'test_manual_expired'|'test_manual_changed';
 type ManualReview={requestId:string;action:'checked_in'|'checked_out';expiresAt:string;confirmation:string};
@@ -223,7 +223,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     const id=input.current?.value??'';
     if(!id)return;
     if(id.length!==pilotIds[0].length||!isPilotId(id)){
-      setMessage(id.length<pilotIds[0].length?'Enter the full test ID':'Use one of the two test IDs · Real IDs are off');
+      setMessage(id.length<pilotIds[0].length?'Enter the full ID':'Use one of the two test IDs · Real IDs are off');
       return;
     }
     if(review){
@@ -312,21 +312,19 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
       setManual(false);setDigits('');return;
     }
     setDigits(value);
-    if(/[^0-9]/.test(value))setMessage('Test IDs contain digits only');
+    if(/[^0-9]/.test(value))setMessage('IDs contain digits only');
     else if(value.length>pilotIds[0].length)setMessage('Too many digits · Delete the extra digits');
   }
   const manualLabel=review?.action==='checked_out'?'Check out':'Check in';
   const confirmed=!!result&&['checked_in','checked_out'].includes(result.outcome);
   if(!destination&&!local.length&&!foreign&&!unconfirmed&&!writes&&!sending)return null;
   return <div className="barcode-pilot" data-reload-busy={writes>0||sending||looking} data-reload-dirty={manual&&!!digits}>
-    {destination&&<><span className="barcode-pilot-tag">{destination.expiresAt?
-      'Test ends at '+new Date(destination.expiresAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'Test mode'}</span>
-      <form onSubmit={event=>void capture(event)} className="barcode-pilot-form" data-manual={manual}>
-        <h2 className="barcode-pilot-title"><label htmlFor="barcode-pilot-input">{manual?'Enter test ID':'Scan a test badge'}</label></h2>
+    {destination&&<form onSubmit={event=>void capture(event)} className="barcode-pilot-form" data-manual={manual}>
+        <h2 className="barcode-pilot-title"><label htmlFor="barcode-pilot-input">{manual?'Enter ID':'Scan a badge'}</label></h2>
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
           inputMode={manual&&!review?'numeric':'none'} autoComplete="off" autoCapitalize="off" spellCheck={false}
           maxLength={96}
-          placeholder={manual?'Test ID':focused?'Scanner ready':'Tap here to focus the scanner'} aria-describedby="barcode-pilot-hint"
+          placeholder={manual?'Student ID':focused?'Scanner ready':'Tap here to focus the scanner'} aria-describedby="barcode-pilot-hint"
           onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
           disabled={!ready} data-reload-value="" data-reload-idle-focus
           onChange={event=>manualInput(event.currentTarget.value)} onKeyDown={handleKey}/>
@@ -336,19 +334,18 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
             <span><strong className="barcode-manual-symbol">×</strong>{' '}Cancel</span>
             <span><strong>Enter</strong>{' '}{review?'Confirm':'Review'}</span>
           </span>:
-          destination.kind==='test'?'Scan a test badge or start typing on the number pad':'Use a STARK test barcode · No real student IDs'}</small>
+          'Scan to check in or out'}</small>
         {manual?<><div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">
           {review?<div className="stark-panel">
             <strong>Confirm {review.action==='checked_out'?'checkout':'check-in'}</strong>
-            <span>{digits===pilotIds[0]?'Test badge A':'Test badge B'}</span>
-            <small>Test only · No attendance credit</small>
+            <span>{pilotStudentNames[digits===pilotIds[0]?0:1]}</span>
           </div>:looking?<span>Checking test ID…</span>:<span>{digits.replace(/[^0-9]/g,'').length} of {pilotIds[0].length} digits</span>}
         </div><div className="barcode-manual-actions">
           <button type="button" onClick={cancelManual}>Cancel</button>
           <button className="stark-primary" type="submit" disabled={looking}>{review?manualLabel:'Review ID'}</button>
         </div></>:destination.kind==='test'&&<button className="barcode-manual-start" type="button" disabled={!ready}
           onClick={()=>beginManual()}>Enter ID manually</button>}
-      </form></>}
+      </form>}
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
       {result&&destination?<div className="stark-panel barcode-pilot-result" data-outcome={confirmed?'success':'notice'}>
         <strong>{copy[result.outcome]}</strong>{result.detailsPending&&<small>Details pending</small>}
