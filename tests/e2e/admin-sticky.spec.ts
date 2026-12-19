@@ -41,7 +41,7 @@ for(const {width,height,inset} of [
     }
     await expectDocked(true);
     await navigation.getByRole('button',{name:'Students'}).click();
-    await expect(page.getByText('No matching students.')).toBeVisible();
+    await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
     await expectDocked();
     await navigation.getByRole('button',{name:'Admins'}).click();
     await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
