@@ -43,7 +43,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   const state=page.getByRole('status',{name:'Kiosk activation status'});
   await expect(state).toHaveText('View only');
   await expect(page.getByText('Live scanner not enabled')).toHaveCount(0);
-  await expect(count).toHaveClass('kiosk-status-badge');
+  await expect(count).toHaveClass(/\bstark-header-pill\b.*\bkiosk-status-badge\b/);
   await expect(count).toHaveAttribute('data-state','active');
   await expect(count).toHaveCSS('border-radius','999px');
   await expect(page.locator('header.stark-heading').getByRole('button',{name:'Reset screen'})).toBeVisible();

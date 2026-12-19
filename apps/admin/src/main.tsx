@@ -1,3 +1,4 @@
+import { adminRoleLabels, type AdminRole } from './role-labels.js';
 import { AdminButton, AdminCheckbox, AdminIconButton } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -15,7 +16,7 @@ interface HumanUser {
   id: string;
   email: string;
   displayName: string | null;
-  role: 'MENTOR' | 'SYSTEM_ADMIN';
+  role: AdminRole;
 }
 
 type AdminView = 'students' | 'kiosks' | 'admins';
@@ -112,9 +113,9 @@ function AuthHome() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/></svg>
         </AdminIconButton>}
       </div>
-      {state.status === 'signed-in' && <div className="admin-identity">
-        <span className="admin-identity-name">{state.user.displayName || state.user.email}</span>
-        <span className="admin-role-badge">{state.user.role === 'SYSTEM_ADMIN' ? 'System administrator' : 'Mentor'}</span>
+      {state.status === 'signed-in' && <div className="stark-header-meta admin-identity">
+        <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>
+        <span className="stark-header-pill admin-role-badge">{adminRoleLabels[state.user.role]?.badge ?? 'Unknown role'}</span>
       </div>}
       {error && <p className="admin-heading-error" role="alert">{error}</p>}
     </header>

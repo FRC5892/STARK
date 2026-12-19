@@ -82,24 +82,7 @@
 .admin-sign-in-options .admin-checkbox { justify-content:center; text-align:start; }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
-.admin-identity {
-  display:grid;
-  grid-template-columns:minmax(0, max-content) max-content;
-  align-items:center;
-  gap:var(--stark-space-2);
-  color:var(--stark-muted);
-}
-.admin-identity-name { min-width:0; overflow-wrap:anywhere; }
-.admin-role-badge {
-  border-radius:999px;
-  padding:var(--stark-space-1) var(--stark-space-2);
-  background:var(--stark-subtle);
-  color:var(--stark-fg);
-  font-size:.75rem;
-  line-height:1.25;
-  font-weight:700;
-  white-space:nowrap;
-}
+.admin-heading .admin-identity { margin-block-start:calc(-1 * var(--stark-space-2)); }
 
 /* Keep scroll-to-field actions clear of the sticky navigation. This stylesheet
    belongs only to the Admin entry. */

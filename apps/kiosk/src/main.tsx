@@ -196,10 +196,10 @@ function Kiosk(){
     <div>
       <div className="kiosk-title-row">
         <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
-        <span className="kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
+        <span className="stark-header-pill kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
       </div>
-      {paired&&connection==='online'&&<div className="kiosk-name-row">
-        <p className="kiosk-header-name">{paired.device.label}</p>{resetScreen}
+      {paired&&connection==='online'&&<div className="stark-header-meta kiosk-name-row">
+        <p className="stark-header-subheading kiosk-header-name">{paired.device.label}</p>{resetScreen}
       </div>}
     </div>
     <button ref={canRefresh?keypadAction:reloadButton} type="button" className="stark-icon-button"
