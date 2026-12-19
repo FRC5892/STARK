@@ -1,7 +1,8 @@
-import { Alert, AlertTitle, useMediaQuery } from '@mui/material';
+import { Alert, AlertTitle, Fade, useMediaQuery } from '@mui/material';
 import { Notification, useCloseNotification, useNotify } from 'react-admin';
 
 const infoAccent='#174f82';
+const toastMotionMs=220;
 
 function InfoToast({title,detail}:{title:string;detail?:string}){
   const close=useCloseNotification();
@@ -11,6 +12,13 @@ function InfoToast({title,detail}:{title:string;detail?:string}){
       fontFamily:'var(--stark-font)', color:'#000', background:'#fff',
       border:0, borderRadius:'var(--stark-panel-radius)',
       boxShadow:'0 4px 10px rgba(0, 0, 0, .44), 0 12px 32px rgba(0, 0, 0, .48)',
+      '@keyframes stark-toast-slide-in':{
+        from:{transform:'translateY(12px)'},
+        to:{transform:'translateY(0)'},
+      },
+      '@media (prefers-reduced-motion: no-preference)':{
+        animation:`${toastMotionMs}ms ease-out stark-toast-slide-in`,
+      },
       '& .MuiAlert-icon':{color:infoAccent,opacity:1},
       '& .MuiAlert-message':{minWidth:0,overflowWrap:'anywhere'},
     }}>
@@ -26,7 +34,7 @@ export function useAdminInfo(){
 
 export function AdminNotifications(){
   const reduceMotion=useMediaQuery('(prefers-reduced-motion: reduce)');
-  return <Notification autoHideDuration={8000} transitionDuration={reduceMotion?0:220} sx={{
+  return <Notification autoHideDuration={8000} slots={{transition:Fade}} transitionDuration={reduceMotion?0:toastMotionMs} sx={{
     bottom:'calc(var(--stark-space-4) + env(safe-area-inset-bottom, 0px))',
     left:'var(--stark-space-4)', right:'var(--stark-space-4)', transform:'none',
     justifyContent:'center', pointerEvents:'none',
