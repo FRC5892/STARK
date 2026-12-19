@@ -37,8 +37,8 @@
 .staff-list { list-style: none; display: grid; gap: var(--stark-space-3); padding: 0; margin: 0; }
 .staff-card {
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-  align-items: start;
+  grid-template-columns: minmax(0,1fr) minmax(0,.75fr);
+  align-items: end;
   gap: var(--stark-space-4);
 }
 .staff-card > :is(.staff-identity, .admin-field) { grid-column: 1 / -1; }
@@ -56,9 +56,29 @@
   background:var(--stark-subtle);
 }
 .management-card-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
-.management-card-badge:is([data-state="standby"], [data-state="pending"]) { background:var(--stark-warning); color:var(--stark-bg); }
+.management-card-badge[data-state="standby"] { background:var(--stark-warning); color:var(--stark-bg); }
 .staff small { display: block; color: var(--stark-muted); font-size: .875rem; }
 .staff-card button { align-self: end; width:100%; }
+.admin-access-switch {
+  --access-tone:var(--stark-muted);
+  min-height:var(--stark-control-height);
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:var(--stark-space-1);
+  color:var(--access-tone);
+  font-size:.875rem;
+  font-weight:700;
+  cursor:pointer;
+}
+.admin-access-switch[data-tone="success"] { --access-tone:var(--stark-success); }
+.admin-access-switch[data-tone="warning"] { --access-tone:var(--stark-warning); }
+.admin-access-switch .MuiSwitch-root { flex:none; margin-inline-start:-6px; }
+.admin-access-switch .MuiSwitch-switchBase,
+.admin-access-switch .MuiSwitch-switchBase.Mui-checked { color:var(--stark-bg); }
+.admin-access-switch .MuiSwitch-track,
+.admin-access-switch .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track { background-color:var(--access-tone); opacity:1; }
+.admin-access-switch .MuiSwitch-switchBase.Mui-focusVisible .MuiSwitch-thumb { outline:3px solid var(--stark-accent); outline-offset:2px; }
 .staff-audit-row {
   display: grid;
   grid-template-columns: minmax(0,1fr);
@@ -116,6 +136,6 @@
   }
   .staff-card > .staff-identity { align-self: start; }
   .staff-card > .admin-field { grid-column: 1; }
-  .staff-card > .admin-checkbox { grid-column: 2; }
+  .staff-card > .admin-access-switch { grid-column: 2; }
   .staff-card > button { grid-column: 3; justify-self: end; width: auto; }
 }

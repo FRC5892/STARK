@@ -1,6 +1,6 @@
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminButton, AdminSelectField, AdminSwitch, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -39,18 +39,18 @@ function AdminAccountRow({user, busy, save}:{user:AdminAccount;busy:boolean;save
   const [active,setActive] = useState(user.active);
   useEffect(()=>{setRole(user.role);setActive(user.active);},[user.role,user.active]);
   const changed = role !== user.role || active !== user.active;
-  const status = !user.active?'disabled':user.bound?'active':'pending';
+  const status = !active?'disabled':user.bound?'active':'pending';
   return <li className="staff-card stark-panel" data-reload-dirty={changed}>
     <div className="staff-identity">
-      <div className="management-card-title">
-        <strong>{user.displayName || user.email}</strong>
-        <span className="management-card-badge" data-state={status}>{status==='disabled'?'Disabled':status==='active'?'Active':'Awaiting first sign-in'}</span>
-      </div>
+      <strong>{user.displayName || user.email}</strong>
       {user.displayName && <small>{user.email}</small>}
     </div>
     <AdminSelectField label="Role" aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
       <option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
-    <AdminCheckbox label="Enabled" data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)} />
+    <AdminSwitch label={'Account access for '+user.email} tone={status==='active'?'success':status==='pending'?'warning':'neutral'}
+      data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)}>
+      {status==='disabled'?'Disabled':status==='active'?'Active':'Awaiting first sign-in'}
+    </AdminSwitch>
     <AdminButton aria-label={'Save access for '+user.email} type="button" disabled={busy||!changed} onClick={()=>{
       if (window.confirm('Save access changes for '+user.email+'?')) save(user.id,role,active);
     }}>Save</AdminButton>
