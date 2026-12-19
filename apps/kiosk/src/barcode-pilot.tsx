@@ -362,7 +362,6 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   if(!destination&&!local.length&&!foreign&&!unconfirmed&&!writes&&!sending)return null;
   return <div className="barcode-pilot" data-reload-busy={writes>0||sending||looking} data-reload-dirty={manual&&!!digits}>
     {destination&&(manual?<form onSubmit={capture} className="barcode-pilot-form">
-        <h2 className="barcode-pilot-title"><label htmlFor="barcode-pilot-input">Student ID</label></h2>
         <small className="stark-muted barcode-manual-hint" id="barcode-pilot-hint">
           <span className="barcode-manual-legend">
             <span>
@@ -381,7 +380,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
           inputMode={review?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
           maxLength={96}
-          placeholder="Student ID" aria-describedby="barcode-pilot-hint"
+          placeholder="Student ID" aria-label="Student ID" aria-describedby="barcode-pilot-hint"
           disabled={!ready} data-reload-value="" data-reload-idle-focus
           onChange={event=>manualInput(event.currentTarget.value)}/>
         <div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">

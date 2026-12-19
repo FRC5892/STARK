@@ -102,6 +102,11 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   const {confirmations,scans}=await setup(page);
   const begin=async()=>{
     await page.getByRole('button',{name:'Scan or enter manually'}).click();
+    const emptyInput=page.getByRole('textbox',{name:'Student ID'});
+    await expect(emptyInput).toBeFocused();
+    await expect(emptyInput).toHaveAttribute('placeholder','Student ID');
+    await expect(page.getByRole('heading',{name:'Student ID'})).toHaveCount(0);
+    if(previewDir)await page.screenshot({path:previewDir+'/STARK manual entry without heading.png',animations:'disabled'});
     await page.getByRole('textbox',{name:'Student ID'}).fill(badgeId);
     await page.getByRole('button',{name:'Review ID'}).click();
     await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
