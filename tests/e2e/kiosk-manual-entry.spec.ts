@@ -38,7 +38,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   const {previewBodies,confirmations}=await setup(page);
   const manualButton=page.getByRole('button',{name:'Enter ID manually'});
   await expect(manualButton).toBeVisible();
-  await expect(page.getByText('Or type your student ID')).not.toBeVisible();
+  await expect(page.getByText('or type your student ID')).not.toBeVisible();
   expect(await manualButton.evaluate(button=>{
     const panel=button.closest('.barcode-pilot')!;
     const workspace=panel.closest('.kiosk-workspace')!;
@@ -195,7 +195,7 @@ test.describe('non-touch keypad kiosk',()=>{
   test.use({hasTouch:false,isMobile:false});
   test('shows a typing hint and needs no click or focus change',async({page})=>{
     const {previewBodies,confirmations}=await setup(page);
-    const hint=page.getByText('Or type your student ID');
+    const hint=page.getByText('or type your student ID');
     await expect(hint).toBeVisible();
     const [titleBox,hintBox]=await Promise.all([page.getByRole('heading',{name:'Scan a badge'}).boundingBox(),hint.boundingBox()]);
     expect(hintBox!.y-titleBox!.y-titleBox!.height).toBeLessThanOrEqual(5);

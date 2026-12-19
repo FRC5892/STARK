@@ -390,7 +390,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         {destination.kind==='test'&&<>
           <button className="barcode-manual-start" type="button" disabled={!ready}
             onClick={()=>beginManual()}>Enter ID manually</button>
-          {ready&&<p className="barcode-keypad-hint stark-muted">Or type your student ID</p>}
+          {ready&&<p className="barcode-keypad-hint stark-muted">or type your student ID</p>}
         </>}
       </div>)}
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
