@@ -57,3 +57,14 @@ present), the latest In/Out state and time in Central Time, and an anonymous
 “Name pending” label for incomplete records. Each student appears once per day,
 even if they check in again, and remains visible after checkout. The display
 never includes student identifiers or attendance from a prior day. This setting does not enable live attendance writes.
+
+
+### Keypad fallback trial
+
+Start Test mode on a paired kiosk from Admin. Type either printed test badge's
+digits (`00000000001234` or `00000000001235`), preserving leading zeros. On a phone,
+tap **Enter ID manually** for the native number keyboard. Keypad **−** deletes the
+last digit; **×** or **Decimal/Delete** cancels. Press **Enter** once to review
+Check in or Check out, then again to confirm, or use the equivalent buttons.
+Reviews expire after 15 seconds without a write. Prefixed barcodes still submit
+in one step. Test mode does not create students or count toward official hours.

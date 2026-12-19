@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { isPilotId } from '@stark/shared';
 import { readKioskRoster } from './kiosk-roster.js';
 import { recordBarcode } from './attendance.js';
-import { currentKioskTest, recordKioskTest, testDurationMs } from './kiosk-test.js';
+import { currentKioskTest, previewKioskTestManual, recordKioskTest, recordKioskTestManual, testDurationMs } from './kiosk-test.js';
 import type { createDatabase } from './database.js';
 import { activationLock, rosterLock, type Transaction as Tx } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -160,7 +160,7 @@ export function createKioskAdmin(db:DB, origin:string) {
   return router;
 }
 
-export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRoster=false) {
+export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRoster=false, manualSigningKey?:string) {
   const router=express.Router(), secure=origin.startsWith('https:');
   const deviceName=secure?'__Host-stark-kiosk':'stark-kiosk-local';
   const pairName=secure?'__Host-stark-pair':'stark-pair-local';
@@ -206,6 +206,22 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
   });
   router.post('/attendance/test',requireDeviceCookie,limiter('kiosk-test-barcode',300),express.json({limit:'1kb'}),async(req,res)=>{
     const result=await recordKioskTest(db,credentialHash(cookieValue(req,deviceName)!),req.body);
+    if('error' in result){
+      res.status(result.error==='not_authenticated'?401:result.error==='request_mismatch'?409:400).json(result);
+      return;
+    }
+    res.json(result);
+  });
+  router.post('/attendance/test/manual/preview',requireDeviceCookie,limiter('kiosk-test-manual-preview',120),express.json({limit:'1kb'}),async(req,res)=>{
+    const result=await previewKioskTestManual(db,credentialHash(cookieValue(req,deviceName)!),req.body,undefined,manualSigningKey);
+    if('error' in result){
+      res.status(result.error==='not_authenticated'?401:result.error==='test_ended'?409:400).json(result);
+      return;
+    }
+    res.json(result);
+  });
+  router.post('/attendance/test/manual/confirm',requireDeviceCookie,limiter('kiosk-test-manual-confirm',120),express.json({limit:'2kb'}),async(req,res)=>{
+    const result=await recordKioskTestManual(db,credentialHash(cookieValue(req,deviceName)!),req.body,undefined,manualSigningKey);
     if('error' in result){
       res.status(result.error==='not_authenticated'?401:result.error==='request_mismatch'?409:400).json(result);
       return;

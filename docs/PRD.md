@@ -108,7 +108,7 @@ The kiosk is always available at an HTTPS URL, but attendance and live-list acce
 
 - Manual numeric entry is available for students without a barcode: physical keypad on the Pi and native numeric keyboard on the iPhone. Both use the shared input and attendance request handler.
 
-- After initial URL entry, the kiosk must be usable with a USB number pad alone. Generate the pairing code, check approval, refresh status, or retry from the pad; approval and activation still happen on a separate Admin device. In attendance mode, use digits for the ID, keypad Enter for submit/confirm, and the physical decimal/Delete key to clear or cancel. No pointer, Tab, alphabetic key or Backspace is required. Keep the scanner's recognized Enter suffix separate from manual confirmation; ignored or repeated Enter must not turn a manual lookup into a confirmation. Keep an empty Enter harmless in attendance mode. Preserve touch and ordinary keyboard controls.
+- After initial URL entry, the kiosk must be usable with a USB number pad alone. Generate the pairing code, check approval, refresh status, or retry from the pad; approval and activation still happen on a separate Admin device. In attendance mode, use digits for the ID, keypad Enter to review then confirm, keypad minus to erase the last digit, and keypad multiply or decimal/Delete to clear or cancel. No pointer, Tab, alphabetic key or Backspace is required. Keep the scanner's recognized Enter suffix separate from manual confirmation; ignored or repeated Enter must not turn a manual lookup into a confirmation. Keep an empty Enter harmless in attendance mode. Preserve touch and ordinary keyboard controls.
 
 - After a successful scan, the input is immediately ready for the next student; no confirmation button or page reload is required.
 
@@ -311,7 +311,7 @@ Minimize total code ownership, not package count alone. Prefer mature open-sourc
 
 ## Idempotent scan transaction contract
 
-The synthetic browser pilot connects the barcode transaction to the kiosk when explicitly enabled. It accepts only the two reserved test IDs and is off in the normal production configuration. Manual confirmation, mentor review and acceptance of real student IDs remain separate.
+The synthetic browser pilot connects the barcode transaction to the kiosk when explicitly enabled. It accepts only the two reserved test IDs and is off in the normal production configuration. Manual confirmation is available in device-scoped Test mode with the same two synthetic IDs. Mentor review and acceptance of real student IDs remain separate.
 
 A barcode request expresses a toggle; manual requests bind the confirmed identity and proposed action. The server determines the action from authoritative attendance state. Commit the request outcome and attendance event/session transition atomically in one database transaction. Enforce a unique request UUID, bind it to its original payload and authenticated kiosk, and reject mismatched reuse. Concurrent retries must wait for or retrieve the same committed outcome.
 

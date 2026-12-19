@@ -168,7 +168,7 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   });
   router.use('/admin/students', createStudentAdmin(db, config.origin));
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
-  router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot, config.liveKioskRoster));
+  router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot, config.liveKioskRoster, config.sessionSecret));
   router.use('/admin', createStaffAdmin(db, config.origin));
   const errors: ErrorRequestHandler = (_error, _req, res, next) => {
     if (res.headersSent) { next(new Error('Authentication request failed')); return; }
