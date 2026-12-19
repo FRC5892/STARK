@@ -47,7 +47,21 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(main.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
   if(preview)await page.screenshot({path:preview+'/stark-test-mode-admin.png',fullPage:true});
 
-  await page.setViewportSize({width:390,height:844});
+  for(const width of [320,390]){
+    await page.setViewportSize({width,height:844});
+    for(const label of ['Registered','Activated']){
+      const timestamp=main.getByText(new RegExp('^'+label+' '));
+      await expect(timestamp.locator('time')).toHaveAttribute('datetime',now);
+      const lines=await timestamp.evaluate(element=>{
+        const range=document.createRange();
+        range.selectNodeContents(element);
+        return new Set(Array.from(range.getClientRects(),rect=>rect.top)).size;
+      });
+      expect(lines).toBe(1);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(preview)await main.screenshot({path:preview+'/stark-admin-kiosk-card-'+width+'.png'});
+  }
   await showBarcodes.click();
   const barcodes=page.getByRole('dialog',{name:'Test barcodes'});
   await expect(barcodes).toBeVisible();
