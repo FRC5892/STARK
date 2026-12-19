@@ -36,12 +36,13 @@
 .staff-toolbar { min-height: var(--stark-control-height); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--stark-space-3); margin: 0; }
 .staff-list { list-style: none; display: grid; gap: var(--stark-space-3); padding: 0; margin: 0; }
 .staff-card {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,.75fr);
-  align-items: end;
-  gap: var(--stark-space-4);
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:var(--stark-space-3) var(--stark-space-4);
 }
-.staff-card > :is(.staff-identity, .admin-field) { grid-column: 1 / -1; }
+.staff-card-meta { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); grid-column:1; grid-row:2; }
+.staff-card > button { grid-column:2; grid-row:1 / 3; justify-self:end; }
 .staff-identity { display:grid; gap:var(--stark-space-1); min-width:0; overflow-wrap:anywhere; }
 .management-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); }
 .management-card-title strong { min-width:0; overflow-wrap:anywhere; }
@@ -56,9 +57,8 @@
   background:var(--stark-subtle);
 }
 .management-card-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
-.management-card-badge[data-state="standby"] { background:var(--stark-warning); color:var(--stark-bg); }
+.management-card-badge:is([data-state="standby"], [data-state="pending"]) { background:var(--stark-warning); color:var(--stark-bg); }
 .staff small { display: block; color: var(--stark-muted); font-size: .875rem; }
-.staff-card button { align-self: end; width:100%; }
 .admin-access-switch {
   --access-tone:var(--stark-muted);
   min-height:var(--stark-control-height);
@@ -129,23 +129,8 @@
   .staff-audit-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
 }
 /* Account cards adapt to their own column rather than the full screen width. */
-@container staff-accounts (min-width: 560px) {
-  .staff-card {
-    grid-template-columns: minmax(0,1fr) auto auto;
-    align-items: end;
-  }
-  .staff-card > .staff-identity { align-self: start; }
-  .staff-card > .admin-field { grid-column: 1; }
-  .staff-card > .admin-access-switch { grid-column: 2; }
-  .staff-card > button { grid-column: 3; justify-self: end; width: auto; }
-}
-
 @container staff-accounts (min-width: 37.5rem) {
-  .staff-card {
-    grid-template-columns: minmax(0,1fr) minmax(8.75rem,10.5rem) fit-content(10rem) auto;
-  }
-  .staff-card > .staff-identity { grid-column: 1; align-self: center; }
-  .staff-card > .admin-field { grid-column: 2; min-width: 0; }
-  .staff-card > .admin-access-switch { grid-column: 3; }
-  .staff-card > button { grid-column: 4; }
+  .staff-card { grid-template-columns:minmax(0,1fr) auto auto; }
+  .staff-card-meta { grid-column:2; grid-row:1; }
+  .staff-card > button { grid-column:3; grid-row:1; }
 }

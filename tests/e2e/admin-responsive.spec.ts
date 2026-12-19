@@ -88,15 +88,12 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const ownCard=page.getByRole('listitem').filter({hasText:admin.email});
       await expect(ownCard.getByText('You',{exact:true})).toHaveCount(0);
-      const access=ownCard.getByRole('switch',{name:'Account access for '+admin.email});
-      const ownSave=ownCard.getByRole('button',{name:'Save access for '+admin.email});
-      await expect(access).toBeChecked();
-      await expect(ownCard.getByText('Active',{exact:true})).toBeVisible();
-      await expect(ownSave).toBeDisabled();
+      await expect(ownCard.getByRole('switch')).toHaveCount(0);
+      await expect(ownCard.getByText('Active',{exact:true})).toHaveCSS('border-radius','999px');
       const capture=process.env.STARK_PREVIEW_DIR&&[390,650].includes(width)&&colorScheme==='dark';
       const [cardIdentityBox,roleBox]=await Promise.all([
         ownCard.locator('.staff-identity').boundingBox(),
-        ownCard.getByLabel('Role for '+admin.email).boundingBox(),
+        ownCard.locator('.staff-card-meta').boundingBox(),
       ]);
       if(width>=650){
         expect(roleBox!.x).toBeGreaterThanOrEqual(cardIdentityBox!.x+cardIdentityBox!.width);
@@ -104,31 +101,29 @@ for(const colorScheme of ['light','dark'] as const) {
       }else{
         expect(roleBox!.y).toBeGreaterThanOrEqual(cardIdentityBox!.y+cardIdentityBox!.height);
       }
-      if(capture)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin toggle - '+(width===390?'phone':'wide')+'.png'});
+      if(capture)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin card - '+(width===390?'phone':'wide')+'.png'});
+      await ownCard.getByRole('button',{name:'Edit '+admin.email}).click();
+      const edit=page.getByRole('dialog',{name:'Edit admin'});
+      const access=edit.getByRole('switch',{name:'Account access'});
+      const saveAccess=edit.getByRole('button',{name:'Save'});
+      await expect(access).toBeChecked();
+      await expect(saveAccess).toBeDisabled();
       await access.focus();
       await page.keyboard.press('Space');
       await expect(access).not.toBeChecked();
-      await expect(ownCard.getByText('Disabled',{exact:true})).toBeVisible();
-      await expect(ownSave).toBeEnabled();
-      if(capture&&width===390)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin toggle - off.png'});
-      await ownCard.getByText('Disabled',{exact:true}).click();
-      await expect(access).toBeChecked();
-      await expect(ownSave).toBeDisabled();
-      const role=page.getByLabel('Role for '+mentor.email);
-      await expect(role).toBeVisible();
+      await expect(edit.getByText('Disabled',{exact:true})).toBeVisible();
+      await expect(saveAccess).toBeEnabled();
+      if(capture&&width===390)await edit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin edit dialog.png'});
+      await edit.getByRole('button',{name:'Cancel'}).click();
+      await expect(edit).toHaveCount(0);
+      await expect(ownCard.getByText('Active',{exact:true})).toBeVisible();
+      await page.getByRole('button',{name:'Edit '+mentor.email}).click();
+      const role=edit.getByLabel('Role',{exact:true});
       await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Admin');
-      const saveAccess=page.getByRole('button',{name:'Save access for '+mentor.email});
-      if(width>=650){
-        await expect.poll(async()=>{
-          const mentorCard=page.getByRole('listitem').filter({hasText:mentor.email});
-          const [select,enabled,save]=await Promise.all([role.boundingBox(),mentorCard.locator('.admin-access-switch').boundingBox(),saveAccess.boundingBox()]);
-          return !!select&&!!enabled&&!!save&&enabled.x>=select.x+select.width&&save.x>=enabled.x+enabled.width&&
-            Math.abs(save.y+save.height-select.y-select.height)<=1&&save.width<select.width;
-        }).toBe(true);
-      }
       await role.selectOption('SYSTEM_ADMIN');
       page.once('dialog',dialog=>dialog.accept());
       await saveAccess.click();
+      await expect(edit).toHaveCount(0);
       const toast=page.getByRole('status').filter({hasText:'Access updated'});
       await expect(toast).toBeVisible();
       await toast.getByRole('button',{name:'Dismiss notification'}).click();
