@@ -1,0 +1,108 @@
+import { expect,test } from '@playwright/test';
+
+const kioskId='98c0a0bc-3bb3-4a4b-b7f8-af9c596ff060';
+const activationId='984a50e2-d13f-47d8-a2e2-94de8197bc31';
+const testId='72010de8-9229-4a82-9ab2-ee90c14a5f40';
+const preview=process.env.STARK_PREVIEW_DIR;
+const first=['Avery','Cameron','Elena','Harper','Jordan','Riley','Sofia','Taylor'];
+const last=['Adler','Bennett','Chen','Flores','Jones','Nguyen','Patel'];
+const isoTime=(n:number)=>new Date(Date.UTC(2026,11,18,21,12+n%24)).toISOString();
+const names=last.flatMap(family=>first.map(given=>given+' '+family));
+names[0]='Alexandra Adler-Santiago';
+const entries=names.map((name,n)=>({name,state:n%4===(Math.floor(n/4)+3)%4?'out':'in',changedAt:isoTime(n)}));
+
+test('active roster fits 56 names on a monitor and uses the unfolded phone width',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
+    status:'active',rosterAvailable:true,device:{id:kioskId,label:'Main check-in kiosk',activation:{id:activationId}},
+  }}));
+  let reads=0;
+  await page.route('**/api/v1/kiosk/attendance/roster',r=>{
+    reads++;
+    return r.fulfill({json:{scope:'live',scopeId:activationId,entries}});
+  });
+  await page.goto('/kiosk/');
+  const roster=page.getByRole('complementary',{name:'Checked in now'});
+  const rows=roster.getByRole('listitem');
+  await expect(rows).toHaveCount(56);
+  await expect(roster).toHaveCSS('border-top-width','0px');
+  await expect(roster).toHaveCSS('padding-left','0px');
+  await expect(rows.first()).toHaveCSS('border-top-width','1px');
+  const kioskName=page.locator('.stark-heading').getByText('Main check-in kiosk',{exact:true});
+  const reload=page.getByRole('button',{name:'Reload app'});
+  await expect(kioskName).toBeVisible();
+  await expect(page.getByText('Main check-in kiosk',{exact:true})).toHaveCount(1);
+  const nameBox=await kioskName.boundingBox(), iconBox=await reload.boundingBox();
+  expect(iconBox!.x-nameBox!.x-nameBox!.width).toBeLessThanOrEqual(12);
+  await expect(roster.getByText('Alexandra Adler-Santiago')).toBeVisible();
+  const count=roster.getByLabel('42 checked in now');
+  await expect(count).toBeVisible();
+  await expect(roster.getByText('56 checked in today',{exact:false})).toBeVisible();
+  await expect(roster.getByText('Times in Central Time')).toHaveCount(0);
+  await expect(rows.filter({hasText:'Harper Adler'}).getByText('Out',{exact:true})).toBeVisible();
+  await expect(rows.filter({hasText:'Avery Bennett'}).getByText('In',{exact:true})).toBeVisible();
+  const state=page.getByRole('status',{name:'Kiosk activation status'});
+  await expect(state).toHaveText('View only');
+  await expect(page.getByText('Live scanner not enabled')).toHaveCount(0);
+  await expect(count).toHaveClass('kiosk-status-badge');
+  await expect(count).toHaveAttribute('data-state','active');
+  await expect(count).toHaveCSS('border-radius','999px');
+  await expect(roster.getByRole('button',{name:'Refresh status'})).toBeVisible();
+  const heading=await roster.getByRole('heading').boundingBox();
+  const badge=await count.boundingBox();
+  expect(badge!.x-heading!.x-heading!.width).toBeLessThanOrEqual(12);
+  expect(badge!.x).toBeGreaterThan(heading!.x);
+  expect(Math.abs(badge!.y+badge!.height/2-heading!.y-heading!.height/2)).toBeLessThan(2);
+  await expect(roster.locator('time').first()).toHaveText('3:12 PM');
+  for(const {width,height,columns,key} of [
+    {width:1440,height:900,columns:4,key:'monitor'},
+    {width:744,height:840,columns:2,key:'duo-inner'},
+    {width:390,height:844,columns:1,key:'phone'},
+  ]){
+    await page.setViewportSize({width,height});
+    expect(await roster.getByRole('list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(columns>1)await expect(roster.getByRole('list')).toHaveCSS('column-gap',key==='monitor'?'24px':'16px');
+    if(key==='monitor')expect((await rows.last().boundingBox())!.y+(await rows.last().boundingBox())!.height).toBeLessThan(height);
+    if(preview&&key!=='phone')await page.screenshot({path:preview+'/stark-kiosk-roster-'+key+'.png'});
+  }
+  expect(reads).toBe(1);
+  await page.context().setOffline(true);
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await expect(roster).toHaveCount(0);
+});
+
+test('test roster reflects confirmed check-ins and checkouts and clears on standby',async({page})=>{
+  let testing=true,checkedIn=false,attended=false;
+  const result={id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()};
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
+    status:'standby',rosterAvailable:testing,device:{id:kioskId,label:'Testing kiosk',activation:null,test:testing?result:null},
+  }}));
+  await page.route('**/api/v1/kiosk/attendance/roster',r=>testing?
+    r.fulfill({json:{scope:'test',scopeId:testId,entries:attended?[{name:'Test badge A',state:checkedIn?'in':'out',changedAt:isoTime(checkedIn?0:1)}]:[]}}):
+    r.fulfill({status:403,json:{error:'forbidden'}}));
+  await page.route('**/api/v1/kiosk/attendance/test',r=>{
+    attended=true;checkedIn=!checkedIn;
+    return r.fulfill({json:{outcome:checkedIn?'checked_in':'checked_out'}});
+  });
+  await page.goto('/kiosk/');
+  const roster=page.getByRole('complementary',{name:'Checked in now · Test'});
+  const input=page.getByRole('textbox',{name:'Scan a test badge'});
+  await expect(roster.getByText('No check-ins yet today')).toBeVisible();
+  await input.fill('STARK:00000000001234');await input.press('Enter');
+  await expect(roster.getByText('Test badge A')).toBeVisible();
+  await expect(roster.getByText('00000000001234')).toHaveCount(0);
+  if(preview)await page.screenshot({path:preview+'/stark-kiosk-roster-test.png'});
+  await input.fill('STARK:00000000001234');await input.press('Enter');
+  await expect(roster.getByRole('listitem').getByText('Out',{exact:true})).toBeVisible();
+  await expect(roster.getByText('Test badge A')).toBeVisible();
+  await expect(roster.getByLabel('0 checked in now')).toBeVisible();
+  await expect(roster.getByText('1 test badge today',{exact:false})).toBeVisible();
+  await input.fill('STARK:00000000001234');await input.press('Enter');
+  await expect(roster.getByRole('listitem').getByText('In',{exact:true})).toBeVisible();
+  await expect(roster.getByRole('listitem')).toHaveCount(1);
+  await expect(roster.getByLabel('1 checked in now')).toBeVisible();
+  testing=false;
+  await page.getByRole('button',{name:'Refresh status'}).click();
+  await expect(roster).toHaveCount(0);
+});

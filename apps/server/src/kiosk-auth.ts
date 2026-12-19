@@ -3,6 +3,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { isPilotId } from '@stark/shared';
+import { readKioskRoster } from './kiosk-roster.js';
 import { recordBarcode } from './attendance.js';
 import { currentKioskTest, recordKioskTest, testDurationMs } from './kiosk-test.js';
 import type { createDatabase } from './database.js';
@@ -159,7 +160,7 @@ export function createKioskAdmin(db:DB, origin:string) {
   return router;
 }
 
-export function createKioskAuth(db:DB, origin:string, barcodePilot=false) {
+export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRoster=false) {
   const router=express.Router(), secure=origin.startsWith('https:');
   const deviceName=secure?'__Host-stark-kiosk':'stark-kiosk-local';
   const pairName=secure?'__Host-stark-pair':'stark-pair-local';
@@ -187,13 +188,22 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false) {
     });
     if(!data){res.clearCookie(deviceName,cookie);res.json({status:'unpaired'});return;}
     res.cookie(deviceName,secret,{...cookie,maxAge:cookieLifetime});
-    res.json({status:data.status,device:data,...(barcodePilot?{barcodePilot:true}:{})});
+    res.json({status:data.status,device:data,...(barcodePilot?{barcodePilot:true}:{}),
+      ...(data.test||liveRoster&&data.status==='active'?{rosterAvailable:true}:{})});
   });
   const requireDeviceCookie:express.RequestHandler=(req,res,next)=>{
     // Unpaired traffic never reaches the parser or database.
     if(!cookieValue(req,deviceName)){res.status(401).json({error:'not_authenticated'});return;}
     next();
   };
+  router.get('/attendance/roster',requireDeviceCookie,limiter('kiosk-roster',300),async(req,res)=>{
+    const result=await readKioskRoster(db,credentialHash(cookieValue(req,deviceName)!),liveRoster);
+    if('status' in result){
+      res.status(result.status).json({error:result.status===401?'not_authenticated':'forbidden'});
+      return;
+    }
+    res.json(result);
+  });
   router.post('/attendance/test',requireDeviceCookie,limiter('kiosk-test-barcode',300),express.json({limit:'1kb'}),async(req,res)=>{
     const result=await recordKioskTest(db,credentialHash(cookieValue(req,deviceName)!),req.body);
     if('error' in result){
