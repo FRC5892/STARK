@@ -48,3 +48,55 @@ for(const {width,height,inset} of [
     await expectDocked();
   });
 }
+
+test('Admin reserves its viewport before sign-in and docks with a delayed empty list after resize',async({page})=>{
+  await page.setViewportSize({width:390,height:520});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.addInitScript(()=>{
+    document.addEventListener('DOMContentLoaded',()=>document.documentElement.style.setProperty('--admin-tab-top-inset','47px'));
+  });
+  let releaseAuth!:()=>void, releaseList!:()=>void;
+  const authGate=new Promise<void>(resolve=>{releaseAuth=resolve;});
+  const listGate=new Promise<void>(resolve=>{releaseList=resolve;});
+  await page.route('**/api/v1/auth/me',async route=>{
+    await authGate;
+    await route.fulfill({json:{user}});
+  });
+  await page.route('**/api/v1/admin/kiosks',async route=>{
+    await listGate;
+    await route.fulfill({json:{devices:[],activeActivationId:null}});
+  });
+  const shell=page.locator('.admin-shell');
+  const nav=page.getByRole('navigation',{name:'Admin navigation'});
+  const expectFullHeight=async(width:number,height:number)=>{
+    await page.setViewportSize({width,height});
+    await expect.poll(()=>shell.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(height);
+  };
+  const expectDocked=async()=>{
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    await expect.poll(()=>nav.evaluate(el=>[
+      Math.round(el.parentElement!.getBoundingClientRect().top),
+      Math.round(el.getBoundingClientRect().top),
+    ])).toEqual([0,47]);
+  };
+  try {
+    await page.goto('/admin/?view=kiosks',{waitUntil:'domcontentloaded'});
+    await expect(page.getByText('Checking sign-in…')).toBeVisible();
+    await expectFullHeight(390,844);
+    releaseAuth();
+    await expect(nav).toBeVisible();
+    // The list is still unresolved. A shorter tab strip must not change the
+    // scroll range required to dock, even as the visual viewport changes.
+    await nav.locator('button').evaluateAll(buttons=>buttons.forEach(button=>Object.assign(button.style,{minHeight:'32px',blockSize:'32px',paddingBlock:'0'})));
+    await expectFullHeight(669,720);
+    await expectDocked();
+    releaseList();
+    await expect(page.getByText('No registered kiosks')).toBeVisible();
+    await expectFullHeight(390,844);
+    await expectDocked();
+    if(preview)await page.screenshot({path:preview+'/admin-sticky-after-viewport-change.png'});
+  } finally {
+    releaseAuth();
+    releaseList();
+  }
+});

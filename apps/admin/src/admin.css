@@ -92,12 +92,20 @@ html {
   scroll-padding-top:calc(var(--admin-tab-top-inset) + var(--stark-control-height) + var(--stark-space-4));
 }
 
+/* Reserve the scroll range on the workspace itself, before any list data
+   is ready. The dock's actual height is part of normal flow. */
+.admin-workspace {
+  margin-block-start:calc(var(--admin-tab-gap) - var(--admin-tab-top-inset));
+  min-block-size:calc(100vh - var(--admin-shell-bottom));
+  min-block-size:calc(100dvh - var(--admin-shell-bottom));
+}
+
 .admin-nav-dock {
   position:sticky;
   inset-block-start:0;
   z-index:10;
   padding-block-start:var(--admin-tab-top-inset);
-  margin-block:calc(var(--admin-tab-gap) - var(--admin-tab-top-inset)) var(--admin-tab-gap);
+  margin-block-end:var(--admin-tab-gap);
   --admin-dock-left: max(var(--stark-gutter), env(safe-area-inset-left, 0px));
   --admin-dock-right: max(var(--stark-gutter), env(safe-area-inset-right, 0px));
   margin-left:calc(-1 * var(--admin-dock-left));
@@ -146,14 +154,6 @@ html {
   color:var(--stark-accent);
 }
 .stark-ui .admin-nav button:focus-visible { outline-offset:-4px; }
-
-/* A full-height shell alone leaves zero scroll range for an empty list.
-   Reserve one viewport from the dock onward, counting the tab bar, gap,
-   and shell bottom padding. Long lists keep their natural height. */
-.admin-tab-content {
-  min-block-size: calc(100vh - var(--admin-tab-top-inset) - var(--stark-control-height) - var(--admin-tab-gap) - var(--admin-shell-bottom));
-  min-block-size: calc(100dvh - var(--admin-tab-top-inset) - var(--stark-control-height) - var(--admin-tab-gap) - var(--admin-shell-bottom));
-}
 
 .stark-ui .admin-sign-in-status {
   justify-content: flex-start;
