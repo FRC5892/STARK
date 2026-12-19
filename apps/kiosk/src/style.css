@@ -64,6 +64,7 @@
 .barcode-manual-legend > span { white-space:nowrap; margin-right:var(--stark-space-4); }
 .barcode-manual-legend > span:last-child { margin-right:0; }
 .barcode-manual-legend strong { font-weight:700; color:var(--stark-fg); }
+.barcode-manual-legend .barcode-manual-symbol { font-size:1.5em; line-height:1; vertical-align:-0.055em; }
 /* Manual entry shares the scanner field; only the explicitly entered draft is visible. */
 .stark-ui .barcode-pilot-form[data-manual="true"] input.barcode-pilot-input {
   color:var(--stark-fg);

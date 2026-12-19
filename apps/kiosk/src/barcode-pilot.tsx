@@ -332,8 +332,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
           onChange={event=>manualInput(event.currentTarget.value)} onKeyDown={handleKey}/>
         <small className="stark-muted" id="barcode-pilot-hint">{manual?
           <span className="barcode-manual-legend">
-            <span><strong>−</strong>{' '}Backspace</span>
-            <span><strong>×</strong>{' '}Cancel</span>
+            <span><strong className="barcode-manual-symbol">−</strong>{' '}Backspace</span>
+            <span><strong className="barcode-manual-symbol">×</strong>{' '}Cancel</span>
             <span><strong>Enter</strong>{' '}{review?'Confirm':'Review'}</span>
           </span>:
           destination.kind==='test'?'Scan a test badge or start typing on the number pad':'Use a STARK test barcode · No real student IDs'}</small>
