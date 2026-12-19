@@ -63,7 +63,7 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
             onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
           <AdminButton disabled={disabled} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test mode'}</AdminButton>
         </div>
-        {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} kioskName={device.label} onDismiss={()=>setBarcodeTestId(null)} />}
+        {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
       </div>
     </>}
   </li>;

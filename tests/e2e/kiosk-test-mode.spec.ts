@@ -53,7 +53,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(barcodes).toBeVisible();
   await expect(barcodes).toHaveCSS('background-color','rgb(255, 255, 255)');
   await expect(barcodes.getByRole('button',{name:'Close'})).toHaveCSS('color','rgb(24, 37, 54)');
-  await expect(barcodes).toContainText('scanner connected to iPhone');
+  await expect(barcodes.getByText('Test scans don’t count toward attendance',{exact:true})).toBeVisible();
+  await expect(barcodes).not.toContainText('iPhone');
   for(const badge of ['A','B']){
     const barcode=barcodes.getByRole('img',{name:'Test badge '+badge+' barcode'});
     await expect(barcode).toBeVisible();

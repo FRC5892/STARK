@@ -20,12 +20,12 @@ function bars(pattern:string){
   return {path,width:x+12};
 }
 
-export function KioskTestBarcodes({id,kioskName,onDismiss}:{id:string;kioskName:string;onDismiss:()=>void}){
+export function KioskTestBarcodes({id,onDismiss}:{id:string;onDismiss:()=>void}){
   return <AddDialog className="kiosk-test-barcodes-dialog" id={id} labelledBy={id+'-heading'} onDismiss={onDismiss}>
     <div className="kiosk-test-barcodes">
       <header className="staff-intro">
         <h3 id={id+'-heading'}>Test barcodes</h3>
-        <p>Scan a badge with the scanner connected to {kioskName}. Test scans don’t count toward attendance</p>
+        <p>Test scans don’t count toward attendance</p>
       </header>
       {pilotIds.map((badge,index)=>{
         const label=index===0?'Test badge A':'Test badge B';
