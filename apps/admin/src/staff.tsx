@@ -14,7 +14,7 @@ type Audit = {id:string; actorId:string; targetUserId:string; action:string; occ
 
 const messages:Record<string,string> = {
   already_exists:'An admin account with this email already exists',
-  last_admin:'Keep at least one active system administrator who has signed in',
+  last_admin:'Keep at least one active System Admin who has signed in',
   invalid_input:'Check the email address and role',
   forbidden:'You no longer have permission to manage admin accounts',
   not_authenticated:'Your session has ended. Sign in again.',
@@ -46,7 +46,7 @@ function AdminAccountRow({user, busy, save}:{user:AdminAccount;busy:boolean;save
       {user.displayName && <small>{user.email}</small>}
     </div>
     <AdminSelectField label="Role" aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
-      <option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
+      <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
     <AdminSwitch label={'Account access for '+user.email} tone={status==='active'?'success':status==='pending'?'warning':'neutral'}
       data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)}>
       {status==='disabled'?'Disabled':status==='active'?'Active':'Awaiting first sign-in'}
@@ -118,7 +118,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   return <section className="staff" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR'}>
     <header className="admin-tab-intro">
       <h2 className="admin-section-heading">Admins</h2>
-      <p>Mentors manage team operations; system administrators also manage admin access and kiosks</p>
+      <p>Mentors manage team operations; System Admins also manage admin access and kiosks</p>
       <div className="admin-management-actions" role="group" aria-label="Admin actions">
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
         <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
@@ -135,7 +135,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       <form onSubmit={add} className="staff-approve staff-form" aria-labelledby="staff-approve-heading">
         <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Add a Google email and assign a role. No invitation email is sent.</p></div>
         <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
-        <AdminSelectField label="Role" data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
+        <AdminSelectField label="Role" data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
         <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
         {feedback('approve')}
       </form>

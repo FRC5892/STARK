@@ -31,7 +31,7 @@ async function assertReadable(page:Page) {
   for(const c of contrast) expect(c.ratio,c.tag+' '+c.text).toBeGreaterThanOrEqual(4.5);
 }
 for(const colorScheme of ['light','dark'] as const) {
-  for(const width of [320,390,768,951,1280]) {
+  for(const width of [320,390,650,768,951,1280]) {
     test(`admin uses readable ${colorScheme} layout at ${width}px`,async ({page})=>{
       await page.setViewportSize({width,height:844});
       await page.emulateMedia({colorScheme});
@@ -93,12 +93,12 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(access).toBeChecked();
       await expect(ownCard.getByText('Active',{exact:true})).toBeVisible();
       await expect(ownSave).toBeDisabled();
-      const capture=process.env.STARK_PREVIEW_DIR&&[390,951].includes(width)&&colorScheme==='dark';
+      const capture=process.env.STARK_PREVIEW_DIR&&[390,650].includes(width)&&colorScheme==='dark';
       const [cardIdentityBox,roleBox]=await Promise.all([
         ownCard.locator('.staff-identity').boundingBox(),
         ownCard.getByLabel('Role for '+admin.email).boundingBox(),
       ]);
-      if(width>=951){
+      if(width>=650){
         expect(roleBox!.x).toBeGreaterThanOrEqual(cardIdentityBox!.x+cardIdentityBox!.width);
         expect(roleBox!.y).toBeLessThan(cardIdentityBox!.y+cardIdentityBox!.height);
       }else{
@@ -116,9 +116,9 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(ownSave).toBeDisabled();
       const role=page.getByLabel('Role for '+mentor.email);
       await expect(role).toBeVisible();
-      await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Administrator');
+      await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Admin');
       const saveAccess=page.getByRole('button',{name:'Save access for '+mentor.email});
-      if(width===951){
+      if(width>=650){
         await expect.poll(async()=>{
           const mentorCard=page.getByRole('listitem').filter({hasText:mentor.email});
           const [select,enabled,save]=await Promise.all([role.boundingBox(),mentorCard.locator('.admin-access-switch').boundingBox(),saveAccess.boundingBox()]);

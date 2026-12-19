@@ -115,7 +115,7 @@ function AuthHome() {
       </div>
       {state.status === 'signed-in' && <div className="stark-header-meta admin-identity">
         <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>
-        <span className="stark-header-pill admin-role-badge">{adminRoleLabels[state.user.role]?.badge ?? 'Unknown role'}</span>
+        <span className="stark-header-pill admin-role-badge">{adminRoleLabels[state.user.role] ?? 'Unknown role'}</span>
       </div>}
       {error && <p className="admin-heading-error" role="alert">{error}</p>}
     </header>

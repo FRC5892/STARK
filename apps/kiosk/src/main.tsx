@@ -220,7 +220,7 @@ function Kiosk(){
         {!displayOnly&&!destination&&(status.status==='active'?<p>Attendance scanning will be enabled in a later release</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
       </>:<>
         {status?.status==='unpaired'&&<>
-          <p>Pair this browser with a system administrator. No staff sign-in is needed on the kiosk.</p>
+          <p>Pair this browser with a System Admin. No staff sign-in is needed on the kiosk.</p>
           {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Waiting to retry approval':'Waiting for administrator approval'}</p><small>Once approved, the kiosk will wait for activation automatically</small></div>}
           <div className="pair-actions">{pair?<button ref={keypadAction} disabled={busy} onClick={()=>void refresh()}>Check approval</button>:<button ref={keypadAction} className="stark-primary" disabled={busy} onClick={()=>void run(async(signal)=>rememberPair(await api('pair/start',signal,isPair,'POST')))}>Generate pairing code</button>}</div>
         </>}

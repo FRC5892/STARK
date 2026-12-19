@@ -140,9 +140,9 @@
   .staff-card > button { grid-column: 3; justify-self: end; width: auto; }
 }
 
-@container staff-accounts (min-width: 850px) {
+@container staff-accounts (min-width: 37.5rem) {
   .staff-card {
-    grid-template-columns: minmax(0,1fr) minmax(13rem,.66fr) fit-content(13rem) auto;
+    grid-template-columns: minmax(0,1fr) minmax(8.75rem,10.5rem) fit-content(10rem) auto;
   }
   .staff-card > .staff-identity { grid-column: 1; align-self: center; }
   .staff-card > .admin-field { grid-column: 2; min-width: 0; }
