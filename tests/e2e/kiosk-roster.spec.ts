@@ -66,7 +66,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   await expect(roster).toHaveCount(0);
 });
 
-test('kiosk status stays beside the title on narrow phones and station details are centered in the footer',async({page})=>{
+test('kiosk status stays beside the title on narrow phones and the station name sits below the title',async({page})=>{
   const label='Backup classroom iPhone';
   await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
     status:'active',device:{id:kioskId,label,activation:{id:activationId}},
@@ -76,12 +76,10 @@ test('kiosk status stays beside the title on narrow phones and station details a
   const title=page.getByRole('heading',{name:'STARK Kiosk'});
   const status=page.getByRole('status',{name:'Kiosk activation status'});
   const reload=page.getByRole('button',{name:'Reload app'});
-  const footer=page.locator('footer');
+  const station=page.locator('header').getByText(label,{exact:true});
   await expect(status).toHaveText('Active');
   await expect(reload).toBeVisible();
-  await expect(footer.getByText(label,{exact:true})).toBeVisible();
-  await expect(footer.getByText('Student Time and Attendance Record Keeping',{exact:true})).toBeVisible();
-  await expect(footer).toHaveCSS('text-align','center');
+  await expect(station).toBeVisible();
   await expect(page.getByText(label,{exact:true})).toHaveCount(1);
   for(const {width,height,view} of [
     {width:320,height:568,view:'narrow'},
@@ -89,12 +87,14 @@ test('kiosk status stays beside the title on narrow phones and station details a
     {width:744,height:840,view:'unfolded'},
   ]){
     await page.setViewportSize({width,height});
-    const heading=await title.boundingBox(), badge=await status.boundingBox(), icon=await reload.boundingBox();
+    const heading=await title.boundingBox(), badge=await status.boundingBox(), icon=await reload.boundingBox(), name=await station.boundingBox();
     expect(badge!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
     expect(badge!.y).toBeLessThan(heading!.y+heading!.height);
+    expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height);
+    expect(name!.x).toBe(heading!.x);
     expect(icon!.x).toBeGreaterThanOrEqual(badge!.x+badge!.width);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if(preview&&view!=='narrow')await page.screenshot({path:preview+'/stark-kiosk-footer-'+view+'.png'});
+    if(preview&&view!=='narrow')await page.screenshot({path:preview+'/stark-kiosk-subheading-'+view+'.png'});
   }
 });
 
