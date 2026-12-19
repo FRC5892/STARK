@@ -1,3 +1,4 @@
+import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
@@ -67,7 +68,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const changingData=actionBusy||createState.isPending||updateState.isPending;
   const busy=isFetching||changingData||accessDenied;
   const [error,setError] = useState('');
-  const [notice,setNotice] = useState('');
+  const showInfo=useAdminInfo();
   const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'audit'>('accounts');
   async function refreshAudit() {
     if(showLogs)setLogs((await readSecurityAudit()).logs);
@@ -77,7 +78,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     await refreshAudit();
   }
   async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
-    setFeedbackArea(area);setActionBusy(true);setError('');setNotice('');
+    setFeedbackArea(area);setActionBusy(true);setError('');
     try {await action();}
     catch(e){setError(e instanceof HttpError?messages[e.message]||'Request failed. Please retry.':e instanceof Error?e.message:'Request failed');}
     finally{setActionBusy(false);}
@@ -85,16 +86,16 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   function closeAdd() {
     if(!canLeaveDraft())return;
     setEmail('');setRole('MENTOR');setShowAdd(false);
-    if(feedbackArea==='approve'){setError('');setNotice('');}
+    if(feedbackArea==='approve'){setError('');}
   }
   function add(e:FormEvent) {
     e.preventDefault();
     void run('approve',async()=>{
       await createAccount(adminAccountsResource,{data:{email,role}},{returnPromise:true});
       setEmail('');setRole('MENTOR');
-      setNotice('Admin account approved. They can sign in with Google once permitted by Google OAuth.');
       await refreshAudit();
       setFeedbackArea('accounts');setShowAdd(false);
+      showInfo('Admin account approved','They can sign in with Google once permitted by Google OAuth');
     });
   }
   function save(id:string,role:Role,active:boolean) {
@@ -103,13 +104,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       if(!previousData)throw new Error('This admin account was not found');
       await updateAccount(adminAccountsResource,{id,previousData,data:{role,active}},{returnPromise:true});
       if(id===ownId){location.reload();return;}
-      setNotice('Access updated');await refreshAudit();
+      showInfo('Access updated');await refreshAudit();
     });
   }
-  const feedback=(area:typeof feedbackArea)=>feedbackArea===area && <>
-    {error && <p role="alert" className="staff-error">{error}</p>}
-    {notice && <p role="status" className="stark-success">{notice}</p>}
-  </>;
+  const feedback=(area:typeof feedbackArea)=>feedbackArea===area && error && <p role="alert" className="staff-error">{error}</p>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   return <section className="staff" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR'}>
     <header className="admin-tab-intro">

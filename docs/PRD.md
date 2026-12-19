@@ -266,9 +266,25 @@ Public responses disclose no existing roster details; rate-limit submissions, va
 
 ## Direct Google Sheets import and export
 
-- Authorized staff can select a Google spreadsheet and worksheet they can access. Import roster data directly into STARK and export roster data, attendance, and filtered reports directly to the selected worksheet. These are staff-initiated actions, not background sync.
+- Authorized staff can select a Google spreadsheet and worksheet they can access. Import roster data directly into STARK and export roster data, attendance, and filtered reports directly to the selected worksheet. These are staff-initiated actions. They are separate from the published attendance view described below.
 - Preview roster additions, updates, and conflicts before applying changes. Match by numeric student ID as text, preserving leading zeros, and keep existing attendance history attached to the student. Do not clear existing fields just because a source cell is blank.
 - Show the destination and warn before replacing existing cells. Do not make a sheet public, change sharing permissions, or write to other worksheets. Use only the Google permissions needed for the selected sheet and keep import and export access behind Admin roles.
+
+## School administrators: shared attendance Sheet
+
+**User story:** As a school administrator, I want up-to-date attendance in a shared Google Sheet so I can see who attended without signing in to another system.
+
+- An authorized STARK administrator configures a one-way publishing connection to a designated worksheet in a school-approved shared spreadsheet. School administrators view it using their existing Google access, with no STARK account or separate sign-in. STARK does not grant access, publish the Sheet publicly, or change its sharing settings.
+- Refresh the configured attendance view automatically to an agreed freshness target. Include check-ins, checkouts and subsequent approved corrections within the configured scope. Exclude kiosk test scans and publish only the fields the school needs; omit student IDs, audit details and unrelated reporting data by default.
+- Show the last successful refresh time and its timezone in the worksheet. On failure, preserve the last successful data, do not advance the timestamp, and surface the failure in STARK. Retrying must not duplicate rows or overwrite other worksheets.
+- STARK remains the source of truth. Edits in the shared reporting Sheet never change official attendance. Manual Google Sheets import/export remains available separately.
+
+### Configure and authorize Sheets without redeploying
+
+- In Admin, a System Administrator can connect Google, select and validate a spreadsheet, select a worksheet, replace the destination, reconnect an expired grant, and disconnect. Save the destination, refresh settings, and connection status as runtime configuration. Switching or disconnecting stops writes to the old destination. Initial OAuth application setup is separate; routine configuration changes do not require new environment variables, a restart, or a deployment.
+- Preferred design: separate Sheets consent from STARK sign-in. Evaluate Google Picker with the Sheets API and the per-file `drive.file` scope under the school’s Workspace policy. Google grants access to the spreadsheet file, not an individual worksheet; STARK must enforce the selected worksheet in every read or write. Do not request access to an entire Drive or use domain-wide delegation for this feature.
+- For scheduled publishing, use a school-approved durable Google connection with server-side OAuth offline access. Store refresh credentials encrypted in server-only storage; never expose tokens in the browser, logs, or audit records. Limit access to the publishing process. On revocation or expired authorization, mark the connection as needing reconnection and stop future writes until authorized again, without changing STARK sign-in.
+- Audit configuration changes and show the latest successful refresh and any reconnect requirement in Admin. Do not serialize or log student data as part of credential status and error reporting.
 
 ## Required reports
 
@@ -437,6 +453,8 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Confirm actual reporting-period names, dates, targets and display selections with administrators; periods may overlap.
 
+- Confirm the shared attendance Sheet’s required fields, reporting scope, refresh target, destination owner, and approved school audience before enabling automatic publishing. Confirm the school Workspace allows the proposed per-file authorization and identify a custodian for the Google connection.
+
 # 14. Phased delivery plan
 
 | **Phase**                     | **Deliverables**                                                                                                                                                                                                                      |
@@ -448,7 +466,7 @@ The exact schema may change during implementation. The key design constraint is 
 | 5\. Kiosk                     | Scanner, live presence, checkout progress, network recovery and iPhone failover.                                                                                                                                                      |
 | 6\. Enrollment                | Temporary QR sessions, automatic enrollment, exception review.                                                                                                                                                                        |
 | 7\. Attendance administration | Approvals, bulk operations, corrections, reversals and audit.                                                                                                                                                                         |
-| 8\. Reporting                 | Overlapping periods, thresholds, dashboards and direct Google Sheets or CSV exports.                                                                                                                                                                          |
+| 8\. Reporting                 | Overlapping periods, thresholds, dashboards, direct Google Sheets or CSV exports, and an automatically refreshed shared attendance Sheet for school administrators.                                                                                                                                                                          |
 | 9\. Production readiness      | Hardware tests, security review, backups, recovery and documentation.                                                                                                                                                                 |
 
 # 15. Acceptance criteria
