@@ -47,7 +47,14 @@
 .kiosk-keypad-hint { display:block; margin-top:var(--stark-space-3); }
 
 .barcode-pilot { margin:0 auto; max-width:24rem; }
-.barcode-pilot + .barcode-refresh { margin-top:var(--stark-space-3); }
+.stark-ui button.kiosk-reset {
+  border-color:transparent; background:transparent; color:var(--stark-muted);
+  font-size:.875rem; font-weight:600; text-decoration:underline;
+}
+.stark-ui button.kiosk-reset:hover:not(:disabled) { color:var(--stark-fg); background:transparent; }
+.kiosk-name-row { display:flex; flex-wrap:wrap; align-items:center; }
+.kiosk-name-row .kiosk-header-name { min-width:0; overflow-wrap:break-word; }
+.stark-ui .kiosk-name-row button.kiosk-reset { margin-left:var(--stark-space-2); padding:0 var(--stark-space-2); }
 .kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
 
 .stark-ui .barcode-pilot-form input.barcode-pilot-input { display:block; width:100%; color:transparent; caret-color:transparent; -webkit-text-fill-color:transparent; text-align:center; }
@@ -98,7 +105,6 @@
   display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between;
   margin-bottom:var(--stark-space-3);
 }
-.kiosk-roster-header button { margin-top:var(--stark-space-1); }
 .kiosk-roster-title { display:flex; flex-wrap:wrap; align-items:center; }
 .kiosk-roster-header h2,.kiosk-roster-header p { margin:0; }
 .kiosk-roster-header p { font-size:.875rem; }

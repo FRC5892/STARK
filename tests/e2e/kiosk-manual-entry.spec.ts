@@ -140,3 +140,25 @@ test('full keyboard Backspace erases a digit and invalidates the review',async({
   expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
   expect(confirmations).toEqual([]);
 });
+
+test('top refresh keeps the focused draft, reset asks before discarding it',async({page})=>{
+  await setup(page);
+  const navigations:string[]=[];
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame())navigations.push(frame.url());});
+  await page.keyboard.press('Numpad1');
+  const input=page.getByRole('textbox',{name:'Student ID'});
+  await expect(input).toHaveValue('1');
+  await Promise.all([
+    page.waitForResponse(r=>r.url().endsWith('/api/v1/kiosk/status')),
+    page.getByRole('button',{name:'Refresh kiosk status and roster'}).click()
+  ]);
+  await expect(input).toHaveValue('1');
+  await expect(input).toBeFocused();
+  expect(navigations).toEqual([]);
+  let warned=false;
+  page.once('dialog',async dialog=>{warned=dialog.message().includes('discard unsaved changes');await dialog.dismiss();});
+  await page.getByRole('button',{name:'Reset screen'}).click();
+  expect(warned).toBe(true);
+  await expect(input).toHaveValue('1');
+  expect(navigations).toEqual([]);
+});

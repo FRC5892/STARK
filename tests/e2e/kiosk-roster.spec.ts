@@ -41,7 +41,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   await expect(count).toHaveClass('kiosk-status-badge');
   await expect(count).toHaveAttribute('data-state','active');
   await expect(count).toHaveCSS('border-radius','999px');
-  await expect(roster.getByRole('button',{name:'Refresh status'})).toBeVisible();
+  await expect(page.locator('header.stark-heading').getByRole('button',{name:'Reset screen'})).toBeVisible();
   const heading=await roster.getByRole('heading').boundingBox();
   const badge=await count.boundingBox();
   expect(badge!.x-heading!.x-heading!.width).toBeLessThanOrEqual(12);
@@ -75,7 +75,7 @@ test('kiosk status stays beside the title on narrow phones and the station name 
   await page.goto('/kiosk/');
   const title=page.getByRole('heading',{name:'STARK Kiosk'});
   const status=page.getByRole('status',{name:'Kiosk activation status'});
-  const reload=page.getByRole('button',{name:'Reload app'});
+  const reload=page.getByRole('button',{name:/Refresh kiosk status and roster|Reload app/});
   const station=page.locator('header').getByText(label,{exact:true});
   await expect(status).toHaveText('Active');
   await expect(reload).toBeVisible();
@@ -123,7 +123,7 @@ test('every kiosk status fits beside the title at 320 pixels',async({page})=>{
   await page.route('**/api/v1/kiosk/pair/claim',r=>r.fulfill({json:{pending:true}}));
   const title=page.getByRole('heading',{name:'STARK Kiosk'});
   const badge=page.getByRole('status',{name:'Kiosk activation status'});
-  const reload=page.getByRole('button',{name:'Reload app'});
+  const reload=page.getByRole('button',{name:/Refresh kiosk status and roster|Reload app/});
   async function expectAlongside(label:string){
     await expect(badge).toHaveText(label);
     const heading=await title.boundingBox(), status=await badge.boundingBox(), icon=await reload.boundingBox();
@@ -181,6 +181,6 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(roster.getByRole('listitem')).toHaveCount(1);
   await expect(roster.getByLabel('1 checked in now')).toBeVisible();
   testing=false;
-  await page.getByRole('button',{name:'Refresh status'}).click();
+  await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
   await expect(roster).toHaveCount(0);
 });

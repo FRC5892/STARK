@@ -1,4 +1,4 @@
-import { useEffect,useState,type ReactNode } from 'react';
+import { useEffect,useState } from 'react';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 export type RosterScope={kind:'test'|'live';id:string};
@@ -17,7 +17,7 @@ function entriesFrom(value:unknown,scope:RosterScope):Entry[]{
   return data.entries as Entry[];
 }
 
-export function CheckedInRoster({scope,revision,onAuthorizationChange,action}:{scope:RosterScope;revision:number;onAuthorizationChange:()=>void;action?:ReactNode}){
+export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:RosterScope;revision:number;onAuthorizationChange:()=>void}){
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const {kind,id}=scope;
   useEffect(()=>{
@@ -72,7 +72,6 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,action}:{s
         {checkedIn!==undefined&&<span className="kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>}
       </div>
       {entries&&<p className="stark-muted"><strong>{entries.length}</strong> checked in today</p>}</div>
-      {action}
     </header>
     {entries?.length?<ul className="kiosk-roster-list" role="list">
       {entries.map((entry,index)=><li key={entry.changedAt+'-'+index}>

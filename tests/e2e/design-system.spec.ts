@@ -52,8 +52,9 @@ for(const width of [320,951]) {
       expect(Math.abs(activeBadge!.y+activeBadge!.height/2-activeTitle!.y-activeTitle!.height/2)).toBeLessThanOrEqual(1);
     }
     expect(activeBadge!.x+activeBadge!.width).toBeLessThanOrEqual(reloadBox!.x);
-    const kioskSecondary=page.getByRole('button',{name:'Refresh status'});
-    await expect(kioskSecondary).toHaveCSS('background-color','rgb(28, 41, 56)');
+    const kioskSecondary=page.getByRole('button',{name:'Refresh kiosk status and roster'});
+    await expect(kioskSecondary).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(page.getByRole('button',{name:'Reset screen'})).toBeVisible();
     const title=await page.getByRole('heading',{name:'STARK Kiosk',level:1}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     const prompt=await page.getByRole('heading',{name:'Attendance kiosk',level:2}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     expect(prompt).toBeGreaterThan(title);
@@ -87,11 +88,11 @@ test('kiosk header badge follows activation and removes green on a failed status
   const badge=page.getByRole('status',{name:'Kiosk activation status'});
   await expect(badge).toHaveText('Active');
   state='standby';
-  await page.getByRole('button',{name:'Refresh status'}).click();
+  await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
   await expect(badge).toHaveText('Standby');
   await expect(badge).toHaveCSS('background-color','rgb(255, 208, 134)');
   state='unavailable';
-  await page.getByRole('button',{name:'Refresh status'}).click();
+  await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
   await expect(badge).toHaveText('Unavailable');
   await expect(badge).toHaveCSS('background-color','rgb(255, 180, 189)');
   for(const failure of ['portal','invalid','network'] as const) {
