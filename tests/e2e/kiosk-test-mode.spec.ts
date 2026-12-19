@@ -15,6 +15,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   const devices=()=>[
     {id:activeId,label:'Main check-in kiosk',status:'active',registeredAt:now,lastSeenAt:now,revokedAt:null,activation:{id:activeActivation,openedAt:now},test:null},
     {id:phoneId,label:'iPhone',status:'standby',registeredAt:now,lastSeenAt:now,revokedAt:null,activation:null,test:running},
+    {id:'37a7986b-2a17-4c7e-a982-71c4176a62ba',label:'Retired kiosk',status:'revoked',registeredAt:now,lastSeenAt:now,revokedAt:now,activation:null,test:null},
   ];
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:actor}}));
   await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({json:{devices:devices(),activeActivationId:activeActivation}}));
@@ -35,7 +36,13 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
 
   await page.goto('/admin/?view=kiosks');
   const phone=page.getByRole('group',{name:'Test controls for iPhone'});
-  const main=page.getByRole('listitem').filter({hasText:'Main check-in kiosk'});
+  const main=page.getByRole('listitem').filter({has:page.getByRole('textbox',{name:'Name for Main check-in kiosk'})});
+  const retired=page.getByRole('listitem').filter({hasText:'Retired kiosk'});
+  await expect(retired.getByText('Retired kiosk',{exact:true})).toBeVisible();
+  await expect(retired.getByText('Revoked',{exact:true})).toBeVisible();
+  await expect(retired.getByRole('textbox')).toHaveCount(0);
+  await expect(main.getByText('Main check-in kiosk',{exact:true})).toHaveCount(0);
+  await expect(main.getByRole('textbox',{name:'Name for Main check-in kiosk'})).toHaveValue('Main check-in kiosk');
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
   const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
   await expect(page.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
@@ -113,14 +120,10 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   }
   if(preview)await page.screenshot({path:preview+'/Kiosk cards - phone.png',animations:'disabled',fullPage:true});
   await page.setViewportSize({width:1200,height:844});
-  const [title,dates,field,actions]=await Promise.all([
-    main.locator('.management-card-title').boundingBox(),
-    main.locator('.kiosk-card-times').boundingBox(),
+  const [field,actions]=await Promise.all([
     main.getByRole('textbox',{name:'Name for Main check-in kiosk'}).boundingBox(),
     main.getByRole('group',{name:'Actions for Main check-in kiosk'}).boundingBox(),
   ]);
-  expect(dates!.x).toBeGreaterThanOrEqual(title!.x+title!.width);
-  expect(Math.abs(dates!.y+dates!.height/2-title!.y-title!.height/2)).toBeLessThanOrEqual(1);
   expect(actions!.x).toBeGreaterThanOrEqual(field!.x+field!.width);
   expect(Math.abs(actions!.y+actions!.height/2-field!.y-field!.height/2)).toBeLessThanOrEqual(1);
   const datePositions=await main.locator('.kiosk-card-times small').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));

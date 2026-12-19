@@ -186,7 +186,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByText(/Kiosk approved/)).toBeVisible();
   await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
-  const kioskCard=page.getByRole('list',{name:'Registered kiosks'}).getByRole('listitem').filter({hasText:'Synthetic Pi'});
+  const kioskCard=page.getByRole('list',{name:'Registered kiosks'}).getByRole('listitem').filter({has:page.getByRole('textbox',{name:'Name for Synthetic Pi'})});
   const activeSwitch=kioskCard.getByRole('switch',{name:'Active kiosk: Synthetic Pi'});
   await expect(activeSwitch).not.toBeChecked();
   page.once('dialog',dialog=>dialog.dismiss());

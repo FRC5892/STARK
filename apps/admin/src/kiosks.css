@@ -32,7 +32,7 @@
   .kiosk-actions { justify-content:flex-end; }
 }
 @container staff-accounts (min-width: 850px) {
-  .kiosk-card-header { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--stark-space-6); }
+  .kiosk-card[data-kiosk-status="revoked"] .kiosk-card-header { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--stark-space-6); }
 }
 /* Keep the scanner view white, even when the surrounding Admin is dark. */
 .kiosk-test-barcodes-dialog {
