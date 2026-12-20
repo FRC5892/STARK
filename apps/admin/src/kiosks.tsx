@@ -82,7 +82,6 @@ function KioskIdentity({device,busy,compact,setTestMode}:{device:Device;busy:boo
           </svg>
         </AdminIconButton>}
       </div>
-      {test&&<small>Ends at {new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small>}
       {barcodeOpen&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
     </div>}
   </div>;

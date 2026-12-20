@@ -75,7 +75,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   });
   await phoneTest.press('Space');
   await expect(phoneTest).toBeChecked();
-  await expect(phone.getByText(/^Ends at /)).toBeVisible();
+  await expect(phone.getByText(/^Ends at /)).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(showBarcodes).toBeVisible();
   await expect(main.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
