@@ -98,7 +98,7 @@ for(const colorScheme of ['light','dark'] as const) {
       ]);
       expect(cardBadgeBox!.x).toBeGreaterThanOrEqual(cardNameBox!.x+cardNameBox!.width);
       expect(Math.abs(cardBadgeBox!.y+cardBadgeBox!.height/2-cardNameBox!.y-cardNameBox!.height/2)).toBeLessThanOrEqual(1);
-      const capture=process.env.STARK_PREVIEW_DIR&&[390,650].includes(width)&&colorScheme==='dark';
+      const capture=process.env.STARK_PREVIEW_DIR&&[320,390,650].includes(width)&&colorScheme==='dark';
       const [cardIdentityBox,roleBox]=await Promise.all([
         ownCard.locator('.staff-identity').boundingBox(),
         ownCard.locator('.staff-card-meta').boundingBox(),
@@ -109,7 +109,7 @@ for(const colorScheme of ['light','dark'] as const) {
       }else{
         expect(roleBox!.y).toBeGreaterThanOrEqual(cardIdentityBox!.y+cardIdentityBox!.height);
       }
-      if(capture)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin card - '+(width===390?'phone':'wide')+'.png'});
+      if(capture)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin card - '+(width===320?'320px':width===390?'phone':'wide')+'.png'});
       await ownCard.getByRole('button',{name:'Edit '+admin.email}).click();
       const edit=page.getByRole('dialog',{name:'Edit admin'});
       const access=edit.getByRole('switch',{name:'Account access'});

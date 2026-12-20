@@ -47,6 +47,8 @@
 .staff-identity { display:grid; gap:var(--stark-space-1); min-width:0; overflow-wrap:anywhere; }
 .management-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); }
 .management-card-title strong { min-width:0; overflow-wrap:anywhere; }
+.staff-identity .management-card-title { flex-wrap:nowrap; }
+.staff-identity .management-card-badge { max-inline-size:55%; text-align:center; }
 .management-card-badge {
   flex:none;
   border-radius:999px;
