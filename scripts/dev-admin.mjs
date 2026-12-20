@@ -170,7 +170,7 @@ async function installFixtures(context, origin, role) {
 async function checkPreview(page, role) {
   const label=role==='SYSTEM_ADMIN'?'System':'Mentor';
   await expect(page.locator('.admin-role-badge')).toHaveText(label);
-  await page.getByRole('link',{name:/^Reviews/}).click();
+  await page.getByRole('link',{name:/^Pending/}).click();
   await expect(page.getByText('5:44 PM',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Dismiss',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true}).click();

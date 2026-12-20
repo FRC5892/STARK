@@ -31,7 +31,7 @@ for(const width of [320,1100]){
       await route.fulfill({json:{resolved:input.sessionIds.length}});
     });
     await page.goto('/admin/');
-    await page.getByRole('link',{name:/Reviews/}).click();
+    await page.getByRole('link',{name:/Pending/}).click();
     const entryRole=width===320?'article':'row';
     if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();
     const sage=page.getByRole(entryRole,{name:/Sage Example/});
@@ -94,11 +94,13 @@ test('all four tabs fit or scroll within the phone shell with a pending count',a
   await page.goto('/admin/?view=reviews');
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await expect(nav.getByRole('link')).toHaveCount(4);
-  for(const name of ['Students','Reviews 25 pending','Hours','Manage']){
-    await expect(nav.getByRole('link',{name,exact:true})).toBeVisible();
+  for(const [index,name] of ['Hours','Pending 25','Students','Manage'].entries()){
+    const link=nav.getByRole('link').nth(index);
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAccessibleName(name);
   }
   await expect(nav.getByRole('link',{name:'Manage',exact:true})).toBeInViewport({ratio:0.9});
   await expect(page.getByRole('navigation',{name:'Manage navigation'})).toHaveCount(0);
-  await expect(nav.getByRole('link',{name:/Reviews/})).toContainText('25');
+  await expect(nav.getByRole('link',{name:/Pending/})).toContainText('25');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

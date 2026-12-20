@@ -29,7 +29,7 @@ type OperationalView = 'students' | 'reviews' | 'reports';
 type ManageView = 'admins' | 'kiosks';
 type AdminView = OperationalView | ManageView;
 const isManageView = (view:AdminView):view is ManageView => view==='admins'||view==='kiosks';
-const operationalTabs = [['students','Students'],['reviews','Reviews'],['reports','Hours']] as const;
+const operationalTabs = [['reports','Hours'],['reviews','Pending'],['students','Students']] as const;
 const managementTabs = [['admins','Users'],['kiosks','Kiosks']] as const;
 
 function viewHref(view:AdminView) {
@@ -133,7 +133,7 @@ function AuthHome() {
         if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
         event.preventDefault();
         navigate(section);
-      }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <Badge ml="1" color="amber" size="1" aria-label={reviewCount.data+' pending'}>{reviewCount.data}</Badge></>}</TabNav.Link>;
+      }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <Badge ml="1" color="amber" size="1">{reviewCount.data}</Badge></>}</TabNav.Link>;
   }
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';
   return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
