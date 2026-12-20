@@ -6,7 +6,7 @@ import { AdminAuditDisclosure, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
-import { TabRefreshButton } from './refresh-icon.js';
+import { TabActions } from './refresh-icon.js';
 
 export const reviewCountKey=['attendance-review-count'] as const;
 type ApprovalKind='individual'|'bulk'|'stray_scan';
@@ -218,7 +218,7 @@ export function AttendanceReviews() {
     onReview:()=>choose('individual',[row]),onDismiss:()=>choose('stray_scan',[row]),
   }));
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reviews" data-reload-busy={busy} data-reload-dirty={draft!==null}>
-    <TabRefreshButton onClick={()=>void refresh()} disabled={list.isFetching||busy} updatedAt={list.meta?.loadedAt}/>
+    <TabActions label="Pending actions" onClick={()=>void refresh()} disabled={list.isFetching||busy} updatedAt={list.meta?.loadedAt}/>
     {chosen.length>0&&<Card size="1"><Flex align="center" justify="between" gap="2" wrap="wrap">
       <Text size="2">{chosen.length} selected</Text>
       <Flex gap="2" wrap="wrap">

@@ -404,7 +404,7 @@ test('admin sign-out icon retains the authenticated logout flow',async({page})=>
   expect(attempts).toBe(2);
 });
 
-test('tab summaries use the same spacing above actions on narrow and wide screens',async ({page})=>{
+test('tab actions align above the summaries on narrow and wide screens',async ({page})=>{
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin]}}));
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
@@ -433,12 +433,51 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
       }).toBe(true);
       await expect.poll(async()=>{
         const [copy,toolbar]=await Promise.all([summary.boundingBox(),actions.boundingBox()]);
-        return copy&&toolbar?Math.round(toolbar.y-copy.y-copy.height):null;
+        return copy&&toolbar?Math.round(copy.y-toolbar.y-toolbar.height):null;
       }).toBe(16);
     }
     await page.getByRole('link',{name:'Students',exact:true}).click();
     await expect(page.getByRole('group',{name:'Student actions'})).toBeVisible();
     await expect(page.locator('.admin-tab-intro')).toHaveCount(0);
+  }
+});
+
+test('Refresh stays at the right edge immediately below the active navigation',async({page})=>{
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
+  for (const [path,json] of [
+    ['users',{users:[admin]}],['kiosks',{devices:[],activeActivationId:null}],['students',{students:[]}],
+    ['attendance/reports?*',{students:[],hasMore:false}],['attendance/reviews?*',{reviews:[],hasMore:false}],
+    ['attendance/reviews/count',{count:0}],
+  ] as const) await page.route('**/api/v1/admin/'+path,route=>route.fulfill({json}));
+  for(const width of [390,951]){
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({colorScheme:'dark'});
+    await page.goto('/admin/');
+    const top=page.getByRole('navigation',{name:'Admin navigation'});
+    const nested=page.getByRole('navigation',{name:'Settings navigation'});
+    const snapshot:Record<string,{right:number;gap:number}>={};
+    for(const [tab,group] of [
+      ['Hours','Hours actions'],['Pending','Pending actions'],['Students','Student actions'],
+      ['Users','User actions'],['Kiosks','Kiosk actions'],
+    ]){
+      const system=tab==='Users'||tab==='Kiosks';
+      if(system)await top.getByRole('link',{name:'Settings',exact:true}).click();
+      const nav=system?nested:top;
+      await nav.getByRole('link',{name:tab,exact:tab!=='Pending'}).click();
+      const actions=page.getByRole('group',{name:group});
+      const refresh=actions.getByRole('button',{name:'Refresh',exact:true});
+      await expect(refresh.locator('time')).toBeVisible();
+      const [button,bar,navBox]=await Promise.all([refresh.boundingBox(),actions.boundingBox(),nav.boundingBox()]);
+      expect(Math.abs(button!.x+button!.width-bar!.x-bar!.width)).toBeLessThanOrEqual(1);
+      snapshot[tab]={right:button!.x+button!.width,gap:bar!.y-navBox!.y-navBox!.height};
+      if(process.env.STARK_PREVIEW_DIR&&width===390&&['Hours','Kiosks'].includes(tab)) {
+        await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK '+tab+' refresh.png'});
+      }
+    }
+    for(const tab of ['Pending','Students','Users','Kiosks']){
+      expect(Math.abs(snapshot[tab].right-snapshot.Hours.right)).toBeLessThanOrEqual(1);
+      expect(Math.abs(snapshot[tab].gap-snapshot.Hours.gap)).toBeLessThanOrEqual(1);
+    }
   }
 });
 
