@@ -96,16 +96,23 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(ownRow.getByText('System Admin',{exact:true})).toBeVisible();
       await expect(ownRow.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
       if(compact){
-        const [identity,edit,role,status]=await Promise.all([
+        const [identity,edit,role,status,name,email]=await Promise.all([
           ownRow.locator('.staff-identity').boundingBox(),
           ownRow.getByRole('button',{name:'Edit '+admin.email}).boundingBox(),
           ownRow.getByText('System Admin',{exact:true}).boundingBox(),
           ownRow.getByText('Active',{exact:true}).boundingBox(),
+          ownRow.getByText(admin.displayName,{exact:true}).boundingBox(),
+          ownRow.getByText(admin.email,{exact:true}).boundingBox(),
         ]);
-        expect(identity && edit && role && status).toBeTruthy();
-        expect(Math.abs(edit!.y-identity!.y)).toBeLessThanOrEqual(1);
-        expect(edit!.x).toBeGreaterThanOrEqual(identity!.x+identity!.width);
-        expect(status!.x).toBeGreaterThan(role!.x+role!.width);
+        expect(identity && edit && role && status && name && email).toBeTruthy();
+        expect(Math.abs(status!.y-identity!.y)).toBeLessThanOrEqual(1);
+        expect(status!.x).toBeGreaterThanOrEqual(identity!.x+identity!.width);
+        expect(edit!.y).toBeGreaterThanOrEqual(status!.y+status!.height);
+        expect(Math.abs(edit!.y+edit!.height-identity!.y-identity!.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(edit!.x+edit!.width-status!.x-status!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs((email!.y-name!.y-name!.height)-(role!.y-email!.y-email!.height))).toBeLessThanOrEqual(1);
+        const lineHeight=(label:string)=>ownRow.getByText(label,{exact:true}).evaluate(el=>getComputedStyle(el).lineHeight);
+        expect(await lineHeight(admin.email)).toBe(await lineHeight('System Admin'));
         const pendingRow=accounts.locator('[data-account-record="pending"]');
         await expect(pendingRow.getByText('Awaiting first sign-in')).toBeVisible();
         expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);
