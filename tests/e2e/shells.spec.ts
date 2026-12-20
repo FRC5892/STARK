@@ -55,7 +55,8 @@ test('Users screen is restricted to system administrators and supports approvals
   // A bookmark to the previous Settings view still opens Users.
   await page.goto('/admin/?view=settings');
   await expect(page.getByRole('heading',{name:'Users'})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Manage',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Manage navigation'}).getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('heading',{name:'User accounts',exact:true})).toHaveCount(0);
   await expect(page.getByRole('table',{name:'User accounts'}).or(page.getByRole('list',{name:'User accounts'}))).toBeVisible();
   const adminActions=page.getByRole('group',{name:'User actions'});
@@ -100,6 +101,8 @@ test('Users screen is restricted to system administrators and supports approvals
   await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Users'})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Manage',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('navigation',{name:'Manage navigation'})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);

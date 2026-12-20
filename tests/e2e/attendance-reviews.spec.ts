@@ -49,6 +49,9 @@ for(const width of [320,1100]){
       }));
       expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(2);
     }
+    const navigation=page.getByRole('navigation',{name:'Admin navigation'});
+    await expect(navigation.getByRole('link',{name:'Reports',exact:true})).toHaveAttribute('href','/admin/?view=reports');
+    await expect(navigation.getByRole('link',{name:'Manage',exact:true})).toHaveCount(0);
     await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});
@@ -91,6 +94,11 @@ test('all four tabs fit or scroll within the phone shell with a pending count',a
   await page.goto('/admin/?view=reviews');
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await expect(nav.getByRole('link')).toHaveCount(4);
+  for(const name of ['Students','Reviews 25 pending','Reports','Manage']){
+    await expect(nav.getByRole('link',{name,exact:true})).toBeVisible();
+  }
+  await expect(nav.getByRole('link',{name:'Manage',exact:true})).toBeInViewport({ratio:0.9});
+  await expect(page.getByRole('navigation',{name:'Manage navigation'})).toHaveCount(0);
   await expect(nav.getByRole('link',{name:/Reviews/})).toContainText('25');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

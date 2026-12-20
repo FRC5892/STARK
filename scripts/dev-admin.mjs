@@ -71,6 +71,17 @@ async function installFixtures(context, origin, role) {
         return reply({resolved:selected.length});
       }
     }
+    if(path==='admin/attendance/reports'&&method==='GET'){
+      const from=url.searchParams.get('from'),to=url.searchParams.get('to');
+      return reply({students:students.filter(student=>student.active).map(student=>{
+        const sessions=reviews.filter(row=>row.studentId===student.id&&row.meetingDay>=from&&row.meetingDay<=to);
+        const counted=sessions.filter(row=>row.decision?.kind!=='stray_scan');
+        const approvedMs=counted.reduce((sum,row)=>sum+(row.decision?.hours??0)*3600000,0);
+        return {id:student.id,studentName:[student.preferredName||student.firstName,student.lastName].filter(Boolean).join(' '),
+          completedMs:0,approvedMs,pendingCount:counted.filter(row=>!row.decision).length,
+          meetingCount:new Set(counted.map(row=>row.meetingDay)).size,sessionCount:counted.length,totalMs:approvedMs};
+      }),hasMore:false});
+    }
     if(resource!=='students'&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     const body=request.postDataJSON()??{};
     if(resource==='students'){
@@ -173,12 +184,19 @@ async function checkPreview(page, role) {
   await dialog.getByLabel('Last name',{exact:true}).fill('Fixture');
   await dialog.getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Morgan Fixture (000777)'})).toBeVisible();
+  const reports=page.getByRole('link',{name:'Reports',exact:true});
+  await expect(reports).toHaveAttribute('href','/admin/?view=reports');
+  await reports.click();
+  await expect(page.getByRole('region',{name:'Attendance reports'}).getByText('Taylor Sample',{exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Students',exact:true}).click();
   if(role==='MENTOR'){
+    await expect(page.getByRole('link',{name:'Manage',exact:true})).toHaveCount(0);
     await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
     await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
     return;
   }
-  await page.getByRole('link',{name:'Users',exact:true}).click();
+  await page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Manage',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Manage navigation'}).getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByText('mentor@example.test')).toBeVisible();
   await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
   const adminEdit=page.getByRole('dialog',{name:'Edit user'});

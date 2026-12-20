@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
 import { AdminButton, AdminError, AdminSelectField, AdminTableRow } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
-import { adminQueryClient, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
+import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { TabRefreshButton } from './refresh-icon.js';
 
@@ -164,6 +164,7 @@ export function AttendanceReviews() {
       await Promise.all([
         adminQueryClient.invalidateQueries({queryKey:[pendingReviewsResource]}),
         adminQueryClient.invalidateQueries({queryKey:[resolvedReviewsResource]}),
+        adminQueryClient.invalidateQueries({queryKey:[attendanceReportsResource]}),
         adminQueryClient.invalidateQueries({queryKey:reviewCountKey}),
       ]);
       notify(draft.kind==='stray_scan'?'Check-in dismissed':count===1?'Hours approved':`Hours approved for ${count} sessions`,{type:'success'});
