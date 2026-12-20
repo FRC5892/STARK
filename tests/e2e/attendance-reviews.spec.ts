@@ -32,18 +32,30 @@ for(const width of [320,1100]){
     });
     await page.goto('/admin/');
     await page.getByRole('link',{name:/Reviews/}).click();
-    const sage=page.getByRole('article',{name:/Sage Example/});
+    const entryRole=width===320?'article':'row';
+    if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();
+    const sage=page.getByRole(entryRole,{name:/Sage Example/});
     await expect(sage.getByText('5:44 PM',{exact:true})).toBeVisible();
     await expect(sage.getByText(/Out 5:42 PM/)).toBeVisible();
     await expect(page.getByRole('link',{name:'Admins',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});
-    await sage.getByRole('button',{name:'Mark stray'}).click();
-    await expect(page.getByRole('dialog')).toContainText('will receive no hours');
-    await page.getByRole('dialog').getByRole('button',{name:'Mark stray'}).click();
+    await sage.getByRole('button',{name:'Dismiss'}).click();
+    await expect(page.getByRole('dialog')).toContainText('will receive zero hours');
+    if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss.png`});
+    await page.getByRole('dialog').getByRole('button',{name:'Dismiss'}).click();
     await expect(sage).toHaveCount(0);
-    await page.getByRole('checkbox',{name:'Select Avery Example'}).check();
-    await page.getByRole('checkbox',{name:'Select Robin Example'}).check();
+    const avery=page.getByRole(entryRole,{name:/Avery Example/});
+    const checkbox=avery.getByRole('checkbox',{name:'Select Avery Example'});
+    const name=avery.getByText('Avery Example',{exact:true});
+    const [checkboxBox,nameBox]=await Promise.all([checkbox.boundingBox(),name.boundingBox()]);
+    expect(checkboxBox!.x+checkboxBox!.width).toBeLessThan(nameBox!.x);
+    await name.click();
+    await expect(checkbox).toBeChecked();
+    if(width===1100) {
+      await expect(page.getByRole('checkbox',{name:'Select all on this page'})).toHaveAttribute('aria-checked','mixed');
+      await page.getByRole('checkbox',{name:'Select all on this page'}).click();
+    } else await page.getByRole('checkbox',{name:'Select Robin Example'}).check();
     await page.getByRole('button',{name:'Approve selected'}).click();
     const dialog=page.getByRole('dialog');
     await expect(dialog).toContainText('2 sessions for 2 students');
@@ -53,8 +65,8 @@ for(const width of [320,1100]){
     await expect(page.getByText('No missed checkouts to review')).toBeVisible();
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
     await page.getByRole('radio',{name:'Resolved'}).click();
-    await expect(sage.getByText('Stray scan',{exact:true})).toBeVisible();
-    await expect(page.getByRole('article',{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();
+    await expect(sage.getByText('Dismissed',{exact:true})).toBeVisible();
+    await expect(page.getByRole(entryRole,{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();
     if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-resolved.png`});
   });
 }
