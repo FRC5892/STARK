@@ -5,7 +5,7 @@ import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AdminAddButton, AdminBinaryControl, AdminError } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
-import { useEffect,useState, type FormEvent } from 'react';
+import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
 import { HttpError } from 'ra-core';
 import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
@@ -50,7 +50,12 @@ function useCurrentTest(candidate:KioskTest|null|undefined){
   return test;
 }
 
-function KioskStatus({device}:{device:Device}){
+function KioskListedTest({device,children}:{device:Device;children:(test:KioskTest|null)=>ReactNode}){
+  return children(useCurrentTest(device.status==='revoked'?null:device.test));
+}
+
+function KioskStatus({device,test}:{device:Device;test:KioskTest|null}){
+  if(test)return <Badge size="1" radius="full" color="amber" variant="soft">Test mode</Badge>;
   return <Badge size="1" radius="full" color={device.status==='active'?'jade':device.status==='revoked'?'red':'gray'}
     variant={device.status==='active'?'soft':'outline'}>
     {device.status==='active'?'Active':device.status==='standby'?'Standby':'Revoked'}
@@ -65,8 +70,7 @@ function KioskActivity({device}:{device:Device}){
   </DataList.Root>;
 }
 
-function KioskTestControl({device,busy,compact,setTestMode}:{device:Device;busy:boolean;compact:boolean;setTestMode:(device:Device,test:KioskTest|null)=>void}){
-  const test=useCurrentTest(device.test);
+function KioskTestControl({device,test,busy,compact,setTestMode}:{device:Device;test:KioskTest|null;busy:boolean;compact:boolean;setTestMode:(device:Device,test:KioskTest|null)=>void}){
   const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
   const barcodeDialogId='kiosk-test-barcodes-'+device.id;
   const barcodeOpen=!!test&&barcodeTestId===test.id;
@@ -197,8 +201,8 @@ export function KioskManagement(){
   function feedback(area:'pair'|'list'|'edit'){
     return feedbackArea===area&&error&&<AdminError>{error}</AdminError>;
   }
-  function testControl(device:Device){
-    return <KioskTestControl device={device} busy={busy} compact={compact} setTestMode={setTestMode}/>;
+  function testControl(device:Device,test:KioskTest|null){
+    return <KioskTestControl device={device} test={test} busy={busy} compact={compact} setTestMode={setTestMode}/>;
   }
   function actions(device:Device){
     return <KioskActions device={device} compact={compact} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke}/>;
@@ -222,15 +226,15 @@ export function KioskManagement(){
         {!devices?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:
           devices.length===0?<p>No registered kiosks</p>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
-            {devices.map(device=><Card key={device.id} size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
+            {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Card size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
               <Flex direction="column" gap="3">
-                <Flex align="center" justify="between" gap="3"><Heading className="kiosk-device-name" as="h3" size="3">{device.label}</Heading><KioskStatus device={device}/></Flex>
+                <Flex align="center" justify="between" gap="3"><Heading className="kiosk-device-name" as="h3" size="3">{device.label}</Heading><KioskStatus device={device} test={test}/></Flex>
                 <Separator size="4"/>
                 <KioskActivity device={device}/>
-                {testControl(device)}
+                {testControl(device,test)}
                 {device.status!=='revoked'&&<><Separator size="4"/>{actions(device)}</>}
               </Flex>
-            </Card>)}
+            </Card>}</KioskListedTest>)}
           </Flex>:
           <Table.Root variant="surface" size="2">
             <caption className="admin-section-heading">Registered kiosks</caption>
@@ -241,13 +245,13 @@ export function KioskManagement(){
               <Table.ColumnHeaderCell>Test mode</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
             </Table.Row></Table.Header>
-            <Table.Body>{devices.map(device=><Table.Row key={device.id} align="start" data-kiosk-record={device.id}>
+            <Table.Body>{devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Table.Row align="start" data-kiosk-record={device.id}>
               <Table.RowHeaderCell className="kiosk-device-name">{device.label}</Table.RowHeaderCell>
-              <Table.Cell><KioskStatus device={device}/></Table.Cell>
+              <Table.Cell><KioskStatus device={device} test={test}/></Table.Cell>
               <Table.Cell><KioskActivity device={device}/></Table.Cell>
-              <Table.Cell>{testControl(device)}</Table.Cell>
+              <Table.Cell>{testControl(device,test)}</Table.Cell>
               <Table.Cell>{actions(device)}</Table.Cell>
-            </Table.Row>)}</Table.Body>
+            </Table.Row>}</KioskListedTest>)}</Table.Body>
           </Table.Root>}
       </section>
       {showAdd&&<AdminDialog id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>

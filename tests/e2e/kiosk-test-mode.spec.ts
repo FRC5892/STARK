@@ -52,6 +52,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   const mainOn=main.getByRole('radiogroup',{name:'Test mode'}).getByRole('radio',{name:'On',exact:true});
   const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
   await expect(phoneOff).toBeChecked();
+  await expect(phone.locator('.rt-Badge')).toHaveText('Standby');
   await expect(retired.getByRole('radiogroup',{name:'Test mode'})).toHaveCount(0);
   if(preview)await phone.screenshot({path:preview+'/STARK kiosk test segments off.png',animations:'disabled'});
   const activeConfirmation=page.waitForEvent('dialog');
@@ -70,6 +71,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   });
   await phoneOn.press('Space');
   await expect(phoneOn).toBeChecked();
+  await expect(phone.locator('.rt-Badge')).toHaveText('Test mode');
   await expect(phone.getByText(/^Ends at /)).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(showBarcodes).toBeVisible();
@@ -114,6 +116,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       for(const cell of await main.getByRole('cell').all())await expect(cell).toHaveCSS('vertical-align','top');
     }
     await expect(mainOn).not.toBeChecked();
+    await expect(phone.locator('.rt-Badge')).toHaveText('Test mode');
+    await expect(phone.locator('.rt-Badge')).toHaveAttribute('data-accent-color','amber');
     const actions=main.locator('.kiosk-table-actions');
     const active=main.getByText('Active',{exact:true});
     await expect(active).toHaveClass(/rt-Badge/);
@@ -224,6 +228,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await page.emulateMedia({reducedMotion:'reduce'});
   await phoneOff.click();
   await expect(phoneOff).toBeChecked();
+  await expect(phone.locator('.rt-Badge')).toHaveText('Standby');
   const ended=page.getByRole('group',{name:'Test mode ended',exact:true});
   await expect(ended).toContainText('Refresh iPhone from the kiosk screen to see the change');
   await expect(ended).toBeVisible();
@@ -256,7 +261,7 @@ test('the kiosk closes its test screen when the session expires',async({page})=>
   await expect(page.locator('.barcode-scanner-ready')).toHaveCount(0);
 });
 
-test('Admin hides the barcode button and open dialog when the kiosk test expires',async({page})=>{
+test('Admin restores the standby badge and closes test barcodes when the kiosk test expires',async({page})=>{
   await page.clock.install();
   const now=await page.evaluate(()=>Date.now());
   const actor={id:'synthetic-admin',displayName:'Synthetic Admin',email:'admin@example.test',role:'SYSTEM_ADMIN',active:true,bound:true};
@@ -267,10 +272,13 @@ test('Admin hides the barcode button and open dialog when the kiosk test expires
   ]}}));
   await page.goto('/admin/?view=kiosks');
   const trigger=page.getByRole('button',{name:'Show test barcodes'});
+  const badge=page.locator('[data-kiosk-record]').locator('.rt-Badge');
+  await expect(badge).toHaveText('Test mode');
   await trigger.click();
   const dialog=page.getByRole('dialog',{name:'Test barcodes'});
   await expect(dialog).toBeVisible();
   await page.clock.fastForward(61000);
+  await expect(badge).toHaveText('Standby');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toHaveCount(0);
   await expect(page.getByRole('radiogroup',{name:'Test mode'}).getByRole('radio',{name:'Off',exact:true})).toBeChecked();
