@@ -115,7 +115,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     const actions=main.locator('.kiosk-table-actions');
     const active=main.getByText('Active',{exact:true});
     await expect(active).toHaveClass(/rt-Badge/);
-    const add=page.getByRole('button',{name:'Add kiosk'});
+    const add=page.getByRole('button',{name:'Add kiosk',exact:true});
+    await expect(add.locator('svg[aria-hidden="true"]')).toBeVisible();
     const [buttonHeight,badgeHeight]=await Promise.all([add,active].map(locator=>locator.evaluate(el=>el.getBoundingClientRect().height)));
     expect(buttonHeight).toBeGreaterThan(badgeHeight);
     const dates=main.getByRole('time');

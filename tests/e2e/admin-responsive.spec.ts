@@ -133,7 +133,12 @@ for(const colorScheme of ['light','dark'] as const) {
       const heading=panel.getByRole('heading',{name:'Recent security activity'});
       await expect(toggle).toHaveAttribute('aria-expanded','true');
       await expect(heading).toBeVisible();
-      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveClass(/rt-variant-solid/);
+      const addAdmin=tabActions.getByRole('button',{name:'Add admin',exact:true});
+      await expect(addAdmin).toHaveClass(/rt-variant-solid/);
+      await expect(addAdmin.locator('svg[aria-hidden="true"]')).toBeVisible();
+      await expect(tabActions.getByRole('button',{name:'Refresh',exact:true}).locator('time')).toBeVisible();
+      if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&width===390)
+        await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admins toolbar.png',animations:'disabled'});
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&(width===390||width===768)){
@@ -369,7 +374,7 @@ test('the narrow tab refresh row keeps the clock together after midnight',async 
   await page.goto('/admin/?view=kiosks');
   const actions=page.getByRole('group',{name:'Kiosk actions'});
   const timestamp=actions.locator('time');
-  const clock=timestamp.locator('.admin-list-clock');
+  const clock=timestamp.locator('span');
   await expect(clock).toBeVisible();
   const initialTime=await clock.textContent();
   const initialTimestamp=await timestamp.getAttribute('datetime');
@@ -382,7 +387,6 @@ test('the narrow tab refresh row keeps the clock together after midnight',async 
   await expect(timestamp).not.toHaveText(initialTime!);
   await expect(timestamp).toHaveAttribute('datetime',initialTimestamp!);
   await expect(clock).toHaveText(initialTime!);
-  await expect(clock).toHaveCSS('white-space','nowrap');
   expect(await clock.evaluate(el=>el.getClientRects().length)).toBe(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

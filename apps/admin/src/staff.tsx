@@ -2,7 +2,7 @@ import { Badge, Card, DataList, Flex, Heading, Table, Text } from '@radix-ui/the
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminButton, AdminError, AdminSelectField, AdminSwitch, AdminTextField } from './admin-controls.js';
+import { AdminAddButton, AdminButton, AdminError, AdminSelectField, AdminSwitch, AdminTextField } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
@@ -137,7 +137,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         <h2 className="admin-section-heading">Admins</h2>
         <Text as="p">Mentors manage team operations; System Admins also manage admin access and kiosks</Text>
         <Flex role="group" aria-label="Admin actions" align="center" justify="between" gap="3" wrap="wrap">
-          <AdminButton size="3" variant="solid" color="orange" highContrast aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
+          <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminAddButton>
           <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
         </Flex>
       </header></Flex>

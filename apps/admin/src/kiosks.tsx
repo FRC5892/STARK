@@ -1,7 +1,7 @@
 import { useMediaQuery } from './use-media-query.js';
 import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminError } from './admin-controls.js';
+import { AdminAddButton, AdminError } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
@@ -195,11 +195,7 @@ export function KioskManagement(){
           <h2 className="admin-section-heading">Kiosks</h2>
           <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Only one device can be active at a time.</Text>
           <Flex role="group" aria-label="Kiosk actions" align="center" justify="between" gap="3" wrap="wrap">
-            <Button size="3" variant="solid" highContrast aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined}
-              disabled={busy} onClick={()=>setShowAdd(true)}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
-              Add kiosk
-            </Button>
+            <AdminAddButton aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminAddButton>
             <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}}/>
           </Flex>
         </header>

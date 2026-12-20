@@ -1,6 +1,6 @@
 import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -102,7 +102,7 @@ export function StudentManagement() {
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
     <Flex wrap="wrap" align="center" justify="between" gap="2" role="group" aria-label="Student actions">
-      <AdminButton type="button" variant="solid" color="orange" highContrast size="3" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminButton>
+      <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
       <TabRefreshButton updatedAt={updatedAt} disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
     </Flex>
     <div className="student-workspace">
