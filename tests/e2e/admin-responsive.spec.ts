@@ -179,18 +179,10 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('color','rgb(255, 255, 255)');
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-      const labeledButtons=await page.locator('.admin-shell .admin-mui-button:visible').evaluateAll(buttons=>buttons.map(button=>{
-        const style=getComputedStyle(button);
-        return [style.paddingBlockStart,style.paddingBlockEnd,style.paddingInlineStart,style.paddingInlineEnd];
-      }));
-      expect(labeledButtons.length).toBeGreaterThan(4);
-      expect(new Set(labeledButtons.map(padding=>padding.join(' ')))).toEqual(new Set(['6px 6px 10px 10px']));
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&(width===390||width===768)){
         await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK Admin '+width+'.png',animations:'disabled'});
       }
-      const buttons=await page.locator('.admin-shell .admin-mui-button:visible').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
-      expect(buttons.every(height=>height>=40)).toBe(true);
-      expect(buttons).toContain(40);
+      await expect(ownRow.getByRole('button',{name:'Edit '+admin.email})).toHaveClass(/MuiButton-sizeSmall/);
       const otherControls=await page.locator('.admin-shell .stark-icon-button:visible, .admin-shell input:not([type=checkbox]):visible, .admin-shell select:visible').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
       expect(otherControls.every(height=>height>=44)).toBe(true);
       // Explicit surfaces follow the browser preference, independently of React Admin defaults.

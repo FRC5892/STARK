@@ -151,7 +151,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 
 /* Primary actions use logo orange; secondary actions use neutral surfaces.
    Destructive actions remain visibly differentiated without relying on color alone. */
-.stark-ui button, .stark-ui input:not([type=checkbox]), .stark-ui select, .stark-ui .stark-button {
+.stark-ui button:not(.admin-mui-button), .stark-ui input:not([type=checkbox]), .stark-ui select, .stark-ui .stark-button {
   min-height: var(--stark-control-height);
   max-width: 100%;
   font: inherit;
@@ -161,7 +161,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   padding: var(--stark-control-padding);
   border-radius: var(--stark-control-radius);
 }
-.stark-ui button, .stark-ui .stark-button { font-weight: 600; cursor: pointer; }
+.stark-ui button:not(.admin-mui-button), .stark-ui .stark-button { font-weight: 600; cursor: pointer; }
 .stark-ui .stark-button { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
 .stark-ui button[type=submit], .stark-ui .stark-primary {
   background: var(--stark-primary-fill);
@@ -169,7 +169,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   border-color: var(--stark-accent);
 }
 .stark-ui .stark-danger { color:var(--stark-error); border-color:var(--stark-error); }
-.stark-ui button:disabled, .stark-ui input:disabled, .stark-ui select:disabled {
+.stark-ui button:disabled:not(.admin-mui-button), .stark-ui input:disabled, .stark-ui select:disabled {
   background: var(--stark-subtle);
   color: var(--stark-muted);
   border-color: var(--stark-divider);

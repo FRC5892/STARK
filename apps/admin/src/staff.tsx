@@ -149,7 +149,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           render={(user:AdminAccount)=>adminRoleLabels[user.role]} />
         <DataTable.Col source="active" label="Status" disableSort className="staff-status-column"
           render={(user:AdminAccount)=><AdminAccountStatus user={user}/>} />
-        <DataTable.Col label="Actions" align="right" headerClassName="staff-action-column" render={(user:AdminAccount)=><AdminButton
+        <DataTable.Col label="Actions" align="right" headerClassName="staff-action-column" render={(user:AdminAccount)=><AdminButton size="small"
           aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
           disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>} />
       </DataTable> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}

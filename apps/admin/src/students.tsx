@@ -117,7 +117,7 @@ export function StudentManagement() {
         <ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id} className="stark-panel student-row">
             <div><strong>{name(s)||'Details pending'}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
-            <AdminButton type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</AdminButton>
+            <AdminButton size="small" type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</AdminButton>
           </li>)}
         </ul>
       </div>

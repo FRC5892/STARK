@@ -14,9 +14,6 @@
 .kiosk-activity dd { margin:0; }
 .kiosk-activity time { white-space:nowrap; }
 .kiosk-table-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--stark-space-2); }
-.admin-shell .kiosk-table:not(.kiosk-table-phone) .kiosk-table-actions > .admin-mui-button {
-  --admin-button-min-height: max(36px, 2.25rem);
-}
 .kiosk-table-phone .kiosk-table-actions {
   margin-top:var(--stark-space-2); padding-top:var(--stark-space-2); border-top:1px solid var(--stark-divider);
 }

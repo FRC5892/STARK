@@ -143,7 +143,9 @@ test('Admin and Kiosk controls grow together at a larger default text size',asyn
   ]){
     await page.goto(entry.path);
     await page.evaluate(()=>{document.documentElement.style.fontSize='125%';});
-    await expect(page.getByRole('button',{name:entry.primary})).toHaveCSS('min-height','55px');
+    const primary=page.getByRole('button',{name:entry.primary});
+    if(entry.path==='/kiosk/')await expect(primary).toHaveCSS('min-height','55px');
+    else await expect(primary).toHaveCSS('font-size','17.5px');
     const reload=page.getByRole('button',{name:'Reload app'});
     await expect(reload).toHaveCSS('height','55px');
     await expect(reload).toHaveCSS('width','55px');

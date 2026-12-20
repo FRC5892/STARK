@@ -4,16 +4,10 @@
   max-width: 1120px;
   margin: 0 auto;
 }
-.stark-ui.admin-shell :is(button:not(.stark-icon-button), select, input:not([type=checkbox])) {
+.stark-ui.admin-shell :is(select, input:not([type=checkbox])) {
   box-sizing: border-box;
   block-size: var(--stark-control-height);
   padding-block: var(--stark-space-1);
-}
-.stark-ui.admin-shell :is(button.admin-mui-button, a.admin-mui-button) {
-  block-size:auto;
-  min-block-size:var(--admin-button-min-height, max(40px, 2.5rem));
-  padding-block:calc(var(--stark-space-1) * 1.5);
-  padding-inline:calc(var(--stark-space-2) * 1.25);
 }
 .admin-field {
   display: grid;
@@ -26,13 +20,6 @@
 .stark-ui .admin-field input::placeholder { color: var(--stark-muted); opacity: 1; }
 .stark-ui .admin-field .MuiNativeSelect-select { padding-inline-end: var(--stark-space-8); border-radius: var(--stark-control-radius); }
 .admin-field .MuiNativeSelect-icon { inset-inline-end: var(--stark-space-2); color: var(--stark-muted); }
-.stark-ui .admin-mui-button { min-inline-size: 0; text-transform: none; letter-spacing: normal; }
-.stark-ui .admin-mui-button:hover:not(:disabled) { background: var(--stark-subtle); }
-.stark-ui .admin-mui-button:is(.stark-primary, [type=submit]):hover:not(:disabled) {
-  background: var(--stark-primary-fill);
-  color: var(--stark-primary-text);
-  border-color: var(--stark-accent);
-}
 .admin-checkbox {
   display: flex;
   align-items: center;
@@ -146,6 +133,7 @@ html {
 .stark-ui .admin-nav button {
   flex:0 0 auto;
   min-height:var(--stark-control-height);
+  text-transform:none;
   border:0;
   border-bottom:3px solid transparent;
   border-radius:0;

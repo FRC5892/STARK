@@ -50,9 +50,10 @@ export function AdminSwitch({label,tone,children,checked,disabled,onChange,compa
   </label>;
 }
 
-export function AdminButton({className,type='button',...props}:Omit<ButtonProps,'variant'|'color'|'href'|'size'>) {
-  return <Button {...props} type={type} variant="outlined" disableRipple disableElevation
-    className={className?'admin-mui-button '+className:'admin-mui-button'} />;
+export function AdminButton({className,type='button',...props}:Omit<ButtonProps,'variant'|'color'|'href'>) {
+  const primary=type==='submit'||className?.split(' ').includes('stark-primary');
+  return <Button {...props} type={type} color="inherit" variant={primary?'contained':'outlined'} disableElevation
+    className={['admin-mui-button',className].filter(Boolean).join(' ')} />;
 }
 
 export function AdminIconButton({className,...props}:IconButtonProps) {
@@ -60,5 +61,5 @@ export function AdminIconButton({className,...props}:IconButtonProps) {
 }
 
 export function AdminActionLink({href,children}:{href:string;children:string}) {
-  return <Button href={href} variant="contained" disableRipple disableElevation className="admin-mui-button stark-button stark-primary">{children}</Button>;
+  return <Button href={href} variant="contained" disableRipple disableElevation className="admin-mui-button stark-primary">{children}</Button>;
 }

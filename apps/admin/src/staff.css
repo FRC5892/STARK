@@ -47,7 +47,7 @@
 }
 .staff-account-table th.staff-role-column { width:6.5rem; }
 .staff-account-table th.staff-status-column { width:7rem; }
-.staff-account-table th.staff-action-column { width:4.5rem; }
+.staff-account-table th.staff-action-column { width:5.5rem; }
 .staff-account-table .management-card-badge { display:inline-block; text-align:center; overflow-wrap:normal; }
 .staff-account-compact { display:none; }
 @container staff-accounts (max-width: 479px) {
@@ -64,7 +64,6 @@
   .staff-account-table th.staff-role-column { width:8rem; }
   .staff-account-table th.staff-status-column { width:10rem; }
 }
-.admin-shell .staff-account-table button { min-width:var(--stark-control-height); }
 .staff-identity { display:grid; gap:var(--stark-space-1); min-width:0; overflow-wrap:anywhere; }
 .management-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); }
 .management-card-title strong { min-width:0; overflow-wrap:anywhere; }

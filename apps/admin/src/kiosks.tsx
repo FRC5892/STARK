@@ -90,8 +90,8 @@ function KioskIdentity({device,busy,compact,setTestMode}:{device:Device;busy:boo
 function KioskActions({device,busy,edit,editing,revoke}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void}){
   if(device.status==='revoked')return null;
   return <div className="kiosk-table-actions">
-    <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
-    <AdminButton aria-label={'Edit '+device.label} aria-haspopup="dialog"
+    <AdminButton size="small" className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
+    <AdminButton size="small" aria-label={'Edit '+device.label} aria-haspopup="dialog"
       aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>
   </div>;
 }
