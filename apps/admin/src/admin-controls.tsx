@@ -1,6 +1,12 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
 import { Button, Checkbox, Flex, IconButton, SegmentedControl, Select, Text, TextField } from '@radix-ui/themes';
 
+import { useMediaQuery } from './use-media-query.js';
+
+export function useTabActionSize() {
+  return useMediaQuery('(max-width: 359px)')?'2':'3';
+}
+
 type DraftBaseline = {'data-reload-value'?: string};
 type TextFieldProps = {label:string; className?:string} & DraftBaseline & ComponentProps<typeof TextField.Root>;
 type CheckProps = {label:string;checked?:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void} & DraftBaseline;
@@ -49,7 +55,8 @@ export function AdminButton({type='button',variant,color,highContrast,...props}:
 }
 
 export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Button>,'children'|'aria-controls'|'disabled'|'onClick'>) {
-  return <AdminButton {...props} size="3" variant="solid" color="orange" highContrast aria-haspopup="dialog">
+  const size=useTabActionSize();
+  return <AdminButton {...props} size={size} variant="solid" color="orange" highContrast aria-haspopup="dialog">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10"/></svg>
     {children}
   </AdminButton>;

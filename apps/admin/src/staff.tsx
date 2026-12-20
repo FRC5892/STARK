@@ -136,7 +136,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       <Flex asChild direction="column" gap="4"><header>
         <h2 className="admin-section-heading">Admins</h2>
         <Text as="p">Mentors manage team operations; System Admins also manage admin access and kiosks</Text>
-        <Flex role="group" aria-label="Admin actions" align="center" justify="between" gap="3" wrap="wrap">
+        <Flex role="group" aria-label="Admin actions" align="center" justify="between" gap="2" wrap="wrap">
           <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminAddButton>
           <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
         </Flex>

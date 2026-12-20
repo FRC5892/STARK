@@ -194,7 +194,7 @@ export function KioskManagement(){
         <header>
           <h2 className="admin-section-heading">Kiosks</h2>
           <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Only one device can be active at a time.</Text>
-          <Flex role="group" aria-label="Kiosk actions" align="center" justify="between" gap="3" wrap="wrap">
+          <Flex role="group" aria-label="Kiosk actions" align="center" justify="between" gap="2" wrap="wrap">
             <AdminAddButton aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminAddButton>
             <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}}/>
           </Flex>

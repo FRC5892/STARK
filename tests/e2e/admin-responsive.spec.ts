@@ -140,8 +140,8 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(addAdmin).toHaveClass(/rt-variant-solid/);
       await expect(addAdmin.locator('svg[aria-hidden="true"]')).toBeVisible();
       await expect(tabActions.getByRole('button',{name:'Refresh',exact:true}).locator('time')).toBeVisible();
-      if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&width===390)
-        await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admins toolbar.png',animations:'disabled'});
+      if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&width===320)
+        await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admins narrow toolbar.png',animations:'disabled'});
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&(width===390||width===768)){
@@ -343,7 +343,7 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin]}}));
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
-  for(const width of [320,951]){
+  for(const width of [305,320,951]){
     await page.setViewportSize({width,height:720});
     await page.goto('/admin/');
     for(const tab of [
@@ -355,6 +355,11 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
       const actions=page.getByRole('group',{name:tab.actions});
       await expect(summary).toBeVisible();
       await expect(actions).toBeVisible();
+      await expect(actions.getByRole('button',{name:'Refresh'}).locator('time')).toBeVisible();
+      await expect.poll(async()=>{
+        const [add,refresh]=await Promise.all([actions.getByRole('button',{name:/^Add/}).boundingBox(),actions.getByRole('button',{name:'Refresh'}).boundingBox()]);
+        return !!add&&!!refresh&&Math.abs(add.y+add.height/2-refresh.y-refresh.height/2)<=1;
+      }).toBe(true);
       await expect.poll(async()=>{
         const [copy,toolbar]=await Promise.all([summary.boundingBox(),actions.boundingBox()]);
         return copy&&toolbar?Math.round(toolbar.y-copy.y-copy.height):null;
