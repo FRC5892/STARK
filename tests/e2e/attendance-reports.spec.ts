@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const avery={id:'avery',studentName:'Avery Example',completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
 const sage={id:'sage',studentName:'Sage Example',completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0};
 
-for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{width:1100,role:'SYSTEM_ADMIN'}]) {
+for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{width:469,role:'SYSTEM_ADMIN'},{width:520,role:'SYSTEM_ADMIN'},{width:951,role:'SYSTEM_ADMIN'}]) {
   test(`attendance reports use Central dates and show credited totals at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:850});
     await page.emulateMedia({colorScheme:'dark'});
@@ -23,6 +23,8 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       return route.fulfill({json:{students:narrowed?[]:subsequent?[sage]:[avery,sage],hasMore:!subsequent&&!narrowed}});
     });
     await page.goto('/admin/');
+    // Approximate the right safe area in the reported narrow foldable pane.
+    if(width===469)await page.addStyleTag({content:'.admin-shell:not(.admin-shell-auth){padding-right:84px}'});
     await page.getByRole('link',{name:'Hours',exact:true}).click();
     const report=page.getByRole('region',{name:'Attendance hours'});
     const from=report.getByLabel('From',{exact:true});
@@ -38,18 +40,23 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     expect(startBox).not.toBeNull();
     expect(endBox).not.toBeNull();
     if(width===320) {
-      expect(endBox!.y).toBeGreaterThan(startBox!.y);
+      expect(endBox!.y).toBeGreaterThan(startBox!.y+startBox!.height);
+      expect(endBox!.x).toBe(startBox!.x);
     } else {
       expect(endBox!.y).toBe(startBox!.y);
       expect(endBox!.x).toBeGreaterThan(startBox!.x);
     }
-    if(width===1100) {
-      const apply=report.getByRole('button',{name:'Apply',exact:true});
-      const applyBox=await apply.boundingBox();
-      expect(applyBox).not.toBeNull();
+    await expect(report.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
+    const apply=report.getByRole('button',{name:'Apply',exact:true});
+    const applyBox=await apply.boundingBox();
+    expect(applyBox).not.toBeNull();
+    if(width>=520) {
       expect(startBox?.y).toBe(applyBox?.y);
       expect(endBox?.y).toBe(applyBox?.y);
       expect(endBox?.height).toBe(applyBox?.height);
+    } else {
+      expect(applyBox!.y).toBeGreaterThan(endBox!.y+endBox!.height);
+      expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
     if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Pending checkouts','Participation']);
@@ -79,5 +86,13 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await report.getByRole('button',{name:'Apply',exact:true}).click();
     await expect(report.getByText('No students for this date range')).toBeVisible();
     expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
+    // Header Reload must keep the Hours route and restore the last applied filter.
+    if(width===390) {
+      await page.getByRole('button',{name:'Reload app',exact:true}).click();
+      await expect(page).toHaveURL(/view=reports/);
+      await expect(to).toHaveValue('2026-12-19');
+      await expect(report.getByText('No students for this date range')).toBeVisible();
+      expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
+    }
   });
 }
