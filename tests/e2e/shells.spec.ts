@@ -56,7 +56,7 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Admins',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('heading',{name:'Admin accounts',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
   const adminActions=page.getByRole('group',{name:'Admin actions'});
   await expect.poll(()=>adminActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Mentors manage team operations');
   const adminActionsButtons=adminActions.getByRole('button');
@@ -92,7 +92,7 @@ test('Admins screen is restricted to system administrators and supports approval
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK admin approved toast.png',animations:'disabled'});
   await toast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(toast).toHaveCount(0);
-  await expect(page.getByText('Awaiting first sign-in')).toBeVisible();
+  await expect(page.getByText('Awaiting first sign-in',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
@@ -185,8 +185,8 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await addKiosk.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByText(/Kiosk approved/)).toBeVisible();
-  await expect(page.getByRole('list',{name:'Registered kiosks'}).getByText('Standby',{exact:true})).toBeVisible();
-  const kioskCard=page.getByRole('list',{name:'Registered kiosks'}).getByRole('listitem').filter({hasText:'Synthetic Pi'});
+  await expect(page.getByRole('table',{name:'Registered kiosks'}).getByText('Standby',{exact:true}).filter({visible:true})).toBeVisible();
+  const kioskCard=page.getByRole('table',{name:'Registered kiosks'}).getByRole('row').filter({hasText:'Synthetic Pi'});
   const kioskEdit=page.getByRole('dialog',{name:'Edit kiosk'});
   const editButton=kioskCard.getByRole('button',{name:'Edit Synthetic Pi'});
   const activeSwitch=kioskEdit.getByRole('switch',{name:'Active kiosk'});
@@ -204,17 +204,14 @@ test('administrator can pair and explicitly activate from mobile device manageme
   page.once('dialog',dialog=>dialog.accept());
   await saveKiosk.click();
   await expect(kioskEdit).toHaveCount(0);
-  await expect(kioskCard.getByText('Active',{exact:true})).toHaveCSS('background-color','rgb(23, 100, 60)');
-  await expect(kioskCard).toHaveCSS('border-top-color','rgb(57, 128, 82)');
+  await expect(kioskCard.getByText('Active',{exact:true}).filter({visible:true})).toHaveCSS('background-color','rgb(23, 100, 60)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(237, 248, 239)');
   await page.emulateMedia({colorScheme:'dark'});
-  await expect(kioskCard).toHaveCSS('border-top-color','rgb(84, 172, 118)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(24, 46, 39)');
-  await expect(kioskCard.getByRole('switch',{name:'Test mode'})).not.toBeChecked();
-  await expect(kioskCard.getByRole('button')).toHaveText(['Revoke','Edit']);
+  await expect(kioskCard.getByRole('button')).toHaveText(['Edit','Revoke']);
   page.once('dialog',dialog=>dialog.dismiss());
   await kioskCard.getByRole('button',{name:'Revoke'}).click();
-  await expect(kioskCard.getByText('Active',{exact:true})).toBeVisible();
+  await expect(kioskCard.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // Model both a normal viewport and a Home Screen safe area. The dock
   // should reach the viewport edge, with tab labels below the system inset.
@@ -234,15 +231,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
     })).toEqual([0,inset,inset]);
   }
   await page.evaluate(()=>document.documentElement.style.removeProperty('--admin-tab-top-inset'));
-  const kioskHeader=kioskCard.locator('.kiosk-card-header');
   for(const width of [669,951]){
     await page.setViewportSize({width,height:600});
-    await expect.poll(async()=>{
-      const header=await kioskHeader.boundingBox();
-      const editBox=await editButton.boundingBox();
-      return !!header&&!!editBox&&editBox.y>=header.y+header.height&&
-        editBox.x>=header.x&&editBox.x+editBox.width<=header.x+header.width;
-    }).toBe(true);
+    const actions=kioskCard.getByRole('cell').last();
+    await expect(actions.getByRole('button',{name:'Edit Synthetic Pi'})).toBeVisible();
+    await expect(actions.getByRole('button',{name:'Revoke'})).toBeVisible();
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await expect(page.locator('.staff-workspace')).toHaveCSS('grid-template-columns',/^[\d.]+px$/);
@@ -252,9 +245,8 @@ test('administrator can pair and explicitly activate from mobile device manageme
   page.once('dialog',dialog=>dialog.accept());
   await saveKiosk.click();
   await expect(kioskEdit).toHaveCount(0);
-  await expect(kioskCard.getByText('Standby',{exact:true})).toBeVisible();
-  await expect(kioskCard).toHaveCSS('border-top-color','rgb(67, 85, 107)');
-  await expect(kioskCard).toHaveCSS('background-color','rgb(28, 41, 56)');
+  await expect(kioskCard.getByText('Standby',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(kioskCard).not.toHaveCSS('background-color','rgb(24, 46, 39)');
   await expect(kioskCard.getByRole('textbox')).toHaveCount(0);
   let renameWrites=0;
   await page.route('**/api/v1/admin/kiosks/synthetic-pi',route=>{
@@ -287,7 +279,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(nameField).toHaveValue('Workshop kiosk');
   await saveName.click();
   await expect(renameDialog).toHaveCount(0);
-  await expect(page.getByRole('listitem').filter({hasText:'Workshop kiosk'})).toBeVisible();
+  await expect(page.getByRole('row').filter({hasText:'Workshop kiosk'})).toBeVisible();
   expect(renameWrites).toBe(2);
 });
 

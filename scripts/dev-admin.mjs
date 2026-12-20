@@ -157,7 +157,7 @@ async function checkPreview(page, role) {
   await expect(adminEdit.getByRole('switch',{name:'Account access'})).toBeChecked();
   await adminEdit.getByRole('button',{name:'Cancel'}).click();
   await page.getByRole('button',{name:'Kiosks',exact:true}).click();
-  const backup=page.getByRole('listitem').filter({hasText:'Backup kiosk'});
+  const backup=page.getByRole('row').filter({hasText:'Backup kiosk'});
   const testMode=backup.getByRole('switch',{name:'Test mode'});
   await expect(testMode).not.toBeChecked();
   await testMode.click();

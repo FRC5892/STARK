@@ -1,37 +1,29 @@
 .admin-shell .kiosk-management p { margin:0; }
-.kiosk-card {
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  gap:var(--stark-space-4);
+.kiosk-table th.kiosk-status-column { width:6rem; }
+.kiosk-table th.kiosk-activity-column { width:16rem; }
+.kiosk-table th.kiosk-actions-column { width:10rem; }
+.kiosk-table-identity { display:grid; align-content:start; gap:var(--stark-space-2); min-width:0; }
+.kiosk-table-compact { display:none; }
+.kiosk-test-control > .admin-access-switch { width:fit-content; white-space:nowrap; }
+.kiosk-activity {
+  display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:baseline;
+  gap:var(--stark-space-1) var(--stark-space-2); margin:0; font-size:.875rem;
 }
-.kiosk-card[data-kiosk-status="active"] {
-  border-color:var(--stark-success-border);
-  background-color:var(--stark-success-surface);
+.kiosk-activity dt { color:var(--stark-muted); }
+.kiosk-activity dd { margin:0; }
+.kiosk-activity time { white-space:nowrap; }
+.kiosk-table-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:var(--stark-space-2); }
+@container staff-accounts (max-width: 639px) {
+  .kiosk-table .kiosk-status-column,
+  .kiosk-table .kiosk-activity-column { display:none; }
+  .kiosk-table th.kiosk-actions-column { width:7rem; }
+  .kiosk-table-compact { display:grid; gap:var(--stark-space-2); }
+  .kiosk-table-actions { flex-direction:column; align-items:flex-end; }
+  .kiosk-table-actions button { line-height:1.2; }
 }
-.kiosk-card-header { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-2); }
-.kiosk-card-times { display:grid; gap:var(--stark-space-1); }
-.kiosk-card-times time { color:var(--stark-fg); white-space:nowrap; }
-
-.kiosk-test-controls {
-  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
-  gap:var(--stark-space-2); border-top:1px solid var(--stark-divider); padding-top:var(--stark-space-3);
-}
-.kiosk-card-operations { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; width:100%; gap:var(--stark-space-2); }
-.kiosk-card-actions { display:flex; gap:var(--stark-space-2); margin-inline-start:auto; }
-@container staff-accounts (width < 400px) {
-  .kiosk-card-operations, .kiosk-card-actions { gap:var(--stark-space-1); }
-  .admin-shell .kiosk-card-operations button { min-width:44px; padding-inline:var(--stark-space-2); }
-}
-.kiosk-card-operations > .admin-access-switch { white-space:nowrap; }
-.kiosk-test-details {
-  display:flex; align-items:center; flex-wrap:wrap; width:100%; gap:var(--stark-space-2) var(--stark-space-3);
-}
-@container staff-accounts (min-width: 560px) {
-  .kiosk-card-times { display:flex; flex-wrap:wrap; gap:var(--stark-space-6); }
-  .kiosk-card-times small { display:grid; }
-}
-@container staff-accounts (min-width: 850px) {
-  .kiosk-card-header { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--stark-space-6); }
+@container staff-accounts (max-width: 329px) {
+  .kiosk-activity { grid-template-columns:minmax(0,1fr); row-gap:0; }
+  .kiosk-activity dd:not(:last-child) { margin-bottom:var(--stark-space-1); }
 }
 /* Keep the scanner view white, even when the surrounding Admin is dark. */
 .kiosk-test-barcodes-dialog {

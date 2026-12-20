@@ -85,7 +85,7 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   await page.goto('/admin/?view=students');
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
   await nav.getByRole('button',{name:'Admins',exact:true}).click();
-  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
   expired=true;
   await nav.getByRole('button',{name:'Students',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
