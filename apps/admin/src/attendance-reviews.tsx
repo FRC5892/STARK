@@ -1,7 +1,7 @@
 import { Badge, Card, Checkbox, DataList, Flex, SegmentedControl, Separator, Spinner, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminButton, AdminError, AdminSelectField } from './admin-controls.js';
+import { AdminButton, AdminError, AdminSelectField, AdminTableRow } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -33,15 +33,15 @@ type RowProps={
 const meetingDate=(row:ReviewRow)=>dateFormat.format(new Date(row.meetingDay+'T00:00:00Z'));
 
 function ReviewIdentity({row,selected,onSelection,showDate=false}:Pick<RowProps,'row'|'selected'|'onSelection'>&{showDate?:boolean}) {
-  const identity=<Flex asChild direction="column" gap="1"><span>
-    <Text weight="bold">{row.studentName}</Text>
+  const name=<Text weight="bold">{row.studentName}</Text>;
+  return <Flex direction="column" gap="1">
+    {row.decision?name:<Flex asChild align="center" gap="2"><label>
+      <Checkbox aria-label={'Select '+row.studentName} checked={selected}
+        onCheckedChange={value=>onSelection(value===true)}/>
+      {name}
+    </label></Flex>}
     {showDate&&<Text size="2" color="gray">{meetingDate(row)}</Text>}
-  </span></Flex>;
-  return row.decision ? identity : <Flex asChild align="start" gap="2"><label>
-    <Checkbox mt="1" aria-label={'Select '+row.studentName} checked={selected}
-      onCheckedChange={value=>onSelection(value===true)}/>
-    {identity}
-  </label></Flex>;
+  </Flex>;
 }
 
 function ReviewStatus({row}:{row:ReviewRow}) {
@@ -123,14 +123,14 @@ function ReviewTable({entries,resolved,onSelectPage}:{
     </Table.Row></Table.Header>
     <Table.Body>{entries.map(props=>{
       const {row}=props;
-      return <Table.Row key={row.id} align="start" aria-label={row.studentName+' on '+row.meetingDay}>
+      return <AdminTableRow key={row.id} aria-label={row.studentName+' on '+row.meetingDay}>
         <Table.RowHeaderCell><ReviewIdentity {...props}/></Table.RowHeaderCell>
         <Table.Cell><Text wrap="nowrap">{meetingDate(row)}</Text></Table.Cell>
         <Table.Cell><Text weight="bold" wrap="nowrap"><ReviewTime value={row.checkInAt}/></Text></Table.Cell>
         <Table.Cell><EarlierSessions row={row} compact/></Table.Cell>
         <Table.Cell><ReviewStatus row={row}/></Table.Cell>
         <Table.Cell>{row.decision?<ReviewAudit decision={row.decision}/>:<ReviewActions {...props}/>}</Table.Cell>
-      </Table.Row>;
+      </AdminTableRow>;
     })}</Table.Body>
   </Table.Root>;
 }

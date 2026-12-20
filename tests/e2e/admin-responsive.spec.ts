@@ -118,6 +118,14 @@ for(const colorScheme of ['light','dark'] as const) {
         expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);
       }else{
         await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
+        const centers=await Promise.all([
+          ownRow.getByText('System Admin',{exact:true}),ownRow.getByText('Active',{exact:true}),
+          ownRow.getByRole('button',{name:'Edit '+admin.email}),
+        ].map(async locator=>{
+          const box=await locator.boundingBox();
+          return box!.y+box!.height/2;
+        }));
+        expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(2);
       }
       const capture=process.env.STARK_PREVIEW_DIR&&[320,390,768].includes(width)&&colorScheme==='dark';
       if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Admin accounts '+width+'.png'});

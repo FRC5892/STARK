@@ -2,7 +2,7 @@ import { Badge, Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -165,10 +165,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               <Table.ColumnHeaderCell>Account</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
             </Table.Row></Table.Header>
-            <Table.Body>{users.map(user=><Table.Row key={user.id} data-account-record={user.id} align="start">
+            <Table.Body>{users.map(user=><AdminTableRow key={user.id} data-account-record={user.id}>
               <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell>{adminRoleLabels[user.role]}</Table.Cell>
               <Table.Cell><AdminAccountStatus user={user}/></Table.Cell><Table.Cell justify="end">{editButton(user)}</Table.Cell>
-            </Table.Row>)}</Table.Body>
+            </AdminTableRow>)}</Table.Body>
           </Table.Root>}
       </section>
       {showAdd&&<AdminDialog id="admin-add-dialog" title="Add admin" description="Add a Google email and assign a role. No invitation email is sent." onDismiss={closeAdd}>
