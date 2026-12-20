@@ -1,0 +1,49 @@
+import { expect, test } from '@playwright/test';
+
+const admin={id:'sample-owner',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN',active:true,bound:true};
+const mentor={id:'sample-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR',active:true,bound:true};
+const auditLog=(id:string,action:string)=>({id,action,actorId:admin.id,targetUserId:mentor.id,occurredAt:'2026-12-20T04:31:00Z'});
+
+test('the security audit loads on demand, retries inline and refreshes only while open',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:admin}}));
+  await page.route('**/api/v1/admin/users',r=>r.fulfill({json:{users:[admin,mentor]}}));
+  let reads=0;
+  await page.route('**/api/v1/admin/security-logs',r=>{
+    expect(r.request().method()).toBe('GET');
+    reads++;
+    if(reads===1)return r.fulfill({status:503,json:{error:'temporarily_unavailable'}});
+    return r.fulfill({json:{logs:[auditLog('sample',reads===2?'ADMIN_APPROVED':'ROLE_UPDATED')]}});
+  });
+  await page.goto('/admin/?view=admins');
+  const trigger=page.getByRole('button',{name:'Security audit',exact:true});
+  const activity=page.getByRole('region',{name:'Recent security activity'});
+  const refresh=page.getByRole('group',{name:'Admin actions'}).getByRole('button',{name:'Refresh',exact:true});
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toHaveAttribute('aria-expanded','false');
+  await expect(activity).toHaveCount(0);
+  expect(reads).toBe(0);
+  const preview=process.env.STARK_PREVIEW_DIR;
+  if(preview)await trigger.screenshot({path:preview+'/Admin security audit closed.png',animations:'disabled'});
+
+  await trigger.press('Space');
+  await expect(trigger).toHaveAttribute('aria-expanded','true');
+  await expect(activity.getByRole('alert')).toHaveText('Could not load security activity');
+  expect(reads).toBe(1);
+  await activity.getByRole('button',{name:'Retry',exact:true}).click();
+  await expect(activity.getByText('admin approved',{exact:true})).toBeVisible();
+  await expect(activity.getByText(mentor.email,{exact:true})).toBeVisible();
+  expect(reads).toBe(2);
+  if(preview)await page.screenshot({path:preview+'/Admin security audit open.png',fullPage:true,animations:'disabled'});
+
+  await refresh.click();
+  await expect(activity.getByText('role updated',{exact:true})).toBeVisible();
+  expect(reads).toBe(3);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded','false');
+  await expect(activity).toHaveCount(0);
+  await refresh.click();
+  await expect(refresh).toBeEnabled();
+  expect(reads).toBe(3);
+});
