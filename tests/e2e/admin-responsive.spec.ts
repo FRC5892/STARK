@@ -87,26 +87,34 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(logoutBox!.x+logoutBox!.width).toBeCloseTo(headerBox!.x+headerBox!.width,0);
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const accounts=page.getByRole('table',{name:'Admin accounts'});
-      await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Actions']);
+      const stacked=width<500;
+      await expect(accounts.getByRole('columnheader')).toHaveText(stacked?['Account','Actions']:['Account','Role','Status','Actions']);
       const ownRow=accounts.getByRole('row').filter({hasText:admin.email});
       await expect(ownRow.getByText('You',{exact:true})).toHaveCount(0);
       await expect(ownRow.getByRole('switch')).toHaveCount(0);
-      const rowTitle=ownRow.locator('.management-card-title');
-      const rowBadge=rowTitle.getByText('Active',{exact:true});
-      await expect(rowBadge).toHaveCSS('border-radius','999px');
-      const [rowNameBox,rowBadgeBox]=await Promise.all([
-        rowTitle.getByText(admin.displayName,{exact:true}).boundingBox(),
-        rowBadge.boundingBox(),
-      ]);
-      expect(rowBadgeBox!.x).toBeGreaterThanOrEqual(rowNameBox!.x+rowNameBox!.width);
-      expect(Math.abs(rowBadgeBox!.y+rowBadgeBox!.height/2-rowNameBox!.y-rowNameBox!.height/2)).toBeLessThanOrEqual(1);
       const capture=process.env.STARK_PREVIEW_DIR&&[320,390,650].includes(width)&&colorScheme==='dark';
       const cells=ownRow.getByRole('cell');
-      await expect(cells.nth(1)).toHaveText('System Admin');
-      const [identityCell,roleCell,actionCell]=await Promise.all([cells.nth(0).boundingBox(),cells.nth(1).boundingBox(),cells.nth(2).boundingBox()]);
-      expect(roleCell!.x).toBeGreaterThanOrEqual(identityCell!.x+identityCell!.width-1);
-      expect(actionCell!.x).toBeGreaterThanOrEqual(roleCell!.x+roleCell!.width-1);
-      expect(actionCell!.y).toBeCloseTo(identityCell!.y,0);
+      await expect(cells).toHaveCount(stacked?2:4);
+      const account=cells.first();
+      await expect(account.getByText(admin.displayName,{exact:true})).toBeVisible();
+      if(stacked){
+        await expect(account.getByText('Role',{exact:true})).toBeVisible();
+        await expect(account.getByText('System Admin',{exact:true})).toBeVisible();
+        await expect(account.getByText('Status',{exact:true})).toBeVisible();
+        await expect(account.getByText('Active',{exact:true})).toHaveCSS('border-radius','999px');
+      }else{
+        await expect(cells.nth(1)).toHaveText('System Admin');
+        await expect(cells.nth(2).getByText('Active',{exact:true})).toHaveCSS('border-radius','999px');
+      }
+      await expect(cells.last().getByRole('button',{name:'Edit '+admin.email})).toBeVisible();
+      const positions=await cells.evaluateAll(nodes=>nodes.map(node=>{
+        const {left,right,top}=node.getBoundingClientRect();
+        return {left,right,top};
+      }));
+      for(let i=1;i<positions.length;i++){
+        expect(positions[i].left).toBeGreaterThanOrEqual(positions[i-1].right-1);
+        expect(positions[i].top).toBeCloseTo(positions[0].top,0);
+      }
       if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin accounts - '+(width===320?'320px':width===390?'phone':'wide')+'.png'});
       await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();
       const edit=page.getByRole('dialog',{name:'Edit admin'});
@@ -122,7 +130,7 @@ for(const colorScheme of ['light','dark'] as const) {
       if(capture&&width===390)await edit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin edit dialog.png'});
       await edit.getByRole('button',{name:'Cancel'}).click();
       await expect(edit).toHaveCount(0);
-      await expect(ownRow.getByText('Active',{exact:true})).toBeVisible();
+      await expect(ownRow.getByRole('cell').nth(stacked?0:2).getByText('Active',{exact:true})).toBeVisible();
       await page.getByRole('button',{name:'Edit '+mentor.email}).click();
       const role=edit.getByLabel('Role',{exact:true});
       await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Admin');

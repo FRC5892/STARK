@@ -45,18 +45,29 @@
 .admin-shell .staff-account-table .MuiTableCell-head {
   color:var(--stark-muted); background:var(--stark-surface); font-weight:700;
 }
-.staff-account-table .staff-role-column { width:6rem; }
-.admin-shell .staff-account-table .column-role { overflow-wrap:normal; }
-.staff-account-table .staff-action-column { width:4.5rem; }
+.staff-account-table th.staff-role-column { width:6.5rem; }
+.staff-account-table th.staff-status-column { width:7rem; }
+.staff-account-table th.staff-action-column { width:4.5rem; }
+.staff-account-table .management-card-badge { display:inline-block; text-align:center; overflow-wrap:normal; }
+.staff-account-compact { display:none; }
+@container staff-accounts (max-width: 479px) {
+  .staff-account-table .staff-role-column,
+  .staff-account-table .staff-status-column { display:none; }
+  .staff-account-compact {
+    display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:center; gap:var(--stark-space-1) var(--stark-space-2);
+    margin:var(--stark-space-1) 0 0; font-size:.875rem;
+  }
+  .staff-account-compact dt { color:var(--stark-muted); }
+  .staff-account-compact dd { margin:0; }
+}
 @container staff-accounts (min-width: 560px) {
-  .staff-account-table .staff-role-column { width:9rem; }
+  .staff-account-table th.staff-role-column { width:8rem; }
+  .staff-account-table th.staff-status-column { width:10rem; }
 }
 .admin-shell .staff-account-table button { min-width:var(--stark-control-height); }
 .staff-identity { display:grid; gap:var(--stark-space-1); min-width:0; overflow-wrap:anywhere; }
 .management-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); }
 .management-card-title strong { min-width:0; overflow-wrap:anywhere; }
-.staff-identity .management-card-title { flex-wrap:nowrap; }
-.staff-identity .management-card-badge { max-inline-size:55%; text-align:center; }
 .management-card-badge {
   flex:none;
   border-radius:999px;

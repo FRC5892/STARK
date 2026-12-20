@@ -40,14 +40,19 @@ function accountStatus(active:boolean,bound:boolean){
     {state:'pending',label:'Awaiting first sign-in',tone:'warning'} as const;
 }
 
-function AdminAccountIdentity({user}:{user:AdminAccount}) {
+function AdminAccountStatus({user}:{user:AdminAccount}) {
   const status=accountStatus(user.active,user.bound);
+  return <span className="management-card-badge" data-state={status.state}>{status.label}</span>;
+}
+
+function AdminAccountIdentity({user}:{user:AdminAccount}) {
   return <div className="staff-identity">
-    <div className="management-card-title">
-      <strong>{user.displayName || user.email}</strong>
-      <span className="management-card-badge" data-state={status.state}>{status.label}</span>
-    </div>
+    <strong>{user.displayName || user.email}</strong>
     {user.displayName && <small>{user.email}</small>}
+    <dl className="staff-account-compact">
+      <dt>Role</dt><dd>{adminRoleLabels[user.role]}</dd>
+      <dt>Status</dt><dd><AdminAccountStatus user={user}/></dd>
+    </dl>
   </div>;
 }
 
@@ -140,8 +145,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       {loaded ? <DataTable aria-label="Admin accounts" className="staff-account-table" resource={adminAccountsResource}
         data={users} bulkActionButtons={false} rowClick={false} empty={<p>No admin accounts</p>}>
         <DataTable.Col source="email" label="Account" disableSort render={(user:AdminAccount)=><AdminAccountIdentity user={user}/>} />
-        <DataTable.Col source="role" label="Role" disableSort headerClassName="staff-role-column"
+        <DataTable.Col source="role" label="Role" disableSort className="staff-role-column"
           render={(user:AdminAccount)=>adminRoleLabels[user.role]} />
+        <DataTable.Col source="active" label="Status" disableSort className="staff-status-column"
+          render={(user:AdminAccount)=><AdminAccountStatus user={user}/>} />
         <DataTable.Col label="Actions" align="right" headerClassName="staff-action-column" render={(user:AdminAccount)=><AdminButton
           aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
           disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>} />
