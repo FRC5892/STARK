@@ -48,7 +48,7 @@ function AuthHome() {
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
     const requested=new URLSearchParams(location.search).get('view');
-    // The former settings view and unrecognized views fall back to Admins.
+    // The former settings view and unrecognized views fall back to Users.
     return requested==='students'||requested==='kiosks'||requested==='reviews'?requested:'admins';
   });
   function navigate(next: AdminView) {
@@ -145,7 +145,7 @@ function AuthHome() {
       state.status === 'signed-in' ? <>
         <div className="admin-nav-dock">
           <TabNav.Root aria-label="Admin navigation" data-stark-radix size="2">
-            {([['students', 'Students'], ['reviews', 'Reviews'], ['admins', 'Admins'], ['kiosks', 'Kiosks']] as const)
+            {([['students', 'Students'], ['reviews', 'Reviews'], ['admins', 'Users'], ['kiosks', 'Kiosks']] as const)
               .filter(([section]) => section === 'students' || section === 'reviews' || state.user.role === 'SYSTEM_ADMIN')
               .map(([section, label]) => {
                 const href = new URL(location.href);

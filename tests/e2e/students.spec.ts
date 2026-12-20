@@ -27,7 +27,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.route('**/api/v1/admin/students/synthetic-student/audit',route=>route.fulfill({json:{logs:[{id:'audit',action:'UPDATED',actor:'Synthetic Mentor',occurredAt:updatedAt,before:student,after:students[0]}]}}));
   await page.goto('/admin/');
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Admins'})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Users'})).toHaveCount(0);
   const filters=page.getByRole('group',{name:'Student filters'});
   const search=filters.getByRole('searchbox',{name:'Search students'});
   const statusFilter=filters.getByRole('combobox',{name:'Status',exact:true});

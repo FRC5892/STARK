@@ -47,12 +47,12 @@ for(const colorScheme of ['light','dark'] as const) {
       });
       await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
       await page.goto('/admin/');
-      const tabHeading=page.getByRole('heading',{name:'Admins',level:2,exact:true});
+      const tabHeading=page.getByRole('heading',{name:'Users',level:2,exact:true});
       await expect(tabHeading).toHaveCSS('clip-path','inset(50%)');
-      const tabActions=page.getByRole('group',{name:'Admin actions'});
+      const tabActions=page.getByRole('group',{name:'User actions'});
       await expect.poll(async()=>{
         const [add,refresh,toolbar]=await Promise.all([
-          tabActions.getByRole('button',{name:'Add admin'}).boundingBox(),
+          tabActions.getByRole('button',{name:'Add user'}).boundingBox(),
           tabActions.getByRole('button',{name:'Refresh'}).boundingBox(),
           tabActions.boundingBox(),
         ]);
@@ -88,7 +88,7 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(Math.abs(logoutBox!.x+logoutBox!.width-headerBox!.x-headerBox!.width)).toBeLessThanOrEqual(6);
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const compact=width<700;
-      const accounts=page.getByRole(compact?'list':'table',{name:'Admin accounts'});
+      const accounts=page.getByRole(compact?'list':'table',{name:'User accounts'});
       const ownRow=accounts.locator('[data-account-record]').filter({hasText:admin.email});
       await expect(ownRow.getByText('You',{exact:true})).toHaveCount(0);
       await expect(ownRow.getByRole('radiogroup',{name:'Account status'})).toHaveCount(0);
@@ -128,9 +128,9 @@ for(const colorScheme of ['light','dark'] as const) {
         expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(2);
       }
       const capture=process.env.STARK_PREVIEW_DIR&&[320,390,768].includes(width)&&colorScheme==='dark';
-      if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Admin accounts '+width+'.png'});
+      if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix User accounts '+width+'.png'});
       await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();
-      const edit=page.getByRole('dialog',{name:'Edit admin'});
+      const edit=page.getByRole('dialog',{name:'Edit user'});
       const access=edit.getByRole('radiogroup',{name:'Account status'});
       const active=access.getByRole('radio',{name:'Active',exact:true});
       const disabled=access.getByRole('radio',{name:'Disabled',exact:true});
@@ -180,12 +180,12 @@ for(const colorScheme of ['light','dark'] as const) {
       const activity=panel.getByRole('region',{name:'Recent security activity'});
       await expect(toggle).toHaveAttribute('aria-expanded','true');
       await expect(activity).toBeVisible();
-      const addAdmin=tabActions.getByRole('button',{name:'Add admin',exact:true});
+      const addAdmin=tabActions.getByRole('button',{name:'Add user',exact:true});
       await expect(addAdmin).toHaveClass(/rt-variant-solid/);
       await expect(addAdmin.locator('svg[aria-hidden="true"]')).toBeVisible();
       await expect(tabActions.getByRole('button',{name:'Refresh',exact:true}).locator('time')).toBeVisible();
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&width===320)
-        await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admins narrow toolbar.png',animations:'disabled'});
+        await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Users narrow toolbar.png',animations:'disabled'});
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&(width===390||width===768)){
@@ -264,8 +264,8 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
   await page.goto('/admin/');
-  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
-  await page.getByRole('button',{name:'Add admin',exact:true}).click();
+  await expect(page.getByRole('list',{name:'User accounts'})).toBeVisible();
+  await page.getByRole('button',{name:'Add user',exact:true}).click();
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
   // Duo viewport changes (outer, inner, landscape and back) without reloading.
   for(const scheme of ['dark','light'] as const) {
@@ -401,7 +401,7 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
     await page.setViewportSize({width,height:720});
     await page.goto('/admin/');
     for(const tab of [
-      {name:'Admins',summary:/Mentors manage team operations/,actions:'Admin actions'},
+      {name:'Users',summary:/Mentors manage team operations/,actions:'User actions'},
       {name:'Kiosks',summary:/Only one device can be active/,actions:'Kiosk actions'},
     ]){
       await page.getByRole('link',{name:tab.name,exact:true}).click();

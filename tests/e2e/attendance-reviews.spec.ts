@@ -49,7 +49,7 @@ for(const width of [320,1100]){
       }));
       expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(2);
     }
-    await expect(page.getByRole('link',{name:'Admins',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});
     await sage.getByRole('button',{name:'Dismiss'}).click();

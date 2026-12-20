@@ -174,14 +174,14 @@ async function checkPreview(page, role) {
   await dialog.getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Morgan Fixture (000777)'})).toBeVisible();
   if(role==='MENTOR'){
-    await expect(page.getByRole('link',{name:'Admins',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
     await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
     return;
   }
-  await page.getByRole('link',{name:'Admins',exact:true}).click();
+  await page.getByRole('link',{name:'Users',exact:true}).click();
   await expect(page.getByText('mentor@example.test')).toBeVisible();
   await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
-  const adminEdit=page.getByRole('dialog',{name:'Edit admin'});
+  const adminEdit=page.getByRole('dialog',{name:'Edit user'});
   await expect(adminEdit.getByRole('radiogroup',{name:'Account status'}).getByRole('radio',{name:'Active',exact:true})).toBeChecked();
   await adminEdit.getByRole('button',{name:'Cancel'}).click();
   await page.getByRole('link',{name:'Kiosks',exact:true}).click();
