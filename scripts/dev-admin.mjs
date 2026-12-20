@@ -154,7 +154,7 @@ async function checkPreview(page, role) {
   await expect(page.getByText('mentor@example.test')).toBeVisible();
   await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
   const adminEdit=page.getByRole('dialog',{name:'Edit admin'});
-  await expect(adminEdit.getByRole('radiogroup',{name:'Account access'}).getByRole('radio',{name:'Enabled',exact:true})).toBeChecked();
+  await expect(adminEdit.getByRole('radiogroup',{name:'Account status'}).getByRole('radio',{name:'Active',exact:true})).toBeChecked();
   await adminEdit.getByRole('button',{name:'Cancel'}).click();
   await page.getByRole('link',{name:'Kiosks',exact:true}).click();
   const backup=page.locator('[data-kiosk-record]').filter({hasText:'Backup kiosk'});

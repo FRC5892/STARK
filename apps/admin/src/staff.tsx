@@ -185,11 +185,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
           </AdminSelectField>
           <Flex align="center" justify="between" gap="3" wrap="wrap">
-            <Text size="2" weight="medium">Account access</Text>
-            <AdminBinaryControl label="Account access" offLabel="Disabled" onLabel="Enabled" checked={draft.active}
+            <Text size="2" weight="medium">Account status</Text>
+            <AdminBinaryControl label="Account status" offLabel="Disabled" onLabel="Active" checked={draft.active}
               disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
           </Flex>
-          {draft.active&&!draft.original.bound&&<Text size="2" color="gray">Awaiting first sign-in</Text>}
           <Flex gap="3" justify="end"><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
             <AdminButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminButton></Flex>
           {feedback('edit')}
