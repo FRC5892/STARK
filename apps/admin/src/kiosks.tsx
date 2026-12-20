@@ -1,4 +1,4 @@
-import { AdminButton, AdminTextField } from './admin-controls.js';
+import { AdminButton, AdminSwitch, AdminTextField } from './admin-controls.js';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -36,24 +36,27 @@ async function api<T>(path='',method='GET',body?:unknown):Promise<T> {
   if(!response.ok)throw new Error(messages[data.error]||'Could not complete the request. Try again.');
   return data as T;
 }
-function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:boolean;command:(d:Device,c:'activate'|'deactivate'|'revoke')=>void;rename:(d:Device,label:string)=>void;setTestMode:(d:Device,test:KioskTest|null)=>void}) {
-  const [name,setName]=useState(device.label);
-  useEffect(()=>setName(device.label),[device.label]);
-  const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
-  const barcodeDialogId='kiosk-test-barcodes-'+device.id;
-  const [expiredTestId,setExpiredTestId]=useState<string|null>(null);
-  const test=device.test&&device.test.id!==expiredTestId&&Date.parse(device.test.expiresAt)>Date.now()?device.test:null;
+function useCurrentTest(candidate:KioskTest|null|undefined){
+  const [expiredId,setExpiredId]=useState<string|null>(null);
+  const test=candidate&&candidate.id!==expiredId&&Date.parse(candidate.expiresAt)>Date.now()?candidate:null;
   useEffect(()=>{
     if(!test)return;
-    const timer=window.setTimeout(()=>setExpiredTestId(test.id),Math.max(0,Date.parse(test.expiresAt)-Date.now()));
+    const timer=window.setTimeout(()=>setExpiredId(test.id),Math.max(0,Date.parse(test.expiresAt)-Date.now()));
     return()=>clearTimeout(timer);
   },[test]);
-  const disabled=busy||device.status==='revoked';
-  return <li className="kiosk-card stark-panel" data-kiosk-status={device.status} data-reload-dirty={name !== device.label}>
+  return test;
+}
+
+function KioskRow({device,busy,edit,editing,revoke,setTestMode}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void;setTestMode:(device:Device,test:KioskTest|null)=>void}) {
+  const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
+  const barcodeDialogId='kiosk-test-barcodes-'+device.id;
+  const test=useCurrentTest(device.test);
+  const status=device.status==='active'?'Active':device.status==='standby'?'Standby':'Revoked';
+  return <li className="kiosk-card stark-panel" data-kiosk-status={device.status}>
     <div className="kiosk-card-header">
       <div className="management-card-title">
         <strong>{device.label}</strong>
-        <span className="management-card-badge" data-state={device.status}>{device.status==='active'?'Active':device.status==='revoked'?'Revoked':'Standby'}</span>
+        <span className="management-card-badge" data-state={device.status}>{status}</span>
       </div>
       <div className="kiosk-card-times">
         <small><span>Registered</span>{' '}<KioskTimestamp value={device.registeredAt}/></small>
@@ -61,24 +64,21 @@ function KioskRow({device,busy,command,rename,setTestMode}:{device:Device;busy:b
         <small><span>Last seen</span>{' '}{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:<span>Not connected yet</span>}</small>
       </div>
     </div>
-    {device.status!=='revoked'&&<>
-      <AdminTextField label="Kiosk name" aria-label={'Name for '+device.label} data-reload-value={device.label} value={name} maxLength={80} disabled={disabled} onChange={e=>setName(e.target.value)} />
-      <div className="kiosk-actions" role="group" aria-label={'Actions for '+device.label}>
-        <AdminButton type="button" disabled={disabled||!name.trim()||name.trim()===device.label} onClick={()=>rename(device,name.trim())}>Rename</AdminButton>
-        <AdminButton type="button" disabled={disabled} onClick={()=>command(device,device.status==='active'?'deactivate':'activate')}>{device.status==='active'?'Deactivate':'Activate'}</AdminButton>
-        <AdminButton className="stark-danger" type="button" disabled={disabled} onClick={()=>command(device,'revoke')}>Revoke</AdminButton>
-      </div>
-      <div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
-        <div className="kiosk-test-copy" data-testing={!!test}><strong>{test?'Test mode':'Scanner test'}</strong>
-          <small>{test?'Ends at '+new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Test scans don’t count toward attendance'}</small></div>
-        <div className="kiosk-actions kiosk-test-actions">
+    {device.status!=='revoked'&&<div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
+      {test&&<div className="kiosk-test-copy" data-testing="true"><strong>Test mode</strong>
+        <small>Ends at {new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small></div>}
+      <div className="kiosk-card-operations">
+        <div className="kiosk-primary-operations">
+          <AdminButton aria-label={test?'End test':'Start test mode'} disabled={busy} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test'}</AdminButton>
+          <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
           {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
-            onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
-          <AdminButton disabled={disabled} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test mode'}</AdminButton>
+            disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
         </div>
-        {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
+        <AdminButton aria-label={'Edit '+device.label} aria-haspopup="dialog"
+          aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>
       </div>
-    </>}
+      {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
+    </div>}
   </li>;
 }
 export function KioskManagement(){
@@ -86,6 +86,9 @@ export function KioskManagement(){
   const activeActivationId:string|null=meta?.activeActivationId??null;
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
+  const [draft,setDraft]=useState<{id:string;original:string;value:string;wasActive:boolean;active:boolean;expectedActivationId:string|null}|null>(null);
+  const editedDevice=devices?.find(device=>device.id===draft?.id);
+  const editDirty=!!draft&&(draft.original!==draft.value.trim()||draft.wasActive!==draft.active);
   const kioskUrl=new URL('/kiosk/',location.origin).href;
   const [code,setCode]=useState(''),[label,setLabel]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
@@ -93,9 +96,9 @@ export function KioskManagement(){
   const [error,setError]=useState('');
   const showInfo=useAdminInfo();
   const [logs,setLogs]=useState<Audit[]|null>(null);
-  const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'audit'>('list');
+  const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'audit'|'edit'>('list');
   async function refresh(){await refetch({cancelRefetch:false});}
-  async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'='list'){
+  async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'|'edit'='list'){
     setFeedbackArea(area);setActionBusy(true);setError('');
     try{await action();}
     catch(e){setError(e instanceof HttpError?messages[e.message]||'Could not load kiosks. Please refresh.':e instanceof Error?e.message:'Request failed');}
@@ -107,12 +110,51 @@ export function KioskManagement(){
     if(feedbackArea==='pair'){setError('');}
   }
   function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refresh();setShowAdd(false);showInfo('Kiosk approved','Activate it when ready; the kiosk updates automatically');},'pair');}
-  function command(device:Device,action:'activate'|'deactivate'|'revoke'){
-    const description=action==='activate'?'Activate '+device.label+'? Any current active kiosk will become standby.':action==='deactivate'?'Deactivate '+device.label+'? No kiosk will be active.':'Revoke '+device.label+'? This device will need to be paired again.';
-    if(!window.confirm(description))return;
-    void run(async()=>{await api('/'+device.id+'/'+action,'POST',{expectedActivationId:activeActivationId});await refresh();showInfo('Kiosk updated');});
+  function openEdit(device:Device){
+    const active=device.status==='active';
+    setError('');
+    setDraft({id:device.id,original:device.label,value:device.label,wasActive:active,active,expectedActivationId:activeActivationId});
+  }
+  function closeEdit(){
+    if(actionBusy)return;
+    setDraft(null);
+    if(feedbackArea==='edit')setError('');
+  }
+  function saveEdit(event:FormEvent){
+    event.preventDefault();
+    if(!draft||!editedDevice||editedDevice.status==='revoked'||busy||!editDirty)return;
+    const name=draft.value.trim();
+    if(!name)return;
+    const action=draft.active===draft.wasActive?null:draft.active?'activate':'deactivate';
+    if(action&&!window.confirm(action==='activate'?'Activate '+name+'? Any current active kiosk will become standby.':'Deactivate '+name+'? No kiosk will be active.'))return;
+    void run(async()=>{
+      const renaming=name!==draft.original;
+      if(renaming){
+        await api('/'+draft.id,'PATCH',{label:name});
+        setDraft({...draft,original:name});
+      }
+      if(action){
+        try{await api('/'+draft.id+'/'+action,'POST',{expectedActivationId:draft.expectedActivationId});}
+        catch(e){
+          if(renaming){
+            await refresh();
+            throw new Error('Name saved, but the status didn’t change. '+(e instanceof Error?e.message:'Try again.'));
+          }
+          throw e;
+        }
+      }
+      await refresh();setDraft(null);showInfo(renaming&&!action?'Kiosk renamed':'Kiosk updated');
+    },'edit');
+  }
+  function revoke(device:Device){
+    if(busy||!window.confirm('Revoke '+device.label+'? This device will need to be paired again.'))return;
+    void run(async()=>{
+      await api('/'+device.id+'/revoke','POST',{expectedActivationId:activeActivationId});
+      await refresh();showInfo('Kiosk updated');
+    });
   }
   function setTestMode(device:Device,test:KioskTest|null){
+    if(busy)return;
     if(!test&&device.status==='active'&&!window.confirm('Start test mode on the active kiosk? Until the test ends, scans on this kiosk won’t count toward attendance.'))return;
     void run(async()=>{
       await api('/'+device.id+'/test','POST',{enabled:!test,expectedTestId:test?.id??null});
@@ -121,11 +163,10 @@ export function KioskManagement(){
         'Refresh '+device.label+' from the kiosk screen to '+(test?'see the change':'begin testing'));
     });
   }
-  function rename(device:Device,name:string){void run(async()=>{await api('/'+device.id,'PATCH',{label:name});await refresh();showInfo('Kiosk renamed');});}
-  function feedback(area:'pair'|'list'|'audit'){
+  function feedback(area:'pair'|'list'|'audit'|'edit'){
     return feedbackArea===area&&error&&<p role="alert">{error}</p>;
   }
-  return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label}>
+  return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label || editDirty}>
     <header className="admin-tab-intro">
       <h2 className="admin-section-heading">Kiosks</h2>
       <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
@@ -138,7 +179,7 @@ export function KioskManagement(){
       <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
         {feedback('list')}
         {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
-        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:devices.length===0?<p>No registered kiosks</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} command={command} rename={rename} setTestMode={setTestMode}/>)}</ul>}
+        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:devices.length===0?<p>No registered kiosks</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke} setTestMode={setTestMode}/>)}</ul>}
       </section>
     </div>
     {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>
@@ -148,6 +189,22 @@ export function KioskManagement(){
         <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy} />
         <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
         {feedback('pair')}
+      </form>
+    </AddDialog>}
+    {draft&&<AddDialog id="kiosk-edit-dialog" labelledBy="kiosk-edit-heading" onDismiss={closeEdit}>
+      <form className="staff-form" aria-labelledby="kiosk-edit-heading" onSubmit={saveEdit}>
+        <div className="staff-intro"><h3 id="kiosk-edit-heading">Edit kiosk</h3></div>
+        <AdminTextField label="Kiosk name" value={draft.value} data-reload-value={draft.original}
+          onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'} />
+        <AdminSwitch label="Active kiosk" tone={draft.active?'success':'warning'} checked={draft.active} data-reload-value={String(draft.wasActive)}
+          disabled={busy||editedDevice?.status==='revoked'} onChange={e=>setDraft({...draft,active:e.target.checked})}>
+          {draft.active?'Active':'Standby'}
+        </AdminSwitch>
+        <div className="staff-toolbar">
+          <AdminButton type="button" disabled={actionBusy} onClick={closeEdit}>Cancel</AdminButton>
+          <AdminButton className="stark-primary" type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminButton>
+        </div>
+        {feedback('edit')}
       </form>
     </AddDialog>}
     <div className="staff-audit stark-panel">

@@ -1,6 +1,6 @@
 export const adminRoleLabels = {
-  MENTOR: {label:'Mentor',badge:'Mentor'},
-  SYSTEM_ADMIN: {label:'System Administrator',badge:'System Admin'},
+  MENTOR: 'Mentor',
+  SYSTEM_ADMIN: 'System Admin',
 } as const;
 
 export type AdminRole = keyof typeof adminRoleLabels;

@@ -3,7 +3,7 @@ import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminButton, AdminSelectField, AdminSwitch, AdminTextField } from './admin-controls.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useUpdate } from 'react-admin';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
@@ -14,7 +14,7 @@ type Audit = {id:string; actorId:string; targetUserId:string; action:string; occ
 
 const messages:Record<string,string> = {
   already_exists:'An admin account with this email already exists',
-  last_admin:'Keep at least one active system administrator who has signed in',
+  last_admin:'Keep at least one active System Admin who has signed in',
   invalid_input:'Check the email address and role',
   forbidden:'You no longer have permission to manage admin accounts',
   not_authenticated:'Your session has ended. Sign in again.',
@@ -34,26 +34,24 @@ async function readSecurityAudit():Promise<{logs:Audit[]}> {
   return await response.json() as {logs:Audit[]};
 }
 
-function AdminAccountRow({user, busy, save}:{user:AdminAccount;busy:boolean;save:(id:string,role:Role,active:boolean)=>void}) {
-  const [role,setRole] = useState(user.role);
-  const [active,setActive] = useState(user.active);
-  useEffect(()=>{setRole(user.role);setActive(user.active);},[user.role,user.active]);
-  const changed = role !== user.role || active !== user.active;
-  const status = !active?'disabled':user.bound?'active':'pending';
-  return <li className="staff-card stark-panel" data-reload-dirty={changed}>
+function accountStatus(active:boolean,bound:boolean){
+  return !active?{state:'disabled',label:'Disabled',tone:'neutral'} as const:
+    bound?{state:'active',label:'Active',tone:'success'} as const:
+    {state:'pending',label:'Awaiting first sign-in',tone:'warning'} as const;
+}
+
+function AdminAccountRow({user,busy,editing,edit}:{user:AdminAccount;busy:boolean;editing:boolean;edit:(user:AdminAccount)=>void}) {
+  const status=accountStatus(user.active,user.bound);
+  return <li className="staff-card stark-panel">
     <div className="staff-identity">
-      <strong>{user.displayName || user.email}</strong>
+      <div className="management-card-title">
+        <strong>{user.displayName || user.email}</strong>
+        <span className="management-card-badge" data-state={status.state}>{status.label}</span>
+      </div>
       {user.displayName && <small>{user.email}</small>}
     </div>
-    <AdminSelectField label="Role" aria-label={'Role for '+user.email} data-reload-value={user.role} value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}>
-      <option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
-    <AdminSwitch label={'Account access for '+user.email} tone={status==='active'?'success':status==='pending'?'warning':'neutral'}
-      data-reload-value={String(user.active)} checked={active} disabled={busy} onChange={e=>setActive(e.target.checked)}>
-      {status==='disabled'?'Disabled':status==='active'?'Active':'Awaiting first sign-in'}
-    </AdminSwitch>
-    <AdminButton aria-label={'Save access for '+user.email} type="button" disabled={busy||!changed} onClick={()=>{
-      if (window.confirm('Save access changes for '+user.email+'?')) save(user.id,role,active);
-    }}>Save</AdminButton>
+    <div className="staff-card-meta"><small>{adminRoleLabels[user.role]}</small></div>
+    <AdminButton aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={editing?'admin-edit-dialog':undefined} disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>
   </li>;
 }
 
@@ -68,6 +66,8 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const [logs,setLogs] = useState<Audit[]>([]);
   const [showLogs,setShowLogs] = useState(false);
   const [showAdd,setShowAdd] = useState(false);
+  const [draft,setDraft] = useState<{original:AdminAccount;role:Role;active:boolean}|null>(null);
+  const editDirty=!!draft&&(draft.role!==draft.original.role||draft.active!==draft.original.active);
   const [email,setEmail] = useState('');
   const [role,setRole] = useState<Role>('MENTOR');
   const [actionBusy,setActionBusy] = useState(false);
@@ -75,7 +75,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const busy=isFetching||changingData||accessDenied;
   const [error,setError] = useState('');
   const showInfo=useAdminInfo();
-  const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'audit'>('accounts');
+  const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'audit'|'edit'>('accounts');
   async function refreshAudit() {
     if(showLogs)setLogs((await readSecurityAudit()).logs);
   }
@@ -104,21 +104,34 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       showInfo('Admin account approved','They can sign in with Google once permitted by Google OAuth');
     });
   }
-  function save(id:string,role:Role,active:boolean) {
-    void run('accounts',async()=>{
-      const previousData=users.find(user=>user.id===id);
+  function edit(user:AdminAccount){
+    setError('');
+    setDraft({original:user,role:user.role,active:user.active});
+  }
+  function closeEdit(){
+    if(changingData)return;
+    setDraft(null);
+    if(feedbackArea==='edit')setError('');
+  }
+  function save(event:FormEvent){
+    event.preventDefault();
+    if(!draft||busy||!editDirty||!window.confirm('Save access changes for '+draft.original.email+'?'))return;
+    const {original,role,active}=draft;
+    void run('edit',async()=>{
+      const previousData=users.find(user=>user.id===original.id);
       if(!previousData)throw new Error('This admin account was not found');
-      await updateAccount(adminAccountsResource,{id,previousData,data:{role,active}},{returnPromise:true});
-      if(id===ownId){location.reload();return;}
+      await updateAccount(adminAccountsResource,{id:original.id,previousData,data:{role,active}},{returnPromise:true});
+      if(original.id===ownId){location.reload();return;}
+      setDraft(null);
       showInfo('Access updated');await refreshAudit();
     });
   }
   const feedback=(area:typeof feedbackArea)=>feedbackArea===area && error && <p role="alert" className="staff-error">{error}</p>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
-  return <section className="staff" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR'}>
+  return <section className="staff" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
     <header className="admin-tab-intro">
       <h2 className="admin-section-heading">Admins</h2>
-      <p>Mentors manage team operations; system administrators also manage admin access and kiosks</p>
+      <p>Mentors manage team operations; System Admins also manage admin access and kiosks</p>
       <div className="admin-management-actions" role="group" aria-label="Admin actions">
         <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
         <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
@@ -128,16 +141,33 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
       {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</p>}
-      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} busy={busy} save={save}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}
+      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} busy={busy} editing={draft?.original.id===u.id} edit={edit}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}
     </section>
     </div>
     {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>
       <form onSubmit={add} className="staff-approve staff-form" aria-labelledby="staff-approve-heading">
         <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Add a Google email and assign a role. No invitation email is sent.</p></div>
         <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
-        <AdminSelectField label="Role" data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR.label}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN.label}</option></AdminSelectField>
+        <AdminSelectField label="Role" data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
         <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
         {feedback('approve')}
+      </form>
+    </AddDialog>}
+    {draft&&<AddDialog id="admin-edit-dialog" labelledBy="admin-edit-heading" onDismiss={closeEdit}>
+      <form className="staff-form" aria-labelledby="admin-edit-heading" onSubmit={save}>
+        <div className="staff-intro"><h3 id="admin-edit-heading">Edit admin</h3><p>{draft.original.email}</p></div>
+        <AdminSelectField label="Role" data-reload-value={draft.original.role} value={draft.role} disabled={busy} onChange={e=>setDraft({...draft,role:e.target.value as Role})}>
+          <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
+        </AdminSelectField>
+        <AdminSwitch label="Account access" tone={accountStatus(draft.active,draft.original.bound).tone}
+          data-reload-value={String(draft.original.active)} checked={draft.active} disabled={busy} onChange={e=>setDraft({...draft,active:e.target.checked})}>
+          {accountStatus(draft.active,draft.original.bound).label}
+        </AdminSwitch>
+        <div className="staff-toolbar">
+          <AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
+          <AdminButton className="stark-primary" type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminButton>
+        </div>
+        {feedback('edit')}
       </form>
     </AddDialog>}
     <div className="staff-audit stark-panel">
