@@ -68,8 +68,10 @@ html {
   background:linear-gradient(transparent var(--admin-tab-top-inset), var(--stark-bg) var(--admin-tab-top-inset));
   pointer-events:none;
 }
-/* Paint the system inset even while content is scrolling under it. The
-   in-flow padding stays transparent so it cannot cover the page heading. */
+/* Keep the in-flow heading above the dock’s fixed inset paint while the
+   heading scrolls away. The tab row stays below the heading in this range. */
+.admin-heading:not(.admin-heading-auth) { position:relative; z-index:11; }
+/* Paint the system inset above tab content without masking the heading. */
 .admin-nav-dock::before {
   content:"";
   position:fixed;
