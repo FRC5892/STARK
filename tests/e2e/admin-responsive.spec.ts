@@ -139,8 +139,8 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(edit).toHaveCount(0);
       await expect(ownRow.getByText('Active',{exact:true})).toBeVisible();
       await page.getByRole('button',{name:'Edit '+pending.email}).click();
-      await expect(access.getByRole('radio',{name:'Awaiting first sign-in',exact:true})).toBeChecked();
-      await expect(access.getByRole('radio',{name:'Active',exact:true})).toHaveCount(0);
+      await expect(active).toBeChecked();
+      await expect(edit.getByText('Awaiting first sign-in',{exact:true})).toHaveCount(0);
       await expect(disabled).toBeVisible();
       const [dialogBounds,toggleBounds]=await Promise.all([edit.boundingBox(),access.boundingBox()]);
       expect(dialogBounds && toggleBounds).toBeTruthy();
