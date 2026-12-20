@@ -121,7 +121,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance hours">
     <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
       <Flex direction={{initial:'column',sm:'row'}} align={{initial:'stretch',sm:'end'}} gap="3">
-        <Grid columns={{initial:'1',xs:'2'}} gap="3">
+        <Grid columns="repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr))" width={{initial:'100%',sm:'22rem'}} flexShrink="0" gap="3">
           <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
           <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
         </Grid>

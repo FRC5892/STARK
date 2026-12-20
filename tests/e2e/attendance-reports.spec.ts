@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const avery={id:'avery',studentName:'Avery Example',completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
 const sage={id:'sage',studentName:'Sage Example',completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0};
 
-for(const {width,role} of [{width:320,role:'MENTOR'},{width:1100,role:'SYSTEM_ADMIN'}]) {
+for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{width:1100,role:'SYSTEM_ADMIN'}]) {
   test(`attendance reports use Central dates and show credited totals at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:850});
     await page.emulateMedia({colorScheme:'dark'});
@@ -34,25 +34,32 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:1100,role:'SYSTEM_AD
       const bounds=await field.locator('..').boundingBox();
       expect(bounds?.height).toBeGreaterThanOrEqual(40);
     }
+    const [startBox,endBox]=await Promise.all([from.locator('..').boundingBox(),to.locator('..').boundingBox()]);
+    expect(startBox).not.toBeNull();
+    expect(endBox).not.toBeNull();
+    if(width===320) {
+      expect(endBox!.y).toBeGreaterThan(startBox!.y);
+    } else {
+      expect(endBox!.y).toBe(startBox!.y);
+      expect(endBox!.x).toBeGreaterThan(startBox!.x);
+    }
     if(width===1100) {
       const apply=report.getByRole('button',{name:'Apply',exact:true});
-      const [startBox,endBox,applyBox]=await Promise.all([from.locator('..').boundingBox(),to.locator('..').boundingBox(),apply.boundingBox()]);
-      expect(startBox).not.toBeNull();
-      expect(endBox).not.toBeNull();
+      const applyBox=await apply.boundingBox();
       expect(applyBox).not.toBeNull();
       expect(startBox?.y).toBe(applyBox?.y);
       expect(endBox?.y).toBe(applyBox?.y);
       expect(endBox?.height).toBe(applyBox?.height);
     }
-    const list=report.getByRole(width===320?'list':'table',{name:'Attendance totals by student'});
-    if(width!==320)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Pending checkouts','Participation']);
-    const item=width===320?'listitem':'row';
+    const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
+    if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Pending checkouts','Participation']);
+    const item=width<900?'listitem':'row';
     const entry=list.getByRole(item).filter({hasText:'Avery Example'});
     await expect(entry).toContainText('2 meetings · 3 sessions');
     await expect(entry.getByText('1.42',{exact:true})).toBeVisible();
     await expect(entry.getByText('1.00',{exact:true})).toBeVisible();
     await expect(entry.getByText('1',{exact:true})).toBeVisible();
-    await expect(entry.getByText(width===320?'2.42 hours':'2.42',{exact:true})).toBeVisible();
+    await expect(entry.getByText(width<900?'2.42 hours':'2.42',{exact:true})).toBeVisible();
     expect(requests).toEqual([{from:'2026-12-01',to:'2026-12-31',page:'1'}]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reports-${width}.png`});
