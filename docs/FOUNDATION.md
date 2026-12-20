@@ -1,12 +1,12 @@
 # Phase 1 — Foundation plan
 
-Status: skeleton, CI and first synthetic deployment are implemented; domain loading confirmed by the owner. The remaining foundation gates below are not yet complete.
+Historical foundation plan. CI and the first synthetic deployment were completed. See [deployment operations](DEPLOYMENT.md) for current scope and the [pilot checklist](PILOT_CHECKLIST.md) for remaining acceptance evidence.
 
 ## 1A. Provider feasibility
 Validate current Prisma Compute and Prisma Postgres availability, supported execution model, Express/Passport/session compatibility, network/connection handling, quotas and cost, GitHub integration and controlled migrations. Verify custom domain HTTPS, production ownership, readiness, rollback and backup options. Record the evidence, limitations and recommendation. Heroku is the fallback if requirements cannot be met. No paid subscription or production resource without team approval.
 
 ## 1B. Local skeleton
-Set up the npm workspaces in the architecture's proposed layout, TypeScript, Express readiness endpoint, three distinct Vite entry bundles, Prisma/PostgreSQL and Docker Compose. Use synthetic seed data only. Provide .env.example with placeholders and documented local commands. Establish node-based unit tests, real PostgreSQL integration tests, browser smoke tests, lint/type checks/build and initial bundle budgets. Validate supported versions and schema/transaction locking. Keep authentication bypasses strictly development-only. Implement Google OAuth/session smoke validation with approved test accounts when credentials are supplied.
+Set up the npm workspaces in the architecture's proposed layout, TypeScript, Express readiness endpoint, three distinct Vite entry bundles, Prisma/PostgreSQL and Docker Compose. Use synthetic seed data only. Provide .env.example with placeholders and documented local commands. Establish node-based unit tests, real PostgreSQL integration tests, browser smoke tests, lint/type checks/build and initial bundle budgets. Validate supported versions and schema/transaction locking. Use the isolated [Admin fixture preview](DEVELOPMENT.md#admin-ui-fixture-preview) for mock sign-in; no auth bypass ships. Implement Google OAuth/session smoke validation with approved test accounts when credentials are supplied.
 
 ## 1C. CI and first deployment
 Set up CI on PRs and main, protected-branch review requirements and merge-triggered deployment after passing checks. Serialize releases, apply reviewed migrations in a controlled step and verify readiness. Configure the approved provider and domain only after access, billing and DNS are authorized. Do not deploy an attendance feature or real student records. Test restore and document rollback; app rollback is not database rollback. Record current limitations.

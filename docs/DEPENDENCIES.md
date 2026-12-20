@@ -6,7 +6,7 @@ Keep STARK small enough for the team to maintain. Reuse a dependency we already 
 
 | Area | Keep | Why |
 | --- | --- | --- |
-| Admin only | React Admin OSS, Material UI, TanStack Query | React Admin handles list/mutation wiring, Material UI supplies consistent controls, and TanStack Query owns the in-memory cache. Use the existing stack for standard admin work instead of layering on a second library. |
+| Admin only | React Admin `ra-core`, Radix Themes and Primitives, TanStack Query | `ra-core` handles list/mutation wiring, Radix supplies consistent controls, and TanStack Query owns the in-memory cache. Use the existing stack for standard admin work instead of layering on a second library. |
 | Kiosk and Enrollment | React and React DOM; native controls and shared CSS | No Admin UI stack, new widget kit, or client-side helper for something native controls already do. Keep the existing kiosk bundle check. |
 | Server and shared contracts | Express, Zod, Helmet, Express Rate Limit | Keep HTTP routing, boundary validation, security headers, and throttling on established, reviewed packages. |
 | Sign-in and session storage | Passport and its Google strategy, Express Session, connect-pg-simple, pg | Keep the tested Google flow and PostgreSQL-backed sessions. These packages cover separate responsibilities. |

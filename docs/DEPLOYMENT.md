@@ -1,6 +1,6 @@
-# STARK deployment — synthetic foundation only
+# STARK deployment operations
 
-Current status: CI-gated synthetic deployment is running at [app.energy-stark.com](https://app.energy-stark.com). Google sign-in and Admin device/roster management are available; attendance is not. Use the [synthetic pilot checklist](PILOT_CHECKLIST.md) before using real data.
+Current status: CI-gated synthetic deployment is running at [app.energy-stark.com](https://app.energy-stark.com). Google sign-in, Admin roster and device management, isolated kiosk Test mode, and Hours and Pending reports are available. Official kiosk check-ins and the classroom roster are disabled in the standard hosted build. Use the [synthetic pilot checklist](PILOT_CHECKLIST.md) before using real data.
 
 History: the initial synthetic deployment was verified on main in [run 12](https://github.com/FRC5892/STARK/actions/runs/49727043457). The owner confirmed the custom domain is loading on December 16, 2026. The subsequent project rename to STARK failed deployment in [run 14](https://github.com/FRC5892/STARK/actions/runs/49984412402): Composer's stack state is keyed by the original root address. Restore only the original Composer root `majestic-lime-chipmunk` in Git while keeping the Prisma Console project display name `STARK`. The pinned Composer provider resolves projects by logical ID first, then display name. If Prisma retained the old logical ID, the original root should recover the existing stack; if it did not, the release should fail rather than create a project because no provisioning region is supplied. [Run 18](https://github.com/FRC5892/STARK/actions/runs/49985811564) proved that the original logical ID was retained and both the provider and custom URLs served the correct commit. Do not destroy, recreate or reset resources. The single hosted environment is named production by Prisma; use synthetic data only until the documented production gates are approved. The additive identity migration was also successfully deployed in [run 19](https://github.com/FRC5892/STARK/actions/runs/49986474497).
 
@@ -34,7 +34,7 @@ Admin data and mutations require authentication and server-side authorization. O
 
 ## Release operation and rollback
 
-- Review migrations and backward compatibility before merge. Keep the GitHub Actions main CI job required in branch protection; do not manually deploy from other branches.
+- Review migrations and backward compatibility before merge. Configure the PR `verify` job as the required status check for `main` where repository settings permit. Do not require `deploy`, which is skipped on PRs; do not deploy feature branches.
 - In the Actions log confirm the commit, exact provider URL and health results. In Console verify database and service versions, usage, region and startup logs. Test cold wake/reconnect, service restart, session persistence, cost and backup restoration with synthetic data.
 - Disable automatic release by removing or setting STARK_DEPLOY_ENABLED to false. This prevents future jobs; an already running deploy must be reviewed separately. It does not shut down the live service.
 - If deployment fails, inspect Console logs, then fix forward via a reviewed PR. Roll back a service version from Console only if the earlier application is compatible with the current schema; service rollback does not restore data or undo migrations. Do not destroy or reset the database to repair a release.
@@ -49,22 +49,16 @@ Admin data and mutations require authentication and server-side authorization. O
 
 ### Classroom kiosk roster
 
-Paired kiosks in Test mode show only that device’s test entries, including numeric student badges. The test log stores the scanned ID, but the kiosk roster displays only a masked ID for non-sample badges. Production
-student names stay off by default. After the school approves classroom display,
-set `STARK_KIOSK_ROSTER=true` to show today's checked-in roster on the one
-active kiosk. The roster uses full display names (preferred first name when
-present), the latest In/Out state and time in Central Time, and an anonymous
-“Name pending” label for incomplete records. Each student appears once per day,
-even if they check in again, and remains visible after checkout. The display
-never includes student identifiers or attendance from a prior day. This setting does not enable live attendance writes.
+Paired kiosks in Test mode show only that device's current test entries. Synthetic sample badges display sample names; other numeric IDs are masked in the kiosk view. Test mode does not alter students, official attendance, or hours.
 
+For a disposable **local Node** run, `STARK_KIOSK_ROSTER=true` enables today’s roster on the active kiosk; it does not enable writes. The roster stays hidden until the first check-in, then shows a student’s display name or masked ID, latest In/Out state, and Central time. It excludes prior days and never exposes a full badge number. The separate `STARK_BARCODE_PILOT=true` flag enables only the reserved local barcode fixtures. Neither flag is passed by the standard Prisma Compute entrypoint. Keep hosted use synthetic until formal approval.
 
 ### Keypad fallback trial
 
-Start Test mode on a paired kiosk from Admin. Printed badge A displays as Casey Sample and B as Jordan Sample on the kiosk. Type either printed test badge's
+Start Test mode from Admin → Settings → Kiosks for a paired device. Printed badge A displays as Casey Sample and B as Jordan Sample on the kiosk. Type either printed test badge's
 digits (`00000000001234` or `00000000001235`), preserving leading zeros. On a phone,
-tap **Enter ID manually** for the native number keyboard. Keypad **−** deletes the
-last digit; **×** or **Decimal/Delete** cancels. Press **Enter** once to review
+tap **Scan or enter manually** for the native number keyboard. Keypad **−** or **Backspace** deletes the
+last digit; **×**, **Decimal**, or **Escape** cancels. Press **Enter** once to review
 Check in or Check out, then again to confirm, or use the equivalent buttons.
 Reviews expire after 15 seconds without a write. Prefixed barcodes still submit
 in one step. Test mode does not create students or count toward official hours.

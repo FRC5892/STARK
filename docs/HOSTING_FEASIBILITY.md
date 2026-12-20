@@ -1,4 +1,6 @@
-# Phase 1A — Hosting feasibility
+# Phase 1A — Hosting feasibility (historical)
+
+This records the original December 2026 evaluation, not current provider pricing or runtime behavior. For current STARK operations see [deployment operations](DEPLOYMENT.md).
 
 Reviewed December 15, 2026. Status: documentation review complete; live proof of concept outstanding. Recommendation: retain Prisma Compute + Prisma Postgres as preferred candidate, with Heroku fallback. Do not treat this review as a runtime test or provider commitment.
 
@@ -15,7 +17,7 @@ Reviewed December 15, 2026. Status: documentation review complete; live proof of
 
 ## Pricing and indicative usage
 
-Official pricing currently lists Free: 1M monthly HTTP requests, 360 GB-hours memory, 4 active vCPU-hours, 10 GB outbound, 200k database operations and 2 GB storage. Exceeding a free quota can pause service. Starter currently begins at $10 per month plus metered Compute and includes 5M requests and 1M database operations; managed daily backups have a seven-day retention window. Set spend limits when paid, but verify behavior on exhaustion so the kiosk does not silently fail.
+At the time of the evaluation, official pricing listed Free: 1M monthly HTTP requests, 360 GB-hours memory, 4 active vCPU-hours, 10 GB outbound, 200k database operations and 2 GB storage. Exceeding a free quota can pause service. Starter was listed as beginning at $10 per month plus metered Compute and includes 5M requests and 1M database operations; managed daily backups have a seven-day retention window. Set spend limits when paid, but verify behavior on exhaustion so the kiosk does not silently fail.
 
 Illustrative, not measured: four four-hour meetings a week over 4.33 weeks = about 69 meeting hours/month. Presence every five seconds throughout those hours is about 50k polls/month, before attendance/admin/idle traffic. If each poll costs four counted database operations, presence alone could approach 200k. Determine the provider's operation accounting using real metrics; do not assume HTTP requests equal database operations. Preserve adaptive idle polling and consolidation rules; avoid extra infrastructure merely to meet a quota.
 
