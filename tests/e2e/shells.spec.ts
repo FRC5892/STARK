@@ -93,7 +93,7 @@ test('Users screen is restricted to system administrators and supports approvals
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK admin approved toast.png',animations:'disabled'});
   await toast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(toast).toHaveCount(0);
-  await expect(page.getByText('Awaiting first sign-in',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(page.getByText('Pending',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));

@@ -114,7 +114,7 @@ for(const colorScheme of ['light','dark'] as const) {
         const lineHeight=(label:string)=>ownRow.getByText(label,{exact:true}).evaluate(el=>getComputedStyle(el).lineHeight);
         expect(await lineHeight(admin.email)).toBe(await lineHeight('System'));
         const pendingRow=accounts.locator('[data-account-record="pending"]');
-        await expect(pendingRow.getByText('Awaiting first sign-in')).toBeVisible();
+        await expect(pendingRow.getByText('Pending',{exact:true})).toHaveAttribute('title','Awaiting first sign-in');
         expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);
       }else{
         await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
@@ -160,7 +160,7 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(ownRow.getByText('Active',{exact:true})).toBeVisible();
       await page.getByRole('button',{name:'Edit '+pending.email}).click();
       await expect(active).toBeChecked();
-      await expect(edit.getByText('Awaiting first sign-in',{exact:true})).toHaveCount(0);
+      await expect(edit.getByText('Pending',{exact:true})).toHaveCount(0);
       await expect(disabled).toBeVisible();
       const [dialogBounds,toggleBounds]=await Promise.all([edit.boundingBox(),access.boundingBox()]);
       expect(dialogBounds && toggleBounds).toBeTruthy();

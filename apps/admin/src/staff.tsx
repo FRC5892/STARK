@@ -41,12 +41,12 @@ async function readSecurityAudit(signal:AbortSignal):Promise<Audit[]> {
 function accountStatus(active:boolean,bound:boolean){
   return !active?{state:'disabled',label:'Disabled',tone:'neutral'} as const:
     bound?{state:'active',label:'Active',tone:'success'} as const:
-    {state:'pending',label:'Awaiting first sign-in',tone:'warning'} as const;
+    {state:'pending',label:'Pending',tone:'warning'} as const;
 }
 
 function AdminAccountStatus({user}:{user:AdminAccount}) {
   const {state,label}=accountStatus(user.active,user.bound);
-  return <Badge radius="full" color={state==='active'?'jade':state==='pending'?'amber':'gray'} variant={state==='disabled'?'outline':'soft'}>{label}</Badge>;
+  return <Badge radius="full" title={state==='pending'?'Awaiting first sign-in':undefined} color={state==='active'?'jade':state==='pending'?'amber':'gray'} variant={state==='disabled'?'outline':'soft'}>{label}</Badge>;
 }
 
 function AdminAccountIdentity({user,showRole=false}:{user:AdminAccount;showRole?:boolean}) {
