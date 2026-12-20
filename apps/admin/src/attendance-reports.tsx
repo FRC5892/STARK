@@ -125,11 +125,7 @@ export function AttendanceReports() {
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>
-    <Flex direction="column" gap="1">
-      {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
-      <Text size="2" color="gray">Dates are inclusive and use Central time.</Text>
-      <Text size="2" color="gray">Pending checkouts and dismissed check-ins add no hours.</Text>
-    </Flex>
+    {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
     {list.isPending&&!list.error?<Flex gap="2" align="center" role="status"><Spinner/><Text>Loading attendance hours</Text></Flex>:
       list.error?<AdminError>Could not load attendance hours. Try refreshing.</AdminError>:
         rows.length===0?<Text color="gray">No students for this date range</Text>:
