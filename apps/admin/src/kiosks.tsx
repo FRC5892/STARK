@@ -66,13 +66,13 @@ function KioskRow({device,busy,edit,editing,revoke,setTestMode}:{device:Device;b
     </div>
     {device.status!=='revoked'&&<div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
       <div className="kiosk-card-operations">
-        <div className="kiosk-primary-operations">
-          <AdminSwitch compact label="Test mode" tone={test?'warning':'neutral'} checked={!!test} disabled={busy}
-            onChange={()=>setTestMode(device,test)}>Test mode</AdminSwitch>
+        <AdminSwitch compact label="Test mode" tone={test?'warning':'neutral'} checked={!!test} disabled={busy}
+          onChange={()=>setTestMode(device,test)}>Test mode</AdminSwitch>
+        <div className="kiosk-card-actions">
           <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
+          <AdminButton aria-label={'Edit '+device.label} aria-haspopup="dialog"
+            aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>
         </div>
-        <AdminButton aria-label={'Edit '+device.label} aria-haspopup="dialog"
-          aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>
       </div>
       {test&&<div className="kiosk-test-details">
         <AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}

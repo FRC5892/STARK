@@ -109,7 +109,10 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(started).toBeVisible();
   await started.getByText('Test mode started',{exact:true}).click();
   await expect(started).toHaveCount(0);
-  if(preview)await phone.locator('..').screenshot({path:preview+'/STARK kiosk test switch on.png',animations:'disabled'});
+  if(preview){
+    await page.mouse.move(4,4);
+    await phone.locator('..').screenshot({path:preview+'/STARK kiosk test switch on.png',animations:'disabled'});
+  }
 
   for(const width of [320,390]){
     await page.setViewportSize({width,height:844});
@@ -131,13 +134,15 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     expect(new Set(buttonTops).size).toBe(1);
     const [row,switchLabel,revoke,edit]=await Promise.all([
       main.locator('.kiosk-card-operations').boundingBox(),
-      main.locator('.kiosk-primary-operations > label').boundingBox(),
+      main.locator('.kiosk-card-operations > label').boundingBox(),
       main.getByRole('button',{name:'Revoke'}).boundingBox(),
       main.getByRole('button',{name:'Edit Main check-in kiosk'}).boundingBox(),
     ]);
     expect(switchLabel!.x).toBeCloseTo(row!.x,0);
     expect(switchLabel!.y).toBeCloseTo(revoke!.y,0);
     expect(revoke!.x).toBeGreaterThan(switchLabel!.x+switchLabel!.width);
+    expect(edit!.x-revoke!.x-revoke!.width).toBeGreaterThan(0);
+    expect(edit!.x-revoke!.x-revoke!.width).toBeLessThanOrEqual(8);
     expect(edit!.x+edit!.width).toBeCloseTo(row!.x+row!.width,0);
     if(preview)await main.screenshot({path:preview+'/stark-admin-kiosk-card-'+width+'.png'});
   }
