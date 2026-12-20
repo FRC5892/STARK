@@ -2,7 +2,7 @@ import { Badge, Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -147,7 +147,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         {feedback('accounts')}
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try Refresh.'}</AdminError>}
         {!loaded?<p>{isFetching?'Loading user accounts…':'User accounts unavailable'}</p>:
-          users.length===0?<p>No user accounts</p>:
+          users.length===0?<AdminEmptyState>No user accounts</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
               <Grid columns="minmax(0, 1fr) auto" gap="3">
@@ -175,7 +175,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         <Flex asChild direction="column" gap="3"><form onSubmit={add} aria-labelledby="admin-add-dialog-title">
           <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
           <AdminSelectField label="Role" value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
-          <Flex gap="3" justify="end"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></Flex>
+          <Flex gap="3" justify="end"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></Flex>
           {feedback('approve')}
         </form></Flex>
       </AdminDialog>}
@@ -190,7 +190,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
           </Flex>
           <Flex gap="3" justify="end"><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
-            <AdminButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminButton></Flex>
+            <AdminPrimaryButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminPrimaryButton></Flex>
           {feedback('edit')}
         </form></Flex>
       </AdminDialog>}

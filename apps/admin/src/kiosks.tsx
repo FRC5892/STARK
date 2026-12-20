@@ -2,7 +2,7 @@ import { AdminAudit, AuditRecordDetails } from './admin-audit.js';
 import { useMediaQuery } from './use-media-query.js';
 import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminAddButton, AdminBinaryControl, AdminError, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminError, AdminTableRow } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
@@ -224,7 +224,7 @@ export function KioskManagement(){
         {feedback('list')}
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh.'}</AdminError>}
         {!devices?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:
-          devices.length===0?<p>No registered kiosks</p>:
+          devices.length===0?<AdminEmptyState>No registered kiosks</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
             {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Card size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
               <Flex direction="column" gap="3">
@@ -263,7 +263,7 @@ export function KioskManagement(){
             <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Kiosk name</Text>
               <TextField.Root data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
             </label></Flex>
-            <Flex justify="end" gap="3"><Button type="button" variant="soft" color="gray" disabled={busy} onClick={closeAdd}>Close</Button><Button type="submit" highContrast disabled={busy||!loaded}>{busy?'Adding…':'Add'}</Button></Flex>
+            <Flex justify="end" gap="3"><Button type="button" variant="soft" color="gray" disabled={busy} onClick={closeAdd}>Close</Button><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></Flex>
             {feedback('pair')}
           </form>
         </Flex>
@@ -282,7 +282,7 @@ export function KioskManagement(){
             </Flex>
             <Flex justify="end" gap="3">
               <Button type="button" variant="soft" color="gray" disabled={actionBusy} onClick={closeEdit}>Cancel</Button>
-              <Button highContrast type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</Button>
+              <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton>
             </Flex>
             {feedback('edit')}
           </form>

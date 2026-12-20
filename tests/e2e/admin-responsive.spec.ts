@@ -416,7 +416,7 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
       {name:'Users',summary:/Mentors manage team operations/,actions:'User actions'},
       {name:'Kiosks',summary:/Only one device can be active/,actions:'Kiosk actions'},
     ]){
-      const link=page.getByRole('navigation',{name:'Manage navigation'}).getByRole('link',{name:tab.name,exact:true});
+      const link=page.getByRole('navigation',{name:'Settings navigation'}).getByRole('link',{name:tab.name,exact:true});
       await expect(link).toBeVisible();
       const target=await link.boundingBox();
       expect(target?.height ?? 0).toBeGreaterThanOrEqual(40);

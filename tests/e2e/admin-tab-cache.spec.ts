@@ -30,9 +30,9 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
   });
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   const tab=(name:string)=>nav.getByRole('link',{name,exact:true});
-  const management=page.getByRole('navigation',{name:'Manage navigation'});
+  const management=page.getByRole('navigation',{name:'Settings navigation'});
   const manageTab=async(name:string)=>{
-    if(!await management.isVisible())await tab('Manage').click();
+    if(!await management.isVisible())await tab('Settings').click();
     await management.getByRole('link',{name,exact:true}).click();
   };
   const showing=(name:string)=>page.getByText(name,{exact:true});
@@ -89,7 +89,7 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await page.goto('/admin/?view=students');
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
-  await nav.getByRole('link',{name:'Manage',exact:true}).click();
+  await nav.getByRole('link',{name:'Settings',exact:true}).click();
   await expect(page.getByRole('table',{name:'User accounts'})).toBeVisible();
   expired=true;
   await nav.getByRole('link',{name:'Students',exact:true}).click();

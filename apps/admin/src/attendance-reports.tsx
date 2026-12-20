@@ -1,6 +1,6 @@
 import { Box, Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
 import { useState, type ComponentProps, type FormEvent } from 'react';
-import { AdminButton, AdminError, AdminTableRow, AdminTextField } from './admin-controls.js';
+import { AdminEmptyState, AdminButton, AdminError, AdminTableRow, AdminTextField } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -128,7 +128,7 @@ export function AttendanceReports() {
     {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
     {list.isPending&&!list.error?<Flex gap="2" align="center" role="status"><Spinner/><Text>Loading attendance hours</Text></Flex>:
       list.error?<AdminError>Could not load attendance hours. Try refreshing.</AdminError>:
-        rows.length===0?<Text color="gray">No students for this date range</Text>:
+        rows.length===0?<AdminEmptyState>No students for this date range</AdminEmptyState>:
           wide?<ReportsTable rows={rows}/>:<ReportCards rows={rows}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
       <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
