@@ -1,5 +1,5 @@
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { AdminButton, AdminSwitch, AdminTextField } from './admin-controls.js';
+import { AdminButton, AdminIconButton, AdminSwitch, AdminTextField } from './admin-controls.js';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -65,30 +65,35 @@ function KioskActivity({device,includeStatus=false}:{device:Device;includeStatus
 
 function KioskIdentity({device,busy,compact,setTestMode}:{device:Device;busy:boolean;compact:boolean;setTestMode:(device:Device,test:KioskTest|null)=>void}){
   const test=useCurrentTest(device.test);
+  const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
+  const barcodeDialogId='kiosk-test-barcodes-'+device.id;
+  const barcodeOpen=!!test&&barcodeTestId===test.id;
   return <div className="kiosk-table-identity">
     <strong>{device.label}</strong>
     {compact&&<KioskActivity device={device} includeStatus/>}
     {device.status!=='revoked'&&<div className="kiosk-test-control">
-      <AdminSwitch compact label="Test mode" tone={test?'warning':'neutral'} checked={!!test} disabled={busy}
-        onChange={()=>setTestMode(device,test)}>Test mode</AdminSwitch>
+      <div className="kiosk-test-tools">
+        <AdminSwitch compact label="Test mode" tone={test?'warning':'neutral'} checked={!!test} disabled={busy}
+          onChange={()=>setTestMode(device,test)}>Test mode</AdminSwitch>
+        {test&&<AdminIconButton aria-label="Show test barcodes" title="Show test barcodes" aria-haspopup="dialog"
+          aria-controls={barcodeOpen?barcodeDialogId:undefined} disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+            <path d="M2 4h2v16H2zm4 0h1v16H6zm3 0h3v16H9zm5 0h1v16h-1zm3 0h2v16h-2zm4 0h1v16h-1z"/>
+          </svg>
+        </AdminIconButton>}
+      </div>
       {test&&<small>Ends at {new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small>}
+      {barcodeOpen&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
     </div>}
   </div>;
 }
 
 function KioskActions({device,busy,edit,editing,revoke}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void}){
-  const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
-  const barcodeDialogId='kiosk-test-barcodes-'+device.id;
-  const test=useCurrentTest(device.test);
   if(device.status==='revoked')return null;
-  const barcodeOpen=!!test&&barcodeTestId===test.id;
   return <div className="kiosk-table-actions">
     <AdminButton aria-label={'Edit '+device.label} aria-haspopup="dialog"
       aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>
     <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
-    {test&&<AdminButton aria-label="Show test barcodes" aria-haspopup="dialog" aria-controls={barcodeOpen?barcodeDialogId:undefined}
-      disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>Test barcodes</AdminButton>}
-    {barcodeOpen&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
   </div>;
 }
 export function KioskManagement(){

@@ -131,8 +131,16 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       const height=await timestamp.evaluate(el=>el.getClientRects().length);
       expect(height).toBe(1);
     }
-    await expect(actions.getByRole('button')).toHaveText(['Edit','Revoke']);
-    await expect(phone.getByRole('cell').last().getByRole('button')).toHaveText(['Edit','Revoke','Test barcodes']);
+    await expect(actions.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Edit','Revoke']);
+    await expect(phone.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Edit','Revoke']);
+    await expect(phone.locator('.kiosk-test-tools').getByRole('button',{name:'Show test barcodes'})).toBeVisible();
+    await expect(showBarcodes.locator('svg')).toBeVisible();
+    const [testControl, barcodeControl]=await Promise.all([
+      phoneTest.locator('..').boundingBox(),showBarcodes.boundingBox(),
+    ]);
+    expect(barcodeControl!.x).toBeGreaterThanOrEqual(testControl!.x+testControl!.width);
+    expect(Math.abs(barcodeControl!.y+barcodeControl!.height/2-testControl!.y-testControl!.height/2)).toBeLessThanOrEqual(1);
+    expect(barcodeControl!.height).toBeGreaterThanOrEqual(44);
     const bounds=await actions.boundingBox();
     for(const button of await actions.getByRole('button').all()){
       const box=await button.boundingBox();

@@ -3,7 +3,8 @@
 .kiosk-table th.kiosk-activity-column { width:16rem; }
 .kiosk-table th.kiosk-actions-column { width:10rem; }
 .kiosk-table-identity { display:grid; align-content:start; gap:var(--stark-space-2); min-width:0; }
-.kiosk-test-control > .admin-access-switch { width:fit-content; white-space:nowrap; }
+.kiosk-test-tools { display:flex; align-items:center; gap:var(--stark-space-1); min-height:var(--stark-control-height, 44px); }
+.kiosk-test-tools > .admin-access-switch { width:fit-content; white-space:nowrap; }
 .kiosk-activity {
   display:grid; grid-template-columns:max-content minmax(0,1fr); align-items:baseline;
   gap:var(--stark-space-1) var(--stark-space-2); margin:0; font-size:.875rem;
