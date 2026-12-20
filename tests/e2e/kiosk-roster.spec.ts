@@ -226,21 +226,48 @@ test.describe('touch kiosk with a short roster',()=>{
     await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
     await expect(page.locator('.barcode-pilot-feedback')).toBeEmpty();
     await expect(roster).toHaveCount(0);
-    if(preview)await page.screenshot({path:preview+'/STARK kiosk before first check-in.png',animations:'disabled'});
+    const header=page.locator('.kiosk-shell > header');
+    const manual=page.getByRole('button',{name:'Scan or enter manually'});
+    const expectHeaderAtTop=async()=>{
+      const position=await header.evaluate(el=>{
+        const shell=el.parentElement!;
+        const heading=el.getBoundingClientRect();
+        const padding=getComputedStyle(shell);
+        return {
+          top:heading.top, left:heading.left,
+          topInset:parseFloat(padding.paddingTop),
+          leftInset:parseFloat(padding.paddingLeft),
+        };
+      });
+      expect(position.top).toBeCloseTo(position.topInset,0);
+      expect(position.left).toBeCloseTo(position.leftInset,0);
+      const [h,m]=await Promise.all([header.boundingBox(),manual.boundingBox()]);
+      expect(m!.y-h!.y-h!.height).toBeGreaterThanOrEqual(0);
+      expect(m!.y-h!.y-h!.height).toBeLessThanOrEqual(16);
+      return position.top;
+    };
+    for(const {width,height,label} of [
+      {width:390,height:844,label:'portrait'},
+      {width:744,height:524,label:'wide'},
+    ]){
+      await page.setViewportSize({width,height});
+      await expectHeaderAtTop();
+      if(preview)await page.screenshot({path:preview+'/STARK kiosk before first check-in '+label+'.png',animations:'disabled'});
+    }
+    const emptyTop=await expectHeaderAtTop();
     entries=[{name:'Casey Sample',state:'in',changedAt:isoTime(0)},
       {name:null,maskedId:'••••4321',state:'in',changedAt:isoTime(1)}];
     const refresh=page.getByRole('button',{name:'Refresh kiosk status and roster'});
     await Promise.all([rosterLoaded(),refresh.click()]);
     await expect(roster.getByText('Casey Sample')).toBeVisible();
     await expect(roster.getByText('ID ••••4321',{exact:true})).toBeVisible();
+    expect(await expectHeaderAtTop()).toBeCloseTo(emptyTop,0);
+    if(preview)await page.screenshot({path:preview+'/STARK kiosk after first check-in wide.png',animations:'disabled'});
     for(const [width,height] of [[320,690],[390,844],[669,840]]){
       await page.setViewportSize({width,height});
-      const header=page.locator('.kiosk-shell > header');
-      const manual=page.getByRole('button',{name:'Scan or enter manually'});
       await expect(manual).toBeVisible();
-      const [h,m,r]=await Promise.all([header.boundingBox(),manual.boundingBox(),roster.boundingBox()]);
-      expect(m!.y-h!.y-h!.height).toBeGreaterThanOrEqual(0);
-      expect(m!.y-h!.y-h!.height).toBeLessThanOrEqual(16);
+      await expectHeaderAtTop();
+      const [m,r]=await Promise.all([manual.boundingBox(),roster.boundingBox()]);
       expect(r!.y-m!.y-m!.height).toBeGreaterThanOrEqual(0);
       expect(r!.y-m!.y-m!.height).toBeLessThanOrEqual(16);
       if(preview&&width===390)await page.screenshot({path:preview+'/STARK kiosk after first check-in.png',animations:'disabled'});
@@ -248,6 +275,8 @@ test.describe('touch kiosk with a short roster',()=>{
     entries=[];
     await Promise.all([rosterLoaded(),refresh.click()]);
     await expect(roster).toHaveCount(0);
+    await page.setViewportSize({width:744,height:524});
+    expect(await expectHeaderAtTop()).toBeCloseTo(emptyTop,0);
   });
 });
 
