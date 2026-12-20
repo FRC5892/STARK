@@ -31,7 +31,7 @@ export function hasPermission(user: HumanPrincipal | null, permission: Permissio
     (user.role === 'SYSTEM_ADMIN' && (administratorPermissions as readonly string[]).includes(permission));
 }
 
-export async function loadHumanPrincipal(db: Database, id: string): Promise<HumanPrincipal | null> {
+export async function loadHumanPrincipal(db: Pick<Database, 'orm'>, id: string): Promise<HumanPrincipal | null> {
   // Only call with the internal ID from a validated server-side session.
   const user = await db.orm.public.User.where({ id }).select('id', 'email', 'displayName', 'role', 'active', 'googleSubject').first();
   return user?.googleSubject ? principal(user) : null;

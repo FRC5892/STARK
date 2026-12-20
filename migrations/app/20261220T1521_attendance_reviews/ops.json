@@ -1,0 +1,253 @@
+[
+  {
+    "id": "table.attendance_reviews",
+    "label": "Create table \"attendance_reviews\"",
+    "summary": "Creates table \"attendance_reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "attendance_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"attendance_reviews\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"attendance_reviews\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"attendance_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"attendance_reviews\"",
+        "sql": "CREATE TABLE \"public\".\"attendance_reviews\" (\n  \"actor_id\" uuid NOT NULL,\n  \"batch_id\" uuid,\n  \"hours\" int4 NOT NULL,\n  \"kind\" text NOT NULL,\n  \"reviewed_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"session_id\" uuid NOT NULL,\n  PRIMARY KEY (\"session_id\"),\n  CONSTRAINT \"attendance_review_decision_9370ced9\" CHECK (hours BETWEEN 0 AND 8 AND ((kind = 'bulk' AND batch_id IS NOT NULL AND hours > 0) OR (kind = 'individual' AND batch_id IS NULL AND hours > 0) OR (kind = 'stray_scan' AND batch_id IS NULL AND hours = 0)))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"attendance_reviews\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"attendance_reviews\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"attendance_reviews\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.attendance_reviews.attendance_reviews_actor_id_idx_69a2164d",
+    "label": "Create index \"attendance_reviews_actor_id_idx_69a2164d\" on \"attendance_reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "attendance_reviews_actor_id_idx_69a2164d",
+        "table": "attendance_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"attendance_reviews_actor_id_idx_69a2164d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"attendance_reviews_actor_id_idx_69a2164d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"attendance_reviews_actor_id_idx_69a2164d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"attendance_reviews_actor_id_idx_69a2164d\"",
+        "sql": "CREATE INDEX \"attendance_reviews_actor_id_idx_69a2164d\" ON \"public\".\"attendance_reviews\" (\"actor_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"attendance_reviews_actor_id_idx_69a2164d\" exists on \"attendance_reviews\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"attendance_reviews_actor_id_idx_69a2164d\"",
+          "i",
+          "I",
+          "\"public\".\"attendance_reviews\"",
+          "btree",
+          "[\"actor_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.attendance_reviews.attendance_reviews_reviewed_at_idx_e7d365c6",
+    "label": "Create index \"attendance_reviews_reviewed_at_idx_e7d365c6\" on \"attendance_reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "attendance_reviews_reviewed_at_idx_e7d365c6",
+        "table": "attendance_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"attendance_reviews_reviewed_at_idx_e7d365c6\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"attendance_reviews_reviewed_at_idx_e7d365c6\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"attendance_reviews_reviewed_at_idx_e7d365c6\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"attendance_reviews_reviewed_at_idx_e7d365c6\"",
+        "sql": "CREATE INDEX \"attendance_reviews_reviewed_at_idx_e7d365c6\" ON \"public\".\"attendance_reviews\" (\"reviewed_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"attendance_reviews_reviewed_at_idx_e7d365c6\" exists on \"attendance_reviews\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"attendance_reviews_reviewed_at_idx_e7d365c6\"",
+          "i",
+          "I",
+          "\"public\".\"attendance_reviews\"",
+          "btree",
+          "[\"reviewed_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.attendance_reviews.attendance_reviews_actor_id_fkey",
+    "label": "Add foreign key \"attendance_reviews_actor_id_fkey\" on \"attendance_reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "attendance_reviews_actor_id_fkey",
+        "table": "attendance_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"attendance_reviews_actor_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "attendance_reviews_actor_id_fkey",
+          "public",
+          "\"public\".\"attendance_reviews\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"attendance_reviews_actor_id_fkey\" on \"attendance_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"attendance_reviews_actor_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"attendance_reviews\"\nADD CONSTRAINT \"attendance_reviews_actor_id_fkey\"\nFOREIGN KEY (\"actor_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"attendance_reviews_actor_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "attendance_reviews_actor_id_fkey",
+          "public",
+          "\"public\".\"attendance_reviews\"",
+          "f",
+          "[\"actor_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.attendance_reviews.attendance_reviews_session_id_fkey",
+    "label": "Add foreign key \"attendance_reviews_session_id_fkey\" on \"attendance_reviews\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "attendance_reviews_session_id_fkey",
+        "table": "attendance_reviews"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"attendance_reviews_session_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "attendance_reviews_session_id_fkey",
+          "public",
+          "\"public\".\"attendance_reviews\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"attendance_reviews_session_id_fkey\" on \"attendance_reviews\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"attendance_reviews_session_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"attendance_reviews\"\nADD CONSTRAINT \"attendance_reviews_session_id_fkey\"\nFOREIGN KEY (\"session_id\")\nREFERENCES \"public\".\"attendance_sessions\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"attendance_reviews_session_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "attendance_reviews_session_id_fkey",
+          "public",
+          "\"public\".\"attendance_reviews\"",
+          "f",
+          "[\"session_id\"]",
+          "\"public\".\"attendance_sessions\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]

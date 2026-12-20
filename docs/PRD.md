@@ -176,7 +176,9 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 ## Individual approval
 
-- Provide a dedicated pending-approval queue showing student, meeting date, check-in time, and unresolved status.
+- Provide a dedicated Reviews tab directly after Students for Mentors and System Admins, with Pending and Resolved views and a count when there are pending reviews. Show the student, meeting date, exact check-in time, and all earlier completed sessions on the same day so a mentor can distinguish a stray re-scan after checkout from a real second session. Do not open a review for the current meeting day.
+
+- Let mentors mark a stray check-in as a zero-hour decision; keep the original check-in and the reason, reviewer, and decision time in Resolved.
 
 - A mentor reviews the student's claimed participation and enters the number of hours to credit. The quick-selection range should be 1–8 hours.
 

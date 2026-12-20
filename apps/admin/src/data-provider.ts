@@ -5,6 +5,8 @@ import { appFetch } from '../../../packages/shared/src/browser-update.js';
 export const studentsResource='students';
 export const adminAccountsResource='adminAccounts';
 export const kiosksResource='kiosks';
+export const pendingReviewsResource='pendingReviews';
+export const resolvedReviewsResource='resolvedReviews';
 // This client belongs to the current document. Never persist private lists.
 export const adminQueryClient=new QueryClient();
 export const adminAccessEndedEvent='stark-admin-access-ended';
@@ -35,6 +37,7 @@ export function useAdminList<RecordType extends RaRecord>(resource:string) {
 const studentsPath='/api/v1/admin/students';
 const accountsPath='/api/v1/admin/users';
 const kiosksPath='/api/v1/admin/kiosks';
+const reviewsPath='/api/v1/admin/attendance/reviews';
 
 async function request<T>(url:string,options?:RequestInit,privileged=false):Promise<T> {
   const response=await appFetch(url,{cache:'no-store',credentials:'same-origin',...options});
@@ -64,13 +67,27 @@ function write<T>(url:string,method:'POST'|'PATCH',data:unknown,privileged=false
   return request<T>(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},privileged);
 }
 
+export async function getReviewCount(signal?:AbortSignal) {
+  const {count}=await readList<{count:number}>(reviewsPath+'/count',signal);
+  return count;
+}
+
+export function resolveReviews(data:{sessionIds:string[];hours:number;kind:'individual'|'bulk'|'stray_scan'}) {
+  return write<{resolved:number}>(reviewsPath,'POST',data);
+}
+
+export function useReviewPage<RecordType extends RaRecord>(resolved:boolean,page:number) {
+  return useGetList<RecordType>(resolved?resolvedReviewsResource:pendingReviewsResource,
+    {pagination:{page,perPage:25}},adminListOptions);
+}
+
 async function unsupported():Promise<never>{
   throw new Error('This admin data operation is not supported.');
 }
 
 export const adminDataProvider:DataProvider={
   supportAbortSignal:true,
-  async getList<RecordType extends RaRecord>(resource:string,{signal}:GetListParams){
+  async getList<RecordType extends RaRecord>(resource:string,{signal,pagination}:GetListParams){
     if(resource===studentsResource){
       // STARK returns the small roster in one request. Roster filtering is local.
       const {students}=await readList<{students:RecordType[]}>(studentsPath,signal);
@@ -83,6 +100,12 @@ export const adminDataProvider:DataProvider={
     if(resource===kiosksResource){
       const {devices,activeActivationId}=await readList<{devices:RecordType[];activeActivationId:string|null}>(kiosksPath,signal,true);
       return {data:devices,total:devices.length,meta:{activeActivationId,loadedAt:Date.now()}};
+    }
+    if(resource===pendingReviewsResource||resource===resolvedReviewsResource){
+      const state=resource===resolvedReviewsResource?'resolved':'pending';
+      const page=pagination?.page??1;
+      const {reviews,hasMore}=await readList<{reviews:RecordType[];hasMore:boolean}>(reviewsPath+'?state='+state+'&page='+page,signal);
+      return {data:reviews,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now()}};
     }
     return unsupported();
   },

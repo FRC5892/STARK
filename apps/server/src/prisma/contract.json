@@ -12,6 +12,10 @@
       "model": "AttendanceRequest",
       "namespace": "public"
     },
+    "attendance_reviews": {
+      "model": "AttendanceReview",
+      "namespace": "public"
+    },
     "attendance_sessions": {
       "model": "AttendanceSession",
       "namespace": "public"
@@ -328,6 +332,113 @@
               "table": "attendance_requests"
             }
           },
+          "AttendanceReview": {
+            "fields": {
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "batchId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "hours": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "reviewedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "sessionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "actor": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "actorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "session": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "sessionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceSession",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actor_id"
+                },
+                "batchId": {
+                  "column": "batch_id"
+                },
+                "hours": {
+                  "column": "hours"
+                },
+                "kind": {
+                  "column": "kind"
+                },
+                "reviewedAt": {
+                  "column": "reviewed_at"
+                },
+                "sessionId": {
+                  "column": "session_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "attendance_reviews"
+            }
+          },
           "AttendanceSession": {
             "fields": {
               "checkInAt": {
@@ -399,6 +510,22 @@
                 },
                 "to": {
                   "model": "AttendanceEvent",
+                  "namespace": "public"
+                }
+              },
+              "review": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "sessionId"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceReview",
                   "namespace": "public"
                 }
               },
@@ -1584,6 +1711,21 @@
               }
             },
             "relations": {
+              "attendanceReviews": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "actorId"
+                  ]
+                },
+                "to": {
+                  "model": "AttendanceReview",
+                  "namespace": "public"
+                }
+              },
               "auditActions": {
                 "cardinality": "1:N",
                 "on": {
@@ -2034,6 +2176,120 @@
               "primaryKey": {
                 "columns": [
                   "id"
+                ]
+              },
+              "uniques": []
+            },
+            "attendance_reviews": {
+              "checks": [
+                {
+                  "expression": "hours BETWEEN 0 AND 8 AND ((kind = 'bulk' AND batch_id IS NOT NULL AND hours > 0) OR (kind = 'individual' AND batch_id IS NULL AND hours > 0) OR (kind = 'stray_scan' AND batch_id IS NULL AND hours = 0))",
+                  "name": "attendance_review_decision_9370ced9",
+                  "prefix": "attendance_review_decision"
+                }
+              ],
+              "columns": {
+                "actor_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "batch_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "hours": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "kind": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "reviewed_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "session_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "attendance_reviews_actor_id_idx_69a2164d"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "actor_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_reviews"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                },
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "session_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_reviews"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "attendance_sessions"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "actor_id"
+                  ],
+                  "name": "attendance_reviews_actor_id_idx_69a2164d",
+                  "prefix": "attendance_reviews_actor_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "reviewed_at"
+                  ],
+                  "name": "attendance_reviews_reviewed_at_idx_e7d365c6",
+                  "prefix": "attendance_reviews_reviewed_at_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "session_id"
                 ]
               },
               "uniques": []
@@ -3246,7 +3502,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "9475bd0b6d122babca4470a57ae1fe2495eb36440efd3678bab6c83750ca3243"
+    "storageHash": "c778a11847d36f51de8dce789997f0993d4d5a077b62b235de230e1ff15cf34e"
   },
   "execution": {
     "executionHash": "2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d",

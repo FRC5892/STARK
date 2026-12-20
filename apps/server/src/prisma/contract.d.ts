@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'9475bd0b6d122babca4470a57ae1fe2495eb36440efd3678bab6c83750ca3243'>;
+  StorageHashBase<'c778a11847d36f51de8dce789997f0993d4d5a077b62b235de230e1ff15cf34e'>;
 export type ExecutionHash =
   ExecutionHashBase<'2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d'>;
 export type ProfileHash =
@@ -350,6 +350,17 @@ export namespace Models {
     event: public_AttendanceEvent | null;
     readonly [RelationKeys]?: 'activation' | 'device' | 'event';
   };
+  export type public_AttendanceReview = {
+    actorId: FieldOutputTypes['public']['AttendanceReview']['actorId'];
+    batchId: FieldOutputTypes['public']['AttendanceReview']['batchId'];
+    hours: FieldOutputTypes['public']['AttendanceReview']['hours'];
+    kind: FieldOutputTypes['public']['AttendanceReview']['kind'];
+    reviewedAt: FieldOutputTypes['public']['AttendanceReview']['reviewedAt'];
+    sessionId: FieldOutputTypes['public']['AttendanceReview']['sessionId'];
+    actor: public_User;
+    session: public_AttendanceSession;
+    readonly [RelationKeys]?: 'actor' | 'session';
+  };
   export type public_AttendanceSession = {
     checkInAt: FieldOutputTypes['public']['AttendanceSession']['checkInAt'];
     checkOutAt: FieldOutputTypes['public']['AttendanceSession']['checkOutAt'];
@@ -359,8 +370,9 @@ export namespace Models {
     openSlot: FieldOutputTypes['public']['AttendanceSession']['openSlot'];
     studentId: FieldOutputTypes['public']['AttendanceSession']['studentId'];
     events: public_AttendanceEvent[];
+    review: public_AttendanceReview | null;
     student: public_Student;
-    readonly [RelationKeys]?: 'events' | 'student';
+    readonly [RelationKeys]?: 'events' | 'review' | 'student';
   };
   export type public_AuthBootstrap = {
     createdAt: FieldOutputTypes['public']['AuthBootstrap']['createdAt'];
@@ -485,6 +497,7 @@ export namespace Models {
     id: FieldOutputTypes['public']['User']['id'];
     role: FieldOutputTypes['public']['User']['role'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
+    attendanceReviews: public_AttendanceReview[];
     auditActions: public_SecurityAudit[];
     auditTargets: public_SecurityAudit[];
     kioskActivationsClosed: public_KioskActivation[];
@@ -494,6 +507,7 @@ export namespace Models {
     kiosksRevoked: public_KioskDevice[];
     studentAudit: public_StudentAudit[];
     readonly [RelationKeys]?:
+      | 'attendanceReviews'
       | 'auditActions'
       | 'auditTargets'
       | 'kioskActivationsClosed'
@@ -515,6 +529,7 @@ export declare const models: {
   public: {
     AttendanceEvent: Models.public_AttendanceEvent;
     AttendanceRequest: Models.public_AttendanceRequest;
+    AttendanceReview: Models.public_AttendanceReview;
     AttendanceSession: Models.public_AttendanceSession;
     AuthBootstrap: Models.public_AuthBootstrap;
     KioskActivation: Models.public_KioskActivation;
@@ -725,6 +740,90 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'kiosk_devices';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly attendance_reviews: {
+              columns: {
+                readonly actor_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly batch_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly hours: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly kind: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly reviewed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly session_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['session_id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'attendance_reviews_actor_id_idx_69a2164d';
+                  readonly prefix: 'attendance_reviews_actor_id_idx';
+                  readonly columns: readonly ['actor_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'attendance_reviews_reviewed_at_idx_e7d365c6';
+                  readonly prefix: 'attendance_reviews_reviewed_at_idx';
+                  readonly columns: readonly ['reviewed_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'attendance_reviews';
+                    readonly columns: readonly ['actor_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'attendance_reviews';
+                    readonly columns: readonly ['session_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'attendance_sessions';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -1649,6 +1748,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AttendanceRequest';
     };
+    readonly attendance_reviews: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'AttendanceReview';
+    };
     readonly attendance_sessions: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AttendanceSession';
@@ -1867,6 +1970,73 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly AttendanceReview: {
+            readonly fields: {
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly batchId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly hours: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly kind: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reviewedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly sessionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly session: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'AttendanceSession';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['sessionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'attendance_reviews';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actorId: { readonly column: 'actor_id' };
+                readonly batchId: { readonly column: 'batch_id' };
+                readonly hours: { readonly column: 'hours' };
+                readonly kind: { readonly column: 'kind' };
+                readonly reviewedAt: { readonly column: 'reviewed_at' };
+                readonly sessionId: { readonly column: 'session_id' };
+              };
+            };
+          };
           readonly AttendanceSession: {
             readonly fields: {
               readonly checkInAt: {
@@ -1913,6 +2083,18 @@ type ContractBase = Omit<
                   readonly model: 'AttendanceEvent';
                 };
                 readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['sessionId'];
+                };
+              };
+              readonly review: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'AttendanceReview';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['sessionId'];
@@ -2672,6 +2854,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly attendanceReviews: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'AttendanceReview';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
               readonly auditActions: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
