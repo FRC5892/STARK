@@ -4,7 +4,7 @@ import { AdminButton, AdminSelectField, AdminSwitch, AdminTextField } from './ad
 import { AddDialog } from './add-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
-import { HttpError, useCreate, useUpdate } from 'react-admin';
+import { DataTable, HttpError, useCreate, useUpdate } from 'react-admin';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
@@ -40,19 +40,20 @@ function accountStatus(active:boolean,bound:boolean){
     {state:'pending',label:'Awaiting first sign-in',tone:'warning'} as const;
 }
 
-function AdminAccountRow({user,busy,editing,edit}:{user:AdminAccount;busy:boolean;editing:boolean;edit:(user:AdminAccount)=>void}) {
+function AdminAccountStatus({user}:{user:AdminAccount}) {
   const status=accountStatus(user.active,user.bound);
-  return <li className="staff-card stark-panel">
-    <div className="staff-identity">
-      <div className="management-card-title">
-        <strong>{user.displayName || user.email}</strong>
-        <span className="management-card-badge" data-state={status.state}>{status.label}</span>
-      </div>
-      {user.displayName && <small>{user.email}</small>}
-    </div>
-    <div className="staff-card-meta"><small>{adminRoleLabels[user.role]}</small></div>
-    <AdminButton aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={editing?'admin-edit-dialog':undefined} disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>
-  </li>;
+  return <span className="management-card-badge" data-state={status.state}>{status.label}</span>;
+}
+
+function AdminAccountIdentity({user}:{user:AdminAccount}) {
+  return <div className="staff-identity">
+    <strong>{user.displayName || user.email}</strong>
+    {user.displayName && <small>{user.email}</small>}
+    <dl className="staff-account-compact">
+      <dt>Role</dt><dd>{adminRoleLabels[user.role]}</dd>
+      <dt>Status</dt><dd><AdminAccountStatus user={user}/></dd>
+    </dl>
+  </div>;
 }
 
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
@@ -141,7 +142,17 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section className="staff-accounts" aria-label="Admin accounts">
       {feedback('accounts')}
       {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</p>}
-      {loaded ? <ul className="staff-list" aria-label="Admin accounts">{users.map(u=><AdminAccountRow key={u.id} user={u} busy={busy} editing={draft?.original.id===u.id} edit={edit}/>)}</ul> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}
+      {loaded ? <DataTable aria-label="Admin accounts" className="staff-account-table" resource={adminAccountsResource}
+        data={users} bulkActionButtons={false} rowClick={false} empty={<p>No admin accounts</p>}>
+        <DataTable.Col source="email" label="Account" disableSort render={(user:AdminAccount)=><AdminAccountIdentity user={user}/>} />
+        <DataTable.Col source="role" label="Role" disableSort className="staff-role-column"
+          render={(user:AdminAccount)=>adminRoleLabels[user.role]} />
+        <DataTable.Col source="active" label="Status" disableSort className="staff-status-column"
+          render={(user:AdminAccount)=><AdminAccountStatus user={user}/>} />
+        <DataTable.Col label="Actions" align="right" headerClassName="staff-action-column" render={(user:AdminAccount)=><AdminButton
+          aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
+          disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>} />
+      </DataTable> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}
     </section>
     </div>
     {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>

@@ -56,7 +56,7 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Admins',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('heading',{name:'Admin accounts',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
   const adminActions=page.getByRole('group',{name:'Admin actions'});
   await expect.poll(()=>adminActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Mentors manage team operations');
   const adminActionsButtons=adminActions.getByRole('button');
@@ -92,7 +92,7 @@ test('Admins screen is restricted to system administrators and supports approval
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK admin approved toast.png',animations:'disabled'});
   await toast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(toast).toHaveCount(0);
-  await expect(page.getByText('Awaiting first sign-in')).toBeVisible();
+  await expect(page.getByText('Awaiting first sign-in',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
