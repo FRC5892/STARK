@@ -1,5 +1,5 @@
-import { Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
-import { useState, type FormEvent } from 'react';
+import { Box, Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
+import { useState, type ComponentProps, type FormEvent } from 'react';
 import { AdminButton, AdminError, AdminTableRow, AdminTextField } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -28,6 +28,18 @@ function validDate(value:string) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000-'))return false;
   const date=new Date(value+'T00:00:00Z');
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+
+function ReportDateField(props:Pick<ComponentProps<typeof AdminTextField>,'label'|'value'|'onChange'>) {
+  return <Box position="relative">
+    <AdminTextField {...props} type="date" size="3" required/>
+    <svg className="attendance-report-date-icon" width="16" height="16" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
+      strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
+      <path d="M7.5 3v4m9-4v4m-13 3h17"/>
+    </svg>
+  </Box>;
 }
 
 function Participation({row}:{row:ReportRow}) {
@@ -103,11 +115,11 @@ export function AttendanceReports() {
     <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
       <Flex direction={{initial:'column',sm:'row'}} align={{initial:'stretch',sm:'end'}} gap="3">
         <Grid columns={{initial:'1',xs:'2'}} gap="3">
-          <AdminTextField label="From" type="date" required value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
-          <AdminTextField label="To" type="date" required value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
+          <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
+          <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
         </Grid>
         <Flex align={{initial:'center',sm:'end'}} gap="3" flexGrow="1">
-          <AdminButton type="submit" disabled={!dirty}>Apply</AdminButton>
+          <AdminButton type="submit" size="3" disabled={!dirty}>Apply</AdminButton>
           <TabRefreshButton disabled={list.isFetching} onClick={()=>void list.refetch()} updatedAt={list.meta?.loadedAt}/>
         </Flex>
       </Flex>

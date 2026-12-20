@@ -29,6 +29,11 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:1100,role:'SYSTEM_AD
     const to=report.getByLabel('To',{exact:true});
     await expect(from).toHaveValue('2026-12-01');
     await expect(to).toHaveValue('2026-12-31');
+    for(const field of [from,to]) {
+      await expect(field).toHaveAttribute('type','date');
+      const bounds=await field.locator('..').boundingBox();
+      expect(bounds?.height).toBeGreaterThanOrEqual(40);
+    }
     if(width===1100) {
       const apply=report.getByRole('button',{name:'Apply',exact:true});
       const [startBox,endBox,applyBox]=await Promise.all([from.locator('..').boundingBox(),to.locator('..').boundingBox(),apply.boundingBox()]);

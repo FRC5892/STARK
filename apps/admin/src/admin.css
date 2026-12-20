@@ -112,3 +112,25 @@ body:has([role="dialog"][data-state="open"]) .admin-notification-slot { visibili
 
 /* Let the native date-control layout stretch to the end of the field. */
 .attendance-report-range input[type="date"] { display:block; }
+
+/* WebKit can center native date values and omit a calendar indicator. Keep
+   the whole native field tappable, including under the decorative icon. */
+.attendance-report-date-icon { display:none; }
+@supports (-webkit-touch-callout: none) or ((-webkit-hyphens: none) and (not selector(input::-webkit-calendar-picker-indicator))) {
+  .attendance-report-range input[type="date"] {
+    display:flex;
+    padding-inline-end:var(--space-7);
+  }
+  .attendance-report-range input[type="date"]::-webkit-date-and-time-value {
+    text-align:start;
+    margin:0;
+  }
+  .attendance-report-date-icon {
+    display:block;
+    position:absolute;
+    inset-inline-end:var(--space-3);
+    inset-block-end:var(--space-3);
+    color:var(--gray-11);
+    pointer-events:none;
+  }
+}
