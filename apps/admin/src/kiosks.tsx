@@ -102,12 +102,12 @@ async function readKioskAudit(signal:AbortSignal) {
 
 function KioskAudit({devices}:{devices:Device[]|undefined}){
   return <AdminAudit kind="kiosk" read={readKioskAudit} listClassName="kiosk-audit-list" renderEntry={log=>
-    <Card size="1" variant="surface"><Flex direction="column" gap="1">
+    <Flex direction="column" gap="1">
       <Text size="2" weight="medium">{log.action.replaceAll('_',' ')}</Text>
       <Text size="2">{devices?.find(device=>device.id===log.deviceId)?.label||log.deviceId}</Text>
       {log.detail&&<Text size="2">{log.detail}</Text>}
       <Text size="1" color="gray">{new Date(log.occurredAt).toLocaleString()} · {log.actorId}</Text>
-    </Flex></Card>
+    </Flex>
   }/>;
 }
 

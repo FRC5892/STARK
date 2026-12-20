@@ -193,12 +193,12 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         </form></Flex>
       </AdminDialog>}
       {!accessDenied&&<AdminAudit kind="security" read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
-        <Card size="1" variant="surface"><DataList.Root size="2" className="staff-audit-details">
+        <DataList.Root size="2" className="staff-audit-details">
           <DataList.Item><DataList.Label>Time</DataList.Label><DataList.Value>{new Date(log.occurredAt).toLocaleString()}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Action</DataList.Label><DataList.Value>{log.action.toLowerCase().replaceAll('_',' ')}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Actor</DataList.Label><DataList.Value>{name(log.actorId)}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Account</DataList.Label><DataList.Value>{name(log.targetUserId)}</DataList.Value></DataList.Item>
-        </DataList.Root></Card>
+        </DataList.Root>
       }/>}
     </section>
   </Flex>;

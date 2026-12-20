@@ -26,8 +26,11 @@ function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntr
         <Button type="button" size="2" variant="soft" color="gray" onClick={()=>void audit.refetch()}>Retry</Button>
       </Flex>:
       !audit.data.length?<Text size="2" color="gray">No recorded {kind} activity</Text>:
-      <Flex asChild direction="column" gap="2"><ul className={listClassName} aria-label={title}>
-        {audit.data.map(entry=><li key={entry.id}>{renderEntry(entry)}</li>)}
+      <Flex asChild direction="column" gap="3"><ul className={listClassName} aria-label={title}>
+        {audit.data.map((entry,index)=><Flex asChild key={entry.id} direction="column" gap="3"><li>
+          {index>0&&<Separator size="4"/>}
+          {renderEntry(entry)}
+        </li></Flex>)}
       </ul></Flex>}
   </section></Flex>;
 }

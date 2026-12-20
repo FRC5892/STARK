@@ -14,7 +14,7 @@ test('the security audit loads on demand, retries inline and refreshes only whil
     expect(r.request().method()).toBe('GET');
     reads++;
     if(reads===1)return r.fulfill({status:503,json:{error:'temporarily_unavailable'}});
-    return r.fulfill({json:{logs:[auditLog('sample',reads===2?'ADMIN_APPROVED':'ROLE_UPDATED')]}});
+    return r.fulfill({json:{logs:[auditLog('sample',reads===2?'ADMIN_APPROVED':'ROLE_UPDATED'),auditLog('older','ADMIN_INVITED')]}});
   });
   await page.goto('/admin/?view=admins');
   const trigger=page.getByRole('button',{name:'Security audit',exact:true});
@@ -33,7 +33,9 @@ test('the security audit loads on demand, retries inline and refreshes only whil
   expect(reads).toBe(1);
   await activity.getByRole('button',{name:'Retry',exact:true}).click();
   await expect(activity.getByText('admin approved',{exact:true})).toBeVisible();
-  await expect(activity.getByText(mentor.email,{exact:true})).toBeVisible();
+  await expect(activity.getByRole('listitem').filter({hasText:'admin approved'}).getByText(mentor.email,{exact:true})).toBeVisible();
+  await expect(activity.getByRole('listitem')).toHaveCount(2);
+  await expect(activity.getByText('admin invited',{exact:true})).toBeVisible();
   expect(reads).toBe(2);
   if(preview)await page.screenshot({path:preview+'/Admin security audit open.png',fullPage:true,animations:'disabled'});
 
