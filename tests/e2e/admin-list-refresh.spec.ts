@@ -1,56 +1,33 @@
-import { expect, test } from '@playwright/test';
-
-test('a failed kiosk refresh keeps the last successful update, and a later retry advances it',async({page})=>{
-  await page.setViewportSize({width:320,height:720});
-  const original='2026-12-18T06:00:00.000Z';
-  const later='2026-12-18T06:05:00.000Z';
-  await page.clock.setFixedTime(new Date(original));
-  const owner={id:'owner',email:'admin@example.test',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
-  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:owner}}));
-  let calls=0;
-  let mode:'success'|'fail'|'flaky'='success';
-  const devices=(label:string)=>[{id:'kiosk',label,status:'standby',registeredAt:original,lastSeenAt:null,revokedAt:null,activation:null}];
-  await page.route('**/api/v1/admin/kiosks',route=>{
-    calls++;
-    if(mode==='fail'||(mode==='flaky'&&calls===1))return route.fulfill({status:503,json:{error:'temporarily_unavailable'}});
-    return route.fulfill({json:{devices:devices(mode==='flaky'?'Updated kiosk':'Original kiosk'),activeActivationId:null}});
-  });
-
-  await page.goto('/admin/?view=kiosks');
-  const actions=page.getByRole('group',{name:'Kiosk actions'});
-  const refresh=actions.getByRole('button',{name:'Refresh'});
-  const lastUpdated=refresh.locator('time');
-  await expect(page.getByText('Original kiosk',{exact:true})).toBeVisible();
-  await expect(lastUpdated).toHaveAttribute('datetime',original);
-  const label=refresh.getByText('Last updated',{exact:true});
-  await expect(label).toBeVisible();
-  await expect(refresh).toHaveAccessibleDescription(/Last updated/);
-  const [addBox,toolbarBox,labelBox,refreshBox]=await Promise.all([
-    actions.getByRole('button',{name:'Add kiosk'}).boundingBox(),
-    actions.boundingBox(),label.boundingBox(),refresh.boundingBox(),
-  ]);
-  expect(addBox&&toolbarBox&&labelBox&&refreshBox).toBeTruthy();
-  expect(Math.abs(addBox!.x-toolbarBox!.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(refreshBox!.x+refreshBox!.width-toolbarBox!.x-toolbarBox!.width)).toBeLessThanOrEqual(1);
-  expect(labelBox!.x).toBeGreaterThan(refreshBox!.x);
-  expect(labelBox!.x+labelBox!.width).toBeLessThan(refreshBox!.x+refreshBox!.width);
-  expect(Math.abs((addBox!.y+addBox!.height/2)-(refreshBox!.y+refreshBox!.height/2))).toBeLessThanOrEqual(1);
-  await expect(refresh).toBeEnabled();
-
-  mode='fail';calls=0;
-  await label.click();
-  await expect.poll(()=>calls).toBe(2);
-  await expect(refresh).toBeEnabled();
-  await expect(lastUpdated).toHaveAttribute('datetime',original);
-  await expect(page.getByText('Original kiosk',{exact:true})).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
-
-  await page.clock.setFixedTime(new Date(later));
-  mode='flaky';calls=0;
-  await refresh.click();
-  await expect(page.getByText('Updated kiosk',{exact:true})).toBeVisible();
-  await expect(lastUpdated).toHaveAttribute('datetime',later);
-  expect(calls).toBe(2);
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+import {test, expect} from '@playwright/test';
+test('header Reload preserves every Admin tab and applied Hours dates',async({page})=>{
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'route-fixture',role:'SYSTEM_ADMIN',email:'synthetic@example.test'}}}));
+  for(const [path,json] of Object.entries({users:{users:[]},kiosks:{devices:[],activeActivationId:null},students:{students:[]},'attendance/reports?*':{students:[],hasMore:false},'attendance/reviews?*':{reviews:[],hasMore:false},'attendance/reviews/count':{count:0}})) {
+    await page.route('**/api/v1/admin/'+path,r=>r.fulfill({json}));
+  }
+  await page.goto('/admin/');
+  const top=page.getByRole('navigation',{name:'Admin navigation'});
+  const settings=page.getByRole('navigation',{name:'Settings navigation'});
+  for(const [tab,view] of [['Hours','reports'],['Pending','reviews'],['Students','students'],['Kiosks','kiosks'],['Users','admins']]) {
+    const nested=tab==='Users'||tab==='Kiosks';
+    if(nested)await top.getByRole('link',{name:'Settings',exact:true}).click();
+    const item=(nested?settings:top).getByRole('link',{name:tab,exact:true});
+    await item.click();
+    await expect(page.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
+    await expect(page.getByText('Last updated',{exact:true})).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp('view='+view));
+    if(tab==='Hours') {
+      await page.getByLabel('From',{exact:true}).fill('2026-01-01');
+      await page.getByLabel('To',{exact:true}).fill('2026-01-31');
+      await page.getByRole('button',{name:'Apply',exact:true}).click();
+      await expect(page.getByRole('button',{name:'Apply',exact:true})).toBeDisabled();
+    }
+    const req=page.waitForRequest(r=>r.isNavigationRequest()&&r.resourceType()==='document');
+    await page.getByRole('button',{name:'Reload app',exact:true}).click();
+    expect(new URL((await req).url()).searchParams.get('view')).toBe(view);
+    await expect(item).toHaveAttribute('aria-current','page');
+    if(tab==='Hours') {
+      await expect(page.getByLabel('From',{exact:true})).toHaveValue('2026-01-01');
+      await expect(page.getByLabel('To',{exact:true})).toHaveValue('2026-01-31');
+    }
+  }
 });

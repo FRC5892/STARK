@@ -5,7 +5,6 @@ import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
-import { TabActions } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
@@ -58,7 +57,7 @@ function AdminAccountIdentity({user,showRole=false}:{user:AdminAccount;showRole?
 }
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const compact=useMediaQuery('(max-width: 699px)');
-  const {records:accounts,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<AdminAccount>(adminAccountsResource);
+  const {records:accounts,isFetching,error:listError,accessDenied}=useAdminList<AdminAccount>(adminAccountsResource);
   const [createAccount,createState]=useCreate<Pick<AdminAccount,'email'|'role'>,Error,AdminAccount>(
     adminAccountsResource,{}, {mutationMode:'pessimistic'},
   );
@@ -76,13 +75,9 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const busy=isFetching||changingData||accessDenied;
   const [error,setError] = useState('');
   const showInfo=useAdminInfo();
-  const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'edit'>('accounts');
+  const [feedbackArea,setFeedbackArea] = useState<'approve'|'edit'>('approve');
   async function refreshAudit() {
     await queryClient.invalidateQueries({queryKey:auditKeys.security,exact:true});
-  }
-  async function refresh() {
-    await refetch({cancelRefetch:false});
-    await refreshAudit();
   }
   async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
     setFeedbackArea(area);setActionBusy(true);setError('');
@@ -101,7 +96,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       await createAccount(adminAccountsResource,{data:{email,role}},{returnPromise:true});
       setEmail('');setRole('MENTOR');
       await refreshAudit();
-      setFeedbackArea('accounts');setShowAdd(false);
+      setShowAdd(false);
       showInfo('User account approved','They can sign in with Google once permitted by Google OAuth');
     });
   }
@@ -137,14 +132,13 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
       <Flex asChild direction="column" gap="4"><header>
         <h2 className="admin-section-heading">Users</h2>
-        <TabActions label="User actions" updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)}>
+        <Flex role="group" aria-label="User actions">
           <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add user</AdminAddButton>
-        </TabActions>
+        </Flex>
         <Text as="p">Mentors manage team operations; the System role also manages account access and kiosks</Text>
       </header></Flex>
       <section aria-label="User accounts">
-        {feedback('accounts')}
-        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try Refresh.'}</AdminError>}
+        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try reloading the app.'}</AdminError>}
         {!loaded?<p>{isFetching?'Loading user accounts…':'User accounts unavailable'}</p>:
           users.length===0?<AdminEmptyState>No user accounts</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">

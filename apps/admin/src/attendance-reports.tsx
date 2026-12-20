@@ -3,7 +3,6 @@ import { Box, Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui
 import { useState, type ComponentProps, type FormEvent } from 'react';
 import { AdminEmptyState, AdminButton, AdminError, AdminTableRow, AdminTextField } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
-import { TabActions } from './refresh-icon.js';
 import { useMediaQuery } from './use-media-query.js';
 
 type ReportRange={from:string;to:string};
@@ -118,28 +117,21 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     if(dirty){setPage(1);setRange(draft);}
   }
 
-  const refresh=<TabActions label="Hours actions" disabled={list.isFetching} onClick={()=>void list.refetch()} updatedAt={list.meta?.loadedAt}/>;
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance hours">
     <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
-      <Flex direction={wide?'row':'row-reverse'} align={wide?'end':'start'} wrap="wrap" gap="3">
-        {!wide&&<Box flexGrow="1" flexShrink="0">{refresh}</Box>}
-        <Flex direction={wide?'row':'column'} align={wide?'end':'stretch'} gap="3"
-          flexGrow={wide?'0':'1'} flexBasis={wide?'auto':'10.5rem'} minWidth="0">
-          <Grid columns={wide?'2':'1'} width={wide?'22rem':'100%'} flexShrink="0" gap="3">
-            <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
-            <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
-          </Grid>
-          <Flex>
-            <AdminButton type="submit" size="3" disabled={!dirty}>Apply</AdminButton>
-          </Flex>
-        </Flex>
-        {wide&&<Box flexGrow="1" flexShrink="0">{refresh}</Box>}
+      <Flex align="end" wrap="wrap" gap="3">
+        <Grid columns="repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr))"
+          flexBasis="min(100%, 22rem)" flexGrow={{initial:'1', sm:'0'}} flexShrink="0" gap="3">
+          <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
+          <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
+        </Grid>
+        <AdminButton type="submit" size="3" disabled={!dirty}>Apply</AdminButton>
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>
     {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
     {list.isPending&&!list.error?<Flex gap="2" align="center" role="status"><Spinner/><Text>Loading attendance hours</Text></Flex>:
-      list.error?<AdminError>Could not load attendance hours. Try refreshing.</AdminError>:
+      list.error?<AdminError>Could not load attendance hours. Try reloading the app.</AdminError>:
         rows.length===0?<AdminEmptyState>No students for this date range</AdminEmptyState>:
           wide?<ReportsTable rows={rows}/>:<ReportCards rows={rows}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">

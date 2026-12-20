@@ -51,17 +51,10 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(tabHeading).toHaveCSS('clip-path','inset(50%)');
       const tabActions=page.getByRole('group',{name:'User actions'});
       await expect.poll(async()=>{
-        const [add,refresh,toolbar]=await Promise.all([
-          tabActions.getByRole('button',{name:'Add user'}).boundingBox(),
-          tabActions.getByRole('button',{name:'Refresh'}).boundingBox(),
-          tabActions.boundingBox(),
+        const [add,toolbar]=await Promise.all([
+          tabActions.getByRole('button',{name:'Add user'}).boundingBox(),tabActions.boundingBox(),
         ]);
-        if(!add||!refresh||!toolbar)return false;
-        const center=(box:{y:number;height:number})=>box.y+box.height/2;
-        return refresh.x>=add.x+add.width &&
-          Math.abs(add.x-toolbar.x)<=1 &&
-          Math.abs(refresh.x+refresh.width-toolbar.x-toolbar.width)<=1 &&
-          Math.abs(center(add)-center(refresh))<=1;
+        return !!add&&!!toolbar&&Math.abs(add.x-toolbar.x)<=1;
       }).toBe(true);
       const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
@@ -195,7 +188,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const addAdmin=tabActions.getByRole('button',{name:'Add user',exact:true});
       await expect(addAdmin).toHaveClass(/rt-variant-solid/);
       await expect(addAdmin.locator('svg[aria-hidden="true"]')).toBeVisible();
-      await expect(tabActions.getByRole('button',{name:'Refresh',exact:true}).locator('time')).toBeVisible();
+      await expect(tabActions.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&width===320)
         await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Users narrow toolbar.png',animations:'disabled'});
       await assertReadable(page);
@@ -426,11 +419,6 @@ test('tab actions align above the summaries on narrow and wide screens',async ({
       const actions=page.getByRole('group',{name:tab.actions});
       await expect(summary).toBeVisible();
       await expect(actions).toBeVisible();
-      await expect(actions.getByRole('button',{name:'Refresh'}).locator('time')).toBeVisible();
-      await expect.poll(async()=>{
-        const [add,refresh]=await Promise.all([actions.getByRole('button',{name:/^Add/}).boundingBox(),actions.getByRole('button',{name:'Refresh'}).boundingBox()]);
-        return !!add&&!!refresh&&Math.abs(add.y+add.height/2-refresh.y-refresh.height/2)<=1;
-      }).toBe(true);
       await expect.poll(async()=>{
         const [copy,toolbar]=await Promise.all([summary.boundingBox(),actions.boundingBox()]);
         return copy&&toolbar?Math.round(copy.y-toolbar.y-toolbar.height):null;
@@ -440,75 +428,6 @@ test('tab actions align above the summaries on narrow and wide screens',async ({
     await expect(page.getByRole('group',{name:'Student actions'})).toBeVisible();
     await expect(page.locator('.admin-tab-intro')).toHaveCount(0);
   }
-});
-
-test('Refresh stays at the right edge immediately below the active navigation',async({page})=>{
-  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
-  for (const [path,json] of [
-    ['users',{users:[admin]}],['kiosks',{devices:[],activeActivationId:null}],['students',{students:[]}],
-    ['attendance/reports?*',{students:[],hasMore:false}],['attendance/reviews?*',{reviews:[],hasMore:false}],
-    ['attendance/reviews/count',{count:0}],
-  ] as const) await page.route('**/api/v1/admin/'+path,route=>route.fulfill({json}));
-  for(const width of [390,951]){
-    await page.setViewportSize({width,height:844});
-    await page.emulateMedia({colorScheme:'dark'});
-    await page.goto('/admin/');
-    const top=page.getByRole('navigation',{name:'Admin navigation'});
-    const nested=page.getByRole('navigation',{name:'Settings navigation'});
-    const snapshot:Record<string,{right:number;gap:number}>={};
-    for(const [tab,group] of [
-      ['Hours','Hours actions'],['Pending','Pending actions'],['Students','Student actions'],
-      ['Users','User actions'],['Kiosks','Kiosk actions'],
-    ]){
-      const system=tab==='Users'||tab==='Kiosks';
-      if(system)await top.getByRole('link',{name:'Settings',exact:true}).click();
-      const nav=system?nested:top;
-      await nav.getByRole('link',{name:tab,exact:tab!=='Pending'}).click();
-      const actions=page.getByRole('group',{name:group});
-      const refresh=actions.getByRole('button',{name:'Refresh',exact:true});
-      await expect(refresh.locator('time')).toBeVisible();
-      const [button,bar,navBox]=await Promise.all([refresh.boundingBox(),actions.boundingBox(),nav.boundingBox()]);
-      expect(Math.abs(button!.x+button!.width-bar!.x-bar!.width)).toBeLessThanOrEqual(1);
-      snapshot[tab]={right:button!.x+button!.width,gap:bar!.y-navBox!.y-navBox!.height};
-      if(process.env.STARK_PREVIEW_DIR&&width===390&&['Hours','Kiosks'].includes(tab)) {
-        await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK '+tab+' refresh.png'});
-      }
-    }
-    for(const tab of ['Pending','Students','Users','Kiosks']){
-      expect(Math.abs(snapshot[tab].right-snapshot.Hours.right)).toBeLessThanOrEqual(1);
-      // Wide Hours aligns Refresh to its input row rather than the top of the labels.
-      const baseline=width>=900?snapshot.Pending:snapshot.Hours;
-      expect(Math.abs(snapshot[tab].gap-baseline.gap)).toBeLessThanOrEqual(1);
-    }
-  }
-});
-
-test('the narrow tab refresh row keeps the clock together after midnight',async ({page})=>{
-  await page.setViewportSize({width:320,height:720});
-  await page.clock.setFixedTime(new Date(2026,11,17,9,39));
-  let unavailable=false;
-  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
-  await page.route('**/api/v1/admin/kiosks',route=>unavailable
-    ?route.fulfill({status:503,json:{error:'temporarily_unavailable'}})
-    :route.fulfill({json:{devices:[],activeActivationId:null}}));
-  await page.goto('/admin/?view=kiosks');
-  const actions=page.getByRole('group',{name:'Kiosk actions'});
-  const timestamp=actions.locator('time');
-  const clock=timestamp.locator('span');
-  await expect(clock).toBeVisible();
-  const initialTime=await clock.textContent();
-  const initialTimestamp=await timestamp.getAttribute('datetime');
-  await expect(timestamp).toHaveText(initialTime!);
-
-  // A failed refresh after midnight must keep the successful time and show its date.
-  unavailable=true;
-  await page.clock.setFixedTime(new Date(2026,11,18,9,39));
-  await actions.getByRole('button',{name:'Refresh'}).click();
-  await expect(timestamp).not.toHaveText(initialTime!);
-  await expect(timestamp).toHaveAttribute('datetime',initialTimestamp!);
-  await expect(clock).toHaveText(initialTime!);
-  expect(await clock.evaluate(el=>el.getClientRects().length)).toBe(1);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test('Admin header shows both role badges and uses email if the name is missing',async({page})=>{

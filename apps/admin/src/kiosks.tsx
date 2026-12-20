@@ -4,7 +4,6 @@ import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separat
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminError, AdminTableRow } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
-import { TabActions } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
 import { HttpError } from 'ra-core';
 import { useAdminInfo } from './admin-notifications.js';
@@ -118,7 +117,7 @@ function KioskAudit({devices}:{devices:Device[]|undefined}){
 
 export function KioskManagement(){
   const compact=useMediaQuery('(max-width: 699px)');
-  const {records:devices,meta,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
+  const {records:devices,meta,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const activeActivationId:string|null=meta?.activeActivationId??null;
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
@@ -213,15 +212,15 @@ export function KioskManagement(){
       <Flex asChild direction="column" gap="4">
         <header>
           <h2 className="admin-section-heading">Kiosks</h2>
-          <TabActions label="Kiosk actions" updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}}>
+          <Flex role="group" aria-label="Kiosk actions">
             <AdminAddButton aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminAddButton>
-          </TabActions>
+          </Flex>
           <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Only one device can be active at a time.</Text>
         </header>
       </Flex>
       <section aria-label="Registered kiosk devices">
         {feedback('list')}
-        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh.'}</AdminError>}
+        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app.'}</AdminError>}
         {!devices?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:
           devices.length===0?<AdminEmptyState>No registered kiosks</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">

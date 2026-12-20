@@ -3,7 +3,6 @@ import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/them
 import { useAdminInfo } from './admin-notifications.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
-import { TabActions } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { studentsResource, useAdminList } from './data-provider.js';
@@ -23,7 +22,7 @@ function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {ret
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',provisional_id_locked:'Complete the roster details without changing the captured ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement({accountId}:{accountId:string}) {
-  const {records:roster,updatedAt,isFetching,error:listError,refetch:refresh,accessDenied,loading}=useAdminList<Student>(studentsResource);
+  const {records:roster,isFetching,error:listError,accessDenied,loading}=useAdminList<Student>(studentsResource);
   const students=roster??[];
   const [createStudent,createState]=useCreate<StudentFields,Error,Student>(studentsResource,{}, {mutationMode:'pessimistic'});
   const [updateStudent,updateState]=useUpdate<Student>(studentsResource,{}, {mutationMode:'pessimistic'});
@@ -102,9 +101,9 @@ export function StudentManagement({accountId}:{accountId:string}) {
     .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||(a.lastName??'').localeCompare(b.lastName??''):(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??''));
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
-    <TabActions label="Student actions" updatedAt={updatedAt} disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}}>
+    <Flex role="group" aria-label="Student actions">
       <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
-    </TabActions>
+    </Flex>
     <div className="student-workspace">
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">
         <div className="student-filters" role="group" aria-label="Student filters">
@@ -113,7 +112,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </div>
         <Text color="gray">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</Text>
-        {listError&&(!roster||accessDenied)&&<AdminError>{accessDenied?'You no longer have access to students':'Could not load students. Try Refresh.'}</AdminError>}
+        {listError&&(!roster||accessDenied)&&<AdminError>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
         {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<AdminEmptyState>No matching students</AdminEmptyState>}
         <Flex asChild direction="column" gap="3"><ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id}><Card size="2" variant="surface"><Flex align="start" justify="between" gap="3">

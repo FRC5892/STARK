@@ -4,7 +4,7 @@ const admin={id:'sample-owner',email:'admin@example.test',displayName:'Sample Ad
 const mentor={id:'sample-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR',active:true,bound:true};
 const auditLog=(id:string,action:string)=>({id,action,actorId:admin.id,targetUserId:mentor.id,occurredAt:'2026-12-20T04:31:00Z'});
 
-test('the security audit loads on demand, retries inline and refreshes only while open',async({page})=>{
+test('the security audit loads on demand, retries inline and stays closed across reload',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:admin}}));
@@ -19,7 +19,6 @@ test('the security audit loads on demand, retries inline and refreshes only whil
   await page.goto('/admin/?view=admins');
   const trigger=page.getByRole('button',{name:'Security audit',exact:true});
   const activity=page.getByRole('region',{name:'Recent security activity'});
-  const refresh=page.getByRole('group',{name:'User actions'}).getByRole('button',{name:'Refresh',exact:true});
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded','false');
   await expect(activity).toHaveCount(0);
@@ -39,13 +38,11 @@ test('the security audit loads on demand, retries inline and refreshes only whil
   expect(reads).toBe(2);
   if(preview)await page.screenshot({path:preview+'/Admin security audit open.png',fullPage:true,animations:'disabled'});
 
-  await refresh.click();
-  await expect(activity.getByText('role updated',{exact:true})).toBeVisible();
-  expect(reads).toBe(3);
-  await trigger.click();
+  await page.getByRole('button',{name:'Reload app',exact:true}).click();
   await expect(trigger).toHaveAttribute('aria-expanded','false');
   await expect(activity).toHaveCount(0);
-  await refresh.click();
-  await expect(refresh).toBeEnabled();
+  expect(reads).toBe(2);
+  await trigger.click();
+  await expect(activity.getByText('role updated',{exact:true})).toBeVisible();
   expect(reads).toBe(3);
 });

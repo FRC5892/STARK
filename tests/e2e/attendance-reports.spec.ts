@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 const avery={id:'avery',studentName:'Avery Example',completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
 const sage={id:'sage',studentName:'Sage Example',completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0};
 
-for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{width:469,role:'SYSTEM_ADMIN'},{width:951,role:'SYSTEM_ADMIN'}]) {
+for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{width:469,role:'SYSTEM_ADMIN'},{width:520,role:'SYSTEM_ADMIN'},{width:951,role:'SYSTEM_ADMIN'}]) {
   test(`attendance reports use Central dates and show credited totals at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:850});
     await page.emulateMedia({colorScheme:'dark'});
@@ -39,36 +39,24 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     const [startBox,endBox]=await Promise.all([from.locator('..').boundingBox(),to.locator('..').boundingBox()]);
     expect(startBox).not.toBeNull();
     expect(endBox).not.toBeNull();
-    if(width<900) {
+    if(width===320) {
       expect(endBox!.y).toBeGreaterThan(startBox!.y+startBox!.height);
       expect(endBox!.x).toBe(startBox!.x);
     } else {
       expect(endBox!.y).toBe(startBox!.y);
       expect(endBox!.x).toBeGreaterThan(startBox!.x);
     }
-    const refresh=report.getByRole('button',{name:'Refresh',exact:true});
-    const refreshBox=await refresh.boundingBox();
-    expect(refreshBox).not.toBeNull();
+    await expect(report.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
     const apply=report.getByRole('button',{name:'Apply',exact:true});
     const applyBox=await apply.boundingBox();
     expect(applyBox).not.toBeNull();
-    if(width>=900) {
+    if(width>=520) {
       expect(startBox?.y).toBe(applyBox?.y);
       expect(endBox?.y).toBe(applyBox?.y);
       expect(endBox?.height).toBe(applyBox?.height);
-      expect(refreshBox?.y).toBe(applyBox?.y);
-      expect(refreshBox!.x).toBeGreaterThan(applyBox!.x+applyBox!.width);
     } else {
-      if(width===320) {
-        expect(refreshBox!.y+refreshBox!.height).toBeLessThan(startBox!.y);
-      } else {
-        const form=report.getByRole('form',{name:'Report date range'});
-        expect(refreshBox!.y).toBe((await form.boundingBox())!.y);
-        expect(refreshBox!.x).toBeGreaterThan(startBox!.x+startBox!.width);
-        expect(startBox!.y).toBeLessThan(refreshBox!.y+refreshBox!.height);
-      }
       expect(applyBox!.y).toBeGreaterThan(endBox!.y+endBox!.height);
-      expect(applyBox!.x).toBe(endBox!.x);
+      expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
     if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Pending checkouts','Participation']);
@@ -98,11 +86,13 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await report.getByRole('button',{name:'Apply',exact:true}).click();
     await expect(report.getByText('No students for this date range')).toBeVisible();
     expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
-    // Refresh re-fetches the applied range and must not submit the form on wide screens.
-    await to.fill('2026-12-21');
-    await refresh.click();
-    await expect.poll(()=>requests.length).toBe(4);
-    expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
-    await expect(to).toHaveValue('2026-12-21');
+    // Header Reload must keep the Hours route and restore the last applied filter.
+    if(width===390) {
+      await page.getByRole('button',{name:'Reload app',exact:true}).click();
+      await expect(page).toHaveURL(/view=reports/);
+      await expect(to).toHaveValue('2026-12-19');
+      await expect(report.getByText('No students for this date range')).toBeVisible();
+      expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
+    }
   });
 }
