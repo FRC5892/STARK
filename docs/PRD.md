@@ -288,6 +288,14 @@ Public responses disclose no existing roster details; rate-limit submissions, va
 - For scheduled publishing, use a school-approved durable Google connection with server-side OAuth offline access. Store refresh credentials encrypted in server-only storage; never expose tokens in the browser, logs, or audit records. Limit access to the publishing process. On revocation or expired authorization, mark the connection as needing reconnection and stop future writes until authorized again, without changing STARK sign-in.
 - Audit configuration changes and show the latest successful refresh and any reconnect requirement in Admin. Do not serialize or log student data as part of credential status and error reporting.
 
+### Secure access for integrations
+
+- Give every API operation an explicit server-side access policy. Keep public endpoints limited to intentional entry points (such as health and pairing initiation). Admin sessions and paired kiosk credentials keep their existing permissions. A new integration credential must never inherit either principal’s access.
+- If an approved external client needs to pull data, expose a dedicated read-only endpoint for the minimum approved report. Allow a machine credential only on explicitly enabled operations, scoped to the intended feed and data. Deny missing, expired, revoked, or wrong-scope credentials; verify authorization on every request. Do not allow report credentials to list students, read audits, change attendance, or reach other Admin or kiosk endpoints.
+- Let System users issue, expire, rotate, and revoke scoped credentials without a redeploy. Show the secret only on creation, store only a verifier for opaque credentials, require HTTPS and an Authorization header, and keep secrets out of URLs, logs, audit entries, formulas, and public caches. Record scope, creator, expiry, last use, and revocation without logging response data. Rate-limit per credential and test denied paths as well as successful reads.
+- For Sheets, prefer STARK’s direct, file-scoped Sheets API publishing if the school approves. Do not require Apps Script, an add-on, or a scheduler in Google. Native [IMPORTDATA](https://support.google.com/docs/answer/3093335) accepts a URL, not an authorization header, so it is not an approved way to pull private attendance. If policy mandates pulling, first identify a school-approved client that can authenticate with a header and write the approved results to Sheets. Do not put bearer credentials in a formula or make the report public to enable it.
+
+
 ## Required reports
 
 - Student participation report: normal approved hours, mentor-approved/manual hours, unresolved session count, total approved hours, and meeting/session counts.
