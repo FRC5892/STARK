@@ -476,7 +476,9 @@ test('Refresh stays at the right edge immediately below the active navigation',a
     }
     for(const tab of ['Pending','Students','Users','Kiosks']){
       expect(Math.abs(snapshot[tab].right-snapshot.Hours.right)).toBeLessThanOrEqual(1);
-      expect(Math.abs(snapshot[tab].gap-snapshot.Hours.gap)).toBeLessThanOrEqual(1);
+      // Wide Hours aligns Refresh to its input row rather than the top of the labels.
+      const baseline=width>=900?snapshot.Pending:snapshot.Hours;
+      expect(Math.abs(snapshot[tab].gap-baseline.gap)).toBeLessThanOrEqual(1);
     }
   }
 });
