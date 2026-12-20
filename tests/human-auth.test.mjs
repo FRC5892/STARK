@@ -323,7 +323,10 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     const feed=await send(server,integrationHours+hoursRange,remaining);
     assert.equal(feed.status,200);
     const payload=JSON.parse(feed.body);
-    assert.ok(payload.rows.some(row=>row.studentKey===student.id));
+    assert.equal(payload.from,'2026-12-01');
+    assert.equal(payload.to,'2026-12-19');
+    assert.ok(Array.isArray(payload.rows));
+    assert.ok(!payload.rows.some(row=>row.studentKey===student.id)); // Disabled, no attendance
     for (const row of payload.rows) {
       assert.deepEqual(Object.keys(row).sort(),[
         'approvedMs','completedMs','meetingCount','pendingCount','sessionCount','studentKey','totalMs',
