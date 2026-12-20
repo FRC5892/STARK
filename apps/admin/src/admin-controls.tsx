@@ -66,6 +66,10 @@ export function AdminIconButton({variant='soft',color='gray',size='3',...props}:
   return <IconButton {...props} type="button" variant={variant} color={color} size={size}/>;
 }
 
+export function AdminEmptyState({children}:{children:ReactNode}) {
+  return <Text as="p" size="3">{children}</Text>;
+}
+
 export function AdminError(props:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>) {
   return <Text as="p" role="alert" color="red" highContrast {...props}/>;
 }

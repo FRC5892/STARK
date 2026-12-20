@@ -2,7 +2,7 @@ import { Badge, Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
+import { AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -147,7 +147,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         {feedback('accounts')}
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try Refresh.'}</AdminError>}
         {!loaded?<p>{isFetching?'Loading user accounts…':'User accounts unavailable'}</p>:
-          users.length===0?<p>No user accounts</p>:
+          users.length===0?<AdminEmptyState>No user accounts</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
               <Grid columns="minmax(0, 1fr) auto" gap="3">
