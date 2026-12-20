@@ -34,4 +34,10 @@ node('baseline').addEventListener('click',()=>{
 node('compare').addEventListener('click',()=>{
   render(measure());node('status').textContent=baseline?'Compared with baseline':'Current measurements only. No baseline saved.';
 });
+node('reduce-top').addEventListener('change',event=>{
+  const enabled=event.target.checked;
+  node('shell').toggleAttribute('data-top-preview',enabled);
+  render(measure());
+  node('status').textContent=enabled?'Preview only: top padding reduced. Left and right insets are unchanged.':'Normal top padding restored.';
+});
 render(measure());

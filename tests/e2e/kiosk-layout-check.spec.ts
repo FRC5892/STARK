@@ -14,6 +14,18 @@ test('the standalone layout check compares viewport geometry without STARK API r
   await expect(width.getByRole('cell')).toHaveText(['360 × 650','320 × 600']);
   await expect(table.getByRole('row',{name:/Orange line top/}).getByRole('cell')).toHaveText(['0','0']);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.evaluate(()=>document.documentElement.style.setProperty('--probe-safe-top','76px'));
+  await page.getByRole('button',{name:'Save baseline'}).click();
+  const top=table.getByRole('row',{name:'Applied top padding'});
+  await expect(top.getByRole('cell')).toHaveText(['76px','76px']);
+  const previewToggle=page.getByRole('checkbox',{name:'Use smaller top padding in this preview'});
+  await previewToggle.check();
+  await expect(top.getByRole('cell')).toHaveText(['76px','16px']);
+  await expect(table.getByRole('row',{name:/Orange line top/}).getByRole('cell')).toHaveText(['0','0']);
+  await expect(table.getByRole('row').filter({has:page.getByRole('rowheader',{name:'Safe top',exact:true})}).getByRole('cell')).toHaveText(['76px','76px']);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK Split Screen padding preview.png',fullPage:true,animations:'disabled'});
+  await previewToggle.uncheck();
+  await expect(top.getByRole('cell')).toHaveText(['76px','76px']);
   expect(api).toEqual([]);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK Split Screen layout check.png',fullPage:true,animations:'disabled'});
 });
