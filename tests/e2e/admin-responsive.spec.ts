@@ -179,6 +179,15 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('color','rgb(255, 255, 255)');
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const labeledButtons=await page.locator('.admin-shell .admin-mui-button:visible').evaluateAll(buttons=>buttons.map(button=>{
+        const style=getComputedStyle(button);
+        return [style.paddingBlockStart,style.paddingBlockEnd,style.paddingInlineStart,style.paddingInlineEnd];
+      }));
+      expect(labeledButtons.length).toBeGreaterThan(4);
+      expect(new Set(labeledButtons.map(padding=>padding.join(' ')))).toEqual(new Set(['2px 2px 12px 12px']));
+      if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&(width===390||width===768)){
+        await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK Admin '+width+'.png',animations:'disabled'});
+      }
       const controls = await page.locator('.admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
       expect(Math.min(...controls)).toBeGreaterThanOrEqual(44);
       expect(Math.max(...controls)-Math.min(...controls)).toBeLessThanOrEqual(1);

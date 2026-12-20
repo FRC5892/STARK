@@ -123,7 +123,6 @@
   border: 0;
   border-radius: calc(var(--stark-panel-radius) - 1px);
   background: var(--stark-subtle);
-  padding: var(--stark-space-3) var(--stark-space-4);
 }
 .admin-shell .staff-audit-toggle[aria-expanded=true] {
   border-radius: calc(var(--stark-panel-radius) - 1px) calc(var(--stark-panel-radius) - 1px) 0 0;

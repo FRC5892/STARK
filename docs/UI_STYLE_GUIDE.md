@@ -15,7 +15,7 @@ This is the reference for **patterns**. [Shared CSS](../packages/shared/src/bran
 
 Use the tokens in `gap` and padding, not ad hoc spacer elements or hard-coded margins. The spacing scale uses `rem` so it follows user text size. Use unitless line height and `rem` for type, CSS pixels for hairlines and minimum touch targets, and viewport/container units only for responsive layout. Use the shared gutter and safe-area insets rather than a phone-specific offset.
 
-Use `--stark-control-height` for buttons, single-line fields, selects, and square icon buttons: **44px minimum**, growing with larger text. Match heights in the same toolbar. Use shared control padding, control/panel radii, and visible focus. A checkbox can have a small glyph, but the label row is a full-sized target. Let rows wrap without shrinking the targets.
+Use `--stark-control-height` for buttons, single-line fields, selects, and square icon buttons: **44px minimum**, growing with larger text. Match heights in the same toolbar. Use shared control padding, control/panel radii, and visible focus. All labeled Admin buttons, including tabs and dialogs, take their padding from the same Admin rule: 0.125rem vertically and 0.75rem horizontally. Keep square icon buttons centered without text padding. Wide Kiosk row actions can use a compact 36px minimum height without changing these proportions; phone targets stay at least 44px. A checkbox can have a small glyph, but the label row is a full-sized target. Let rows wrap without shrinking the targets.
 
 ## Kiosk browser compatibility
 

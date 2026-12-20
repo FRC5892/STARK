@@ -9,6 +9,10 @@
   block-size: var(--stark-control-height);
   padding-block: var(--stark-space-1);
 }
+.stark-ui.admin-shell :is(button.admin-mui-button, a.admin-mui-button) {
+  padding-block:calc(var(--stark-space-1) / 2);
+  padding-inline:var(--stark-space-3);
+}
 .admin-field {
   display: grid;
   gap: var(--stark-space-2);
@@ -78,7 +82,6 @@
   gap:var(--stark-space-4);
 }
 .admin-sign-in-form p { margin:0; }
-.stark-ui.admin-shell .admin-sign-in-form button[type=submit] { padding:var(--stark-control-padding); }
 .admin-sign-in-options .admin-checkbox { justify-content:center; text-align:start; }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
@@ -141,7 +144,6 @@ html {
 .stark-ui .admin-nav button {
   flex:0 0 auto;
   min-height:var(--stark-control-height);
-  padding:var(--stark-space-3) var(--stark-space-4);
   border:0;
   border-bottom:3px solid transparent;
   border-radius:0;
