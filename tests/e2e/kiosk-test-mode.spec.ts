@@ -149,6 +149,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       expect(box!.x+box!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width);
       expect(box!.height).toBeGreaterThanOrEqual(24);
       await expect(button).toHaveClass(/MuiButton-sizeSmall/);
+      await expect(button).toHaveCSS('font-family','system-ui, sans-serif');
     }
     if(compact){
       const testRow=phone.getByRole('cell');

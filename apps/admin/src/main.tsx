@@ -3,7 +3,7 @@ import { AdminButton, AdminCheckbox, AdminIconButton } from './admin-controls.js
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Admin } from 'react-admin';
+import { Admin, defaultDarkTheme, defaultLightTheme } from 'react-admin';
 import { AdminNotifications } from './admin-notifications.js';
 import { StudentManagement } from './students.js';
 import { KioskManagement } from './kiosks.js';
@@ -145,7 +145,11 @@ function AuthHome() {
     </div>
   </main>;
 }
+const buttonTypography={fontFamily:'var(--stark-font)'};
+const adminLightTheme={...defaultLightTheme,typography:{...defaultLightTheme.typography,button:buttonTypography}};
+const adminDarkTheme={...defaultDarkTheme,typography:{...defaultDarkTheme.typography,button:buttonTypography}};
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root');
 
-createRoot(root).render(<Admin ready={AuthHome} notification={AdminNotifications} title="STARK Admin" dataProvider={adminDataProvider} queryClient={adminQueryClient} disableTelemetry />);
+createRoot(root).render(<Admin theme={adminLightTheme} darkTheme={adminDarkTheme} ready={AuthHome} notification={AdminNotifications} title="STARK Admin" dataProvider={adminDataProvider} queryClient={adminQueryClient} disableTelemetry />);
