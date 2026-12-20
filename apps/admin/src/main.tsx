@@ -173,7 +173,7 @@ function AuthHome() {
             {canManage&&navLink(manageView,'Settings',managing)}
           </TabNav.Root>
         </div>
-        <div className="admin-tab-content">
+        <div className="admin-tab-content" key={state.user.id}>
           {managing&&<Flex direction="column" mb="4">
             <TabNav.Root aria-label="Settings navigation" size="2">
               {managementTabs.map(([section,label])=>navLink(section,label,section===shownView))}
@@ -181,8 +181,8 @@ function AuthHome() {
           </Flex>}
           {shownView==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:
             shownView==='kiosks'?<KioskManagement/>:
-            shownView==='reports'?<AttendanceReports/>:
-            shownView==='reviews'?<AttendanceReviews/>:<StudentManagement/>}
+            shownView==='reports'?<AttendanceReports accountId={state.user.id}/>:
+            shownView==='reviews'?<AttendanceReviews/>:<StudentManagement accountId={state.user.id}/>}
         </div></> : null}
     </div>
   </main></Theme>;

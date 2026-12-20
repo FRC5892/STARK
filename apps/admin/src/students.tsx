@@ -1,3 +1,4 @@
+import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
@@ -21,7 +22,7 @@ function toDraft(s:Student):Draft {
 function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {return [s.preferredName?.trim()||s.firstName?.trim(),s.lastName?.trim()].filter(Boolean).join(' ');}
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',provisional_id_locked:'Complete the roster details without changing the captured ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your session expired. Sign in again.'};
 
-export function StudentManagement() {
+export function StudentManagement({accountId}:{accountId:string}) {
   const {records:roster,updatedAt,isFetching,error:listError,refetch:refresh,accessDenied,loading}=useAdminList<Student>(studentsResource);
   const students=roster??[];
   const [createStudent,createState]=useCreate<StudentFields,Error,Student>(studentsResource,{}, {mutationMode:'pessimistic'});
@@ -29,9 +30,9 @@ export function StudentManagement() {
   const saving=createState.isPending||updateState.isPending;
   const [editing,setEditing]=useState<Student|null|undefined>(undefined);
   const [draft,setDraft]=useState<Draft>(empty);
-  const [search,setSearch]=useState('');
-  const [filter,setFilter]=useState('active');
-  const [sort,setSort]=useState('name');
+  const [search,setSearch]=useAdminFilter(accountId,'students.search',()=>'',(value):value is string=>typeof value==='string');
+  const [filter,setFilter]=useAdminFilter(accountId,'students.status',()=>'active',(value):value is string=>value==='active'||value==='inactive'||value==='all');
+  const [sort,setSort]=useAdminFilter(accountId,'students.sort',()=>'name',(value):value is string=>value==='name'||value==='id'||value==='year');
   const [error,setError]=useState('');
   const showInfo=useAdminInfo();
   const [audit,setAudit]=useState<Audit[]|null>(null);
