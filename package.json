@@ -13,6 +13,7 @@
   "scripts": {
     "build": "npm run db:generate && npm run build -w @stark/shared && npm run build -w @stark/kiosk && npm run build -w @stark/enrollment && npm run build -w @stark/admin && npm run build -w @stark/server && node scripts/package-web.mjs",
     "start": "node apps/server/dist/index.js",
+    "dev:admin": "node scripts/dev-admin.mjs",
     "typecheck": "npm run db:generate && npm run build -w @stark/shared && npm run typecheck --workspaces --if-present && tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext --resolveJsonModule --allowImportingTsExtensions prisma.config.ts",
     "lint": "eslint .",
     "test": "npm run db:generate && npm run build -w @stark/shared && npm run build -w @stark/server && node --test tests/server.test.mjs tests/deployment.test.mjs tests/permissions.test.mjs tests/human-auth-unit.test.mjs",

@@ -1,0 +1,214 @@
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { chromium, expect } from '@playwright/test';
+import { createServer } from 'vite';
+
+const { values } = parseArgs({ options: {
+  role: { type: 'string', default: 'system-admin' },
+  check: { type: 'boolean', default: false },
+  help: { type: 'boolean', short: 'h', default: false },
+} });
+if (values.help) {
+  process.stdout.write('npm run dev:admin -- [--role system-admin|mentor] [--check]\n');
+  process.exit(0);
+}
+if (values.role !== 'system-admin' && values.role !== 'mentor') {
+  throw new Error('Choose --role system-admin or --role mentor');
+}
+
+// All preview records are synthetic, in memory, and per browser context.
+// This handles requests only inside the preview browser, not on the Vite server.
+async function installFixtures(context, origin, role) {
+  const now = () => new Date().toISOString();
+  const accounts = [
+    {id:randomUUID(),email:'admin@example.test',displayName:'Casey Example',role:'SYSTEM_ADMIN',active:true,bound:true},
+    {id:randomUUID(),email:'mentor@example.test',displayName:'Jordan Example',role:'MENTOR',active:true,bound:true},
+  ];
+  const actor = accounts.find(account=>account.role===role);
+  const students = [
+    {id:randomUUID(),externalId:'000123',firstName:'Taylor',lastName:'Sample',preferredName:null,graduationYear:2028,active:true,updatedAt:now()},
+    {id:randomUUID(),externalId:'000124',firstName:'Avery',lastName:'Sample',preferredName:null,graduationYear:2027,active:false,updatedAt:now()},
+  ];
+  const devices = [
+    {id:randomUUID(),label:'Main kiosk',status:'active',registeredAt:now(),lastSeenAt:now(),revokedAt:null,activation:{id:randomUUID(),openedAt:now()},test:null},
+    {id:randomUUID(),label:'Backup kiosk',status:'standby',registeredAt:now(),lastSeenAt:null,revokedAt:null,activation:null,test:null},
+  ];
+  const securityLogs=[], kioskLogs=[], studentLogs=new Map();
+  let signedIn=true;
+  await context.route('**/*',async route=>{
+    const request=route.request(),url=new URL(request.url()),method=request.method();
+    if(url.origin!==origin)return route.abort('blockedbyclient');
+    if(!url.pathname.startsWith('/api/'))return route.continue();
+    const reply=(json,status=200)=>route.fulfill({status,json,headers:{'Cache-Control':'no-store'}});
+    const fail=(error,status=400)=>reply({error},status);
+    const path=url.pathname.replace(/^\/api\/v1\//,'');
+    if(path==='version'&&method==='GET')return reply({version:'local'});
+    if(path==='auth/me'&&method==='GET')return signedIn&&actor.active?reply({user:actor}):fail('not_authenticated',401);
+    if(path==='auth/logout'&&method==='POST'){signedIn=false;return reply({ok:true});}
+    if(!path.startsWith('admin/'))return fail('not_found',404);
+    if(!signedIn||!actor.active)return fail('not_authenticated',401);
+    const [,resource,id,action]=path.split('/');
+    if(resource!=='students'&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
+    const body=request.postDataJSON()??{};
+    if(resource==='students'){
+      if(!id&&method==='GET')return reply({students});
+      if(!id&&method==='POST'){
+        if(students.some(s=>s.externalId===body.externalId))return fail('duplicate_id',409);
+        const student={...body,id:randomUUID(),updatedAt:now()};
+        students.push(student);
+        return reply({student},201);
+      }
+      const student=students.find(s=>s.id===id);
+      if(!student)return fail('not_found',404);
+      if(action==='audit'&&method==='GET')return reply({logs:studentLogs.get(id)??[]});
+      if(!action&&method==='PATCH'){
+        const {expectedUpdatedAt,...changes}=body;
+        if(expectedUpdatedAt!==student.updatedAt)return fail('stale_student',409);
+        if(changes.externalId&&students.some(s=>s.id!==id&&s.externalId===changes.externalId))return fail('duplicate_id',409);
+        const before={...student};
+        Object.assign(student,changes,{updatedAt:now()});
+        const log={id:randomUUID(),action:'UPDATED',actor:actor.displayName,occurredAt:now(),before,after:{...student}};
+        studentLogs.set(id,[log,...(studentLogs.get(id)??[])]);
+        return reply({student});
+      }
+    }
+    if(resource==='security-logs'&&!id&&method==='GET')return reply({logs:securityLogs});
+    if(resource==='users'){
+      if(!id&&method==='GET')return reply({users:accounts});
+      if(!id&&method==='POST'){
+        if(accounts.some(account=>account.email===body.email))return fail('already_exists',409);
+        const user={id:randomUUID(),email:body.email,displayName:null,role:body.role,active:true,bound:false};
+        accounts.push(user);
+        securityLogs.unshift({id:randomUUID(),actorId:actor.id,targetUserId:user.id,action:'USER_ADDED_'+user.role,occurredAt:now()});
+        return reply({user},201);
+      }
+      const user=accounts.find(account=>account.id===id);
+      if(!user)return fail('not_found',404);
+      if(!action&&method==='PATCH'){
+        const oldRole=user.role;
+        if(user.role==='SYSTEM_ADMIN'&&(body.role==='MENTOR'||body.active===false)&&
+          !accounts.some(other=>other!==user&&other.active&&other.bound&&other.role==='SYSTEM_ADMIN'))return fail('last_admin',409);
+        Object.assign(user,{role:body.role??user.role,active:body.active??user.active});
+        securityLogs.unshift({id:randomUUID(),actorId:actor.id,targetUserId:user.id,
+          action:oldRole!==user.role?'USER_ROLE_'+oldRole+'_TO_'+user.role:user.active?'USER_REACTIVATED':'USER_DEACTIVATED',occurredAt:now()});
+        return reply({user});
+      }
+    }
+    if(resource==='kiosks'){
+      const active=devices.find(device=>device.status==='active');
+      const activeActivationId=active?.activation.id??null;
+      if(!id&&method==='GET')return reply({devices,activeActivationId});
+      if(id==='audit'&&method==='GET')return reply({logs:kioskLogs});
+      if(id==='pair'&&method==='POST'){
+        if(body.code!=='DEADBEEF01')return fail('pairing_invalid',409);
+        const device={id:randomUUID(),label:body.label,status:'standby',registeredAt:now(),lastSeenAt:null,revokedAt:null,activation:null,test:null};
+        devices.push(device);
+        return reply({device},201);
+      }
+      const device=devices.find(item=>item.id===id&&item.status!=='revoked');
+      if(!device)return fail('not_found',404);
+      if(!action&&method==='PATCH'){
+        device.label=body.label;
+        return reply({device});
+      }
+      if(action==='test'&&method==='POST'){
+        if(body.expectedTestId!==(device.test?.id??null))return fail('test_changed',409);
+        device.test=body.enabled?{id:randomUUID(),expiresAt:new Date(Date.now()+30*60000).toISOString()}:null;
+        return reply({test:device.test});
+      }
+      if(['activate','deactivate','revoke'].includes(action)&&method==='POST'){
+        if(body.expectedActivationId!==activeActivationId)return fail('activation_changed',409);
+        if(action==='activate'){
+          if(active&&active!==device)Object.assign(active,{status:'standby',activation:null});
+          Object.assign(device,{status:'active',activation:{id:randomUUID(),openedAt:now()}});
+        }else{
+          Object.assign(device,{status:action==='revoke'?'revoked':'standby',activation:null,test:null});
+          if(action==='revoke')device.revokedAt=now();
+        }
+        kioskLogs.unshift({id:randomUUID(),actorId:actor.id,deviceId:device.id,action,detail:null,occurredAt:now()});
+        return reply({ok:true});
+      }
+    }
+    return fail('not_found',404);
+  });
+}
+
+async function checkPreview(page, role) {
+  const label=role==='SYSTEM_ADMIN'?'System Admin':'Mentor';
+  await expect(page.locator('.admin-role-badge')).toHaveText(label);
+  await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Add student'}).click();
+  const dialog=page.getByRole('dialog',{name:'Add student'});
+  await dialog.getByLabel('Student ID',{exact:true}).fill('000777');
+  await dialog.getByLabel('First name',{exact:true}).fill('Morgan');
+  await dialog.getByLabel('Last name',{exact:true}).fill('Fixture');
+  await dialog.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Edit Morgan Fixture (000777)'})).toBeVisible();
+  if(role==='MENTOR'){
+    await expect(page.getByRole('button',{name:'Admins',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Kiosks',exact:true})).toHaveCount(0);
+    return;
+  }
+  await page.getByRole('button',{name:'Admins',exact:true}).click();
+  await expect(page.getByText('mentor@example.test')).toBeVisible();
+  await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
+  const adminEdit=page.getByRole('dialog',{name:'Edit admin'});
+  await expect(adminEdit.getByRole('switch',{name:'Account access'})).toBeChecked();
+  await adminEdit.getByRole('button',{name:'Cancel'}).click();
+  await page.getByRole('button',{name:'Kiosks',exact:true}).click();
+  const backup=page.getByRole('listitem').filter({hasText:'Backup kiosk'});
+  await backup.getByRole('button',{name:'Start test mode'}).click();
+  await expect(backup.getByRole('button',{name:'Show test barcodes'})).toBeVisible();
+  await backup.getByRole('button',{name:'End test'}).click();
+  await expect(backup.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
+  await backup.getByRole('button',{name:'Edit Backup kiosk'}).click();
+  const kioskEdit=page.getByRole('dialog',{name:'Edit kiosk'});
+  await kioskEdit.getByLabel('Kiosk name',{exact:true}).fill('Workshop fixture');
+  await kioskEdit.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByText('Workshop fixture',{exact:true})).toBeVisible();
+}
+
+const server=await createServer({
+  root:fileURLToPath(new URL('../apps/admin/',import.meta.url)),
+  configFile:false,envDir:false,base:'/admin/',
+  define:{__STARK_BUILD_VERSION__:JSON.stringify('local')},
+  server:{host:'127.0.0.1',port:0,strictPort:true,open:false},
+});
+let browser;
+try{
+  await server.listen();
+  const {port}=server.httpServer.address();
+  const origin='http://127.0.0.1:'+port;
+  browser=await chromium.launch({headless:values.check,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
+  if(values.check){
+    const outside=await fetch(origin+'/api/v1/auth/me');
+    expect(outside.headers.get('content-type')??'').not.toMatch(/application\/json/);
+    for(const role of ['MENTOR','SYSTEM_ADMIN']){
+      const context=await browser.newContext({serviceWorkers:'block'});
+      try{
+        await installFixtures(context,origin,role);
+        const page=await context.newPage();
+        await page.goto(origin+'/admin/?view=students');
+        await checkPreview(page,role);
+      }finally{await context.close();}
+    }
+    process.stdout.write('Admin preview smoke check passed for Mentor and System Admin\n');
+  }else{
+    const context=await browser.newContext({serviceWorkers:'block'});
+    const role=values.role==='mentor'?'MENTOR':'SYSTEM_ADMIN';
+    await installFixtures(context,origin,role);
+    const page=await context.newPage();
+    process.stdout.write('STARK Admin fixture preview ('+values.role+'). All changes are temporary. Pairing code: DEADBEEF01\n');
+    const finished=new Promise(resolve=>{
+      page.once('close',()=>resolve());
+      browser.once('disconnected',()=>resolve());
+      process.once('SIGINT',()=>resolve());
+    });
+    await page.goto(origin+'/admin/?view=students');
+    await finished;
+  }
+}finally{
+  await browser?.close();
+  await server.close();
+}

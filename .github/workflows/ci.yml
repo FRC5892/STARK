@@ -48,6 +48,7 @@ jobs:
       - run: git diff --exit-code -- apps/server/src/prisma
       - run: npm run test:integration
       - run: npx playwright install --with-deps chromium
+      - run: npm run dev:admin -- --check
       - run: npm run test:e2e
 
   deploy:

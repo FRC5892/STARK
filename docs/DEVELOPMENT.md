@@ -4,6 +4,15 @@ Requires Node 24 LTS, npm and Docker Compose. The foundation implements Google a
 
 Local full stack: `docker compose up --build`; open http://localhost:3000/kiosk/, /enrollment/ or /admin/. The health endpoint is /api/v1/health and returns 503 if the database cannot be reached. The kiosk and enrollment shells do not submit attendance or enrollment. Local Admin requires auth configuration; do not import student data.
 
+### Admin UI fixture preview
+
+For layout and workflow development without Google credentials, Docker, or a database:
+
+1. Run `npm ci` and `npx playwright install chromium` once.
+2. Run `npm run dev:admin` for System Admin, or `npm run dev:admin -- --role mentor` for Mentor.
+
+The command opens the actual Admin UI with live source updates in an isolated Chromium window. All API responses are synthetic, edits reset when the browser closes, and the preview cannot reach the real API or Google. Use pairing code `DEADBEEF01` in the preview. Close the window or press Ctrl+C to stop. Use `npm run dev:admin -- --check` for a headless smoke check of both roles. Use the real auth/integration tests and a separate development OAuth client when checking sign-in, permissions, or persistence. The preview is not a substitute for those checks.
+
 For development with the app running on the host:
 
 1. `docker compose up -d db`
