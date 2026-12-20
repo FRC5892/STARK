@@ -42,7 +42,7 @@ function ReportsTable({rows}:{rows:ReportRow[]}) {
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Completed hours</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved hours</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Pending checkouts</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total hours</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Hours</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
     </Table.Row></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
@@ -62,7 +62,7 @@ function ReportCards({rows}:{rows:ReportRow[]}) {
       <Flex direction="column" gap="3">
         <Flex align="baseline" justify="between" gap="2" wrap="wrap">
           <Text weight="bold">{row.studentName}</Text>
-          <Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)} hours total</Text>
+          <Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)} hours</Text>
         </Flex>
         <DataList.Root size="1" orientation="horizontal">
           <DataList.Item><DataList.Label>Completed hours</DataList.Label><DataList.Value>{formatHours(row.completedMs)}</DataList.Value></DataList.Item>
@@ -100,7 +100,7 @@ export function AttendanceReports() {
   }
 
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reports">
-    <Flex asChild direction="column" gap="2"><form aria-label="Report date range" noValidate onSubmit={apply}>
+    <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
       <Flex direction={{initial:'column',sm:'row'}} align={{initial:'stretch',sm:'end'}} gap="3">
         <Grid columns={{initial:'1',xs:'2'}} gap="3">
           <AdminTextField label="From" type="date" required value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>

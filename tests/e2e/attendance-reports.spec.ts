@@ -30,13 +30,14 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:1100,role:'SYSTEM_AD
     await expect(from).toHaveValue('2026-12-01');
     await expect(to).toHaveValue('2026-12-31');
     const list=report.getByRole(width===320?'list':'table',{name:'Attendance totals by student'});
+    if(width!==320)await expect(list.getByRole('columnheader',{name:'Hours',exact:true})).toBeVisible();
     const item=width===320?'listitem':'row';
     const entry=list.getByRole(item).filter({hasText:'Avery Example'});
     await expect(entry).toContainText('2 meetings · 3 sessions');
     await expect(entry.getByText('1.42',{exact:true})).toBeVisible();
     await expect(entry.getByText('1.00',{exact:true})).toBeVisible();
     await expect(entry.getByText('1',{exact:true})).toBeVisible();
-    await expect(entry.getByText(width===320?'2.42 hours total':'2.42',{exact:true})).toBeVisible();
+    await expect(entry.getByText(width===320?'2.42 hours':'2.42',{exact:true})).toBeVisible();
     expect(requests).toEqual([{from:'2026-12-01',to:'2026-12-31',page:'1'}]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reports-${width}.png`});
