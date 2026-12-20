@@ -142,6 +142,11 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(access.getByRole('radio',{name:'Awaiting first sign-in',exact:true})).toBeChecked();
       await expect(access.getByRole('radio',{name:'Active',exact:true})).toHaveCount(0);
       await expect(disabled).toBeVisible();
+      const [dialogBounds,toggleBounds]=await Promise.all([edit.boundingBox(),access.boundingBox()]);
+      expect(dialogBounds && toggleBounds).toBeTruthy();
+      expect(dialogBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(dialogBounds!.x+dialogBounds!.width).toBeLessThanOrEqual(width+1);
+      expect(toggleBounds!.x+toggleBounds!.width).toBeLessThanOrEqual(dialogBounds!.x+dialogBounds!.width);
       if(capture&&width===320)await edit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Pending admin status.png',animations:'disabled'});
       await edit.getByRole('button',{name:'Cancel'}).click();
       await expect(edit).toHaveCount(0);

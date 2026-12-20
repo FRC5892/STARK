@@ -179,14 +179,14 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           {feedback('approve')}
         </form></Flex>
       </AdminDialog>}
-      {draft&&<AdminDialog id="admin-edit-dialog" title="Edit admin" description={draft.original.email} onDismiss={closeEdit}>
+      {draft&&<AdminDialog id="admin-edit-dialog" title="Edit admin" description={draft.original.email} onDismiss={closeEdit} size={compact&&!draft.original.bound?'2':undefined}>
         <Flex asChild direction="column" gap="3"><form aria-labelledby="admin-edit-dialog-title" onSubmit={save}>
           <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>
             <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
           </AdminSelectField>
           <Flex align="center" justify="between" gap="3" wrap="wrap">
             <Text size="2" weight="medium">Account status</Text>
-            <AdminBinaryControl label="Account status" offLabel={accountStatus(false,draft.original.bound).label} onLabel={accountStatus(true,draft.original.bound).label} checked={draft.active}
+            <AdminBinaryControl label="Account status" size={compact&&!draft.original.bound?'1':'2'} offLabel={accountStatus(false,draft.original.bound).label} onLabel={accountStatus(true,draft.original.bound).label} checked={draft.active}
               disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
           </Flex>
           <Flex gap="3" justify="end"><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>

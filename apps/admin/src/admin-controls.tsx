@@ -39,10 +39,10 @@ export function AdminCheckbox({label,checked,disabled,onCheckedChange}:CheckProp
   </label></Flex>;
 }
 
-export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLabel='Off',onLabel='On'}:{
-  label:string;checked:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void;offLabel?:string;onLabel?:string;
+export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLabel='Off',onLabel='On',size='2'}:{
+  label:string;checked:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void;offLabel?:string;onLabel?:string;size?:'1'|'2'|'3';
 }) {
-  return <SegmentedControl.Root size="2" aria-label={label} value={checked?'on':'off'} disabled={disabled}
+  return <SegmentedControl.Root size={size} aria-label={label} value={checked?'on':'off'} disabled={disabled}
     onValueChange={value=>onCheckedChange(value==='on')}>
     <SegmentedControl.Item value="off">{offLabel}</SegmentedControl.Item>
     <SegmentedControl.Item value="on">{onLabel}</SegmentedControl.Item>
