@@ -1,3 +1,5 @@
+import * as Collapsible from '@radix-ui/react-collapsible';
+import { useQuery } from '@tanstack/react-query';
 import { useMediaQuery } from './use-media-query.js';
 import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
@@ -30,8 +32,8 @@ const messages:Record<string,string> = {
   not_found:'This kiosk is unavailable or revoked',
   rate_limited:'Too many attempts. Wait a minute and try again.',
 };
-async function api<T>(path='',method='GET',body?:unknown):Promise<T> {
-  const response=await appFetch('/api/v1/admin/kiosks'+path,{method,cache:'no-store',credentials:'same-origin',
+async function api<T>(path='',method='GET',body?:unknown,signal?:AbortSignal):Promise<T> {
+  const response=await appFetch('/api/v1/admin/kiosks'+path,{method,cache:'no-store',credentials:'same-origin',signal,
     ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
   if(response.status===401||response.status===403) {location.reload();throw new Error('Access ended');}
   const data=await response.json().catch(()=>({}));
@@ -95,6 +97,55 @@ function KioskActions({device,compact,busy,edit,editing,revoke}:{device:Device;c
   </Flex>;
 }
 
+function KioskAuditEntries({devices}:{devices:Device[]|undefined}){
+  const audit=useQuery({
+    queryKey:['admin','kiosk-audit'],
+    queryFn:async({signal})=>(await api<{logs:Audit[]}>('/audit','GET',undefined,signal)).logs,
+    retry:false,
+    gcTime:0,
+    refetchOnWindowFocus:false,
+    refetchOnReconnect:false,
+  });
+  return <Flex asChild direction="column" gap="3"><section aria-label="Recent kiosk activity">
+    <Separator size="4"/>
+    {audit.isFetching?<Text role="status" color="gray" size="2">Loading kiosk activity…</Text>:
+      audit.isError?<Flex direction="column" gap="2" align="start">
+        <AdminError>Could not load kiosk activity</AdminError>
+        <Button type="button" size="2" variant="soft" color="gray" onClick={()=>void audit.refetch()}>Retry</Button>
+      </Flex>:
+      !audit.data?.length?<Text size="2" color="gray">No recorded kiosk activity</Text>:
+      <Flex asChild direction="column" gap="2"><ul className="kiosk-audit-list" aria-label="Kiosk audit">
+        {audit.data.map(log=><li key={log.id}><Card size="1" variant="surface"><Flex direction="column" gap="1">
+          <Text size="2" weight="medium">{log.action.replaceAll('_',' ')}</Text>
+          <Text size="2">{devices?.find(device=>device.id===log.deviceId)?.label||log.deviceId}</Text>
+          {log.detail&&<Text size="2">{log.detail}</Text>}
+          <Text size="1" color="gray">{new Date(log.occurredAt).toLocaleString()} · {log.actorId}</Text>
+        </Flex></Card></li>)}
+      </ul></Flex>}
+  </section></Flex>;
+}
+
+function KioskAudit({devices}:{devices:Device[]|undefined}){
+  const [open,setOpen]=useState(false);
+  return <Collapsible.Root open={open} onOpenChange={setOpen}>
+    <Card size="2" variant="surface">
+      <Flex direction="column" gap="3">
+        <Collapsible.Trigger asChild>
+          <Button type="button" size="2" variant="ghost" color="gray">
+            <Flex asChild width="100%" align="center" justify="between" gap="3"><span>
+              <Text weight="medium">Kiosk audit</Text>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+                <path d={open?'m4 10 4-4 4 4':'m4 6 4 4 4-4'}/>
+              </svg>
+            </span></Flex>
+          </Button>
+        </Collapsible.Trigger>
+        <Collapsible.Content>{open&&<KioskAuditEntries devices={devices}/>}</Collapsible.Content>
+      </Flex>
+    </Card>
+  </Collapsible.Root>;
+}
+
 export function KioskManagement(){
   const compact=useMediaQuery('(max-width: 699px)');
   const {records:devices,meta,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
@@ -110,10 +161,9 @@ export function KioskManagement(){
   const busy=isFetching||actionBusy||accessDenied;
   const [error,setError]=useState('');
   const showInfo=useAdminInfo();
-  const [logs,setLogs]=useState<Audit[]|null>(null);
-  const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'audit'|'edit'>('list');
+  const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'edit'>('list');
   async function refresh(){await refetch({cancelRefetch:false});}
-  async function run(action:()=>Promise<void>,area:'pair'|'list'|'audit'|'edit'='list'){
+  async function run(action:()=>Promise<void>,area:'pair'|'list'|'edit'='list'){
     setFeedbackArea(area);setActionBusy(true);setError('');
     try{await action();}
     catch(e){setError(e instanceof HttpError?messages[e.message]||'Could not load kiosks. Please refresh.':e instanceof Error?e.message:'Request failed');}
@@ -178,7 +228,7 @@ export function KioskManagement(){
         'Refresh '+device.label+' from the kiosk screen to '+(test?'see the change':'begin testing'));
     });
   }
-  function feedback(area:'pair'|'list'|'audit'|'edit'){
+  function feedback(area:'pair'|'list'|'edit'){
     return feedbackArea===area&&error&&<AdminError>{error}</AdminError>;
   }
   function testControl(device:Device){
@@ -268,27 +318,7 @@ export function KioskManagement(){
           </form>
         </Flex>
       </AdminDialog>}
-      <Card size="2" variant="surface">
-        <Flex direction="column" gap="3">
-          <Flex>
-            <Button variant="ghost" color="gray" aria-expanded={logs!==null} aria-controls="kiosk-audit-content" disabled={busy} onClick={()=>logs?setLogs(null):void run(async()=>setLogs((await api<{logs:Audit[]}>('/audit')).logs),'audit')}>
-              {logs?'Hide kiosk audit':'View kiosk audit'}
-            </Button>
-          </Flex>
-          <div id="kiosk-audit-content" hidden={logs===null&&!(feedbackArea==='audit'&&error)}>
-            {feedback('audit')}
-            {logs&&<Flex asChild direction="column" gap="2"><section aria-label="Recent kiosk activity">
-              <Heading as="h3" size="3">Recent kiosk activity</Heading>
-              {logs.length===0?<p>No recorded kiosk activity</p>:<Flex asChild direction="column" gap="2"><ul className="kiosk-audit-list" aria-label="Kiosk audit">
-                {logs.map(log=><li key={log.id}><Card size="1" variant="surface"><Flex direction="column" gap="1">
-                  <Text weight="medium">{log.action.replaceAll('_',' ')}</Text><Text size="2">{devices?.find(d=>d.id===log.deviceId)?.label||log.deviceId}</Text>
-                  <Text size="2">{log.detail}</Text><Text size="1" color="gray">{new Date(log.occurredAt).toLocaleString()} · {log.actorId}</Text>
-                </Flex></Card></li>)}
-              </ul></Flex>}
-            </section></Flex>}
-          </div>
-        </Flex>
-      </Card>
+      {!accessDenied&&<KioskAudit devices={devices}/>}
     </section>
   </Flex>;
 }
