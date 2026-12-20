@@ -1,6 +1,9 @@
 @import "../../../packages/shared/src/brand.css";
 
-.kiosk-shell { display:grid; grid-template-rows:auto 1fr; }
+/* Keep the header in normal flow; only the workspace consumes spare height. */
+.kiosk-shell { display:flex; flex-direction:column; }
+.kiosk-shell > .stark-heading { flex:none; }
+.kiosk-shell > .kiosk-workspace { flex:1 0 auto; }
 .kiosk-shell .stark-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; grid-gap:var(--stark-space-2); }
 .kiosk-shell .stark-page-title { margin:0; }
 .kiosk-title-row { display:flex; flex-wrap:wrap; align-items:center; align-content:center; min-height:var(--stark-control-height); }
