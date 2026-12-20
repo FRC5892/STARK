@@ -131,8 +131,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       const height=await timestamp.evaluate(el=>el.getClientRects().length);
       expect(height).toBe(1);
     }
-    await expect(actions.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Edit','Revoke']);
-    await expect(phone.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Edit','Revoke']);
+    await expect(actions.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Revoke','Edit']);
+    await expect(phone.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Revoke','Edit']);
     await expect(phone.locator('.kiosk-test-tools').getByRole('button',{name:'Show test barcodes'})).toBeVisible();
     await expect(showBarcodes.locator('svg')).toBeVisible();
     const [testControl, barcodeControl]=await Promise.all([
