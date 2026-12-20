@@ -190,13 +190,13 @@ async function checkPreview(page, role) {
   await expect(page.getByRole('region',{name:'Attendance hours'}).getByText('Taylor Sample',{exact:true})).toBeVisible();
   await page.getByRole('link',{name:'Students',exact:true}).click();
   if(role==='MENTOR'){
-    await expect(page.getByRole('link',{name:'Manage',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('link',{name:'Settings',exact:true})).toHaveCount(0);
     await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
     await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
     return;
   }
-  await page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Manage',exact:true}).click();
-  await expect(page.getByRole('navigation',{name:'Manage navigation'}).getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
+  await page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Settings',exact:true}).click();
+  await expect(page.getByRole('navigation',{name:'Settings navigation'}).getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByText('mentor@example.test')).toBeVisible();
   await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
   const adminEdit=page.getByRole('dialog',{name:'Edit user'});

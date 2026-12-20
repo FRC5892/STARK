@@ -1,7 +1,7 @@
 import { Badge, Card, Checkbox, DataList, Flex, Separator, Spinner, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminButton, AdminError, AdminSelectField, AdminTableRow } from './admin-controls.js';
+import { AdminEmptyState, AdminButton, AdminError, AdminSelectField, AdminTableRow } from './admin-controls.js';
 import { AdminAuditDisclosure, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
@@ -154,7 +154,7 @@ function ReviewHistory() {
         <AdminError>Could not load review decisions</AdminError>
         <AdminButton size="2" onClick={()=>void list.refetch()}>Retry</AdminButton>
       </Flex>:
-      rows.length===0?<Text size="2" color="gray">No review decisions yet</Text>:
+      rows.length===0?<AdminEmptyState>No review decisions yet</AdminEmptyState>:
       rows.map((row,index)=>row.decision&&<Flex key={row.id} direction="column" gap="3">
         {index>0&&<Separator size="4"/>}
         <Flex asChild direction="column" gap="2"><article aria-label={row.studentName+' on '+row.meetingDay}>
@@ -229,7 +229,7 @@ export function AttendanceReviews() {
     {!draft&&error&&<AdminError>{error}</AdminError>}
     {list.isPending&&!list.error?<Flex align="center" gap="2" role="status"><Spinner/><Text>Loading reviews</Text></Flex>:
       list.error?<AdminError>Could not load reviews. Try refreshing.</AdminError>:
-        rows.length===0?<Text color="gray">No missed checkouts to review</Text>:
+        rows.length===0?<AdminEmptyState>No missed checkouts to review</AdminEmptyState>:
           wide?<ReviewTable entries={entries} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
             entries.map(props=><ReviewCard key={props.row.id} {...props}/>)}
     <ReviewPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}

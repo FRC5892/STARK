@@ -40,8 +40,8 @@ for(const {width,height,inset} of [
       })).toBe(true);
     }
     await expectDocked(true);
-    const manage=navigation.getByRole('link',{name:'Manage',exact:true});
-    const management=page.getByRole('navigation',{name:'Manage navigation'});
+    const manage=navigation.getByRole('link',{name:'Settings',exact:true});
+    const management=page.getByRole('navigation',{name:'Settings navigation'});
     await expect(manage).toHaveAttribute('aria-current','page');
     await expect(management.getByRole('link',{name:'Kiosks'})).toHaveAttribute('aria-current','page');
     const students=navigation.getByRole('link',{name:'Students'});

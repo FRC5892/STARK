@@ -2,7 +2,7 @@ import * as Collapsible from '@radix-ui/react-collapsible';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, DataList, Flex, Separator, Text } from '@radix-ui/themes';
 import { useState, type ReactNode } from 'react';
-import { AdminError } from './admin-controls.js';
+import { AdminEmptyState, AdminError } from './admin-controls.js';
 
 export const auditKeys={kiosk:['admin','kiosk-audit'],security:['admin','security-audit']} as const;
 type Kind=keyof typeof auditKeys;
@@ -33,7 +33,7 @@ function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntr
         <AdminError>Could not load {kind} activity</AdminError>
         <Button type="button" size="2" variant="soft" color="gray" onClick={()=>void audit.refetch()}>Retry</Button>
       </Flex>:
-      !audit.data.length?<Text size="2" color="gray">No recorded {kind} activity</Text>:
+      !audit.data.length?<AdminEmptyState>No recorded {kind} activity</AdminEmptyState>:
       <Flex asChild direction="column" gap="3"><ul className={listClassName} aria-label={title}>
         {audit.data.map((entry,index)=><Flex asChild key={entry.id} direction="column" gap="3"><li>
           {index>0&&<Separator size="4"/>}

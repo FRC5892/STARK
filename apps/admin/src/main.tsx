@@ -169,12 +169,12 @@ function AuthHome() {
         <div className="admin-nav-dock">
           <TabNav.Root aria-label="Admin navigation" data-stark-radix size={narrowNavigation?'1':'2'}>
             {operationalTabs.map(([section,label])=>navLink(section,label,section===shownView))}
-            {canManage&&navLink(manageView,'Manage',managing)}
+            {canManage&&navLink(manageView,'Settings',managing)}
           </TabNav.Root>
         </div>
         <div className="admin-tab-content">
           {managing&&<Flex direction="column" mb="4">
-            <TabNav.Root aria-label="Manage navigation" size="2">
+            <TabNav.Root aria-label="Settings navigation" size="2">
               {managementTabs.map(([section,label])=>navLink(section,label,section===shownView))}
             </TabNav.Root>
           </Flex>}
