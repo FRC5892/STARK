@@ -120,15 +120,18 @@ export function AttendanceReports({accountId}:{accountId:string}) {
 
   const refresh=<TabActions label="Hours actions" disabled={list.isFetching} onClick={()=>void list.refetch()} updatedAt={list.meta?.loadedAt}/>;
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance hours">
-    {!wide&&refresh}
     <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
-      <Flex direction={wide?'row':'column'} align={wide?'end':'stretch'} wrap={wide?'wrap':'nowrap'} gap="3">
-        <Grid columns={wide?'2':'1'} width={wide?'22rem':'100%'} flexShrink="0" gap="3">
-          <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
-          <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
-        </Grid>
-        <Flex>
-          <AdminButton type="submit" size="3" disabled={!dirty}>Apply</AdminButton>
+      <Flex direction={wide?'row':'row-reverse'} align={wide?'end':'start'} wrap="wrap" gap="3">
+        {!wide&&<Box flexGrow="1" flexShrink="0">{refresh}</Box>}
+        <Flex direction={wide?'row':'column'} align={wide?'end':'stretch'} gap="3"
+          flexGrow={wide?'0':'1'} flexBasis={wide?'auto':'10.5rem'} minWidth="0">
+          <Grid columns={wide?'2':'1'} width={wide?'22rem':'100%'} flexShrink="0" gap="3">
+            <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
+            <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
+          </Grid>
+          <Flex>
+            <AdminButton type="submit" size="3" disabled={!dirty}>Apply</AdminButton>
+          </Flex>
         </Flex>
         {wide&&<Box flexGrow="1" flexShrink="0">{refresh}</Box>}
       </Flex>

@@ -23,6 +23,8 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       return route.fulfill({json:{students:narrowed?[]:subsequent?[sage]:[avery,sage],hasMore:!subsequent&&!narrowed}});
     });
     await page.goto('/admin/');
+    // Approximate the right safe area in the reported narrow foldable pane.
+    if(width===469)await page.addStyleTag({content:'.admin-shell:not(.admin-shell-auth){padding-right:84px}'});
     await page.getByRole('link',{name:'Hours',exact:true}).click();
     const report=page.getByRole('region',{name:'Attendance hours'});
     const from=report.getByLabel('From',{exact:true});
@@ -57,7 +59,14 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       expect(refreshBox?.y).toBe(applyBox?.y);
       expect(refreshBox!.x).toBeGreaterThan(applyBox!.x+applyBox!.width);
     } else {
-      expect(refreshBox!.y+refreshBox!.height).toBeLessThan(startBox!.y);
+      if(width===320) {
+        expect(refreshBox!.y+refreshBox!.height).toBeLessThan(startBox!.y);
+      } else {
+        const form=report.getByRole('form',{name:'Report date range'});
+        expect(refreshBox!.y).toBe((await form.boundingBox())!.y);
+        expect(refreshBox!.x).toBeGreaterThan(startBox!.x+startBox!.width);
+        expect(startBox!.y).toBeLessThan(refreshBox!.y+refreshBox!.height);
+      }
       expect(applyBox!.y).toBeGreaterThan(endBox!.y+endBox!.height);
       expect(applyBox!.x).toBe(endBox!.x);
     }
