@@ -191,11 +191,12 @@ test('administrator can pair and explicitly activate from mobile device manageme
   const editButton=kioskCard.getByRole('button',{name:'Edit Synthetic Pi'});
   const activeSwitch=kioskEdit.getByRole('switch',{name:'Active kiosk'});
   const saveKiosk=kioskEdit.getByRole('button',{name:'Save'});
-  await expect(kioskCard.getByRole('switch')).toHaveCount(0);
+  await expect(kioskCard.getByRole('switch',{name:'Test mode'})).not.toBeChecked();
+  await expect(kioskCard.getByRole('switch',{name:'Active kiosk'})).toHaveCount(0);
   await editButton.click();
   await expect(activeSwitch).not.toBeChecked();
   await activeSwitch.click();
-  await expect(kioskEdit.getByRole('button',{name:'Start test mode'})).toHaveCount(0);
+  await expect(kioskEdit.getByRole('switch',{name:'Test mode'})).toHaveCount(0);
   await expect(kioskEdit.getByRole('button',{name:'Revoke'})).toHaveCount(0);
   page.once('dialog',dialog=>dialog.dismiss());
   await saveKiosk.click();
@@ -209,7 +210,8 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.emulateMedia({colorScheme:'dark'});
   await expect(kioskCard).toHaveCSS('border-top-color','rgb(84, 172, 118)');
   await expect(kioskCard).toHaveCSS('background-color','rgb(24, 46, 39)');
-  await expect(kioskCard.getByRole('button')).toHaveText(['Start test','Revoke','Edit']);
+  await expect(kioskCard.getByRole('switch',{name:'Test mode'})).not.toBeChecked();
+  await expect(kioskCard.getByRole('button')).toHaveText(['Revoke','Edit']);
   page.once('dialog',dialog=>dialog.dismiss());
   await kioskCard.getByRole('button',{name:'Revoke'}).click();
   await expect(kioskCard.getByText('Active',{exact:true})).toBeVisible();

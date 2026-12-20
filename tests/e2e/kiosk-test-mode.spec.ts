@@ -7,7 +7,7 @@ const testId='72010de8-9229-4a82-9ab2-ee90c14a5f40';
 const preview=process.env.STARK_PREVIEW_DIR;
 
 test('Admin starts and ends a standby phone test while the main kiosk remains active',async({page})=>{
-  await page.setViewportSize({width:900,height:780});
+  await page.setViewportSize({width:390,height:780});
   await page.emulateMedia({colorScheme:'dark'});
   let running:{id:string;expiresAt:string}|null=null;
   const now=new Date().toISOString();
@@ -44,7 +44,19 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(main.getByText('Main check-in kiosk',{exact:true})).toBeVisible();
   await expect(main.getByRole('textbox')).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
+  const phoneTest=phone.getByRole('switch',{name:'Test mode'});
+  const mainTest=main.getByRole('switch',{name:'Test mode'});
   const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
+  await expect(phoneTest).not.toBeChecked();
+  await expect(retired.getByRole('switch')).toHaveCount(0);
+  if(preview)await phone.locator('..').screenshot({path:preview+'/STARK kiosk test switch off.png',animations:'disabled'});
+  const activeConfirmation=page.waitForEvent('dialog');
+  const cancelActive=mainTest.press('Space');
+  const dialog=await activeConfirmation;
+  await dialog.dismiss();
+  await cancelActive;
+  expect(dialog.message()).toContain('scans on this kiosk won’t count toward attendance');
+  await expect(mainTest).not.toBeChecked();
   await expect(page.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
   await page.evaluate(()=>{
     document.addEventListener('animationend',event=>{
@@ -60,9 +72,9 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       }
     });
   });
-  await phone.getByRole('button',{name:'Start test mode'}).click();
-  await expect(phone.getByRole('button',{name:'End test'})).toBeVisible();
-  await expect(page.getByText('Test mode',{exact:true})).toBeVisible();
+  await phoneTest.press('Space');
+  await expect(phoneTest).toBeChecked();
+  await expect(phone.getByText(/^Ends at /)).toBeVisible();
   await expect(main.getByText('Active',{exact:true})).toBeVisible();
   await expect(showBarcodes).toBeVisible();
   await expect(main.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
@@ -97,11 +109,11 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(started).toBeVisible();
   await started.getByText('Test mode started',{exact:true}).click();
   await expect(started).toHaveCount(0);
-  if(preview)await page.screenshot({path:preview+'/STARK after tapping toast.png',animations:'disabled'});
+  if(preview)await phone.locator('..').screenshot({path:preview+'/STARK kiosk test switch on.png',animations:'disabled'});
 
   for(const width of [320,390]){
     await page.setViewportSize({width,height:844});
-    await expect(main.getByRole('switch')).toHaveCount(0);
+    await expect(mainTest).not.toBeChecked();
     await expect(main.getByText('Active',{exact:true})).toHaveCSS('background-color','rgb(149, 229, 177)');
     await expect(page.getByText('Standby',{exact:true})).toHaveCSS('background-color','rgb(255, 208, 134)');
     for(const label of ['Registered','Activated','Last seen']){
@@ -117,21 +129,22 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const buttonTops=await main.locator('.kiosk-card-operations button').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().top));
     expect(new Set(buttonTops).size).toBe(1);
-    const [row,start,revoke,edit]=await Promise.all([
+    const [row,switchLabel,revoke,edit]=await Promise.all([
       main.locator('.kiosk-card-operations').boundingBox(),
-      main.getByRole('button',{name:'Start test mode'}).boundingBox(),
+      main.locator('.kiosk-primary-operations > label').boundingBox(),
       main.getByRole('button',{name:'Revoke'}).boundingBox(),
       main.getByRole('button',{name:'Edit Main check-in kiosk'}).boundingBox(),
     ]);
-    expect(start!.x).toBeCloseTo(row!.x,0);
-    expect(revoke!.x).toBeGreaterThan(start!.x+start!.width);
+    expect(switchLabel!.x).toBeCloseTo(row!.x,0);
+    expect(switchLabel!.y).toBeCloseTo(revoke!.y,0);
+    expect(revoke!.x).toBeGreaterThan(switchLabel!.x+switchLabel!.width);
     expect(edit!.x+edit!.width).toBeCloseTo(row!.x+row!.width,0);
     if(preview)await main.screenshot({path:preview+'/stark-admin-kiosk-card-'+width+'.png'});
   }
   if(preview)await page.screenshot({path:preview+'/Kiosk cards - phone.png',animations:'disabled',fullPage:true});
   await page.setViewportSize({width:1200,height:844});
   const cardActions=main.locator('.kiosk-card-operations');
-  await expect(cardActions.getByRole('button')).toHaveText(['Start test','Revoke','Edit']);
+  await expect(cardActions.getByRole('button')).toHaveText(['Revoke','Edit']);
   await expect(main.getByText('Scanner test',{exact:true})).toHaveCount(0);
   const datePositions=await main.locator('.kiosk-card-times small').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));
   expect(new Set(datePositions).size).toBe(1);
@@ -180,8 +193,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
 
   await page.goto('/admin/?view=kiosks');
   await page.emulateMedia({reducedMotion:'reduce'});
-  await phone.getByRole('button',{name:'End test'}).click();
-  await expect(phone.getByRole('button',{name:'Start test mode'})).toBeVisible();
+  await phoneTest.click();
+  await expect(phoneTest).not.toBeChecked();
   const ended=page.getByRole('status').filter({hasText:'Test mode ended'});
   await expect(ended).toContainText('Refresh iPhone from the kiosk screen to see the change');
   await expect(ended).toBeVisible();
@@ -232,5 +245,5 @@ test('Admin hides the barcode button and open dialog when the kiosk test expires
   await page.clock.fastForward(61000);
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Start test mode'})).toBeVisible();
+  await expect(page.getByRole('switch',{name:'Test mode'})).not.toBeChecked();
 });

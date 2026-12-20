@@ -158,9 +158,13 @@ async function checkPreview(page, role) {
   await adminEdit.getByRole('button',{name:'Cancel'}).click();
   await page.getByRole('button',{name:'Kiosks',exact:true}).click();
   const backup=page.getByRole('listitem').filter({hasText:'Backup kiosk'});
-  await backup.getByRole('button',{name:'Start test mode'}).click();
+  const testMode=backup.getByRole('switch',{name:'Test mode'});
+  await expect(testMode).not.toBeChecked();
+  await testMode.click();
+  await expect(testMode).toBeChecked();
   await expect(backup.getByRole('button',{name:'Show test barcodes'})).toBeVisible();
-  await backup.getByRole('button',{name:'End test'}).click();
+  await testMode.click();
+  await expect(testMode).not.toBeChecked();
   await expect(backup.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
   await backup.getByRole('button',{name:'Edit Backup kiosk'}).click();
   const kioskEdit=page.getByRole('dialog',{name:'Edit kiosk'});

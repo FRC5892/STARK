@@ -39,13 +39,13 @@ export function AdminCheckbox({label,checked,disabled,onChange,'data-reload-valu
   </label>;
 }
 
-type SwitchProps = CheckboxProps & {tone:'success'|'warning'|'neutral';children:string};
+type SwitchProps = CheckboxProps & {tone:'success'|'warning'|'neutral';children:string;compact?:boolean};
 
-export function AdminSwitch({label,tone,children,checked,disabled,onChange,'data-reload-value':baseline}:SwitchProps) {
+export function AdminSwitch({label,tone,children,checked,disabled,onChange,compact=false,'data-reload-value':baseline}:SwitchProps) {
   const statusId=useId();
-  const input={role:'switch','aria-label':label,'aria-describedby':statusId,'data-reload-value':baseline};
+  const input={role:'switch','aria-label':label,'aria-describedby':children===label?undefined:statusId,'data-reload-value':baseline};
   return <label className="admin-access-switch" data-tone={tone}>
-    <Switch checked={checked} disabled={disabled} onChange={onChange} slotProps={{input}} disableRipple />
+    <Switch size={compact?'small':'medium'} checked={checked} disabled={disabled} onChange={onChange} slotProps={{input}} disableRipple />
     <span id={statusId}>{children}</span>
   </label>;
 }

@@ -23,9 +23,10 @@
   .kiosk-card-operations, .kiosk-primary-operations { gap:var(--stark-space-1); }
   .admin-shell .kiosk-card-operations button { min-width:44px; padding-inline:var(--stark-space-2); }
 }
-.kiosk-test-copy { display:grid; gap:var(--stark-space-1); }
-.kiosk-test-copy[data-testing="true"] strong { color:var(--stark-warning); }
-.kiosk-test-copy small { color:var(--stark-muted); }
+.kiosk-primary-operations > .admin-access-switch { white-space:nowrap; }
+.kiosk-test-details {
+  display:flex; align-items:center; flex-wrap:wrap; width:100%; gap:var(--stark-space-2) var(--stark-space-3);
+}
 @container staff-accounts (min-width: 560px) {
   .kiosk-card-times { display:flex; flex-wrap:wrap; gap:var(--stark-space-6); }
   .kiosk-card-times small { display:grid; }
