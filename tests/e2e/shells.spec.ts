@@ -54,7 +54,7 @@ test('Admins screen is restricted to system administrators and supports approval
   // A bookmark to the previous Settings view still opens Admins.
   await page.goto('/admin/?view=settings');
   await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
-  await expect(page.getByRole('radio',{name:'Admins',exact:true})).toBeChecked();
+  await expect(page.getByRole('link',{name:'Admins',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('heading',{name:'Admin accounts',exact:true})).toHaveCount(0);
   await expect(page.getByRole('table',{name:'Admin accounts'}).or(page.getByRole('list',{name:'Admin accounts'}))).toBeVisible();
   const adminActions=page.getByRole('group',{name:'Admin actions'});
@@ -99,7 +99,7 @@ test('Admins screen is restricted to system administrators and supports approval
   await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
-  await expect(page.getByRole('radio',{name:'Kiosks',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
 });
@@ -156,7 +156,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Refresh',exact:true})).toBeEnabled();
-  const kiosksTab=page.getByRole('radio',{name:'Kiosks',exact:true});
+  const kiosksTab=page.getByRole('link',{name:'Kiosks',exact:true});
   await kiosksTab.click();
   await expect(kiosksTab).toBeChecked();
   const kioskActions=page.getByRole('group',{name:'Kiosk actions'});

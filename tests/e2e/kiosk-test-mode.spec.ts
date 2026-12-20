@@ -169,10 +169,12 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     await expect(barcode).toBeVisible();
     if(preview)await barcode.screenshot({path:preview+'/badge-'+badge+'.png',scale:'device'});
   }
-  const badges=await barcodes.getByRole('figure').all();
-  const first=await badges[0].boundingBox();
-  const second=await badges[1].boundingBox();
-  expect(second!.y-first!.y-first!.height).toBeGreaterThanOrEqual(40);
+  const badges=barcodes.getByRole('figure');
+  // Measure settled layout; the opening animation temporarily scales the gap.
+  await expect.poll(async()=>{
+    const [first,second]=await Promise.all([badges.nth(0).boundingBox(),badges.nth(1).boundingBox()]);
+    return first&&second?Math.round(second.y-first.y-first.height):0;
+  }).toBeGreaterThanOrEqual(40);
   const bounds=await barcodes.boundingBox();
   expect(bounds!.x).toBeGreaterThanOrEqual(0);
   expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(390);

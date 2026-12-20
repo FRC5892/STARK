@@ -303,7 +303,7 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
       {name:'Admins',summary:/Mentors manage team operations/,actions:'Admin actions'},
       {name:'Kiosks',summary:/Only one device can be active/,actions:'Kiosk actions'},
     ]){
-      await page.getByRole('radio',{name:tab.name,exact:true}).click();
+      await page.getByRole('link',{name:tab.name,exact:true}).click();
       const summary=page.getByText(tab.summary);
       const actions=page.getByRole('group',{name:tab.actions});
       await expect(summary).toBeVisible();
@@ -313,7 +313,7 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
         return copy&&toolbar?Math.round(toolbar.y-copy.y-copy.height):null;
       }).toBe(16);
     }
-    await page.getByRole('radio',{name:'Students',exact:true}).click();
+    await page.getByRole('link',{name:'Students',exact:true}).click();
     await expect(page.getByRole('group',{name:'Student actions'})).toBeVisible();
     await expect(page.locator('.admin-tab-intro')).toHaveCount(0);
   }

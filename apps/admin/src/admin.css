@@ -86,16 +86,9 @@ html {
   block-size:var(--admin-tab-top-inset);
   background:var(--stark-bg);
 }
-/* Keep horizontal overflow on the inner tab strip, not the sticky element. */
-.admin-nav {
+/* The dock decoration ignores input; the navigation stays interactive. */
+.admin-nav-dock > nav {
   pointer-events:auto;
-  background:var(--stark-bg);
-  display:flex;
-  gap:var(--stark-space-1);
-  margin:0;
-  border-bottom:1px solid var(--stark-divider);
-  overflow-x:auto;
-  scrollbar-width:thin;
 }
 
 .stark-ui .admin-sign-in-status {

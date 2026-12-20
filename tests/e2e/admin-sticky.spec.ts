@@ -40,10 +40,14 @@ for(const {width,height,inset} of [
       })).toBe(true);
     }
     await expectDocked(true);
-    await navigation.getByRole('radio',{name:'Students'}).click();
+    await expect(navigation.getByRole('link',{name:'Kiosks'})).toHaveAttribute('aria-current','page');
+    const students=navigation.getByRole('link',{name:'Students'});
+    await expect(students).toHaveAttribute('href','/admin/?view=students');
+    await students.press('Enter');
+    await expect(students).toHaveAttribute('aria-current','page');
     await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
     await expectDocked();
-    await navigation.getByRole('radio',{name:'Admins'}).click();
+    await navigation.getByRole('link',{name:'Admins'}).click();
     await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
     await expectDocked();
   });
@@ -87,7 +91,7 @@ test('Admin reserves its viewport before sign-in and docks with a delayed empty 
     await expect(nav).toBeVisible();
     // The list is still unresolved. A shorter tab strip must not change the
     // scroll range required to dock, even as the visual viewport changes.
-    await nav.locator('button').evaluateAll(buttons=>buttons.forEach(button=>Object.assign(button.style,{minHeight:'32px',blockSize:'32px',paddingBlock:'0'})));
+    await nav.getByRole('link').evaluateAll(links=>links.forEach(link=>Object.assign(link.style,{minHeight:'32px',blockSize:'32px',paddingBlock:'0'})));
     await expectFullHeight(669,720);
     await expectDocked();
     releaseList();

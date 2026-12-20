@@ -1,4 +1,4 @@
-import { Badge, SegmentedControl, Theme } from '@radix-ui/themes';
+import { Badge, TabNav, Theme } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
@@ -135,18 +135,21 @@ function AuthHome() {
       state.status === 'signed-out' ? <SignInForm /> :
       state.status === 'signed-in' ? <>
         <div className="admin-nav-dock">
-          <nav className="admin-nav" aria-label="Admin navigation" data-stark-radix>
-            <SegmentedControl.Root aria-label="Admin section" size="2" radius="large"
-              value={state.user.role==='MENTOR'?'students':view} onValueChange={value=>{
-                if(value==='students'||value==='admins'||value==='kiosks')navigate(value);
-              }}>
-              <SegmentedControl.Item value="students">Students</SegmentedControl.Item>
-              {state.user.role==='SYSTEM_ADMIN'&&<>
-                <SegmentedControl.Item value="admins">Admins</SegmentedControl.Item>
-                <SegmentedControl.Item value="kiosks">Kiosks</SegmentedControl.Item>
-              </>}
-            </SegmentedControl.Root>
-          </nav>
+          <TabNav.Root aria-label="Admin navigation" data-stark-radix size="2">
+            {([['students', 'Students'], ['admins', 'Admins'], ['kiosks', 'Kiosks']] as const)
+              .filter(([section]) => section === 'students' || state.user.role === 'SYSTEM_ADMIN')
+              .map(([section, label]) => {
+                const href = new URL(location.href);
+                href.searchParams.set('view', section);
+                return <TabNav.Link key={section} href={href.pathname + href.search + href.hash}
+                  active={section === (state.user.role === 'MENTOR' ? 'students' : view)}
+                  onClick={event => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    navigate(section);
+                  }}>{label}</TabNav.Link>;
+              })}
+          </TabNav.Root>
         </div>
         <div className="admin-tab-content">
           {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}
