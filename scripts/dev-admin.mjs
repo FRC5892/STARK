@@ -30,6 +30,12 @@ async function installFixtures(context, origin, role) {
     {id:randomUUID(),externalId:'000123',firstName:'Taylor',lastName:'Sample',preferredName:null,graduationYear:2028,active:true,updatedAt:now()},
     {id:randomUUID(),externalId:'000124',firstName:'Avery',lastName:'Sample',preferredName:null,graduationYear:2027,active:false,updatedAt:now()},
   ];
+  const reviews=[{
+    id:randomUUID(),studentId:students[0].id,studentName:'Taylor Sample',meetingDay:'2026-12-18',
+    checkInAt:'2026-12-18T23:44:00.000Z',earlier:[{
+      checkInAt:'2026-12-18T21:15:00.000Z',checkOutAt:'2026-12-18T23:42:00.000Z',
+    }],decision:null,
+  }];
   const devices = [
     {id:randomUUID(),label:'Main kiosk',status:'active',registeredAt:now(),lastSeenAt:now(),revokedAt:null,activation:{id:randomUUID(),openedAt:now()},test:null},
     {id:randomUUID(),label:'Backup kiosk',status:'standby',registeredAt:now(),lastSeenAt:null,revokedAt:null,activation:null,test:null},
@@ -49,6 +55,22 @@ async function installFixtures(context, origin, role) {
     if(!path.startsWith('admin/'))return fail('not_found',404);
     if(!signedIn||!actor.active)return fail('not_authenticated',401);
     const [,resource,id,action]=path.split('/');
+    if(path==='admin/attendance/reviews/count'&&method==='GET'){
+      return reply({count:reviews.filter(review=>!review.decision).length});
+    }
+    if(path==='admin/attendance/reviews'){
+      if(method==='GET'){
+        const resolved=url.searchParams.get('state')==='resolved';
+        return reply({reviews:reviews.filter(review=>Boolean(review.decision)===resolved),hasMore:false});
+      }
+      if(method==='POST'){
+        const {sessionIds,hours,kind}=request.postDataJSON();
+        const selected=reviews.filter(review=>sessionIds.includes(review.id)&&!review.decision);
+        if(selected.length!==sessionIds.length)return fail('stale_reviews',409);
+        for(const review of selected)review.decision={hours,kind,reviewedAt:now(),actor:actor.displayName};
+        return reply({resolved:selected.length});
+      }
+    }
     if(resource!=='students'&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     const body=request.postDataJSON()??{};
     if(resource==='students'){
@@ -135,8 +157,14 @@ async function installFixtures(context, origin, role) {
 }
 
 async function checkPreview(page, role) {
-  const label=role==='SYSTEM_ADMIN'?'System Admin':'Mentor';
+  const label=role==='SYSTEM_ADMIN'?'System':'Mentor';
   await expect(page.locator('.admin-role-badge')).toHaveText(label);
+  await page.getByRole('link',{name:/^Reviews/}).click();
+  await expect(page.getByText('5:44 PM',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Dismiss',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true}).click();
+  await expect(page.getByText('No missed checkouts to review')).toBeVisible();
+  await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Add student'}).click();
   const dialog=page.getByRole('dialog',{name:'Add student'});
@@ -146,14 +174,14 @@ async function checkPreview(page, role) {
   await dialog.getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Morgan Fixture (000777)'})).toBeVisible();
   if(role==='MENTOR'){
-    await expect(page.getByRole('link',{name:'Admins',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
     await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
     return;
   }
-  await page.getByRole('link',{name:'Admins',exact:true}).click();
+  await page.getByRole('link',{name:'Users',exact:true}).click();
   await expect(page.getByText('mentor@example.test')).toBeVisible();
   await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
-  const adminEdit=page.getByRole('dialog',{name:'Edit admin'});
+  const adminEdit=page.getByRole('dialog',{name:'Edit user'});
   await expect(adminEdit.getByRole('radiogroup',{name:'Account status'}).getByRole('radio',{name:'Active',exact:true})).toBeChecked();
   await adminEdit.getByRole('button',{name:'Cancel'}).click();
   await page.getByRole('link',{name:'Kiosks',exact:true}).click();
@@ -199,7 +227,7 @@ try{
         await checkPreview(page,role);
       }finally{await context.close();}
     }
-    process.stdout.write('Admin preview smoke check passed for Mentor and System Admin\n');
+    process.stdout.write('Admin preview smoke check passed for Mentor and System\n');
   }else{
     const context=await browser.newContext({serviceWorkers:'block'});
     const role=values.role==='mentor'?'MENTOR':'SYSTEM_ADMIN';

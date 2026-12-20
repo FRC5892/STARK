@@ -2,7 +2,7 @@ import { AdminAudit, AuditRecordDetails } from './admin-audit.js';
 import { useMediaQuery } from './use-media-query.js';
 import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminAddButton, AdminBinaryControl, AdminError } from './admin-controls.js';
+import { AdminAddButton, AdminBinaryControl, AdminError, AdminTableRow } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
@@ -245,13 +245,13 @@ export function KioskManagement(){
               <Table.ColumnHeaderCell>Test mode</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
             </Table.Row></Table.Header>
-            <Table.Body>{devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Table.Row align="start" data-kiosk-record={device.id}>
+            <Table.Body>{devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><AdminTableRow align="start" data-kiosk-record={device.id}>
               <Table.RowHeaderCell className="kiosk-device-name">{device.label}</Table.RowHeaderCell>
               <Table.Cell><KioskStatus device={device} test={test}/></Table.Cell>
               <Table.Cell><KioskActivity device={device}/></Table.Cell>
               <Table.Cell>{testControl(device,test)}</Table.Cell>
               <Table.Cell>{actions(device)}</Table.Cell>
-            </Table.Row>}</KioskListedTest>)}</Table.Body>
+            </AdminTableRow>}</KioskListedTest>)}</Table.Body>
           </Table.Root>}
       </section>
       {showAdd&&<AdminDialog id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>

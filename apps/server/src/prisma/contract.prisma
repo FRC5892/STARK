@@ -42,6 +42,7 @@ model User {
   @@check(expression: sql`role IN ('MENTOR', 'SYSTEM_ADMIN')`, name: "users_fixed_role")
   @@check(expression: sql`email = lower(btrim(email)) AND length(email) > 0`, name: "users_normalized_email")
   @@map("users")
+  attendanceReviews AttendanceReview[]
 }
 
 // Durable initialization marker: no second bootstrap, even if an admin is disabled.
@@ -171,6 +172,7 @@ model AttendanceSession {
   openSlot      String?   @map("open_slot")
   creditedMs    BigInt   @default(0) @map("credited_ms")
   events        AttendanceEvent[]
+  review        AttendanceReview?
 
   @@unique([studentId, meetingDay, openSlot])
   @@check(expression: sql`meeting_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND meeting_day::date::text = meeting_day`, name: "attendance_meeting_day_iso")
@@ -231,4 +233,21 @@ model KioskTestScan {
   @@index([deviceId, processedAt])
   @@check(expression: sql`badge ~ '^[0-9]+$' AND char_length(badge) <= 64 AND outcome IN ('checked_in','checked_out','duplicate_scan')`, name: "kiosk_test_valid_badge_and_outcome")
   @@map("kiosk_test_scans")
+}
+
+// A one-time resolution of a missed checkout. Raw scans and sessions stay
+// untouched; later correction/reversal should append a separate adjustment.
+model AttendanceReview {
+  sessionId   Uuid     @id @map("session_id")
+  session     AttendanceSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  actorId     Uuid     @map("actor_id")
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  reviewedAt  DateTime @default(now()) @map("reviewed_at")
+  hours       Int
+  kind        String
+  batchId     Uuid?    @map("batch_id")
+
+  @@index([reviewedAt])
+  @@check(expression: sql`hours BETWEEN 0 AND 8 AND ((kind = 'bulk' AND batch_id IS NOT NULL AND hours > 0) OR (kind = 'individual' AND batch_id IS NULL AND hours > 0) OR (kind = 'stray_scan' AND batch_id IS NULL AND hours = 0))`, name: "attendance_review_decision")
+  @@map("attendance_reviews")
 }

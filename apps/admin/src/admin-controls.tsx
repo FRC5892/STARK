@@ -1,5 +1,5 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
-import { Button, Checkbox, Flex, IconButton, SegmentedControl, Select, Text, TextField } from '@radix-ui/themes';
+import { Button, Checkbox, Flex, IconButton, SegmentedControl, Select, Table, Text, TextField } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 
@@ -68,4 +68,11 @@ export function AdminIconButton({variant='soft',color='gray',size='3',...props}:
 
 export function AdminError(props:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>) {
   return <Text as="p" role="alert" color="red" highContrast {...props}/>;
+}
+
+
+// Use one fixed alignment per listing. Dense tables can align stacked details
+// at the top without changing individual cells or overriding Radix spacing.
+export function AdminTableRow({align='center',...props}:ComponentProps<typeof Table.Row>) {
+  return <Table.Row {...props} align={align}/>;
 }

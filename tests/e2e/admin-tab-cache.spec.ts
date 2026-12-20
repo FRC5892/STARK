@@ -41,7 +41,7 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
 
     refetch=true;
     const secondAdmins=page.waitForRequest('**/api/v1/admin/users');
-    await tab('Admins').click();
+    await tab('Users').click();
     await secondAdmins;
     await expect(showing('old@example.test')).toBeVisible();
     // A background request must not lock the tab bar.
@@ -60,7 +60,7 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
     await expect(showing('Updated kiosk')).toBeVisible();
 
     finishAdmins();
-    await tab('Admins').click();
+    await tab('Users').click();
     await expect(showing('new@example.test')).toBeVisible();
 
     await page.getByRole('button',{name:'Sign out',exact:true}).click();
@@ -84,8 +84,8 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await page.goto('/admin/?view=students');
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
-  await nav.getByRole('link',{name:'Admins',exact:true}).click();
-  await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
+  await nav.getByRole('link',{name:'Users',exact:true}).click();
+  await expect(page.getByRole('table',{name:'User accounts'})).toBeVisible();
   expired=true;
   await nav.getByRole('link',{name:'Students',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();

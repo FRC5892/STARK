@@ -2,7 +2,7 @@ import { Badge, Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -17,12 +17,12 @@ type AdminAccount = {id:string; email:string; displayName:string|null; role:Role
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
 
 const messages:Record<string,string> = {
-  already_exists:'An admin account with this email already exists',
-  last_admin:'Keep at least one active System Admin who has signed in',
+  already_exists:'An user account with this email already exists',
+  last_admin:'Keep at least one active account with the System role that has signed in',
   invalid_input:'Check the email address and role',
-  forbidden:'You no longer have permission to manage admin accounts',
+  forbidden:'You no longer have permission to manage user accounts',
   not_authenticated:'Your session has ended. Sign in again.',
-  not_found:'This admin account was not found',
+  not_found:'This user account was not found',
 };
 
 async function readSecurityAudit(signal:AbortSignal):Promise<Audit[]> {
@@ -41,12 +41,12 @@ async function readSecurityAudit(signal:AbortSignal):Promise<Audit[]> {
 function accountStatus(active:boolean,bound:boolean){
   return !active?{state:'disabled',label:'Disabled',tone:'neutral'} as const:
     bound?{state:'active',label:'Active',tone:'success'} as const:
-    {state:'pending',label:'Awaiting first sign-in',tone:'warning'} as const;
+    {state:'pending',label:'Pending',tone:'warning'} as const;
 }
 
 function AdminAccountStatus({user}:{user:AdminAccount}) {
   const {state,label}=accountStatus(user.active,user.bound);
-  return <Badge radius="full" color={state==='active'?'jade':state==='pending'?'amber':'gray'} variant={state==='disabled'?'outline':'soft'}>{label}</Badge>;
+  return <Badge radius="full" title={state==='pending'?'Awaiting first sign-in':undefined} color={state==='active'?'jade':state==='pending'?'amber':'gray'} variant={state==='disabled'?'outline':'soft'}>{label}</Badge>;
 }
 
 function AdminAccountIdentity({user,showRole=false}:{user:AdminAccount;showRole?:boolean}) {
@@ -102,7 +102,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       setEmail('');setRole('MENTOR');
       await refreshAudit();
       setFeedbackArea('accounts');setShowAdd(false);
-      showInfo('Admin account approved','They can sign in with Google once permitted by Google OAuth');
+      showInfo('User account approved','They can sign in with Google once permitted by Google OAuth');
     });
   }
   function edit(user:AdminAccount){
@@ -120,7 +120,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     const {original,role,active}=draft;
     void run('edit',async()=>{
       const previousData=users.find(user=>user.id===original.id);
-      if(!previousData)throw new Error('This admin account was not found');
+      if(!previousData)throw new Error('This user account was not found');
       await updateAccount(adminAccountsResource,{id:original.id,previousData,data:{role,active}},{returnPromise:true});
       if(original.id===ownId){location.reload();return;}
       setDraft(null);
@@ -131,24 +131,24 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   function editButton(user:AdminAccount){
     return <AdminButton size="2" aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
-      disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>;
+      disabled={busy} onClick={()=>edit(user)}><Text wrap="nowrap">Edit</Text></AdminButton>;
   }
   return <Flex asChild direction="column" gap="4">
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
       <Flex asChild direction="column" gap="4"><header>
-        <h2 className="admin-section-heading">Admins</h2>
-        <Text as="p">Mentors manage team operations; System Admins also manage admin access and kiosks</Text>
-        <Flex role="group" aria-label="Admin actions" align="center" justify="between" gap="2" wrap="wrap">
-          <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminAddButton>
+        <h2 className="admin-section-heading">Users</h2>
+        <Text as="p">Mentors manage team operations; the System role also manages account access and kiosks</Text>
+        <Flex role="group" aria-label="User actions" align="center" justify="between" gap="2" wrap="wrap">
+          <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add user</AdminAddButton>
           <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
         </Flex>
       </header></Flex>
-      <section aria-label="Admin accounts">
+      <section aria-label="User accounts">
         {feedback('accounts')}
-        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</AdminError>}
-        {!loaded?<p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>:
-          users.length===0?<p>No admin accounts</p>:
-          compact?<Flex direction="column" gap="3" role="list" aria-label="Admin accounts">
+        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try Refresh'}</AdminError>}
+        {!loaded?<p>{isFetching?'Loading user accounts…':'User accounts unavailable'}</p>:
+          users.length===0?<p>No user accounts</p>:
+          compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
               <Grid columns="minmax(0, 1fr) auto" gap="3">
                 <AdminAccountIdentity user={user} showRole/>
@@ -160,18 +160,18 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             </Card>)}
           </Flex>:
           <Table.Root variant="surface" size="2">
-            <caption className="admin-section-heading">Admin accounts</caption>
+            <caption className="admin-section-heading">User accounts</caption>
             <Table.Header><Table.Row>
               <Table.ColumnHeaderCell>Account</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Actions</Text></Table.ColumnHeaderCell>
             </Table.Row></Table.Header>
-            <Table.Body>{users.map(user=><Table.Row key={user.id} data-account-record={user.id} align="start">
-              <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell>{adminRoleLabels[user.role]}</Table.Cell>
+            <Table.Body>{users.map(user=><AdminTableRow key={user.id} data-account-record={user.id}>
+              <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell><Text wrap="nowrap">{adminRoleLabels[user.role]}</Text></Table.Cell>
               <Table.Cell><AdminAccountStatus user={user}/></Table.Cell><Table.Cell justify="end">{editButton(user)}</Table.Cell>
-            </Table.Row>)}</Table.Body>
+            </AdminTableRow>)}</Table.Body>
           </Table.Root>}
       </section>
-      {showAdd&&<AdminDialog id="admin-add-dialog" title="Add admin" description="Add a Google email and assign a role. No invitation email is sent." onDismiss={closeAdd}>
+      {showAdd&&<AdminDialog id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent." onDismiss={closeAdd}>
         <Flex asChild direction="column" gap="3"><form onSubmit={add} aria-labelledby="admin-add-dialog-title">
           <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
           <AdminSelectField label="Role" value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
@@ -179,7 +179,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           {feedback('approve')}
         </form></Flex>
       </AdminDialog>}
-      {draft&&<AdminDialog id="admin-edit-dialog" title="Edit admin" description={draft.original.email} onDismiss={closeEdit}>
+      {draft&&<AdminDialog id="admin-edit-dialog" title="Edit user" description={draft.original.email} onDismiss={closeEdit}>
         <Flex asChild direction="column" gap="3"><form aria-labelledby="admin-edit-dialog-title" onSubmit={save}>
           <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>
             <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>

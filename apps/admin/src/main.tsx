@@ -6,14 +6,16 @@ import { AdminButton, AdminError, AdminCheckbox, AdminIconButton } from './admin
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
+import { useQuery } from '@tanstack/react-query';
 import { CoreAdminContext } from 'ra-core';
 import { AdminNotifications } from './admin-notifications.js';
+import { AttendanceReviews, reviewCountKey } from './attendance-reviews.js';
 import { StudentManagement } from './students.js';
 import { KioskManagement } from './kiosks.js';
 import { AdminAccountsManagement } from './staff.js';
 import './admin.css';
 import { appFetch, currentUpdate, subscribeToUpdate, onResume, reloadApp, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminAccessEndedEvent, adminDataProvider, adminQueryClient } from './data-provider.js';
+import { adminAccessEndedEvent, adminDataProvider, adminQueryClient, getReviewCount } from './data-provider.js';
 
 interface HumanUser {
   id: string;
@@ -22,7 +24,7 @@ interface HumanUser {
   role: AdminRole;
 }
 
-type AdminView = 'students' | 'kiosks' | 'admins';
+type AdminView = 'students' | 'reviews' | 'kiosks' | 'admins';
 
 type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-origin' } |
   { status: 'signed-in'; user: HumanUser };
@@ -46,8 +48,8 @@ function AuthHome() {
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
     const requested=new URLSearchParams(location.search).get('view');
-    // The former settings view and unrecognized views fall back to Admins.
-    return requested==='students'||requested==='kiosks'?requested:'admins';
+    // The former settings view and unrecognized views fall back to Users.
+    return requested==='students'||requested==='kiosks'||requested==='reviews'?requested:'admins';
   });
   function navigate(next: AdminView) {
     if (next===view) return;
@@ -107,6 +109,9 @@ function AuthHome() {
     finally { setPending(false); }
   }
 
+  const reviewCount=useQuery({queryKey:reviewCountKey,queryFn:({signal})=>getReviewCount(signal),
+    enabled:state.status==='signed-in',retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false});
+  const shownView=(state.status==='signed-in'&&state.user.role==='MENTOR'&&view!=='reviews')?'students':view;
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';
   return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={showAuthLayout?'stark-heading admin-heading admin-heading-auth':'stark-heading admin-heading'}>
@@ -140,23 +145,23 @@ function AuthHome() {
       state.status === 'signed-in' ? <>
         <div className="admin-nav-dock">
           <TabNav.Root aria-label="Admin navigation" data-stark-radix size="2">
-            {([['students', 'Students'], ['admins', 'Admins'], ['kiosks', 'Kiosks']] as const)
-              .filter(([section]) => section === 'students' || state.user.role === 'SYSTEM_ADMIN')
+            {([['students', 'Students'], ['reviews', 'Reviews'], ['admins', 'Users'], ['kiosks', 'Kiosks']] as const)
+              .filter(([section]) => section === 'students' || section === 'reviews' || state.user.role === 'SYSTEM_ADMIN')
               .map(([section, label]) => {
                 const href = new URL(location.href);
                 href.searchParams.set('view', section);
                 return <TabNav.Link key={section} href={href.pathname + href.search + href.hash}
-                  active={section === (state.user.role === 'MENTOR' ? 'students' : view)}
+                  active={section === shownView}
                   onClick={event => {
                     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                     event.preventDefault();
                     navigate(section);
-                  }}>{label}</TabNav.Link>;
+                  }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <Badge ml="1" color="amber" size="1" aria-label={reviewCount.data+' pending'}>{reviewCount.data}</Badge></>}</TabNav.Link>;
               })}
           </TabNav.Root>
         </div>
         <div className="admin-tab-content">
-          {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}
+          {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:shownView==='reviews'?<AttendanceReviews/>:<StudentManagement/>}
         </div></> : null}
     </div>
   </main></Theme>;

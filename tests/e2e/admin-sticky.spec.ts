@@ -47,8 +47,8 @@ for(const {width,height,inset} of [
     await expect(students).toHaveAttribute('aria-current','page');
     await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
     await expectDocked();
-    await navigation.getByRole('link',{name:'Admins'}).click();
-    await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
+    await navigation.getByRole('link',{name:'Users'}).click();
+    await expect(page.getByRole('list',{name:'User accounts'})).toBeVisible();
     await expectDocked();
   });
 }

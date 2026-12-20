@@ -1,0 +1,96 @@
+import { expect, test } from '@playwright/test';
+
+const rows=[
+  {id:'a',studentId:'sage',studentName:'Sage Example',meetingDay:'2026-12-18',checkInAt:'2026-12-18T23:44:00.000Z',
+    earlier:[{checkInAt:'2026-12-18T21:15:00.000Z',checkOutAt:'2026-12-18T23:42:00.000Z'}],decision:null},
+  {id:'b',studentId:'avery',studentName:'Avery Example',meetingDay:'2026-12-18',checkInAt:'2026-12-18T21:07:00.000Z',earlier:[],decision:null},
+  {id:'c',studentId:'robin',studentName:'Robin Example',meetingDay:'2026-12-18',checkInAt:'2026-12-18T21:22:00.000Z',earlier:[],decision:null},
+];
+for(const width of [320,1100]){
+  test(`a mentor can review earlier attendance at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:950});
+    await page.emulateMedia({colorScheme:'dark'});
+    let pending=[...rows];
+    let resolved:unknown[]=[];
+    const writes:unknown[]=[];
+    const endpoint='**/api/v1/admin/attendance/reviews';
+    await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'m',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
+    await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+    await page.route(endpoint+'/count',route=>route.fulfill({json:{count:pending.length}}));
+    await page.route(endpoint+'?*',route=>route.fulfill({json:{
+      reviews:new URL(route.request().url()).searchParams.get('state')==='resolved'?resolved:pending,hasMore:false,
+    }}));
+    await page.route(endpoint,async route=>{
+      expect(route.request().method()).toBe('POST');
+      const input=route.request().postDataJSON();
+      writes.push(input);
+      resolved=[...resolved,...pending.filter(row=>input.sessionIds.includes(row.id)).map(row=>({
+        ...row,decision:{hours:input.hours,kind:input.kind,actor:'Sample Mentor',reviewedAt:'2026-12-19T20:00:00.000Z'},
+      }))];
+      pending=pending.filter(row=>!input.sessionIds.includes(row.id));
+      await route.fulfill({json:{resolved:input.sessionIds.length}});
+    });
+    await page.goto('/admin/');
+    await page.getByRole('link',{name:/Reviews/}).click();
+    const entryRole=width===320?'article':'row';
+    if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();
+    const sage=page.getByRole(entryRole,{name:/Sage Example/});
+    await expect(sage.getByText('5:44 PM',{exact:true})).toBeVisible();
+    await expect(sage.getByText(/Out 5:42 PM/)).toBeVisible();
+    const approve=sage.getByRole('button',{name:'Approve',exact:true});
+    await expect(approve).toBeVisible();
+    if(width===1100){
+      const centers=await Promise.all([
+        sage.getByText('Sage Example',{exact:true}),sage.getByText('5:44 PM',{exact:true}),
+        sage.getByRole('checkbox',{name:'Select Sage Example'}),approve,
+      ].map(async locator=>{
+        const box=await locator.boundingBox();
+        return box!.y+box!.height/2;
+      }));
+      expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(2);
+    }
+    await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});
+    await sage.getByRole('button',{name:'Dismiss'}).click();
+    await expect(page.getByRole('dialog')).toContainText('will receive zero hours');
+    if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss.png`});
+    await page.getByRole('dialog').getByRole('button',{name:'Dismiss'}).click();
+    await expect(sage).toHaveCount(0);
+    const avery=page.getByRole(entryRole,{name:/Avery Example/});
+    const checkbox=avery.getByRole('checkbox',{name:'Select Avery Example'});
+    const name=avery.getByText('Avery Example',{exact:true});
+    const [checkboxBox,nameBox]=await Promise.all([checkbox.boundingBox(),name.boundingBox()]);
+    expect(checkboxBox!.x+checkboxBox!.width).toBeLessThan(nameBox!.x);
+    await name.click();
+    await expect(checkbox).toBeChecked();
+    if(width===1100) {
+      await expect(page.getByRole('checkbox',{name:'Select all on this page'})).toHaveAttribute('aria-checked','mixed');
+      await page.getByRole('checkbox',{name:'Select all on this page'}).click();
+    } else await page.getByRole('checkbox',{name:'Select Robin Example'}).check();
+    await page.getByRole('button',{name:'Approve selected'}).click();
+    const dialog=page.getByRole('dialog');
+    await expect(dialog).toContainText('2 sessions for 2 students');
+    expect(writes).toHaveLength(1);
+    if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-bulk.png`});
+    await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
+    await expect(page.getByText('No missed checkouts to review')).toBeVisible();
+    expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
+    await page.getByRole('radio',{name:'Resolved'}).click();
+    await expect(sage.getByText('Dismissed',{exact:true})).toBeVisible();
+    await expect(page.getByRole(entryRole,{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();
+    if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-resolved.png`});
+  });
+}
+
+test('all four tabs fit or scroll within the phone shell with a pending count',async({page})=>{
+  await page.setViewportSize({width:320,height:844});
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'a',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN'}}}));
+  await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:25}}));
+  await page.route('**/api/v1/admin/attendance/reviews?*',route=>route.fulfill({json:{reviews:[],hasMore:false}}));
+  await page.goto('/admin/?view=reviews');
+  const nav=page.getByRole('navigation',{name:'Admin navigation'});
+  await expect(nav.getByRole('link')).toHaveCount(4);
+  await expect(nav.getByRole('link',{name:/Reviews/})).toContainText('25');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

@@ -34,7 +34,7 @@ test('kiosk, enrollment and admin shells load independently', async ({ page }) =
   await expect(signInStatus).toHaveCount(0);
 });
 
-test('Admins screen is restricted to system administrators and supports approvals', async ({page})=>{
+test('Users screen is restricted to system administrators and supports approvals', async ({page})=>{
   const owner={id:'owner',email:'synthetic-admin@gmail.com',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
   let currentRole='SYSTEM_ADMIN';
   const users=[{...owner,active:true,bound:true}];
@@ -52,24 +52,24 @@ test('Admins screen is restricted to system administrators and supports approval
       await route.fulfill({json:{users}});
     }
   });
-  // A bookmark to the previous Settings view still opens Admins.
+  // A bookmark to the previous Settings view still opens Users.
   await page.goto('/admin/?view=settings');
-  await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Admins',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('heading',{name:'Admin accounts',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('table',{name:'Admin accounts'}).or(page.getByRole('list',{name:'Admin accounts'}))).toBeVisible();
-  const adminActions=page.getByRole('group',{name:'Admin actions'});
+  await expect(page.getByRole('heading',{name:'Users'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('heading',{name:'User accounts',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('table',{name:'User accounts'}).or(page.getByRole('list',{name:'User accounts'}))).toBeVisible();
+  const adminActions=page.getByRole('group',{name:'User actions'});
   await expect.poll(()=>adminActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Mentors manage team operations');
   const adminActionsButtons=adminActions.getByRole('button');
   await expect(adminActionsButtons).toHaveCount(2);
-  await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Add admin');
+  await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Add user');
   await expect(adminActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
   const initialAccountReads=accountListReads;
   await adminActions.getByRole('button',{name:'Refresh'}).click();
   await expect.poll(()=>accountListReads).toBe(initialAccountReads+1);
-  const addAdmin=page.getByRole('dialog',{name:'Add admin'});
+  const addAdmin=page.getByRole('dialog',{name:'Add user'});
   await expect(addAdmin).toHaveCount(0);
-  await page.getByRole('button',{name:'Add admin',exact:true}).click();
+  await page.getByRole('button',{name:'Add user',exact:true}).click();
   const adminEmail=addAdmin.getByRole('textbox',{name:'Google email'});
   await expect(adminEmail).toHaveAttribute('type','email');
   await expect(adminEmail).toHaveAttribute('data-reload-value','');
@@ -80,26 +80,26 @@ test('Admins screen is restricted to system administrators and supports approval
   page.once('dialog',dialog=>dialog.accept());
   await addAdmin.getByRole('button',{name:'Close'}).click();
   await expect(addAdmin).toHaveCount(0);
-  await expect(adminActions.getByRole('button',{name:'Add admin'})).toBeFocused();
-  await adminActions.getByRole('button',{name:'Add admin'}).click();
+  await expect(adminActions.getByRole('button',{name:'Add user'})).toBeFocused();
+  await adminActions.getByRole('button',{name:'Add user'}).click();
   await expect(addAdmin.getByLabel('Google email')).toHaveValue('');
-  await expect(addAdmin.getByRole('heading',{name:'Add admin'})).toBeVisible();
+  await expect(addAdmin.getByRole('heading',{name:'Add user'})).toBeVisible();
   await addAdmin.getByLabel('Google email').fill('synthetic-mentor@gmail.com');
   await addAdmin.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addAdmin).toHaveCount(0);
-  const toast=page.getByRole('group',{name:'Admin account approved',exact:true});
+  const toast=page.getByRole('group',{name:'User account approved',exact:true});
   await expect(toast).toContainText('They can sign in with Google once permitted by Google OAuth');
   await expect(toast.getByRole('button',{name:'Dismiss notification'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK admin approved toast.png',animations:'disabled'});
   await toast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(toast).toHaveCount(0);
-  await expect(page.getByText('Awaiting first sign-in',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(page.getByText('Pending',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
   await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Users'})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
@@ -154,7 +154,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
     return route.fulfill({json:{ok:true}});
   });
   await page.goto('/admin/');
-  await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Users'})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Refresh',exact:true})).toBeEnabled();
   const kiosksTab=page.getByRole('link',{name:'Kiosks',exact:true});
@@ -171,7 +171,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByRole('link',{name:kioskUrl})).toHaveAttribute('href',kioskUrl);
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Registered kiosks',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Admins'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Users'})).toHaveCount(0);
   await expect(page.getByText('No registered kiosks')).toBeVisible();
   const initialKioskReads=kioskListReads;
   await kioskActions.getByRole('button',{name:'Refresh'}).click();

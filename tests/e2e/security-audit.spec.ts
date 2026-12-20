@@ -19,7 +19,7 @@ test('the security audit loads on demand, retries inline and refreshes only whil
   await page.goto('/admin/?view=admins');
   const trigger=page.getByRole('button',{name:'Security audit',exact:true});
   const activity=page.getByRole('region',{name:'Recent security activity'});
-  const refresh=page.getByRole('group',{name:'Admin actions'}).getByRole('button',{name:'Refresh',exact:true});
+  const refresh=page.getByRole('group',{name:'User actions'}).getByRole('button',{name:'Refresh',exact:true});
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded','false');
   await expect(activity).toHaveCount(0);
