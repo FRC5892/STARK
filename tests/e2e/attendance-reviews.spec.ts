@@ -37,6 +37,7 @@ for(const width of [320,1100]){
     const sage=page.getByRole(entryRole,{name:/Sage Example/});
     await expect(sage.getByText('5:44 PM',{exact:true})).toBeVisible();
     await expect(sage.getByText(/Out 5:42 PM/)).toBeVisible();
+    await expect(sage.getByRole('button',{name:'Approve',exact:true})).toBeVisible();
     await expect(page.getByRole('link',{name:'Admins',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});

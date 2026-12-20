@@ -70,7 +70,7 @@ function ReviewAudit({decision}:{decision:NonNullable<ReviewRow['decision']>}) {
 function ReviewActions({onDismiss,onReview}:Pick<RowProps,'onDismiss'|'onReview'>) {
   return <Flex justify="end" gap="2" wrap="wrap">
     <AdminButton size="2" onClick={onDismiss}>Dismiss</AdminButton>
-    <AdminButton size="2" onClick={onReview}>Assign hours</AdminButton>
+    <AdminButton size="2" onClick={onReview}>Approve</AdminButton>
   </Flex>;
 }
 
