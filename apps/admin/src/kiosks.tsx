@@ -57,10 +57,10 @@ function KioskStatus({device}:{device:Device}){
 }
 
 function KioskActivity({device}:{device:Device}){
-  return <DataList.Root size="2" className="kiosk-activity">
-    <DataList.Item><DataList.Label>Registered</DataList.Label><DataList.Value><KioskTimestamp value={device.registeredAt}/></DataList.Value></DataList.Item>
-    {device.activation&&<DataList.Item><DataList.Label>Activated</DataList.Label><DataList.Value><KioskTimestamp value={device.activation.openedAt}/></DataList.Value></DataList.Item>}
-    <DataList.Item><DataList.Label>Last seen</DataList.Label><DataList.Value>{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</DataList.Value></DataList.Item>
+  return <DataList.Root size="1" className="kiosk-activity">
+    <DataList.Item><DataList.Label minWidth="0">Registered</DataList.Label><DataList.Value><KioskTimestamp value={device.registeredAt}/></DataList.Value></DataList.Item>
+    {device.activation&&<DataList.Item><DataList.Label minWidth="0">Activated</DataList.Label><DataList.Value><KioskTimestamp value={device.activation.openedAt}/></DataList.Value></DataList.Item>}
+    <DataList.Item><DataList.Label minWidth="0">Last seen</DataList.Label><DataList.Value>{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</DataList.Value></DataList.Item>
   </DataList.Root>;
 }
 
@@ -86,9 +86,9 @@ function KioskTestControl({device,busy,compact,setTestMode}:{device:Device;busy:
   </Flex>;
 }
 
-function KioskActions({device,busy,edit,editing,revoke}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void}){
+function KioskActions({device,compact,busy,edit,editing,revoke}:{device:Device;compact:boolean;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void}){
   if(device.status==='revoked')return null;
-  return <Flex className="kiosk-table-actions" gap="3" wrap="wrap" align="center" justify="end">
+  return <Flex className="kiosk-table-actions" gap="3" wrap="wrap" align="center" justify={compact?"between":"end"}>
     <Button size="2" variant="soft" color="red" disabled={busy} onClick={()=>revoke(device)}>Revoke</Button>
     <Button size="2" variant="soft" color="gray" aria-label={'Edit '+device.label} aria-haspopup="dialog"
       aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</Button>
@@ -185,7 +185,7 @@ export function KioskManagement(){
     return <KioskTestControl device={device} busy={busy} compact={compact} setTestMode={setTestMode}/>;
   }
   function actions(device:Device){
-    return <KioskActions device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke}/>;
+    return <KioskActions device={device} compact={compact} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke}/>;
   }
   return <Flex asChild direction="column" gap="4">
     <section className="kiosk-management" aria-label="Kiosk management" data-stark-radix

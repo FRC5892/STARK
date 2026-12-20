@@ -128,6 +128,9 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       expect(height).toBe(1);
     }
     await expect(actions.getByRole('button')).toHaveText(['Revoke','Edit']);
+    await expect(main.locator('.kiosk-activity')).toHaveCSS('row-gap','12px');
+    const [actionRow,editButton]=await Promise.all([actions.boundingBox(),actions.getByRole('button',{name:'Edit Main check-in kiosk'}).boundingBox()]);
+    expect(Math.abs(actionRow!.x+actionRow!.width-editButton!.x-editButton!.width)).toBeLessThanOrEqual(1);
     await expect(phone.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Revoke','Edit']);
     await expect(phone.locator('.kiosk-test-tools').getByRole('button',{name:'Show test barcodes'})).toBeVisible();
     await expect(showBarcodes.locator('svg')).toBeVisible();
@@ -156,12 +159,14 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       const group=phone.locator('.kiosk-table-actions');
       const [toggleBox,groupBox]=await Promise.all([phoneTest.boundingBox(),group.boundingBox()]);
       expect(groupBox!.y).toBeGreaterThanOrEqual(toggleBox!.y+toggleBox!.height);
-      const rightEdges=await group.getByRole('button').evaluateAll(buttons=>buttons.map(b=>{
+      const actionBounds=await group.getByRole('button').evaluateAll(buttons=>buttons.map(b=>{
         const rect=b.getBoundingClientRect();
-        return {center:rect.top+rect.height/2,right:rect.right};
+        return {center:rect.top+rect.height/2,left:rect.left,right:rect.right};
       }));
-      expect(Math.abs(rightEdges[0].center-rightEdges[1].center)).toBeLessThanOrEqual(1);
-      expect(rightEdges.at(-1)!.right).toBeCloseTo(groupBox!.x+groupBox!.width,0);
+      expect(Math.abs(actionBounds[0].center-actionBounds[1].center)).toBeLessThanOrEqual(1);
+      expect(actionBounds[0].left).toBeCloseTo(groupBox!.x,0);
+      expect(actionBounds[1].right).toBeCloseTo(groupBox!.x+groupBox!.width,0);
+      if(preview&&width===390)await main.screenshot({path:preview+'/Kiosk phone actions.png',animations:'disabled'});
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(phone.getByRole('term').filter({hasText:'Registered'})).toBeVisible();
