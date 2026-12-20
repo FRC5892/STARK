@@ -1,11 +1,13 @@
-import { Badge, Card, DataList, Flex, Heading, Table, Text } from '@radix-ui/themes';
+import { Badge, Card, Flex, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
@@ -23,8 +25,8 @@ const messages:Record<string,string> = {
   not_found:'This admin account was not found',
 };
 
-async function readSecurityAudit():Promise<{logs:Audit[]}> {
-  const response=await appFetch('/api/v1/admin/security-logs',{credentials:'same-origin',cache:'no-store'});
+async function readSecurityAudit(signal:AbortSignal):Promise<Audit[]> {
+  const response=await appFetch('/api/v1/admin/security-logs',{credentials:'same-origin',cache:'no-store',signal});
   if (response.status === 401 || response.status === 403) {
     // Refresh the authenticated shell and discard privileged data.
     location.reload();
@@ -33,7 +35,7 @@ async function readSecurityAudit():Promise<{logs:Audit[]}> {
     const result = await response.json().catch(()=>({}));
     throw new Error(messages[result.error] || 'Request failed. Please retry.');
   }
-  return await response.json() as {logs:Audit[]};
+  return ((await response.json()) as {logs:Audit[]}).logs;
 }
 
 function accountStatus(active:boolean,bound:boolean){
@@ -62,8 +64,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const [updateAccount,updateState]=useUpdate<AdminAccount>(adminAccountsResource,{}, {mutationMode:'pessimistic'});
   const users=accounts??[];
   const loaded=accounts!==undefined;
-  const [logs,setLogs] = useState<Audit[]>([]);
-  const [showLogs,setShowLogs] = useState(false);
+  const queryClient=useQueryClient();
   const [showAdd,setShowAdd] = useState(false);
   const [draft,setDraft] = useState<{original:AdminAccount;role:Role;active:boolean}|null>(null);
   const editDirty=!!draft&&(draft.role!==draft.original.role||draft.active!==draft.original.active);
@@ -74,9 +75,9 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const busy=isFetching||changingData||accessDenied;
   const [error,setError] = useState('');
   const showInfo=useAdminInfo();
-  const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'audit'|'edit'>('accounts');
+  const [feedbackArea,setFeedbackArea] = useState<'approve'|'accounts'|'edit'>('accounts');
   async function refreshAudit() {
-    if(showLogs)setLogs((await readSecurityAudit()).logs);
+    await queryClient.invalidateQueries({queryKey:auditKeys.security,exact:true});
   }
   async function refresh() {
     await refetch({cancelRefetch:false});
@@ -191,29 +192,14 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           {feedback('edit')}
         </form></Flex>
       </AdminDialog>}
-      <Card size="2" variant="surface">
-        <Flex direction="column" gap="3">
-          <Flex><AdminButton variant="ghost" aria-expanded={showLogs} aria-controls="staff-security-audit" disabled={busy} onClick={()=>void run('audit',async()=>{
-            if(showLogs){setShowLogs(false);setLogs([]);return;}
-            setLogs((await readSecurityAudit()).logs);setShowLogs(true);
-          })}>{showLogs?'Hide security audit':'View security audit'}</AdminButton></Flex>
-          {feedback('audit')}
-          <div id="staff-security-audit" hidden={!showLogs}>
-            {showLogs&&<Flex asChild direction="column" gap="3"><section aria-labelledby="staff-audit-heading">
-              <Heading as="h3" id="staff-audit-heading" size="3">Recent security activity</Heading>
-              <Text as="p" size="2" color="gray">Latest 100 entries, displayed in your local time</Text>
-              <Flex asChild direction="column" gap="2"><ul className="staff-audit-list" aria-label="Security audit">
-                {logs.map(log=><li key={log.id}><Card size="1" variant="surface"><DataList.Root size="2" className="staff-audit-details">
-                  <DataList.Item><DataList.Label>Time</DataList.Label><DataList.Value>{new Date(log.occurredAt).toLocaleString()}</DataList.Value></DataList.Item>
-                  <DataList.Item><DataList.Label>Action</DataList.Label><DataList.Value>{log.action.toLowerCase().replaceAll('_',' ')}</DataList.Value></DataList.Item>
-                  <DataList.Item><DataList.Label>Actor</DataList.Label><DataList.Value>{name(log.actorId)}</DataList.Value></DataList.Item>
-                  <DataList.Item><DataList.Label>Account</DataList.Label><DataList.Value>{name(log.targetUserId)}</DataList.Value></DataList.Item>
-                </DataList.Root></Card></li>)}
-              </ul></Flex>
-            </section></Flex>}
-          </div>
-        </Flex>
-      </Card>
+      {!accessDenied&&<AdminAudit kind="security" read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
+        <AuditRecordDetails fields={[
+          ['Time',new Date(log.occurredAt).toLocaleString()],
+          ['Action',log.action.toLowerCase().replaceAll('_',' ')],
+          ['Actor',name(log.actorId)],
+          ['Account',name(log.targetUserId)],
+        ]}/>
+      }/>}
     </section>
   </Flex>;
 }

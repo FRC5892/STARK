@@ -132,10 +132,10 @@ for(const colorScheme of ['light','dark'] as const) {
       const auditList=panel.getByRole('list',{name:'Security audit'});
       await expect(auditList).toBeVisible();
       await expect(auditList.getByRole('term').first()).toHaveText('Time');
-      const toggle=panel.getByRole('button',{name:'Hide security audit'});
-      const heading=panel.getByRole('heading',{name:'Recent security activity'});
+      const toggle=panel.getByRole('button',{name:'Security audit',exact:true});
+      const activity=panel.getByRole('region',{name:'Recent security activity'});
       await expect(toggle).toHaveAttribute('aria-expanded','true');
-      await expect(heading).toBeVisible();
+      await expect(activity).toBeVisible();
       const addAdmin=tabActions.getByRole('button',{name:'Add admin',exact:true});
       await expect(addAdmin).toHaveClass(/rt-variant-solid/);
       await expect(addAdmin.locator('svg[aria-hidden="true"]')).toBeVisible();
@@ -151,8 +151,8 @@ for(const colorScheme of ['light','dark'] as const) {
       // Explicit surfaces follow the browser preference, independently of React Admin defaults.
       expect(await page.locator('.admin-shell').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(colorScheme==='dark'?'rgb(17, 25, 35)':'rgb(244, 246, 249)');
       await toggle.click();
-      await expect(heading).toHaveCount(0);
-      await expect(page.getByRole('button',{name:'View security audit'})).toHaveAttribute('aria-expanded','false');
+      await expect(activity).toHaveCount(0);
+      await expect(page.getByRole('button',{name:'Security audit',exact:true})).toHaveAttribute('aria-expanded','false');
     });
   }
 }
