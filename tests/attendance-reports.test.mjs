@@ -5,6 +5,7 @@ import test from 'node:test';
 import express from 'express';
 import { Pool } from 'pg';
 import { createAttendanceReports } from '../apps/server/dist/attendance-reports.js';
+import { createIntegrationReports } from '../apps/server/dist/integration-reports.js';
 import { createDatabase } from '../apps/server/dist/database.js';
 
 test('attendance totals use inclusive Central meeting days and exact credit without counting pending or dismissed sessions',async()=>{
@@ -51,6 +52,10 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       next();
     });
     app.use('/reports',createAttendanceReports(db,clock));
+    app.use('/integration',createIntegrationReports(db,(req,res,next)=>{
+      if(req.headers['x-test-reader']!=='allowed'){res.sendStatus(401);return;}
+      next();
+    },clock));
     server=app.listen(0,'127.0.0.1');
     await once(server,'listening');
     const base='http://127.0.0.1:'+server.address().port+'/reports';
@@ -72,6 +77,19 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       completedMs:46_789,approvedMs:0,pendingCount:0,totalMs:46_789,meetingCount:1,sessionCount:1});
     assert.deepEqual(forStudent(newStudent.id),{id:newStudent.id,studentName:'Avery Report Fixture',
       completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0});
+    const integration=base.replace(/\/reports$/,'/integration/hours');
+    assert.equal((await fetch(integration+query)).status,401);
+    const feed=await fetch(integration+query,{headers:{'x-test-reader':'allowed'}});
+    assert.equal(feed.status,200);
+    assert.equal(feed.headers.get('cache-control'),'no-store');
+    const published=await feed.json();
+    assert.equal(published.from,'2026-12-16');
+    assert.equal(published.to,'2026-12-19');
+    assert.equal(published.page,1);
+    assert.deepEqual(published.rows,rows.map(({id,studentName,...totals})=>{
+      assert.ok(studentName);
+      return {studentKey:id,...totals};
+    }));
     const onlyLastDay=await get('?from=2026-12-19&to=2026-12-19','SYSTEM_ADMIN');
     assert.equal(onlyLastDay.status,200);
     const lastRows=(await onlyLastDay.json()).students;

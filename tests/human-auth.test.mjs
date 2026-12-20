@@ -262,7 +262,10 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     // Only invalid bodies are sent for writes here: 400 means the caller got
     // past the guards, without changing anything. Valid writes are covered below
     // and by the roster and staff workflows above.
+    const integrationHours='/api/v1/admin/integrations/attendance/hours';
+    const hoursRange='?from=2026-12-01&to=2026-12-19';
     const protectedRoutes = [
+      {method:'GET',path:integrationHours+hoursRange,mentor:false},
       {method:'GET',path:'/api/v1/auth/me',mentor:true},
       {method:'GET',path:'/api/v1/admin/attendance/reports?from=2026-12-01&to=2026-12-19',mentor:true},
       {method:'GET',path:'/api/v1/admin/attendance/reviews',mentor:true},
@@ -316,6 +319,20 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
         assert.equal(JSON.parse(blocked.body).error,'invalid_origin');
       }
     }
+
+    const feed=await send(server,integrationHours+hoursRange,remaining);
+    assert.equal(feed.status,200);
+    const payload=JSON.parse(feed.body);
+    assert.ok(payload.rows.some(row=>row.studentKey===student.id));
+    for (const row of payload.rows) {
+      assert.deepEqual(Object.keys(row).sort(),[
+        'approvedMs','completedMs','meetingCount','pendingCount','sessionCount','studentKey','totalMs',
+      ]);
+    }
+    assert.equal((await send(server,integrationHours+'?from=2026-12-20&to=2026-12-19',remaining)).status,400);
+    const postFeed=await send(server,integrationHours+hoursRange,{...remaining,method:'POST'});
+    assert.equal(postFeed.status,405);
+    assert.equal(postFeed.headers.allow,'GET, HEAD');
 
     // A human sign-in cannot stand in for a browser-bound device credential.
     assert.deepEqual(JSON.parse((await send(server,kiosk+'/status',remaining)).body),{status:'unpaired'});

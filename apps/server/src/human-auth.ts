@@ -1,4 +1,5 @@
 import { createAttendanceReports } from './attendance-reports.js';
+import { createIntegrationReports } from './integration-reports.js';
 import { createAttendanceReviews } from './attendance-reviews.js';
 import { Router, type ErrorRequestHandler, type RequestHandler } from 'express';
 import session from 'express-session';
@@ -8,7 +9,7 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy, type Profile } from 'passport-google-oauth20';
 import { Pool } from 'pg';
 import { z } from 'zod';
-import { loadHumanPrincipal, resolveGoogleIdentity, type GoogleIdentity, type HumanPrincipal } from './human-identity.js';
+import { hasPermission, loadHumanPrincipal, resolveGoogleIdentity, type GoogleIdentity, type HumanPrincipal } from './human-identity.js';
 import { createKioskAdmin, createKioskAuth } from './kiosk-auth.js';
 import { createStaffAdmin } from './staff-admin.js';
 import { createStudentAdmin } from './student-admin.js';
@@ -170,6 +171,13 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   });
   router.use('/admin/attendance/reviews', createAttendanceReviews(db, config.origin));
   router.use('/admin/attendance/reports', createAttendanceReports(db));
+  router.use('/admin/integrations/attendance',createIntegrationReports(db,(req,res,next)=>{
+    if(!req.user){res.status(401).json({error:'not_authenticated'});return;}
+    if(!hasPermission(req.user as HumanPrincipal,'settings.manage')){
+      res.status(403).json({error:'forbidden'});return;
+    }
+    next();
+  }));
   router.use('/admin/students', createStudentAdmin(db, config.origin));
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
   router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot, config.liveKioskRoster, config.sessionSecret));
