@@ -107,8 +107,9 @@ function AuthHome() {
     finally { setPending(false); }
   }
 
-  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={state.status==='signed-out'?'stark-ui admin-shell admin-shell-signed-out':'stark-ui admin-shell'} data-reload-busy={pending}>
-    <header className={state.status==='signed-out'?'stark-heading admin-heading admin-heading-signed-out':'stark-heading admin-heading'}>
+  const showAuthLayout=state.status==='loading'||state.status==='signed-out';
+  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
+    <header className={showAuthLayout?'stark-heading admin-heading admin-heading-auth':'stark-heading admin-heading'}>
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
         <AdminIconButton aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading')}>
@@ -128,7 +129,7 @@ function AuthHome() {
     {reloadMessage && <p role="status">{reloadMessage}</p>}
     <div key="admin-content" className={state.status==='signed-in'?'admin-workspace':undefined}>
     {state.status === 'loading' ? <Card asChild size="2" variant="surface">
-        <Flex role="status" align="center" gap="3" width="fit-content" maxWidth="100%">
+        <Flex role="status" align="center" gap="3" width="fit-content" maxWidth="100%" mx="auto">
           {!reduceMotion&&<Spinner size="3" aria-hidden="true" />}
           <Text size="4" weight="bold">Checking sign-in…</Text>
         </Flex>
