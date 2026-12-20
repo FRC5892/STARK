@@ -64,16 +64,16 @@ function KioskRow({device,busy,edit,editing,revoke,setTestMode}:{device:Device;b
         <small><span>Last seen</span>{' '}{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:<span>Not connected yet</span>}</small>
       </div>
     </div>
-    {device.status!=='revoked'&&<AdminButton className="kiosk-edit-button" aria-label={'Edit '+device.label} aria-haspopup="dialog"
-      aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>}
     {device.status!=='revoked'&&<div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
-      <div className="kiosk-test-copy" data-testing={!!test}><strong>{test?'Test mode':'Scanner test'}</strong>
-        <small>{test?'Ends at '+new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'Test scans don’t count toward attendance'}</small></div>
+      {test&&<div className="kiosk-test-copy" data-testing="true"><strong>Test mode</strong>
+        <small>Ends at {new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small></div>}
       <div className="kiosk-card-operations">
+        <AdminButton aria-label={'Edit '+device.label} aria-haspopup="dialog"
+          aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>
+        <AdminButton aria-label={test?'End test':'Start test mode'} disabled={busy} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test'}</AdminButton>
+        <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
         {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
           disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
-        <AdminButton disabled={busy} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test mode'}</AdminButton>
-        <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
       </div>
       {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
     </div>}

@@ -115,16 +115,15 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       expect(lines).toBe(1);
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const buttonTops=await main.locator('.kiosk-card-operations button').evaluateAll(buttons=>buttons.map(button=>button.getBoundingClientRect().top));
+    expect(new Set(buttonTops).size).toBe(1);
     if(preview)await main.screenshot({path:preview+'/stark-admin-kiosk-card-'+width+'.png'});
   }
   if(preview)await page.screenshot({path:preview+'/Kiosk cards - phone.png',animations:'disabled',fullPage:true});
   await page.setViewportSize({width:1200,height:844});
-  const [identity,actions]=await Promise.all([
-    main.locator('.kiosk-card-header').boundingBox(),
-    main.getByRole('button',{name:'Edit Main check-in kiosk'}).boundingBox(),
-  ]);
-  expect(actions!.x).toBeGreaterThanOrEqual(identity!.x+identity!.width);
-  expect(Math.abs(actions!.y+actions!.height/2-identity!.y-identity!.height/2)).toBeLessThanOrEqual(1);
+  const cardActions=main.locator('.kiosk-card-operations');
+  await expect(cardActions.getByRole('button')).toHaveText(['Edit','Start test','Revoke']);
+  await expect(main.getByText('Scanner test',{exact:true})).toHaveCount(0);
   const datePositions=await main.locator('.kiosk-card-times small').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().y));
   expect(new Set(datePositions).size).toBe(1);
   if(preview)await page.screenshot({path:preview+'/Kiosk cards - wide.png',animations:'disabled',fullPage:true});
