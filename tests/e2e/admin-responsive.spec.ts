@@ -86,31 +86,29 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(logoutBox!.x).toBeGreaterThanOrEqual(reloadBox!.x+reloadBox!.width);
       expect(logoutBox!.x+logoutBox!.width).toBeCloseTo(headerBox!.x+headerBox!.width,0);
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
-      const ownCard=page.getByRole('listitem').filter({hasText:admin.email});
-      await expect(ownCard.getByText('You',{exact:true})).toHaveCount(0);
-      await expect(ownCard.getByRole('switch')).toHaveCount(0);
-      const cardTitle=ownCard.locator('.management-card-title');
-      const cardBadge=cardTitle.getByText('Active',{exact:true});
-      await expect(cardBadge).toHaveCSS('border-radius','999px');
-      const [cardNameBox,cardBadgeBox]=await Promise.all([
-        cardTitle.getByText(admin.displayName,{exact:true}).boundingBox(),
-        cardBadge.boundingBox(),
+      const accounts=page.getByRole('table',{name:'Admin accounts'});
+      await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Actions']);
+      const ownRow=accounts.getByRole('row').filter({hasText:admin.email});
+      await expect(ownRow.getByText('You',{exact:true})).toHaveCount(0);
+      await expect(ownRow.getByRole('switch')).toHaveCount(0);
+      const rowTitle=ownRow.locator('.management-card-title');
+      const rowBadge=rowTitle.getByText('Active',{exact:true});
+      await expect(rowBadge).toHaveCSS('border-radius','999px');
+      const [rowNameBox,rowBadgeBox]=await Promise.all([
+        rowTitle.getByText(admin.displayName,{exact:true}).boundingBox(),
+        rowBadge.boundingBox(),
       ]);
-      expect(cardBadgeBox!.x).toBeGreaterThanOrEqual(cardNameBox!.x+cardNameBox!.width);
-      expect(Math.abs(cardBadgeBox!.y+cardBadgeBox!.height/2-cardNameBox!.y-cardNameBox!.height/2)).toBeLessThanOrEqual(1);
+      expect(rowBadgeBox!.x).toBeGreaterThanOrEqual(rowNameBox!.x+rowNameBox!.width);
+      expect(Math.abs(rowBadgeBox!.y+rowBadgeBox!.height/2-rowNameBox!.y-rowNameBox!.height/2)).toBeLessThanOrEqual(1);
       const capture=process.env.STARK_PREVIEW_DIR&&[320,390,650].includes(width)&&colorScheme==='dark';
-      const [cardIdentityBox,roleBox]=await Promise.all([
-        ownCard.locator('.staff-identity').boundingBox(),
-        ownCard.locator('.staff-card-meta').boundingBox(),
-      ]);
-      if(width>=650){
-        expect(roleBox!.x).toBeGreaterThanOrEqual(cardIdentityBox!.x+cardIdentityBox!.width);
-        expect(roleBox!.y).toBeLessThan(cardIdentityBox!.y+cardIdentityBox!.height);
-      }else{
-        expect(roleBox!.y).toBeGreaterThanOrEqual(cardIdentityBox!.y+cardIdentityBox!.height);
-      }
-      if(capture)await ownCard.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin card - '+(width===320?'320px':width===390?'phone':'wide')+'.png'});
-      await ownCard.getByRole('button',{name:'Edit '+admin.email}).click();
+      const cells=ownRow.getByRole('cell');
+      await expect(cells.nth(1)).toHaveText('System Admin');
+      const [identityCell,roleCell,actionCell]=await Promise.all([cells.nth(0).boundingBox(),cells.nth(1).boundingBox(),cells.nth(2).boundingBox()]);
+      expect(roleCell!.x).toBeGreaterThanOrEqual(identityCell!.x+identityCell!.width-1);
+      expect(actionCell!.x).toBeGreaterThanOrEqual(roleCell!.x+roleCell!.width-1);
+      expect(actionCell!.y).toBeCloseTo(identityCell!.y,0);
+      if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin accounts - '+(width===320?'320px':width===390?'phone':'wide')+'.png'});
+      await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();
       const edit=page.getByRole('dialog',{name:'Edit admin'});
       const access=edit.getByRole('switch',{name:'Account access'});
       const saveAccess=edit.getByRole('button',{name:'Save'});
@@ -124,7 +122,7 @@ for(const colorScheme of ['light','dark'] as const) {
       if(capture&&width===390)await edit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin edit dialog.png'});
       await edit.getByRole('button',{name:'Cancel'}).click();
       await expect(edit).toHaveCount(0);
-      await expect(ownCard.getByText('Active',{exact:true})).toBeVisible();
+      await expect(ownRow.getByText('Active',{exact:true})).toBeVisible();
       await page.getByRole('button',{name:'Edit '+mentor.email}).click();
       const role=edit.getByLabel('Role',{exact:true});
       await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Admin');
@@ -201,7 +199,7 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
   await page.goto('/admin/');
-  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
   await page.getByRole('button',{name:'Add admin',exact:true}).click();
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
   // Duo viewport changes (outer, inner, landscape and back) without reloading.

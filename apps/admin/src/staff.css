@@ -35,15 +35,23 @@
 }
 .staff-toolbar { min-height: var(--stark-control-height); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--stark-space-3); margin: 0; }
 .staff-list { list-style: none; display: grid; gap: var(--stark-space-3); padding: 0; margin: 0; }
-.staff-card {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto;
-  align-items:center;
-  gap:var(--stark-space-3) var(--stark-space-4);
+.staff-account-table table { table-layout:fixed; }
+.admin-shell .staff-account-table .MuiTableCell-root {
+  padding:var(--stark-space-2);
+  color:var(--stark-fg);
+  border-color:var(--stark-divider);
+  overflow-wrap:anywhere;
 }
-.staff-card-meta { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); grid-column:1; grid-row:2; }
-.staff-card > .staff-identity { grid-column:1 / -1; }
-.staff-card > button { grid-column:2; grid-row:2; justify-self:end; }
+.admin-shell .staff-account-table .MuiTableCell-head {
+  color:var(--stark-muted); background:var(--stark-surface); font-weight:700;
+}
+.staff-account-table .staff-role-column { width:6rem; }
+.admin-shell .staff-account-table .column-role { overflow-wrap:normal; }
+.staff-account-table .staff-action-column { width:4.5rem; }
+@container staff-accounts (min-width: 560px) {
+  .staff-account-table .staff-role-column { width:9rem; }
+}
+.admin-shell .staff-account-table button { min-width:var(--stark-control-height); }
 .staff-identity { display:grid; gap:var(--stark-space-1); min-width:0; overflow-wrap:anywhere; }
 .management-card-title { display:flex; align-items:center; flex-wrap:wrap; gap:var(--stark-space-2); }
 .management-card-title strong { min-width:0; overflow-wrap:anywhere; }
@@ -130,11 +138,4 @@
 }
 @container staff-layout (min-width: 780px) {
   .staff-audit-row { grid-template-columns: repeat(4,minmax(0,1fr)); }
-}
-/* Account cards adapt to their own column rather than the full screen width. */
-@container staff-accounts (min-width: 37.5rem) {
-  .staff-card { grid-template-columns:minmax(0,1fr) auto auto; }
-  .staff-card > .staff-identity { grid-column:1; }
-  .staff-card-meta { grid-column:2; grid-row:1; }
-  .staff-card > button { grid-column:3; grid-row:1; }
 }
