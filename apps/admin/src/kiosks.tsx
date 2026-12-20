@@ -1,3 +1,4 @@
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { AdminButton, AdminSwitch, AdminTextField } from './admin-controls.js';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AddDialog } from './add-dialog.js';
@@ -62,13 +63,11 @@ function KioskActivity({device,includeStatus=false}:{device:Device;includeStatus
   </dl>;
 }
 
-function KioskIdentity({device,busy,setTestMode}:{device:Device;busy:boolean;setTestMode:(device:Device,test:KioskTest|null)=>void}){
+function KioskIdentity({device,busy,compact,setTestMode}:{device:Device;busy:boolean;compact:boolean;setTestMode:(device:Device,test:KioskTest|null)=>void}){
   const test=useCurrentTest(device.test);
   return <div className="kiosk-table-identity">
     <strong>{device.label}</strong>
-    <div className="kiosk-table-compact">
-      <KioskActivity device={device} includeStatus/>
-    </div>
+    {compact&&<KioskActivity device={device} includeStatus/>}
     {device.status!=='revoked'&&<div className="kiosk-test-control">
       <AdminSwitch compact label="Test mode" tone={test?'warning':'neutral'} checked={!!test} disabled={busy}
         onChange={()=>setTestMode(device,test)}>Test mode</AdminSwitch>
@@ -93,6 +92,7 @@ function KioskActions({device,busy,edit,editing,revoke}:{device:Device;busy:bool
   </div>;
 }
 export function KioskManagement(){
+  const compact=useMediaQuery('(max-width: 699px)',{noSsr:true});
   const {records:devices,meta,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const activeActivationId:string|null=meta?.activeActivationId??null;
   const loaded=devices!==undefined;
@@ -191,16 +191,18 @@ export function KioskManagement(){
         {feedback('list')}
         {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
         {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:
-          <DataTable aria-label="Registered kiosks" className="staff-account-table kiosk-table" resource={kiosksResource}
+          <DataTable aria-label="Registered kiosks" className={compact?'staff-account-table kiosk-table kiosk-table-phone':'staff-account-table kiosk-table'} resource={kiosksResource}
             data={devices} bulkActionButtons={false} rowClick={false} hover={false} empty={<p>No registered kiosks</p>}
             rowSx={(device:Device)=>device.status==='active'?{backgroundColor:'var(--stark-success-surface)'}:{}}>
-            <DataTable.Col source="label" label="Kiosk" disableSort render={(device:Device)=>
-              <KioskIdentity device={device} busy={busy} setTestMode={setTestMode}/>} />
-            <DataTable.Col source="status" label="Status" disableSort className="kiosk-status-column"
-              render={(device:Device)=><KioskStatus device={device}/>} />
-            <DataTable.Col label="Activity" className="kiosk-activity-column" render={(device:Device)=><KioskActivity device={device}/>} />
-            <DataTable.Col label="Actions" align="right" headerClassName="kiosk-actions-column"
-              render={(device:Device)=><KioskActions device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke}/>} />
+            <DataTable.Col source="label" label="Kiosk" disableSort render={(device:Device)=><>
+              <KioskIdentity device={device} busy={busy} compact={compact} setTestMode={setTestMode}/>
+              {compact&&<KioskActions device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke}/>}
+            </>} />
+            {!compact&&<DataTable.Col source="status" label="Status" disableSort className="kiosk-status-column"
+              render={(device:Device)=><KioskStatus device={device}/>} />}
+            {!compact&&<DataTable.Col label="Activity" className="kiosk-activity-column" render={(device:Device)=><KioskActivity device={device}/>} />}
+            {!compact&&<DataTable.Col label="Actions" align="right" headerClassName="kiosk-actions-column"
+              render={(device:Device)=><KioskActions device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke}/>} />}
           </DataTable>}
       </section>
     </div>

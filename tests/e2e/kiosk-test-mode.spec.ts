@@ -118,9 +118,10 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   for(const width of [320,390,744,1200]){
     await page.setViewportSize({width,height:844});
     const compact=width<700;
-    await expect(table.getByRole('columnheader')).toHaveText(compact?['Kiosk','Actions']:['Kiosk','Status','Activity','Actions']);
+    await expect(table.getByRole('columnheader')).toHaveText(compact?['Kiosk']:['Kiosk','Status','Activity','Actions']);
     await expect(mainTest).not.toBeChecked();
     const cells=main.getByRole('cell'), info=cells.first(), actions=cells.last();
+    await expect(cells).toHaveCount(compact?1:4);
     await expect((compact?info:cells.nth(1)).getByText('Active',{exact:true})).toHaveCSS('background-color','rgb(149, 229, 177)');
     const dates=(compact?info:cells.nth(2)).getByRole('time');
     await expect(dates).toHaveCount(3);
@@ -138,6 +139,18 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       expect(box!.x).toBeGreaterThanOrEqual(bounds!.x);
       expect(box!.x+box!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width);
       expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+    if(compact){
+      const testRow=phone.getByRole('cell');
+      const group=testRow.locator('.kiosk-table-actions');
+      const [toggleBox,groupBox]=await Promise.all([phoneTest.boundingBox(),group.boundingBox()]);
+      expect(groupBox!.y).toBeGreaterThanOrEqual(toggleBox!.y+toggleBox!.height);
+      const rightEdges=await group.getByRole('button').evaluateAll(buttons=>buttons.map(b=>{
+        const rect=b.getBoundingClientRect();
+        return {top:rect.top,right:rect.right};
+      }));
+      expect(new Set(rightEdges.map(b=>b.top)).size).toBe(1);
+      expect(rightEdges.at(-1)!.right).toBeCloseTo(groupBox!.x+groupBox!.width,0);
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(preview&&(width===390||width===744)){
