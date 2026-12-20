@@ -91,7 +91,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const accounts=page.getByRole(compact?'list':'table',{name:'Admin accounts'});
       const ownRow=accounts.locator('[data-account-record]').filter({hasText:admin.email});
       await expect(ownRow.getByText('You',{exact:true})).toHaveCount(0);
-      await expect(ownRow.getByRole('radiogroup',{name:'Account access'})).toHaveCount(0);
+      await expect(ownRow.getByRole('radiogroup',{name:'Account status'})).toHaveCount(0);
       await expect(ownRow.getByText(admin.displayName,{exact:true})).toBeVisible();
       await expect(ownRow.getByText('System Admin',{exact:true})).toBeVisible();
       await expect(ownRow.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
@@ -123,7 +123,7 @@ for(const colorScheme of ['light','dark'] as const) {
       if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Admin accounts '+width+'.png'});
       await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();
       const edit=page.getByRole('dialog',{name:'Edit admin'});
-      const access=edit.getByRole('radiogroup',{name:'Account access'});
+      const access=edit.getByRole('radiogroup',{name:'Account status'});
       const enabled=access.getByRole('radio',{name:'Enabled',exact:true});
       const disabled=access.getByRole('radio',{name:'Disabled',exact:true});
       const saveAccess=edit.getByRole('button',{name:'Save'});
