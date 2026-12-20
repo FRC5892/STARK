@@ -55,7 +55,8 @@ test('Users screen is restricted to system administrators and supports approvals
   // A bookmark to the previous Settings view still opens Users.
   await page.goto('/admin/?view=settings');
   await expect(page.getByRole('heading',{name:'Users'})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Manage',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Manage navigation'}).getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('heading',{name:'User accounts',exact:true})).toHaveCount(0);
   await expect(page.getByRole('table',{name:'User accounts'}).or(page.getByRole('list',{name:'User accounts'}))).toBeVisible();
   const adminActions=page.getByRole('group',{name:'User actions'});
@@ -93,13 +94,17 @@ test('Users screen is restricted to system administrators and supports approvals
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK admin approved toast.png',animations:'disabled'});
   await toast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(toast).toHaveCount(0);
-  await expect(page.getByText('Pending',{exact:true}).filter({visible:true})).toBeVisible();
-  await expect(page.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
+  const accounts=page.getByRole('region',{name:'User accounts',exact:true});
+  const mentorAccount=accounts.getByRole('row').or(accounts.getByRole('listitem')).filter({hasText:'synthetic-mentor@gmail.com'});
+  await expect(mentorAccount.getByText('Pending',{exact:true})).toBeVisible();
+  await expect(mentorAccount.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
   await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Users'})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Manage',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('navigation',{name:'Manage navigation'})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);

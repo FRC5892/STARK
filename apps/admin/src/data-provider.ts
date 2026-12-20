@@ -7,6 +7,7 @@ export const adminAccountsResource='adminAccounts';
 export const kiosksResource='kiosks';
 export const pendingReviewsResource='pendingReviews';
 export const resolvedReviewsResource='resolvedReviews';
+export const attendanceReportsResource='attendanceReports';
 // This client belongs to the current document. Never persist private lists.
 export const adminQueryClient=new QueryClient();
 export const adminAccessEndedEvent='stark-admin-access-ended';
@@ -38,6 +39,7 @@ const studentsPath='/api/v1/admin/students';
 const accountsPath='/api/v1/admin/users';
 const kiosksPath='/api/v1/admin/kiosks';
 const reviewsPath='/api/v1/admin/attendance/reviews';
+const reportsPath='/api/v1/admin/attendance/reports';
 
 async function request<T>(url:string,options?:RequestInit,privileged=false):Promise<T> {
   const response=await appFetch(url,{cache:'no-store',credentials:'same-origin',...options});
@@ -81,13 +83,17 @@ export function useReviewPage<RecordType extends RaRecord>(resolved:boolean,page
     {pagination:{page,perPage:25}},adminListOptions);
 }
 
+export function useAttendanceReportPage<RecordType extends RaRecord>(range:{from:string;to:string},page:number) {
+  return useGetList<RecordType>(attendanceReportsResource,{filter:range,pagination:{page,perPage:25}},adminListOptions);
+}
+
 async function unsupported():Promise<never>{
   throw new Error('This admin data operation is not supported.');
 }
 
 export const adminDataProvider:DataProvider={
   supportAbortSignal:true,
-  async getList<RecordType extends RaRecord>(resource:string,{signal,pagination}:GetListParams){
+  async getList<RecordType extends RaRecord>(resource:string,{signal,pagination,filter}:GetListParams){
     if(resource===studentsResource){
       // STARK returns the small roster in one request. Roster filtering is local.
       const {students}=await readList<{students:RecordType[]}>(studentsPath,signal);
@@ -106,6 +112,14 @@ export const adminDataProvider:DataProvider={
       const page=pagination?.page??1;
       const {reviews,hasMore}=await readList<{reviews:RecordType[];hasMore:boolean}>(reviewsPath+'?state='+state+'&page='+page,signal);
       return {data:reviews,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now()}};
+    }
+    if(resource===attendanceReportsResource){
+      const page=pagination?.page??1;
+      const {from,to}=filter??{};
+      if(typeof from!=='string'||typeof to!=='string')throw new HttpError('invalid_range',400);
+      const query=new URLSearchParams({from,to,page:String(page)});
+      const {students,hasMore}=await readList<{students:RecordType[];hasMore:boolean}>(reportsPath+'?'+query,signal);
+      return {data:students,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now()}};
     }
     return unsupported();
   },

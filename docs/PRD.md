@@ -176,7 +176,7 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 ## Individual approval
 
-- Provide a dedicated Reviews tab directly after Students for Mentors and users with the System role, with Pending and Resolved views and a count when there are pending reviews. Show the student, meeting date, exact check-in time, and all earlier completed sessions on the same day so a mentor can distinguish a stray re-scan after checkout from a real second session. Do not open a review for the current meeting day.
+- Provide a dedicated Pending tab directly after Hours for Mentors and users with the System role, with a pending count in the tab and a collapsed Review audit below the queue. Include decisions and reviewer details in the audit. Show the student, meeting date, exact check-in time, and all earlier completed sessions on the same day so a mentor can distinguish a stray re-scan after checkout from a real second session. Do not open a review for the current meeting day.
 
 - Let mentors mark a stray check-in as a zero-hour decision; keep the original check-in and the reason, reviewer, and decision time in Resolved.
 
@@ -236,7 +236,7 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 - Provide manual add-student and ID replacement workflows with uniqueness validation; audit roster changes.
 
-- First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Kiosks has its own system-admin-only tab with the kiosk URL in its summary, registered device list and audit history; Users contains user account and security management and remains the default for system administrators until the operational dashboard is implemented. Students, Users and Kiosks use the active tab as the visible section title. Add and the icon-only Refresh control sit together below the tabs. The Users and Kiosks lists retain accessible names without separate visible headings. Add opens a modal with an Add submit button; closing a dirty form requires confirmation. Student edits remain inline. Kiosk device actions share one button row, with Revoke marked as destructive. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
+- First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Users and Kiosks sit under the System-only Manage tab. Users contains account management and the security audit and remains the default for the System role; Kiosks contains devices, their audit history and the pairing URL. Hours, Pending and Students are top-level tabs for both roles. Students, Users and Kiosks use the active tab as the visible section title. Add and the icon-only Refresh control sit together below the tabs. The Users and Kiosks lists retain accessible names without separate visible headings. Add opens a modal with an Add submit button; closing a dirty form requires confirmation. Student edits remain inline. Kiosk device actions share one button row, with Revoke marked as destructive. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
 
 ## Self-service enrollment (separate phase)
 
@@ -294,7 +294,7 @@ Public responses disclose no existing roster details; rate-limit submissions, va
 
 - Reporting-period report: student totals, optional target, remaining hours and requirement-met status; sortable and filterable by administrators. Preserve access to historical periods.
 
-- Date-range report: same metrics for any selected start and end dates.
+- Date-range report: same metrics for any selected inclusive start and end dates in Central time. The Hours tab defaults to the current month through today. Keep active students visible even if they have zero hours, and retain inactive students with attendance in the selected period. Dismissed scans do not count as participation. A current-day open check-in does not count as a missed checkout.
 
 - Exception report: unresolved sessions and students with repeated missed check-outs.
 

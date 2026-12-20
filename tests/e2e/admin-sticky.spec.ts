@@ -40,14 +40,20 @@ for(const {width,height,inset} of [
       })).toBe(true);
     }
     await expectDocked(true);
-    await expect(navigation.getByRole('link',{name:'Kiosks'})).toHaveAttribute('aria-current','page');
+    const manage=navigation.getByRole('link',{name:'Manage',exact:true});
+    const management=page.getByRole('navigation',{name:'Manage navigation'});
+    await expect(manage).toHaveAttribute('aria-current','page');
+    await expect(management.getByRole('link',{name:'Kiosks'})).toHaveAttribute('aria-current','page');
     const students=navigation.getByRole('link',{name:'Students'});
     await expect(students).toHaveAttribute('href','/admin/?view=students');
     await students.press('Enter');
     await expect(students).toHaveAttribute('aria-current','page');
     await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
     await expectDocked();
-    await navigation.getByRole('link',{name:'Users'}).click();
+    await expect(management).toHaveCount(0);
+    await manage.click();
+    await expect(management.getByRole('link',{name:'Kiosks'})).toHaveAttribute('aria-current','page');
+    await management.getByRole('link',{name:'Users'}).click();
     await expect(page.getByRole('list',{name:'User accounts'})).toBeVisible();
     await expectDocked();
   });

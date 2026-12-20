@@ -1,9 +1,10 @@
-import { Badge, Card, Checkbox, DataList, Flex, SegmentedControl, Separator, Spinner, Table, Text } from '@radix-ui/themes';
+import { Badge, Card, Checkbox, DataList, Flex, Separator, Spinner, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
 import { AdminButton, AdminError, AdminSelectField, AdminTableRow } from './admin-controls.js';
+import { AdminAuditDisclosure, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
-import { adminQueryClient, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
+import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { TabRefreshButton } from './refresh-icon.js';
 
@@ -35,11 +36,11 @@ const meetingDate=(row:ReviewRow)=>dateFormat.format(new Date(row.meetingDay+'T0
 function ReviewIdentity({row,selected,onSelection,showDate=false}:Pick<RowProps,'row'|'selected'|'onSelection'>&{showDate?:boolean}) {
   const name=<Text weight="bold">{row.studentName}</Text>;
   return <Flex direction="column" gap="1">
-    {row.decision?name:<Flex asChild align="center" gap="2"><label>
+    <Flex asChild align="center" gap="2"><label>
       <Checkbox aria-label={'Select '+row.studentName} checked={selected}
         onCheckedChange={value=>onSelection(value===true)}/>
       {name}
-    </label></Flex>}
+    </label></Flex>
     {showDate&&<Text size="2" color="gray">{meetingDate(row)}</Text>}
   </Flex>;
 }
@@ -91,35 +92,31 @@ function ReviewCard(props:RowProps) {
           <DataList.Label>Earlier that day</DataList.Label>
           <DataList.Value><EarlierSessions row={row}/></DataList.Value>
         </DataList.Item>
-        {row.decision&&<DataList.Item>
-          <DataList.Label>Reviewed by</DataList.Label>
-          <DataList.Value><ReviewAudit decision={row.decision}/></DataList.Value>
-        </DataList.Item>}
       </DataList.Root>
-      {!row.decision&&<ReviewActions {...props}/>}
+      <ReviewActions {...props}/>
     </Flex>
   </article></Card>;
 }
 
-function ReviewTable({entries,resolved,onSelectPage}:{
-  entries:RowProps[];resolved:boolean;onSelectPage:(checked:boolean)=>void;
+function ReviewTable({entries,onSelectPage}:{
+  entries:RowProps[];onSelectPage:(checked:boolean)=>void;
 }) {
   const picked=entries.filter(entry=>entry.selected).length;
   const checked=picked===entries.length?true:picked===0?false:'indeterminate';
   return <Table.Root variant="surface" size="2">
-    <caption className="admin-section-heading">{resolved?'Resolved reviews':'Pending reviews'}</caption>
+    <caption className="admin-section-heading">Pending reviews</caption>
     <Table.Header><Table.Row>
-      <Table.ColumnHeaderCell><Flex asChild={!resolved} align="center" gap="2">
-        {resolved?<span>Student</span>:<label>
+      <Table.ColumnHeaderCell><Flex asChild align="center" gap="2">
+        <label>
           <Checkbox aria-label="Select all on this page" checked={checked} onCheckedChange={value=>onSelectPage(value===true)}/>
           <Text>Student</Text>
-        </label>}
+        </label>
       </Flex></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Meeting date</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Flagged check-in</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Earlier that day</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify={resolved?'start':'end'}>{resolved?'Reviewed by':'Actions'}</Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
     </Table.Row></Table.Header>
     <Table.Body>{entries.map(props=>{
       const {row}=props;
@@ -129,15 +126,55 @@ function ReviewTable({entries,resolved,onSelectPage}:{
         <Table.Cell><Text weight="bold" wrap="nowrap"><ReviewTime value={row.checkInAt}/></Text></Table.Cell>
         <Table.Cell><EarlierSessions row={row} compact/></Table.Cell>
         <Table.Cell><ReviewStatus row={row}/></Table.Cell>
-        <Table.Cell>{row.decision?<ReviewAudit decision={row.decision}/>:<ReviewActions {...props}/>}</Table.Cell>
+        <Table.Cell><ReviewActions {...props}/></Table.Cell>
       </AdminTableRow>;
     })}</Table.Body>
   </Table.Root>;
 }
 
+function ReviewPagination({page,busy,hasNext,onPage}:{
+  page:number;busy:boolean;hasNext?:boolean;onPage:(page:number)=>void;
+}) {
+  if(page===1&&!hasNext)return null;
+  return <Flex justify="between" align="center" gap="2">
+    <AdminButton disabled={page===1||busy} onClick={()=>onPage(page-1)}>Previous</AdminButton>
+    <Text size="2">Page {page}</Text>
+    <AdminButton disabled={!hasNext||busy} onClick={()=>onPage(page+1)}>Next</AdminButton>
+  </Flex>;
+}
+
+function ReviewHistory() {
+  const [page,setPage]=useState(1);
+  const list=useReviewPage<ReviewRow>(true,page);
+  const rows=list.data??[];
+  return <Flex asChild direction="column" gap="3"><section aria-label="Review decisions">
+    <Separator size="4"/>
+    {list.isPending&&!list.error?<Text role="status" color="gray" size="2">Loading review decisions</Text>:
+      list.error?<Flex align="start" direction="column" gap="2">
+        <AdminError>Could not load review decisions</AdminError>
+        <AdminButton size="2" onClick={()=>void list.refetch()}>Retry</AdminButton>
+      </Flex>:
+      rows.length===0?<Text size="2" color="gray">No review decisions yet</Text>:
+      rows.map((row,index)=>row.decision&&<Flex key={row.id} direction="column" gap="3">
+        {index>0&&<Separator size="4"/>}
+        <Flex asChild direction="column" gap="2"><article aria-label={row.studentName+' on '+row.meetingDay}>
+          <Flex align="start" justify="between" gap="2" wrap="wrap">
+            <Text weight="bold">{row.studentName}</Text><ReviewStatus row={row}/>
+          </Flex>
+          <AuditRecordDetails fields={[
+            ['Meeting date',meetingDate(row)],
+            ['Flagged check-in',<ReviewTime value={row.checkInAt}/>],
+            ...(row.earlier.length?[['Earlier that day',<EarlierSessions row={row}/>] as const]:[]),
+            ['Reviewed by',<ReviewAudit decision={row.decision}/>],
+          ]}/>
+        </article></Flex>
+      </Flex>)}
+    <ReviewPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage} onPage={setPage}/>
+  </section></Flex>;
+}
+
 export function AttendanceReviews() {
   const wide=useMediaQuery('(min-width: 900px)');
-  const [resolved,setResolved]=useState(false);
   const [page,setPage]=useState(1);
   // Bulk selections are scoped to this tab and never persisted.
   const [selected,{select,toggle,clearSelection}]=useRecordSelection<ReviewRow>({resource:pendingReviewsResource,disableSyncWithStore:true});
@@ -146,7 +183,7 @@ export function AttendanceReviews() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const notify=useNotify();
-  const list=useReviewPage<ReviewRow>(resolved,page);
+  const list=useReviewPage<ReviewRow>(false,page);
   const rows=list.data??[];
   const chosen=rows.filter(row=>selected.includes(row.id));
   function choose(kind:ApprovalKind,rows:ReviewRow[]) {
@@ -164,14 +201,15 @@ export function AttendanceReviews() {
       await Promise.all([
         adminQueryClient.invalidateQueries({queryKey:[pendingReviewsResource]}),
         adminQueryClient.invalidateQueries({queryKey:[resolvedReviewsResource]}),
+        adminQueryClient.invalidateQueries({queryKey:[attendanceReportsResource]}),
         adminQueryClient.invalidateQueries({queryKey:reviewCountKey}),
       ]);
       notify(draft.kind==='stray_scan'?'Check-in dismissed':count===1?'Hours approved':`Hours approved for ${count} sessions`,{type:'success'});
     } catch (cause) {
       if(cause instanceof HttpError&&cause.status===409){
-        setDraft(null);clearSelection();setError('A selected session is no longer pending. Review the refreshed list');
+        setDraft(null);clearSelection();setError('A selected session is no longer pending. Review the refreshed list.');
         await refresh();
-      } else setError('Could not confirm the decision. Refresh before trying again');
+      } else setError('Could not confirm the decision. Refresh before trying again.');
     } finally { setBusy(false); }
   }
   const entries=rows.map(row=>({
@@ -180,16 +218,8 @@ export function AttendanceReviews() {
     onReview:()=>choose('individual',[row]),onDismiss:()=>choose('stray_scan',[row]),
   }));
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reviews" data-reload-busy={busy} data-reload-dirty={draft!==null}>
-    <Flex align="center" justify="between" wrap="wrap" gap="3">
-      <SegmentedControl.Root size="2" aria-label="Review status" value={resolved?'resolved':'pending'} onValueChange={value=>{
-        setResolved(value==='resolved');setPage(1);clearSelection();setError('');
-      }}>
-        <SegmentedControl.Item value="pending">Pending</SegmentedControl.Item>
-        <SegmentedControl.Item value="resolved">Resolved</SegmentedControl.Item>
-      </SegmentedControl.Root>
-      <TabRefreshButton onClick={()=>void refresh()} disabled={list.isFetching||busy} updatedAt={list.meta?.loadedAt}/>
-    </Flex>
-    {!resolved&&chosen.length>0&&<Card size="1"><Flex align="center" justify="between" gap="2" wrap="wrap">
+    <TabRefreshButton onClick={()=>void refresh()} disabled={list.isFetching||busy} updatedAt={list.meta?.loadedAt}/>
+    {chosen.length>0&&<Card size="1"><Flex align="center" justify="between" gap="2" wrap="wrap">
       <Text size="2">{chosen.length} selected</Text>
       <Flex gap="2" wrap="wrap">
         <AdminButton size="2" onClick={()=>clearSelection()}>Clear selection</AdminButton>
@@ -198,15 +228,13 @@ export function AttendanceReviews() {
     </Flex></Card>}
     {!draft&&error&&<AdminError>{error}</AdminError>}
     {list.isPending&&!list.error?<Flex align="center" gap="2" role="status"><Spinner/><Text>Loading reviews</Text></Flex>:
-      list.error?<AdminError>Could not load reviews. Try refreshing</AdminError>:
-        rows.length===0?<Text color="gray">{resolved?'No resolved reviews':'No missed checkouts to review'}</Text>:
-          wide?<ReviewTable entries={entries} resolved={resolved} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
+      list.error?<AdminError>Could not load reviews. Try refreshing.</AdminError>:
+        rows.length===0?<Text color="gray">No missed checkouts to review</Text>:
+          wide?<ReviewTable entries={entries} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
             entries.map(props=><ReviewCard key={props.row.id} {...props}/>)}
-    {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
-      <AdminButton disabled={page===1||list.isFetching} onClick={()=>{setPage(page-1);clearSelection();}}>Previous</AdminButton>
-      <Text size="2">Page {page}</Text>
-      <AdminButton disabled={!list.pageInfo?.hasNextPage||list.isFetching} onClick={()=>{setPage(page+1);clearSelection();}}>Next</AdminButton>
-    </Flex>}
+    <ReviewPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
+      onPage={next=>{setPage(next);clearSelection();}}/>
+    <AdminAuditDisclosure title="Review audit"><ReviewHistory/></AdminAuditDisclosure>
     {draft&&<AdminDialog id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}
       description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive zero hours. The original scan stays in the history.`:
         draft.kind==='bulk'?`Apply the same hours to ${draft.rows.length} ${draft.rows.length===1?'session':'sessions'} for ${studentsLabel(new Set(draft.rows.map(row=>row.studentId)).size)}`:

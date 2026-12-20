@@ -109,3 +109,6 @@ html {
 .admin-notification[data-swipe=move] { animation:none; transform:translateY(var(--radix-toast-swipe-move-y)); }
 /* Modal controls take precedence over incidental status messages. */
 body:has([role="dialog"][data-state="open"]) .admin-notification-slot { visibility:hidden; }
+
+/* Let the native date-control layout stretch to the end of the field. */
+.attendance-report-range input[type="date"] { display:block; }

@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CoreAdminContext } from 'ra-core';
 import { AdminNotifications } from './admin-notifications.js';
 import { AttendanceReviews, reviewCountKey } from './attendance-reviews.js';
+import { AttendanceReports } from './attendance-reports.js';
 import { StudentManagement } from './students.js';
 import { KioskManagement } from './kiosks.js';
 import { AdminAccountsManagement } from './staff.js';
@@ -24,7 +25,18 @@ interface HumanUser {
   role: AdminRole;
 }
 
-type AdminView = 'students' | 'reviews' | 'kiosks' | 'admins';
+type OperationalView = 'students' | 'reviews' | 'reports';
+type ManageView = 'admins' | 'kiosks';
+type AdminView = OperationalView | ManageView;
+const isManageView = (view:AdminView):view is ManageView => view==='admins'||view==='kiosks';
+const operationalTabs = [['reports','Hours'],['reviews','Pending'],['students','Students']] as const;
+const managementTabs = [['admins','Users'],['kiosks','Kiosks']] as const;
+
+function viewHref(view:AdminView) {
+  const url=new URL(location.href);
+  url.searchParams.set('view',view);
+  return url.pathname+url.search+url.hash;
+}
 
 type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-origin' } |
   { status: 'signed-in'; user: HumanUser };
@@ -43,20 +55,21 @@ function SignInForm() {
 
 function AuthHome() {
   const dark=useMediaQuery('(prefers-color-scheme: dark)');
+  const narrowNavigation=useMediaQuery('(max-width: 359px)');
   const reduceMotion=useMediaQuery('(prefers-reduced-motion: reduce)');
   const [state, setState] = useState<AuthState>({status:'loading'});
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
     const requested=new URLSearchParams(location.search).get('view');
-    // The former settings view and unrecognized views fall back to Users.
-    return requested==='students'||requested==='kiosks'||requested==='reviews'?requested:'admins';
+    // Preserve existing Users, Kiosks, and former Settings bookmarks.
+    return requested==='students'||requested==='kiosks'||requested==='reviews'||requested==='reports'?requested:'admins';
   });
+  const [manageView,setManageView]=useState<ManageView>(()=>view==='kiosks'?'kiosks':'admins');
   function navigate(next: AdminView) {
     if (next===view) return;
     if (!canLeaveDraft()) return;
-    const url = new URL(location.href);
-    url.searchParams.set('view',next);
-    history.replaceState(history.state,'',url);
+    history.replaceState(history.state,'',viewHref(next));
+    if(isManageView(next))setManageView(next);
     setView(next);
   }
   const [pending, setPending] = useState(false);
@@ -111,7 +124,17 @@ function AuthHome() {
 
   const reviewCount=useQuery({queryKey:reviewCountKey,queryFn:({signal})=>getReviewCount(signal),
     enabled:state.status==='signed-in',retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false});
-  const shownView=(state.status==='signed-in'&&state.user.role==='MENTOR'&&view!=='reviews')?'students':view;
+  const canManage=state.status==='signed-in'&&state.user.role==='SYSTEM_ADMIN';
+  const shownView=!canManage&&isManageView(view)?'students':view;
+  const managing=isManageView(shownView);
+  function navLink(section:AdminView,label:string,active:boolean) {
+    return <TabNav.Link key={label} href={viewHref(section)} active={active}
+      onClick={event=>{
+        if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+        event.preventDefault();
+        navigate(section);
+      }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <Badge ml="1" color="amber" size="1">{reviewCount.data}</Badge></>}</TabNav.Link>;
+  }
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';
   return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={showAuthLayout?'stark-heading admin-heading admin-heading-auth':'stark-heading admin-heading'}>
@@ -144,24 +167,21 @@ function AuthHome() {
       state.status === 'signed-out' ? <SignInForm /> :
       state.status === 'signed-in' ? <>
         <div className="admin-nav-dock">
-          <TabNav.Root aria-label="Admin navigation" data-stark-radix size="2">
-            {([['students', 'Students'], ['reviews', 'Reviews'], ['admins', 'Users'], ['kiosks', 'Kiosks']] as const)
-              .filter(([section]) => section === 'students' || section === 'reviews' || state.user.role === 'SYSTEM_ADMIN')
-              .map(([section, label]) => {
-                const href = new URL(location.href);
-                href.searchParams.set('view', section);
-                return <TabNav.Link key={section} href={href.pathname + href.search + href.hash}
-                  active={section === shownView}
-                  onClick={event => {
-                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                    event.preventDefault();
-                    navigate(section);
-                  }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <Badge ml="1" color="amber" size="1" aria-label={reviewCount.data+' pending'}>{reviewCount.data}</Badge></>}</TabNav.Link>;
-              })}
+          <TabNav.Root aria-label="Admin navigation" data-stark-radix size={narrowNavigation?'1':'2'}>
+            {operationalTabs.map(([section,label])=>navLink(section,label,section===shownView))}
+            {canManage&&navLink(manageView,'Manage',managing)}
           </TabNav.Root>
         </div>
         <div className="admin-tab-content">
-          {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:shownView==='reviews'?<AttendanceReviews/>:<StudentManagement/>}
+          {managing&&<Flex direction="column" mb="4">
+            <TabNav.Root aria-label="Manage navigation" size="1">
+              {managementTabs.map(([section,label])=>navLink(section,label,section===shownView))}
+            </TabNav.Root>
+          </Flex>}
+          {shownView==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:
+            shownView==='kiosks'?<KioskManagement/>:
+            shownView==='reports'?<AttendanceReports/>:
+            shownView==='reviews'?<AttendanceReviews/>:<StudentManagement/>}
         </div></> : null}
     </div>
   </main></Theme>;

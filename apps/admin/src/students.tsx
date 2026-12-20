@@ -113,7 +113,7 @@ export function StudentManagement() {
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </div>
         <Text color="gray">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</Text>
-        {listError&&(!roster||accessDenied)&&<AdminError>{accessDenied?'You no longer have access to students':'Could not load students. Try Refresh'}</AdminError>}
+        {listError&&(!roster||accessDenied)&&<AdminError>{accessDenied?'You no longer have access to students':'Could not load students. Try Refresh.'}</AdminError>}
         {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<p>No matching students</p>}
         <Flex asChild direction="column" gap="3"><ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id}><Card size="2" variant="surface"><Flex align="start" justify="between" gap="3">

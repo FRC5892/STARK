@@ -30,18 +30,23 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
   });
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   const tab=(name:string)=>nav.getByRole('link',{name,exact:true});
+  const management=page.getByRole('navigation',{name:'Manage navigation'});
+  const manageTab=async(name:string)=>{
+    if(!await management.isVisible())await tab('Manage').click();
+    await management.getByRole('link',{name,exact:true}).click();
+  };
   const showing=(name:string)=>page.getByText(name,{exact:true});
   try {
     await page.goto('/admin/?view=admins');
     await expect(showing('old@example.test')).toBeVisible();
     await tab('Students').click();
     await expect(showing('Cached Student')).toBeVisible();
-    await tab('Kiosks').click();
+    await manageTab('Kiosks');
     await expect(showing('Cached kiosk')).toBeVisible();
 
     refetch=true;
     const secondAdmins=page.waitForRequest('**/api/v1/admin/users');
-    await tab('Users').click();
+    await manageTab('Users');
     await secondAdmins;
     await expect(showing('old@example.test')).toBeVisible();
     // A background request must not lock the tab bar.
@@ -53,14 +58,14 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
     await expect(showing('Updated Student')).toBeVisible();
 
     const secondKiosks=page.waitForRequest('**/api/v1/admin/kiosks');
-    await tab('Kiosks').click();
+    await manageTab('Kiosks');
     await secondKiosks;
     await expect(showing('Cached kiosk')).toBeVisible();
     finishKiosks();
     await expect(showing('Updated kiosk')).toBeVisible();
 
     finishAdmins();
-    await tab('Users').click();
+    await manageTab('Users');
     await expect(showing('new@example.test')).toBeVisible();
 
     await page.getByRole('button',{name:'Sign out',exact:true}).click();
@@ -84,7 +89,7 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await page.goto('/admin/?view=students');
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
-  await nav.getByRole('link',{name:'Users',exact:true}).click();
+  await nav.getByRole('link',{name:'Manage',exact:true}).click();
   await expect(page.getByRole('table',{name:'User accounts'})).toBeVisible();
   expired=true;
   await nav.getByRole('link',{name:'Students',exact:true}).click();

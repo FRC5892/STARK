@@ -264,6 +264,7 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     // and by the roster and staff workflows above.
     const protectedRoutes = [
       {method:'GET',path:'/api/v1/auth/me',mentor:true},
+      {method:'GET',path:'/api/v1/admin/attendance/reports?from=2026-12-01&to=2026-12-19',mentor:true},
       {method:'GET',path:'/api/v1/admin/attendance/reviews',mentor:true},
       {method:'GET',path:'/api/v1/admin/attendance/reviews/count',mentor:true},
       {method:'POST',path:'/api/v1/admin/attendance/reviews',mentor:true},

@@ -145,7 +145,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       </header></Flex>
       <section aria-label="User accounts">
         {feedback('accounts')}
-        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try Refresh'}</AdminError>}
+        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try Refresh.'}</AdminError>}
         {!loaded?<p>{isFetching?'Loading user accounts…':'User accounts unavailable'}</p>:
           users.length===0?<p>No user accounts</p>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">

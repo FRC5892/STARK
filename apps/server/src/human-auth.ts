@@ -1,3 +1,4 @@
+import { createAttendanceReports } from './attendance-reports.js';
 import { createAttendanceReviews } from './attendance-reviews.js';
 import { Router, type ErrorRequestHandler, type RequestHandler } from 'express';
 import session from 'express-session';
@@ -168,6 +169,7 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
     });
   });
   router.use('/admin/attendance/reviews', createAttendanceReviews(db, config.origin));
+  router.use('/admin/attendance/reports', createAttendanceReports(db));
   router.use('/admin/students', createStudentAdmin(db, config.origin));
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
   router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot, config.liveKioskRoster, config.sessionSecret));

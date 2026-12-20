@@ -1,0 +1,131 @@
+import { Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
+import { useState, type FormEvent } from 'react';
+import { AdminButton, AdminError, AdminTableRow, AdminTextField } from './admin-controls.js';
+import { useAttendanceReportPage } from './data-provider.js';
+import { TabRefreshButton } from './refresh-icon.js';
+import { useMediaQuery } from './use-media-query.js';
+
+type ReportRange={from:string;to:string};
+type ReportRow={
+  id:string;studentName:string;completedMs:number;approvedMs:number;pendingCount:number;
+  totalMs:number;meetingCount:number;sessionCount:number;
+};
+const central='America/Chicago';
+const centralDay=new Intl.DateTimeFormat('en-US',{timeZone:central,year:'numeric',month:'2-digit',day:'2-digit'});
+const dayDisplay=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
+const hours=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const formatHours=(ms:number)=>hours.format(ms/3_600_000);
+const displayDay=(iso:string)=>dayDisplay.format(new Date(iso+'T00:00:00Z'));
+
+function defaultRange():ReportRange {
+  const parts=centralDay.formatToParts(new Date());
+  const value=(kind:string)=>parts.find(part=>part.type===kind)?.value;
+  const month=`${value('year')}-${value('month')}`;
+  return {from:month+'-01',to:month+'-'+value('day')};
+}
+
+function validDate(value:string) {
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000-'))return false;
+  const date=new Date(value+'T00:00:00Z');
+  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+
+function Participation({row}:{row:ReportRow}) {
+  return <>{row.meetingCount} {row.meetingCount===1?'meeting':'meetings'} · {row.sessionCount} {row.sessionCount===1?'session':'sessions'}</>;
+}
+
+function ReportsTable({rows}:{rows:ReportRow[]}) {
+  return <Table.Root variant="surface" size="2">
+    <caption className="admin-section-heading">Attendance totals by student</caption>
+    <Table.Header><Table.Row>
+      <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Hours</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Pending checkouts</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
+    </Table.Row></Table.Header>
+    <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
+      <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>
+      <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
+      <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>
+      <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
+      <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
+      <Table.Cell><Participation row={row}/></Table.Cell>
+    </AdminTableRow>)}</Table.Body>
+  </Table.Root>;
+}
+
+function ReportCards({rows}:{rows:ReportRow[]}) {
+  return <Flex direction="column" gap="3" role="list" aria-label="Attendance totals by student">
+    {rows.map(row=><Card key={row.id} size="2" role="listitem" aria-label={row.studentName}>
+      <Flex direction="column" gap="3">
+        <Flex align="baseline" justify="between" gap="2" wrap="wrap">
+          <Text weight="bold">{row.studentName}</Text>
+          <Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)} hours</Text>
+        </Flex>
+        <DataList.Root size="1" orientation="horizontal">
+          <DataList.Item><DataList.Label>Hours</DataList.Label><DataList.Value>{formatHours(row.completedMs)}</DataList.Value></DataList.Item>
+          <DataList.Item><DataList.Label>Approved</DataList.Label><DataList.Value>{formatHours(row.approvedMs)}</DataList.Value></DataList.Item>
+          <DataList.Item><DataList.Label>Pending checkouts</DataList.Label><DataList.Value>{row.pendingCount}</DataList.Value></DataList.Item>
+          <DataList.Item><DataList.Label>Participation</DataList.Label><DataList.Value><Participation row={row}/></DataList.Value></DataList.Item>
+        </DataList.Root>
+      </Flex>
+    </Card>)}
+  </Flex>;
+}
+
+export function AttendanceReports() {
+  const wide=useMediaQuery('(min-width: 900px)');
+  const [range,setRange]=useState<ReportRange>(defaultRange);
+  const [draft,setDraft]=useState(range);
+  const [page,setPage]=useState(1);
+  const [dateError,setDateError]=useState('');
+  const list=useAttendanceReportPage<ReportRow>(range,page);
+  const rows=list.data??[];
+  const dirty=draft.from!==range.from||draft.to!==range.to;
+
+  function apply(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(!validDate(draft.from)||!validDate(draft.to)) {
+      setDateError('Enter a valid start and end date');
+      return;
+    }
+    if(draft.from>draft.to) {
+      setDateError('End date must be on or after the start date');
+      return;
+    }
+    setDateError('');
+    if(dirty){setPage(1);setRange(draft);}
+  }
+
+  return <Flex asChild direction="column" gap="4"><section aria-label="Attendance hours">
+    <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
+      <Flex direction={{initial:'column',sm:'row'}} align={{initial:'stretch',sm:'end'}} gap="3">
+        <Grid columns={{initial:'1',xs:'2'}} gap="3">
+          <AdminTextField label="From" type="date" required value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
+          <AdminTextField label="To" type="date" required value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
+        </Grid>
+        <Flex align={{initial:'center',sm:'end'}} gap="3" flexGrow="1">
+          <AdminButton type="submit" disabled={!dirty}>Apply</AdminButton>
+          <TabRefreshButton disabled={list.isFetching} onClick={()=>void list.refetch()} updatedAt={list.meta?.loadedAt}/>
+        </Flex>
+      </Flex>
+      {dateError&&<AdminError>{dateError}</AdminError>}
+    </form></Flex>
+    <Flex direction="column" gap="1">
+      {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
+      <Text size="2" color="gray">Dates are inclusive and use Central time.</Text>
+      <Text size="2" color="gray">Pending checkouts and dismissed check-ins add no hours.</Text>
+    </Flex>
+    {list.isPending&&!list.error?<Flex gap="2" align="center" role="status"><Spinner/><Text>Loading attendance hours</Text></Flex>:
+      list.error?<AdminError>Could not load attendance hours. Try refreshing.</AdminError>:
+        rows.length===0?<Text color="gray">No students for this date range</Text>:
+          wide?<ReportsTable rows={rows}/>:<ReportCards rows={rows}/>}
+    {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
+      <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
+      <Text size="2">Page {page}</Text>
+      <AdminButton disabled={!list.pageInfo?.hasNextPage||list.isFetching} onClick={()=>setPage(page+1)}>Next</AdminButton>
+    </Flex>}
+  </section></Flex>;
+}
