@@ -131,7 +131,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   function editButton(user:AdminAccount){
     return <AdminButton size="2" aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
-      disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>;
+      disabled={busy} onClick={()=>edit(user)}><Text wrap="nowrap">Edit</Text></AdminButton>;
   }
   return <Flex asChild direction="column" gap="4">
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
@@ -163,7 +163,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             <caption className="admin-section-heading">User accounts</caption>
             <Table.Header><Table.Row>
               <Table.ColumnHeaderCell>Account</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
-              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Actions</Text></Table.ColumnHeaderCell>
             </Table.Row></Table.Header>
             <Table.Body>{users.map(user=><AdminTableRow key={user.id} data-account-record={user.id}>
               <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell>{adminRoleLabels[user.role]}</Table.Cell>

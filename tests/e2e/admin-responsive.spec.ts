@@ -118,6 +118,17 @@ for(const colorScheme of ['light','dark'] as const) {
         expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);
       }else{
         await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
+        for(const label of [
+          accounts.getByRole('columnheader',{name:'Actions'}),
+          ownRow.getByRole('button',{name:'Edit '+admin.email}),
+        ]){
+          expect(await label.evaluate(el=>{
+            const text=el.querySelector('span')??el;
+            const range=document.createRange();
+            range.selectNodeContents(text);
+            return range.getClientRects().length;
+          })).toBe(1);
+        }
         const centers=await Promise.all([
           ownRow.getByText('System',{exact:true}),ownRow.getByText('Active',{exact:true}),
           ownRow.getByRole('button',{name:'Edit '+admin.email}),
