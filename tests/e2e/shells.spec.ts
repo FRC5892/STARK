@@ -21,10 +21,11 @@ test('kiosk, enrollment and admin shells load independently', async ({ page }) =
   try {
     await page.goto('/admin/');
     await expect(signInStatus).toBeVisible();
-    const spinner = signInStatus.locator('[aria-hidden="true"]');
-    await expect(spinner).toHaveCSS('animation-name', 'stark-spin');
+    const spinner = signInStatus.locator('.rt-Spinner');
+    await expect(spinner).toBeVisible();
+    await expect(spinner).toHaveAttribute('aria-hidden','true');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(spinner).toHaveCSS('animation-name', 'none');
+    await expect(spinner).toHaveCount(0);
     await expect(signInStatus).toBeVisible();
   } finally {
     releaseSessionCheck();
@@ -158,7 +159,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByRole('button',{name:'Refresh',exact:true})).toBeEnabled();
   const kiosksTab=page.getByRole('link',{name:'Kiosks',exact:true});
   await kiosksTab.click();
-  await expect(kiosksTab).toBeChecked();
+  await expect(kiosksTab).toHaveAttribute('aria-current','page');
   const kioskActions=page.getByRole('group',{name:'Kiosk actions'});
   await expect.poll(()=>kioskActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Only one device can be active at a time.');
   const kioskActionsButtons=kioskActions.getByRole('button');

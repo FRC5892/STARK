@@ -1,4 +1,4 @@
-import { Badge, Card, Flex, Heading, Table, Text } from '@radix-ui/themes';
+import { Badge, Card, DataList, Flex, Heading, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
@@ -200,12 +200,12 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               <Heading as="h3" id="staff-audit-heading" size="3">Recent security activity</Heading>
               <Text as="p" size="2" color="gray">Latest 100 entries, displayed in your local time</Text>
               <Flex asChild direction="column" gap="2"><ul className="staff-audit-list" aria-label="Security audit">
-                {logs.map(log=><li key={log.id}><Card size="1" variant="surface"><Flex asChild direction="column" gap="1"><dl className="staff-audit-details">
-                  <Flex gap="2"><Text asChild color="gray"><dt>Time</dt></Text><dd>{new Date(log.occurredAt).toLocaleString()}</dd></Flex>
-                  <Flex gap="2"><Text asChild color="gray"><dt>Action</dt></Text><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></Flex>
-                  <Flex gap="2"><Text asChild color="gray"><dt>Actor</dt></Text><dd>{name(log.actorId)}</dd></Flex>
-                  <Flex gap="2"><Text asChild color="gray"><dt>Account</dt></Text><dd>{name(log.targetUserId)}</dd></Flex>
-                </dl></Flex></Card></li>)}
+                {logs.map(log=><li key={log.id}><Card size="1" variant="surface"><DataList.Root size="2" className="staff-audit-details">
+                  <DataList.Item><DataList.Label>Time</DataList.Label><DataList.Value>{new Date(log.occurredAt).toLocaleString()}</DataList.Value></DataList.Item>
+                  <DataList.Item><DataList.Label>Action</DataList.Label><DataList.Value>{log.action.toLowerCase().replaceAll('_',' ')}</DataList.Value></DataList.Item>
+                  <DataList.Item><DataList.Label>Actor</DataList.Label><DataList.Value>{name(log.actorId)}</DataList.Value></DataList.Item>
+                  <DataList.Item><DataList.Label>Account</DataList.Label><DataList.Value>{name(log.targetUserId)}</DataList.Value></DataList.Item>
+                </DataList.Root></Card></li>)}
               </ul></Flex>
             </section></Flex>}
           </div>

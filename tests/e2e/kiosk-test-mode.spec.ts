@@ -152,6 +152,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       expect(rightEdges.at(-1)!.right).toBeCloseTo(groupBox!.x+groupBox!.width,0);
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(phone.getByRole('term').filter({hasText:'Registered'})).toBeVisible();
     if(preview&&(width===390||width===744)){
       await page.locator('.admin-shell').screenshot({path:preview+'/STARK Radix Kiosks '+(compact?'phone':'wide')+'.png',animations:'disabled'});
     }

@@ -1,5 +1,5 @@
 import { useMediaQuery } from './use-media-query.js';
-import { Badge, Button, Card, Flex, Heading, IconButton, Link, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
+import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
@@ -56,13 +56,11 @@ function KioskStatus({device}:{device:Device}){
 }
 
 function KioskActivity({device}:{device:Device}){
-  return <Flex asChild direction="column" gap="2">
-    <dl className="kiosk-activity">
-      <Flex justify="between" gap="3"><Text asChild size="2" color="gray"><dt>Registered</dt></Text><Text asChild size="2"><dd><KioskTimestamp value={device.registeredAt}/></dd></Text></Flex>
-      {device.activation&&<Flex justify="between" gap="3"><Text asChild size="2" color="gray"><dt>Activated</dt></Text><Text asChild size="2"><dd><KioskTimestamp value={device.activation.openedAt}/></dd></Text></Flex>}
-      <Flex justify="between" gap="3"><Text asChild size="2" color="gray"><dt>Last seen</dt></Text><Text asChild size="2"><dd>{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</dd></Text></Flex>
-    </dl>
-  </Flex>;
+  return <DataList.Root size="2" className="kiosk-activity">
+    <DataList.Item><DataList.Label>Registered</DataList.Label><DataList.Value><KioskTimestamp value={device.registeredAt}/></DataList.Value></DataList.Item>
+    {device.activation&&<DataList.Item><DataList.Label>Activated</DataList.Label><DataList.Value><KioskTimestamp value={device.activation.openedAt}/></DataList.Value></DataList.Item>}
+    <DataList.Item><DataList.Label>Last seen</DataList.Label><DataList.Value>{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</DataList.Value></DataList.Item>
+  </DataList.Root>;
 }
 
 function KioskTestControl({device,busy,compact,setTestMode}:{device:Device;busy:boolean;compact:boolean;setTestMode:(device:Device,test:KioskTest|null)=>void}){

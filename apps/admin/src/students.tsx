@@ -1,4 +1,4 @@
-import { Badge, Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Badge, Card, DataList, Flex, Heading, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -132,7 +132,7 @@ export function StudentManagement() {
           {audit!==null&&<section aria-label="Student change history" className="student-history-content">
             <h3>Recent changes</h3>
             {!audit.length&&<p>No recorded changes</p>}
-            <ul className="student-list">{audit.map(a=><li key={a.id} className="student-audit-entry"><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><dl>{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><div key={k}><dt>{label}</dt><dd>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</dd></div>)}</dl></li>)}</ul>
+            <ul className="student-list">{audit.map(a=><li key={a.id}><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</DataList.Value></DataList.Item>)}</DataList.Root></li>)}</ul>
           </section>}
         </div>
       </Card>}

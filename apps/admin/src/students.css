@@ -1,5 +1,4 @@
 .students { display:grid; gap:var(--stark-space-6); container: student-layout / inline-size; }
-.students dl { margin:0; }
 .student-workspace,.student-list-area,.student-form,.student-filters,.student-history,.student-history-content { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-4); align-content:start; min-width:0; }
 .student-workspace { gap:var(--stark-space-6); align-items:start; }
 .student-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); flex-wrap:wrap; }
@@ -10,7 +9,6 @@
 .student-list { display:grid; list-style:none; padding:0; margin:0; gap:var(--stark-space-3); }
 .student-editor { order:-1; gap:var(--stark-space-6); }
 .student-history-content { padding-top:var(--stark-space-2); }
-.student-audit-entry dd { margin:0 0 var(--stark-space-2); }
 @container student-list (min-width:360px) {
   .student-filters { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); }
   .student-search { grid-column: 1 / -1; }

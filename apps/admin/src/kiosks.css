@@ -1,5 +1,5 @@
 /* Content layout only: Radix owns the styling of its controls. */
-.kiosk-activity, .kiosk-activity dd, .kiosk-audit-list, .kiosk-test-barcodes figure { margin:0; }
+.kiosk-audit-list, .kiosk-test-barcodes figure { margin:0; }
 .kiosk-activity time { white-space:nowrap; }
 .kiosk-audit-list { list-style:none; padding:0; }
 /* Square CSS pixels preserve crisp bars at common reader distances. */

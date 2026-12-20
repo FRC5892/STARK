@@ -31,14 +31,6 @@
   inset-block-start:max(var(--stark-gutter), env(safe-area-inset-top, 0px));
   inset-inline-end:max(var(--stark-gutter), env(safe-area-inset-right, 0px));
 }
-.admin-sign-in-form {
-  display:grid;
-  justify-items:center;
-  text-align:center;
-  gap:var(--stark-space-4);
-}
-.admin-sign-in-form p { margin:0; }
-.admin-sign-in-options { display:grid; justify-items:center; gap:var(--stark-space-1); }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 .admin-heading .admin-identity { margin-block-start:calc(-1 * var(--stark-space-2)); }
@@ -91,16 +83,6 @@ html {
   pointer-events:auto;
 }
 
-.stark-ui .admin-sign-in-status {
-  justify-content: flex-start;
-  width: fit-content;
-  max-width: 100%;
-  box-sizing: border-box;
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-.admin-sign-in-status .stark-spinner { color: var(--stark-accent); margin-right: var(--stark-space-3); }
-
 .stark-ui .admin-section-heading {
   /* The active tab names the section visually; preserve heading navigation. */
   position: absolute;
@@ -112,14 +94,6 @@ html {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Separate the tab's summary from its controls, not from its own copy. */
-.admin-tab-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--stark-space-4);
-}
-.stark-ui .admin-tab-intro > p { margin: 0; }
-.admin-tab-intro a { overflow-wrap: anywhere; }
 .admin-management-actions {
   display: flex;
   flex-wrap: wrap;
@@ -130,12 +104,8 @@ html {
 .admin-management-actions button { white-space: nowrap; }
 .admin-management-actions > button { flex:none; }
 .admin-list-refresh {
-  display:flex;
   flex:1 1 0;
   min-inline-size:min-content;
-  justify-content:flex-end;
-  align-items:center;
-  gap:var(--stark-space-1);
 }
 .admin-list-updated {
   min-inline-size:0;

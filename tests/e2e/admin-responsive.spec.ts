@@ -128,6 +128,7 @@ for(const colorScheme of ['light','dark'] as const) {
       await auditTrigger.click();
       const auditList=panel.getByRole('list',{name:'Security audit'});
       await expect(auditList).toBeVisible();
+      await expect(auditList.getByRole('term').first()).toHaveText('Time');
       const toggle=panel.getByRole('button',{name:'Hide security audit'});
       const heading=panel.getByRole('heading',{name:'Recent security activity'});
       await expect(toggle).toHaveAttribute('aria-expanded','true');
@@ -156,6 +157,35 @@ test('mobile sign-in screen uses readable colors and fits the viewport',async ({
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   await expect(page.getByRole('alert')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.goto('/admin/');
+  await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
+  const preview=process.env.STARK_PREVIEW_DIR;
+  if(preview)await page.screenshot({path:preview+'/Admin sign-in.png'});
+});
+
+test('Admin uses Radix loading feedback and respects reduced motion',async({page})=>{
+  await page.setViewportSize({width:390,height:690});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'no-preference'});
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/v1/auth/me',async route=>{
+    await pending;
+    await route.fulfill({status:401,json:{error:'not_authenticated'}});
+  });
+  try {
+    await page.goto('/admin/');
+    const status=page.getByRole('status').filter({hasText:'Checking sign-in'});
+    await expect(status).toBeVisible();
+    await expect(status.locator('.rt-Spinner')).toBeVisible();
+    const preview=process.env.STARK_PREVIEW_DIR;
+    if(preview)await page.screenshot({path:preview+'/Admin checking sign-in.png'});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect(status.locator('.rt-Spinner')).toHaveCount(0);
+    await expect(status).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
 });
 
 test('admin document canvas and Home Screen metadata follow theme and viewport changes',async({page})=>{

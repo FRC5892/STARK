@@ -52,7 +52,9 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await updatedToast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(updatedToast).toHaveCount(0);
   await page.getByRole('button',{name:'View change history'}).click();
-  await expect(page.getByText('Synthetic → Corrected')).toBeVisible();
+  const history=page.getByRole('region',{name:'Student change history'});
+  await expect(history.getByRole('definition').filter({hasText:'Synthetic → Corrected'})).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await history.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student audit details.png'});
   await page.getByRole('button',{name:'Close',exact:true}).click();
   const status=page.getByRole('combobox',{name:'Status',exact:true});
   await expect(status).toBeVisible();

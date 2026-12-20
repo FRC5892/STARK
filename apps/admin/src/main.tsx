@@ -1,4 +1,4 @@
-import { Badge, TabNav, Theme } from '@radix-ui/themes';
+import { Badge, Card, Flex, Spinner, TabNav, Text, Theme } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
@@ -29,18 +29,19 @@ type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-ori
 
 function SignInForm() {
   const [remember, setRemember] = useState(false);
-  return <form className="admin-sign-in-form" action="/api/v1/auth/google" method={remember?'post':'get'}>
-    {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved</p>}
+  return <Flex asChild direction="column" align="center" gap="4"><form action="/api/v1/auth/google" method={remember?'post':'get'}>
+    {new URLSearchParams(location.search).get('auth') === 'denied' && <Text as="p" align="center" role="alert">Sign-in was declined or this account is not approved</Text>}
     <AdminButton type="submit" size="3">Sign in with Google</AdminButton>
-    <div className="admin-sign-in-options">
+    <Flex direction="column" align="center" gap="1">
       <AdminCheckbox label="Keep me signed in" checked={remember} onCheckedChange={setRemember} />
-      <p className="stark-muted">Leave unchecked on shared devices</p>
-    </div>
-  </form>;
+      <Text as="p" align="center" color="gray">Leave unchecked on shared devices</Text>
+    </Flex>
+  </form></Flex>;
 }
 
 function AuthHome() {
   const dark=useMediaQuery('(prefers-color-scheme: dark)');
+  const reduceMotion=useMediaQuery('(prefers-reduced-motion: reduce)');
   const [state, setState] = useState<AuthState>({status:'loading'});
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
@@ -126,10 +127,12 @@ function AuthHome() {
     {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}
     <div key="admin-content" className={state.status==='signed-in'?'admin-workspace':undefined}>
-    {state.status === 'loading' ? <p className="stark-panel stark-pending admin-sign-in-status" role="status">
-        <span className="stark-spinner" aria-hidden="true" />
-        <span>Checking sign-in…</span>
-      </p> :
+    {state.status === 'loading' ? <Card asChild size="2" variant="surface">
+        <Flex role="status" align="center" gap="3" width="fit-content" maxWidth="100%">
+          {!reduceMotion&&<Spinner size="3" aria-hidden="true" />}
+          <Text size="4" weight="bold">Checking sign-in…</Text>
+        </Flex>
+      </Card> :
       state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable</p></> :
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
       state.status === 'signed-out' ? <SignInForm /> :
