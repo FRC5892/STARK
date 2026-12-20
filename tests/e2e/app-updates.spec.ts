@@ -78,7 +78,9 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   next=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  const update=page.getByRole('button',{name:'Update',exact:true});
+  // A modal makes the header inaccessible until the dialog closes. Inspect
+  // the indicator behind it without relaxing the modal or touching the draft.
+  const update=page.locator('header button[aria-label="Update"]');
   await expect(update).toBeVisible();
   await expect(update).toHaveCSS('background-color','rgb(183, 72, 0)');
   await expect(update).toHaveText('');
