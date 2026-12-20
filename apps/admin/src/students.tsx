@@ -3,7 +3,7 @@ import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/them
 import { useAdminInfo } from './admin-notifications.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
-import { TabRefreshButton } from './refresh-icon.js';
+import { TabActions } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { studentsResource, useAdminList } from './data-provider.js';
@@ -102,10 +102,9 @@ export function StudentManagement({accountId}:{accountId:string}) {
     .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||(a.lastName??'').localeCompare(b.lastName??''):(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??''));
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
-    <Flex wrap="wrap" align="center" justify="between" gap="2" role="group" aria-label="Student actions">
+    <TabActions label="Student actions" updatedAt={updatedAt} disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}}>
       <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
-      <TabRefreshButton updatedAt={updatedAt} disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
-    </Flex>
+    </TabActions>
     <div className="student-workspace">
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">
         <div className="student-filters" role="group" aria-label="Student filters">

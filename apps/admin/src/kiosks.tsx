@@ -4,7 +4,7 @@ import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separat
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminError, AdminTableRow } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
-import { TabRefreshButton } from './refresh-icon.js';
+import { TabActions } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
 import { HttpError } from 'ra-core';
 import { useAdminInfo } from './admin-notifications.js';
@@ -213,11 +213,10 @@ export function KioskManagement(){
       <Flex asChild direction="column" gap="4">
         <header>
           <h2 className="admin-section-heading">Kiosks</h2>
-          <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Only one device can be active at a time.</Text>
-          <Flex role="group" aria-label="Kiosk actions" align="center" justify="between" gap="2" wrap="wrap">
+          <TabActions label="Kiosk actions" updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}}>
             <AdminAddButton aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminAddButton>
-            <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}}/>
-          </Flex>
+          </TabActions>
+          <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Only one device can be active at a time.</Text>
         </header>
       </Flex>
       <section aria-label="Registered kiosk devices">

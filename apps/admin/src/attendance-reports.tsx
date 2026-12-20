@@ -3,7 +3,7 @@ import { Box, Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui
 import { useState, type ComponentProps, type FormEvent } from 'react';
 import { AdminEmptyState, AdminButton, AdminError, AdminTableRow, AdminTextField } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
-import { TabRefreshButton } from './refresh-icon.js';
+import { TabActions } from './refresh-icon.js';
 import { useMediaQuery } from './use-media-query.js';
 
 type ReportRange={from:string;to:string};
@@ -119,15 +119,15 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   }
 
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance hours">
+    <TabActions label="Hours actions" disabled={list.isFetching} onClick={()=>void list.refetch()} updatedAt={list.meta?.loadedAt}/>
     <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
       <Flex direction={{initial:'column',sm:'row'}} align={{initial:'stretch',sm:'end'}} gap="3">
-        <Grid columns={{initial:'1',xs:'2'}} gap="3">
+        <Grid columns="repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr))" width={{initial:'100%',sm:'22rem'}} flexShrink="0" gap="3">
           <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
           <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
         </Grid>
-        <Flex align={{initial:'center',sm:'end'}} gap="3" flexGrow="1">
+        <Flex>
           <AdminButton type="submit" size="3" disabled={!dirty}>Apply</AdminButton>
-          <TabRefreshButton disabled={list.isFetching} onClick={()=>void list.refetch()} updatedAt={list.meta?.loadedAt}/>
         </Flex>
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}

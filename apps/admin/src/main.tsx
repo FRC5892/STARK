@@ -175,7 +175,7 @@ function AuthHome() {
           </TabNav.Root>
         </div>
         <div className="admin-tab-content" key={state.user.id}>
-          {managing&&<Flex direction="column" mb="4">
+          {managing&&<Flex direction="column" mb="5">
             <TabNav.Root aria-label="Settings navigation" size="2">
               {managementTabs.map(([section,label])=>navLink(section,label,section===shownView))}
             </TabNav.Root>

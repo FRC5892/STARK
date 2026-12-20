@@ -5,7 +5,7 @@ import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
-import { TabRefreshButton } from './refresh-icon.js';
+import { TabActions } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
@@ -137,11 +137,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
       <Flex asChild direction="column" gap="4"><header>
         <h2 className="admin-section-heading">Users</h2>
-        <Text as="p">Mentors manage team operations; the System role also manages account access and kiosks</Text>
-        <Flex role="group" aria-label="User actions" align="center" justify="between" gap="2" wrap="wrap">
+        <TabActions label="User actions" updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)}>
           <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add user</AdminAddButton>
-          <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
-        </Flex>
+        </TabActions>
+        <Text as="p">Mentors manage team operations; the System role also manages account access and kiosks</Text>
       </header></Flex>
       <section aria-label="User accounts">
         {feedback('accounts')}
