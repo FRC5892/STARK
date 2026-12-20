@@ -1,5 +1,5 @@
 // A production build carries the same release ID as the API server.
-// No service worker, storage of student data, or additional kiosk polling.
+// This module does not cache session, attendance, or student data.
 declare const __STARK_BUILD_VERSION__: string;
 const build = __STARK_BUILD_VERSION__;
 let available = '';
