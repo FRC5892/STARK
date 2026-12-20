@@ -10,6 +10,8 @@
   padding-block: var(--stark-space-1);
 }
 .stark-ui.admin-shell :is(button.admin-mui-button, a.admin-mui-button) {
+  block-size:auto;
+  min-block-size:var(--admin-button-min-height, max(40px, 2.5rem));
   padding-block:calc(var(--stark-space-1) * 1.5);
   padding-inline:calc(var(--stark-space-2) * 1.25);
 }

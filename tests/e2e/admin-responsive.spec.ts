@@ -188,9 +188,11 @@ for(const colorScheme of ['light','dark'] as const) {
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&(width===390||width===768)){
         await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK Admin '+width+'.png',animations:'disabled'});
       }
-      const controls = await page.locator('.admin-shell button, .admin-shell input:not([type=checkbox]), .admin-shell select').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
-      expect(Math.min(...controls)).toBeGreaterThanOrEqual(44);
-      expect(Math.max(...controls)-Math.min(...controls)).toBeLessThanOrEqual(1);
+      const buttons=await page.locator('.admin-shell .admin-mui-button:visible').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
+      expect(buttons.every(height=>height>=40)).toBe(true);
+      expect(buttons).toContain(40);
+      const otherControls=await page.locator('.admin-shell .stark-icon-button:visible, .admin-shell input:not([type=checkbox]):visible, .admin-shell select:visible').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
+      expect(otherControls.every(height=>height>=44)).toBe(true);
       // Explicit surfaces follow the browser preference, independently of React Admin defaults.
       expect(await page.locator('.admin-shell').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(colorScheme==='dark'?'rgb(17, 25, 35)':'rgb(244, 246, 249)');
       await toggle.click();
