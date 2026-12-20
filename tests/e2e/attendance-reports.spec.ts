@@ -29,6 +29,16 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:1100,role:'SYSTEM_AD
     const to=report.getByLabel('To',{exact:true});
     await expect(from).toHaveValue('2026-12-01');
     await expect(to).toHaveValue('2026-12-31');
+    if(width===1100) {
+      const apply=report.getByRole('button',{name:'Apply',exact:true});
+      const [startBox,endBox,applyBox]=await Promise.all([from.locator('..').boundingBox(),to.locator('..').boundingBox(),apply.boundingBox()]);
+      expect(startBox).not.toBeNull();
+      expect(endBox).not.toBeNull();
+      expect(applyBox).not.toBeNull();
+      expect(startBox?.y).toBe(applyBox?.y);
+      expect(endBox?.y).toBe(applyBox?.y);
+      expect(endBox?.height).toBe(applyBox?.height);
+    }
     const list=report.getByRole(width===320?'list':'table',{name:'Attendance totals by student'});
     if(width!==320)await expect(list.getByRole('columnheader',{name:'Hours',exact:true})).toBeVisible();
     const item=width===320?'listitem':'row';

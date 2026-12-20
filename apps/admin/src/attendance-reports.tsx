@@ -106,7 +106,7 @@ export function AttendanceReports() {
           <AdminTextField label="From" type="date" required value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
           <AdminTextField label="To" type="date" required value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
         </Grid>
-        <Flex align="center" gap="3" flexGrow="1">
+        <Flex align={{initial:'center',sm:'end'}} gap="3" flexGrow="1">
           <AdminButton type="submit" disabled={!dirty}>Apply</AdminButton>
           <TabRefreshButton disabled={list.isFetching} onClick={()=>void list.refetch()} updatedAt={list.meta?.loadedAt}/>
         </Flex>
