@@ -5,11 +5,13 @@ Run this with a Raspberry Pi 3B+ running Chromium, an iPhone backup, an approved
 ## 1. Sign-in and physical kiosk failover
 
 - [ ] In Safari and the iPhone Home Screen Admin app, sign in with an approved test account. Test the default and “Keep me signed in” flows, then reopen the app and verify the active session is recognized. Check sign-out separately. CI verifies the configured lifetimes; a short pilot cannot verify elapsed seven-day behavior.
-- [ ] Open the kiosk on the Pi and add it through Admin → Kiosks → Add kiosk. Verify the Pi claims the pairing and shows Standby before activation. Activate it and verify only the Pi shows Active.
-- [ ] After opening the kiosk URL on the laptop or Pi, unplug the full keyboard and mouse. On the actual USB number pad use Enter to generate and check pairing, refresh status, and retry after reconnecting. Use keypad + to reload when idle, and confirm it cannot reload during pairing. Administrator approval and activation still happen separately. Record the keypad model and Num Lock behavior. This does not test attendance entry yet.
+- [ ] Open the kiosk on the Pi and add it through Admin → Settings → Kiosks → Add kiosk. Verify the Pi claims the pairing and shows Standby before activation. Activate it and verify only the Pi shows Active.
+- [ ] After opening the kiosk URL on the laptop or Pi, unplug the full keyboard and mouse. On the actual USB number pad use Enter to generate and check pairing, refresh status, and retry after reconnecting. Use keypad + to reload when idle, and confirm it cannot reload during pairing. Administrator approval and activation still happen separately. Record the keypad model and Num Lock behavior. Pairing is separate from the Test mode attendance check below.
 - [ ] Pair the iPhone as a second kiosk. It must start in Standby without disrupting the Pi. Switch activation to the iPhone; verify the Pi returns to Standby and only the phone is Active. Switch back and verify the two switch events in the kiosk audit.
 - [ ] With the Pi active, disconnect Wi-Fi and verify the status shows Offline, then returns to Active only after reconnecting and verifying with the server. Reload/restart Chromium and verify registration persists. Revoke the test backup and verify it returns to Setup required.
 - [ ] Record Pi and browser versions, startup and idle baseline, and screenshots with test data only. Do not test real scans or assert attendance latency yet; the attendance endpoint is not implemented.
+
+- [ ] On the test device, start Test mode from Settings → Kiosks. Scan a synthetic test label and use the number pad to review and confirm a synthetic ID, including a typo correction and cancel. Verify the kiosk roster reflects only test activity and Hours/Pending remain unchanged.
 
 ## 2. Backup and independent restore
 

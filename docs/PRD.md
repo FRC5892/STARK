@@ -6,7 +6,7 @@ Product Requirements Document (PRD)
 
 Version 2.2 \| December 14, 2026
 
-Revision 2.2: Preferred Prisma hosting, merge-to-production deployment and efficiency through simplicity; retains prior functional requirements.
+Revision 2.2: Preferred Prisma hosting, merge-to-production deployment and efficiency through simplicity. Implementation-status notes refreshed December 20, 2026; roadmap items remain requirements, not claims of availability.
 
 **Naming conventions:** STARK is the application brand; FRC5892/STARK is the GitHub repository; @stark is the npm workspace namespace. User-facing interfaces are STARK Kiosk, STARK Admin and STARK Enrollment.
 
@@ -156,7 +156,7 @@ Multiple registered devices are allowed, including a Raspberry Pi and an iPhone 
 
 ## Network connectivity and request recovery
 
-Launch is online-only. Wi-Fi is generally reliable, with occasional captive portals handled by the team. Check actual backend reachability, validate expected API responses, detect unexpected redirects or HTML responses, and reconnect automatically. Never show or play success until the backend confirms the transaction.
+Attendance operations are online-only; a previously loaded kiosk can open its cached shell offline. Wi-Fi is generally reliable, with occasional captive portals handled by the team. Check actual backend reachability, validate expected API responses, detect unexpected redirects or HTML responses, and reconnect automatically. Never show or play success until the backend confirms the transaction.
 
 - If already offline, reject new scans locally with a clear unavailable message. Do not accumulate new offline attendance events. If connectivity fails during submission, retain the original request and show “Attendance unconfirmed — saved for retry.”
 
@@ -236,7 +236,7 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 - Provide manual add-student and ID replacement workflows with uniqueness validation; audit roster changes.
 
-- First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Users and Kiosks sit under the System-only Manage tab. Users contains account management and the security audit and remains the default for the System role; Kiosks contains devices, their audit history and the pairing URL. Hours, Pending and Students are top-level tabs for both roles. Students, Users and Kiosks use the active tab as the visible section title. Add and the icon-only Refresh control sit together below the tabs. The Users and Kiosks lists retain accessible names without separate visible headings. Add opens a modal with an Add submit button; closing a dirty form requires confirmation. Student edits remain inline. Kiosk device actions share one button row, with Revoke marked as destructive. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
+- First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Users and Kiosks sit under the System-only Settings tab. Users contains account management and the security audit and remains the default for the System role; Kiosks contains devices, their audit history and the pairing URL. Hours, Pending and Students are top-level tabs for both roles. Students, Users and Kiosks use the active tab as the visible section title. Add and Refresh sit below the tabs. List Refresh shows its Last updated timestamp. The Users and Kiosks lists retain accessible names without separate visible headings. Add opens a modal with an Add submit button; closing a dirty form requires confirmation. Student edits remain inline. Kiosk device actions share one button row, with Revoke marked as destructive. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
 
 ## Self-service enrollment (separate phase)
 
@@ -266,13 +266,15 @@ Public responses disclose no existing roster details; rate-limit submissions, va
 
 - Import/export tools; system configuration is restricted to system administrators.
 
-## Direct Google Sheets import and export
+## Direct Google Sheets import and export (planned)
+
+Discovery only. No Google-side scripts or add-ons. An external pull would need an approved authenticated client; do not publish student data or put credentials in a Sheet formula or URL. The [STARK reporting preview](attendance-integration-api.md) does not implement external auth or Sheets.
 
 - Authorized staff can select a Google spreadsheet and worksheet they can access. Import roster data directly into STARK and export roster data, attendance, and filtered reports directly to the selected worksheet. These are staff-initiated actions. They are separate from the published attendance view described below.
 - Preview roster additions, updates, and conflicts before applying changes. Match by numeric student ID as text, preserving leading zeros, and keep existing attendance history attached to the student. Do not clear existing fields just because a source cell is blank.
 - Show the destination and warn before replacing existing cells. Do not make a sheet public, change sharing permissions, or write to other worksheets. Use only the Google permissions needed for the selected sheet and keep import and export access behind Admin roles.
 
-## School administrators: shared attendance Sheet
+## School administrators: shared attendance Sheet (planned)
 
 **User story:** As a school administrator, I want up-to-date attendance in a shared Google Sheet so I can see who attended without signing in to another system.
 
@@ -329,13 +331,13 @@ Use a single production application and managed PostgreSQL database. Local devel
 | **Kiosk access**   | One-time pairing; persistent opaque device credential, hashed server-side, no scheduled expiration; restricted and immediately revocable.                                                |
 | **Import/export**  | Direct Google Sheets roster import and roster/report export; CSV remains available.                                                                                                                                             |
 | **Time handling**  | Store timestamps consistently (UTC recommended); calculate calendar-day boundaries in configured team timezone.                                                                          |
-| **Reliability**    | Database backups, server-side validation, transaction-safe attendance changes, and clear offline/network error feedback. Online-only launch with persistent unresolved request recovery. |
+| **Reliability**    | Database backups, server-side validation, transaction-safe attendance changes, and clear offline/network error feedback. Online-only attendance with persistent unresolved request recovery and kiosk shell fallback. |
 
 Minimize total code ownership, not package count alone. Prefer mature open-source frameworks and packaged components over handwritten generic functionality; avoid overlapping dependencies and paid library features. Keep kiosk bundles independent of administrative libraries. Detailed implementation choices are maintained in the companion [Technical Design Document v0.6](ARCHITECTURE.md); versions and integrations require validation.
 
 ## Idempotent scan transaction contract
 
-The synthetic browser pilot connects the barcode transaction to the kiosk when explicitly enabled. It accepts only the two reserved test IDs and is off in the normal production configuration. Device-scoped Test mode accepts both sample barcodes and numeric student IDs, by scan or manual confirmation. Test scans do not create student records or affect live attendance or eligibility. Live acceptance of real student IDs and mentor review remain separate.
+The synthetic browser pilot connects the barcode transaction to the kiosk when explicitly enabled. It accepts only the two reserved test IDs and is off in the normal production configuration. Device-scoped Test mode accepts both sample barcodes and numeric student IDs, by scan or manual confirmation. Test scans do not create student records or affect live attendance or eligibility. Official kiosk acceptance of real student IDs remains gated; Pending checkout review is available for official records.
 
 A barcode request expresses a toggle; manual requests bind the confirmed identity and proposed action. The server determines the action from authoritative attendance state. Commit the request outcome and attendance event/session transition atomically in one database transaction. Enforce a unique request UUID, bind it to its original payload and authenticated kiosk, and reject mismatched reuse. Concurrent retries must wait for or retrieve the same committed outcome.
 
@@ -357,7 +359,7 @@ On retry, look up the original request before evaluating current attendance stat
 
 ## Offline-first extension boundary
 
-Keep kiosk UI, request persistence, transport and attendance domain logic separate. Use a versioned API, immutable events, stable UUIDs, kiosk identifiers, device occurrence and server receipt timestamps. Server time remains authoritative at launch; device time is diagnostic and helps identify stale requests, not automatic backdated credit. Future offline-first work may optionally add a service worker for offline startup, cached roster and totals, local attendance processing, persistent outbox, batch synchronization and reconciliation. These are not launch deliverables. Future local data protection and clock/order conflict handling require explicit design.
+Keep kiosk UI, request persistence, transport and attendance domain logic separate. Use a versioned API, immutable events, stable UUIDs, kiosk identifiers, device occurrence and server receipt timestamps. Server time remains authoritative at launch; device time is diagnostic and helps identify stale requests, not automatic backdated credit. Future offline-first work would extend the existing shell-only worker with separately reviewed data and sync behavior. Offline roster, local attendance processing, persistent outbox, batch synchronization and reconciliation are not implemented. These are not launch deliverables. Future local data protection and clock/order conflict handling require explicit design.
 
 # 10. Data model (initial proposal)
 
@@ -545,17 +547,17 @@ Test enrollment expiry/closure, simultaneous submissions of the same ID, automat
 
 # Appendix B. Implementation baseline
 
-The approved implementation uses one private GitHub repository (team ownership recommended), npm workspaces, one Express application and one production deployment. API contracts are versioned under /api/v1; standard React Admin CRUD is used where appropriate, with explicit commands for audited operations. Generate OpenAPI documentation from Zod schemas wherever practical. Maintain PRD, technical design, setup, deployment, operations and AI coding instructions alongside code. Phase 1 must establish a tested, deployable foundation before attendance features are implemented. The team-owned FRC5892/STARK repository is linked to the hosted foundation at [app.energy-stark.com](https://app.energy-stark.com), which deploys from main after CI. The current deployment is synthetic-only. Google sign-in, roster and account management, and kiosk pairing/activation are implemented. Attendance, reporting and public enrollment workflows are not yet available. See the [synthetic pilot checklist](PILOT_CHECKLIST.md) for remaining acceptance evidence.
+The approved implementation uses one private GitHub repository (team ownership recommended), npm workspaces, one Express application and one production deployment. API contracts are versioned under /api/v1; standard React Admin CRUD is used where appropriate, with explicit commands for audited operations. Generate OpenAPI documentation from Zod schemas wherever practical. Maintain PRD, technical design, setup, deployment, operations and AI coding instructions alongside code. Phase 1 must establish a tested, deployable foundation before attendance features are implemented. The team-owned FRC5892/STARK repository is linked to the hosted foundation at [app.energy-stark.com](https://app.energy-stark.com), which deploys from main after CI. The current deployment is synthetic-only. Google sign-in, roster and account management, kiosk pairing and isolated Test mode, the attendance engine, Pending checkout review, and Hours reports are implemented. Official kiosk scans and classroom roster display are disabled in the standard hosted configuration. Public enrollment and Sheets are planned. See the [synthetic pilot checklist](PILOT_CHECKLIST.md) for remaining acceptance evidence.
 
 # Appendix C. Performance, connectivity and hosting
 
 ## Lightweight kiosk requirements
 
-Use separate kiosk, enrollment and admin entry bundles. Kiosk uses React, native CSS, system fonts and small SVG assets; no React Admin, MUI, camera processing, analytics, service worker or background sync. Include a web manifest and standalone display preference where supported. Use browser caching for versioned static assets; revalidate HTML and never HTTP-cache sensitive API responses.
+Use separate kiosk, enrollment and admin entry bundles. Kiosk uses React, native CSS, system fonts and small SVG assets; no Admin runtime, camera processing, analytics or background sync. Include a web manifest and standalone display preference where supported. A kiosk-scoped worker caches static shell resources for recovery only. Use immutable caching for versioned assets, no HTTP caching for HTML or API data, and no offline storage of roster or reports.
 
 ## Connectivity and offline behavior
 
-Actual STARK API reachability and database readiness determine availability; browser online/offline events are hints. Distinguish connecting, online, offline/unreachable, service unavailable and unauthorized/standby. Reuse normal presence requests as connectivity checks. While disconnected, keep the loaded UI, local clock, last presence snapshot marked stale with timestamp, pending count and recovery controls. Clear sensitive display on known revocation. No new attendance, identity lookup, hours lookup, enrollment or administrative changes offline. Fresh startup offline is not guaranteed. Preserve in-flight requests in IndexedDB and retry the same UUID after recovery; never show success without server confirmation.
+Actual STARK API reachability and database readiness determine availability; browser online/offline events are hints. Distinguish connecting, online, offline/unreachable, service unavailable and unauthorized/standby. Reuse normal status or attendance requests as connectivity checks. While disconnected, keep the loaded UI, local clock, last presence snapshot marked stale with timestamp, pending count and recovery controls. Clear sensitive display on known revocation. No new attendance, identity lookup, hours lookup, enrollment or administrative changes offline. Fresh startup offline is not guaranteed. Preserve in-flight requests in IndexedDB and retry the same UUID after recovery; never show success without server confirmation.
 
 ## Proposed performance acceptance targets
 
@@ -567,7 +569,7 @@ Prefer Prisma Compute + Prisma Postgres as a single-provider production platform
 
 ## Deployment and efficiency requirements
 
-Every merge to protected main automatically deploys after required CI checks, with automated migrations and release health verification. No manual release steps. STARK Admin and STARK Kiosk offer a Reload app action for Home Screen launches. The kiosk uses a compact, accessible reload icon alongside its title rather than a dedicated row or prominent task button; prioritize attendance screen space. Detect new deployments through existing API responses; admin additionally checks when resumed and infrequently while visible. Kiosk uses existing status/attendance responses, not a new polling loop. A continuously visible kiosk detects a new deployment without any manual interaction (normally within five minutes on a healthy connection). Continue lightweight checks even during extended inactivity; an unattended kiosk must not require a user to wake it to discover updates. Automatically reload only while connected and idle, never during pairing, unsaved edits, a scan, confirmation or in-flight mutation; pending attendance requests must be safely persisted before reload. Verify the server is reachable before reloading and prevent reload loops; if stale HTML still loads the old bundle, retry on normal API activity after a five-minute cooldown. Preserve device pairing. Entry documents must never be cached, and reloads bypass stale document URLs while content-hashed assets retain long-lived immutable caching. Verify cache headers and the actual frontend release during deployment. No service worker or extra kiosk version polling.
+The standard deployment runs on eligible main revisions after CI, with controlled migrations and release health verification. Configure the PR verify check as required where repository settings permit. STARK Admin and STARK Kiosk offer a Reload app action for Home Screen launches. The kiosk uses a compact, accessible reload icon alongside its title rather than a dedicated row or prominent task button; prioritize attendance screen space. Detect new deployments through existing API responses; admin additionally checks when resumed and infrequently while visible. Kiosk uses existing status/attendance responses, not a new polling loop. A continuously visible kiosk detects a new deployment without any manual interaction (normally within five minutes on a healthy connection). Continue lightweight checks even during extended inactivity; an unattended kiosk must not require a user to wake it to discover updates. Automatically reload only while connected and idle, never during pairing, unsaved edits, a scan, confirmation or in-flight mutation; pending attendance requests must be safely persisted before reload. Verify the server is reachable before reloading and prevent reload loops; if stale HTML still loads the old bundle, retry on normal API activity after a five-minute cooldown. Preserve device pairing. Serve entry documents with no HTTP caching; the Kiosk worker may retain a recovery shell. Reloads bypass stale document URLs and hashed assets retain immutable caching. Verify cache headers and the actual frontend release during deployment. No extra kiosk version polling.
 
 Efficiency through simplicity: minimize unnecessary network requests, SQL operations, data transfer and client processing where practical. Prefer framework-native capabilities, efficient queries, request consolidation and standard browser caching. Correctness, security, reliability and maintainability take precedence over marginal savings. Do not introduce disproportionate complexity or additional infrastructure solely to reduce usage.
 
@@ -575,4 +577,4 @@ Phase 1 measures request and SQL operation counts, presence refresh cost, projec
 
 ### Paired kiosk test mode
 
-System administrators can start a 30-minute test on a paired kiosk or end it early. The same kiosk page clearly shows Test mode and accepts only the two printed test badges. A standby phone can run the test without changing which kiosk is active. Test check-ins and checkouts never create students or contribute to official hours. Test mode does not replace manual confirmation or authorize real student data.
+System administrators can start a 30-minute test on a paired kiosk or end it early. The same kiosk page clearly shows Test mode and accepts the two sample labels and numeric IDs by scan or manual entry. Use synthetic IDs for validation. A standby phone can run the test without changing which kiosk is active. Test check-ins and checkouts never create students or contribute to official hours. Test mode does not replace manual confirmation or authorize real student data.
