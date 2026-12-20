@@ -186,10 +186,9 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           </AdminSelectField>
           <Flex align="center" justify="between" gap="3" wrap="wrap">
             <Text size="2" weight="medium">Account status</Text>
-            <AdminBinaryControl label="Account status" offLabel="Disabled" onLabel="Enabled" checked={draft.active}
+            <AdminBinaryControl label="Account status" offLabel={accountStatus(false,draft.original.bound).label} onLabel={accountStatus(true,draft.original.bound).label} checked={draft.active}
               disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
           </Flex>
-          {draft.active&&!draft.original.bound&&<Text size="2" color="gray">Awaiting first sign-in</Text>}
           <Flex gap="3" justify="end"><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
             <AdminButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminButton></Flex>
           {feedback('edit')}
