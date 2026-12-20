@@ -18,7 +18,7 @@ type Audit = {id:string; actorId:string; targetUserId:string; action:string; occ
 
 const messages:Record<string,string> = {
   already_exists:'An admin account with this email already exists',
-  last_admin:'Keep at least one active System Admin who has signed in',
+  last_admin:'Keep at least one active account with the System role that has signed in',
   invalid_input:'Check the email address and role',
   forbidden:'You no longer have permission to manage admin accounts',
   not_authenticated:'Your session has ended. Sign in again.',
@@ -137,7 +137,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
       <Flex asChild direction="column" gap="4"><header>
         <h2 className="admin-section-heading">Admins</h2>
-        <Text as="p">Mentors manage team operations; System Admins also manage admin access and kiosks</Text>
+        <Text as="p">Mentors manage team operations; the System role also manages account access and kiosks</Text>
         <Flex role="group" aria-label="Admin actions" align="center" justify="between" gap="2" wrap="wrap">
           <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminAddButton>
           <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />

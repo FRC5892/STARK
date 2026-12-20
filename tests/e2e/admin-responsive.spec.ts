@@ -69,7 +69,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const headerBox=await page.locator('.admin-heading').boundingBox();
       const identity=page.locator('.admin-identity');
       const name=identity.getByText(admin.displayName,{exact:true});
-      const roleBadge=identity.getByText('System Admin',{exact:true});
+      const roleBadge=identity.getByText('System',{exact:true});
       await expect(name).toBeVisible();
       await expect(roleBadge).toHaveClass(/rt-Badge/);
       await expect(identity).not.toContainText('Signed in as');
@@ -93,13 +93,13 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(ownRow.getByText('You',{exact:true})).toHaveCount(0);
       await expect(ownRow.getByRole('radiogroup',{name:'Account status'})).toHaveCount(0);
       await expect(ownRow.getByText(admin.displayName,{exact:true})).toBeVisible();
-      await expect(ownRow.getByText('System Admin',{exact:true})).toBeVisible();
+      await expect(ownRow.getByText('System',{exact:true})).toBeVisible();
       await expect(ownRow.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
       if(compact){
         const [identity,edit,role,status,name,email]=await Promise.all([
           ownRow.locator('.staff-identity').boundingBox(),
           ownRow.getByRole('button',{name:'Edit '+admin.email}).boundingBox(),
-          ownRow.getByText('System Admin',{exact:true}).boundingBox(),
+          ownRow.getByText('System',{exact:true}).boundingBox(),
           ownRow.getByText('Active',{exact:true}).boundingBox(),
           ownRow.getByText(admin.displayName,{exact:true}).boundingBox(),
           ownRow.getByText(admin.email,{exact:true}).boundingBox(),
@@ -112,14 +112,14 @@ for(const colorScheme of ['light','dark'] as const) {
         expect(Math.abs(edit!.x+edit!.width-status!.x-status!.width)).toBeLessThanOrEqual(1);
         expect(Math.abs((email!.y-name!.y-name!.height)-(role!.y-email!.y-email!.height))).toBeLessThanOrEqual(1);
         const lineHeight=(label:string)=>ownRow.getByText(label,{exact:true}).evaluate(el=>getComputedStyle(el).lineHeight);
-        expect(await lineHeight(admin.email)).toBe(await lineHeight('System Admin'));
+        expect(await lineHeight(admin.email)).toBe(await lineHeight('System'));
         const pendingRow=accounts.locator('[data-account-record="pending"]');
         await expect(pendingRow.getByText('Awaiting first sign-in')).toBeVisible();
         expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);
       }else{
         await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
         const centers=await Promise.all([
-          ownRow.getByText('System Admin',{exact:true}),ownRow.getByText('Active',{exact:true}),
+          ownRow.getByText('System',{exact:true}),ownRow.getByText('Active',{exact:true}),
           ownRow.getByRole('button',{name:'Edit '+admin.email}),
         ].map(async locator=>{
           const box=await locator.boundingBox();
@@ -162,7 +162,7 @@ for(const colorScheme of ['light','dark'] as const) {
       if(capture&&width===390)await edit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin edit dialog.png',animations:'disabled'});
       const role=edit.getByLabel('Role',{exact:true});
       await role.click();
-      await page.getByRole('option',{name:'System Admin',exact:true}).click();
+      await page.getByRole('option',{name:'System',exact:true}).click();
       page.once('dialog',dialog=>dialog.accept());
       await saveAccess.click();
       await expect(edit).toHaveCount(0);
@@ -464,7 +464,7 @@ test('Admin header shows both role badges and uses email if the name is missing'
   await page.goto('/admin/?view=admins');
   const header=page.locator('.admin-heading');
   await expect(header.getByText('Casey Sample',{exact:true})).toBeVisible();
-  await expect(header.locator('.admin-role-badge')).toHaveText('System Admin');
+  await expect(header.locator('.admin-role-badge')).toHaveText('System');
   if(preview)await header.screenshot({path:preview+'/STARK Admin name and role.png'});
   actor={...actor,displayName:null,role:'MENTOR'};
   await page.setViewportSize({width:320,height:844});

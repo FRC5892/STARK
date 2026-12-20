@@ -157,7 +157,7 @@ async function installFixtures(context, origin, role) {
 }
 
 async function checkPreview(page, role) {
-  const label=role==='SYSTEM_ADMIN'?'System Admin':'Mentor';
+  const label=role==='SYSTEM_ADMIN'?'System':'Mentor';
   await expect(page.locator('.admin-role-badge')).toHaveText(label);
   await page.getByRole('link',{name:/^Reviews/}).click();
   await expect(page.getByText('5:44 PM',{exact:true})).toBeVisible();
@@ -227,7 +227,7 @@ try{
         await checkPreview(page,role);
       }finally{await context.close();}
     }
-    process.stdout.write('Admin preview smoke check passed for Mentor and System Admin\n');
+    process.stdout.write('Admin preview smoke check passed for Mentor and System\n');
   }else{
     const context=await browser.newContext({serviceWorkers:'block'});
     const role=values.role==='mentor'?'MENTOR':'SYSTEM_ADMIN';
