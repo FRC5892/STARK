@@ -49,10 +49,11 @@ function AdminAccountStatus({user}:{user:AdminAccount}) {
   return <Badge radius="full" color={state==='active'?'jade':state==='pending'?'amber':'gray'} variant={state==='disabled'?'outline':'soft'}>{label}</Badge>;
 }
 
-function AdminAccountIdentity({user}:{user:AdminAccount}) {
+function AdminAccountIdentity({user,showRole=false}:{user:AdminAccount;showRole?:boolean}) {
   return <Flex direction="column" gap="1" className="staff-identity">
     <Text weight="medium">{user.displayName || user.email}</Text>
     {user.displayName&&<Text size="2" color="gray">{user.email}</Text>}
+    {showRole&&<Text size="2" color="gray">{adminRoleLabels[user.role]}</Text>}
   </Flex>;
 }
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
@@ -149,11 +150,12 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           users.length===0?<p>No admin accounts</p>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Admin accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
-              <Grid columns="minmax(0, 1fr) auto" gapX="3" gapY="2">
-                <AdminAccountIdentity user={user}/>
-                <Flex align="start" justify="end"><AdminAccountStatus user={user}/></Flex>
-                <Flex align="center"><Text size="2" color="gray">{adminRoleLabels[user.role]}</Text></Flex>
-                <Flex justify="end">{editButton(user)}</Flex>
+              <Grid columns="minmax(0, 1fr) auto" gap="3">
+                <AdminAccountIdentity user={user} showRole/>
+                <Flex direction="column" align="end" justify="between" gap="2">
+                  <AdminAccountStatus user={user}/>
+                  {editButton(user)}
+                </Flex>
               </Grid>
             </Card>)}
           </Flex>:
