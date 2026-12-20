@@ -104,3 +104,34 @@ test('Admin reserves its viewport before sign-in and docks with a delayed empty 
     releaseList();
   }
 });
+
+test('the Admin header paints above the sticky inset before the tabs reach it',async({page})=>{
+  await page.setViewportSize({width:390,height:650});
+  await page.emulateMedia({colorScheme:'dark'});
+  await sparseAdmin(page);
+  await page.addStyleTag({content:'html { --admin-tab-top-inset:76px; } .admin-shell { padding-top:76px; }'});
+  const heading=page.locator('.admin-heading');
+  const title=heading.getByRole('heading',{name:'STARK Admin'});
+  const navigation=page.getByRole('navigation',{name:'Admin navigation'});
+  await page.evaluate(()=>window.scrollTo(0,24));
+  await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(24);
+  const [h,label,nav]=await Promise.all([heading.boundingBox(),title.boundingBox(),navigation.boundingBox()]);
+  expect(label!.y).toBeLessThan(76);
+  expect(label!.y+label!.height).toBeGreaterThan(76);
+  expect(h!.y+h!.height).toBeLessThan(nav!.y);
+  const layers=await page.evaluate(()=>{
+    const header=document.querySelector('.admin-heading')!;
+    const dock=document.querySelector('.admin-nav-dock')!;
+    return {heading:Number(getComputedStyle(header).zIndex),dock:Number(getComputedStyle(dock).zIndex),paint:getComputedStyle(dock,'::before').height};
+  });
+  expect(layers.paint).toBe('76px');
+  expect(layers.heading).toBeGreaterThan(layers.dock);
+  if(preview){
+    await page.screenshot({path:preview+'/Admin Split Screen header fixed.png'});
+    const old=await page.addStyleTag({content:'.admin-heading:not(.admin-heading-auth) { position:static; z-index:auto; }'});
+    await page.screenshot({path:preview+'/Admin Split Screen header before.png'});
+    await old.evaluate(el=>el.remove());
+  }
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  await expect.poll(()=>navigation.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(76);
+});
