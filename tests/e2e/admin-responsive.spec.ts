@@ -103,9 +103,11 @@ for(const colorScheme of ['light','dark'] as const) {
           ownRow.getByText('Active',{exact:true}).boundingBox(),
         ]);
         expect(identity && edit && role && status).toBeTruthy();
-        expect(Math.abs(edit!.y-identity!.y)).toBeLessThanOrEqual(1);
-        expect(edit!.x).toBeGreaterThanOrEqual(identity!.x+identity!.width);
-        expect(status!.x).toBeGreaterThan(role!.x+role!.width);
+        expect(Math.abs(status!.y-identity!.y)).toBeLessThanOrEqual(1);
+        expect(status!.x).toBeGreaterThanOrEqual(identity!.x+identity!.width);
+        expect(edit!.y).toBeGreaterThanOrEqual(identity!.y+identity!.height);
+        expect(Math.abs(edit!.x+edit!.width-status!.x-status!.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(edit!.y+edit!.height/2-role!.y-role!.height/2)).toBeLessThanOrEqual(1);
         const pendingRow=accounts.locator('[data-account-record="pending"]');
         await expect(pendingRow.getByText('Awaiting first sign-in')).toBeVisible();
         expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);

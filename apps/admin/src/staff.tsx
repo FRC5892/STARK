@@ -149,16 +149,12 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           users.length===0?<p>No admin accounts</p>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Admin accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
-              <Flex direction="column" gap="2">
-                <Grid columns="minmax(0, 1fr) auto" gap="3" align="start">
-                  <AdminAccountIdentity user={user}/>
-                  {editButton(user)}
-                </Grid>
-                <Flex gap="2" wrap="wrap" align="center">
-                  <Text size="2" color="gray">{adminRoleLabels[user.role]}</Text>
-                  <AdminAccountStatus user={user}/>
-                </Flex>
-              </Flex>
+              <Grid columns="minmax(0, 1fr) auto" gapX="3" gapY="2">
+                <AdminAccountIdentity user={user}/>
+                <Flex align="start" justify="end"><AdminAccountStatus user={user}/></Flex>
+                <Flex align="center"><Text size="2" color="gray">{adminRoleLabels[user.role]}</Text></Flex>
+                <Flex justify="end">{editButton(user)}</Flex>
+              </Grid>
             </Card>)}
           </Flex>:
           <Table.Root variant="surface" size="2">
