@@ -208,7 +208,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(kioskCard).toHaveCSS('background-color','rgb(237, 248, 239)');
   await page.emulateMedia({colorScheme:'dark'});
   await expect(kioskCard).toHaveCSS('background-color','rgb(24, 46, 39)');
-  await expect(kioskCard.getByRole('button')).toHaveText(['Edit','Revoke']);
+  await expect(kioskCard.getByRole('button')).toHaveText(['Revoke','Edit']);
   page.once('dialog',dialog=>dialog.dismiss());
   await kioskCard.getByRole('button',{name:'Revoke'}).click();
   await expect(kioskCard.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();

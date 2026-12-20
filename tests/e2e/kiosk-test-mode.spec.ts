@@ -122,6 +122,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     await expect(mainTest).not.toBeChecked();
     const cells=main.getByRole('cell'), info=cells.first(), actions=cells.last();
     await expect(cells).toHaveCount(compact?1:4);
+    if(!compact)for(const cell of await cells.all())await expect(cell).toHaveCSS('vertical-align','top');
     await expect((compact?info:cells.nth(1)).getByText('Active',{exact:true})).toHaveCSS('background-color','rgb(149, 229, 177)');
     const dates=(compact?info:cells.nth(2)).getByRole('time');
     await expect(dates).toHaveCount(3);

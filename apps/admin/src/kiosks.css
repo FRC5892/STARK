@@ -1,4 +1,5 @@
 .admin-shell .kiosk-management p { margin:0; }
+.admin-shell .kiosk-table:not(.kiosk-table-phone) .MuiTableCell-body { vertical-align:top; }
 .kiosk-table th.kiosk-status-column { width:6rem; }
 .kiosk-table th.kiosk-activity-column { width:16rem; }
 .kiosk-table th.kiosk-actions-column { width:10rem; }
