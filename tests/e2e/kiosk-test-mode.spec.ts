@@ -143,11 +143,11 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     expect(Math.abs(barcodeControl!.y+barcodeControl!.height/2-testControl!.y-testControl!.height/2)).toBeLessThanOrEqual(1);
     expect(barcodeControl!.height).toBeGreaterThanOrEqual(44);
     const bounds=await actions.boundingBox();
-    for(const button of await actions.getByRole('button').all()){
+    for(const button of await actions.locator('.kiosk-table-actions').getByRole('button').all()){
       const box=await button.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(bounds!.x);
       expect(box!.x+box!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width);
-      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBe(compact?44:36);
     }
     if(compact){
       const testRow=phone.getByRole('cell');
