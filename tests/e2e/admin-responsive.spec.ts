@@ -119,7 +119,7 @@ for(const colorScheme of ['light','dark'] as const) {
       page.once('dialog',dialog=>dialog.accept());
       await saveAccess.click();
       await expect(edit).toHaveCount(0);
-      const toast=page.getByRole('status').filter({hasText:'Access updated'});
+      const toast=page.getByRole('group',{name:'Access updated',exact:true});
       await expect(toast).toBeVisible();
       await toast.getByRole('button',{name:'Dismiss notification'}).click();
       await expect(toast).toHaveCount(0);

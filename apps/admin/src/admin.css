@@ -113,15 +113,17 @@ html {
 }
 .admin-list-clock { white-space: nowrap; }
 
-/* The notification layer belongs to the Admin shell; Radix styles the callout. */
+/* Position Radix's viewport and animate its notification wrapper. */
 .admin-notification-slot {
   position:fixed; inset-inline:var(--stark-space-4); inset-block-end:calc(var(--stark-space-4) + env(safe-area-inset-bottom, 0px));
-  display:grid; justify-content:center; pointer-events:none;
+  max-inline-size:32rem; margin:0 auto; pointer-events:none;
 }
-.admin-notification-slot > * { max-inline-size:min(32rem, 100%); min-inline-size:0; pointer-events:auto; }
+.admin-notification-list { margin:0; padding:0; list-style:none; }
+.admin-notification { pointer-events:auto; }
 @media (prefers-reduced-motion:no-preference) {
-  .admin-notification-slot { animation:admin-notification-in 220ms ease-out; }
+  .admin-notification { animation:admin-notification-in 220ms ease-out; }
 }
 @keyframes admin-notification-in { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+.admin-notification[data-swipe=move] { animation:none; transform:translateY(var(--radix-toast-swipe-move-y)); }
 /* Modal controls take precedence over incidental status messages. */
 body:has([role="dialog"][data-state="open"]) .admin-notification-slot { visibility:hidden; }

@@ -47,7 +47,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(activeStudent).not.toBeChecked();
   await expect(page.getByRole('region',{name:'Student roster'})).toHaveAttribute('data-reload-dirty','true');
   await page.getByRole('button',{name:'Save student'}).click();
-  const updatedToast=page.getByRole('status').filter({hasText:'Student updated'});
+  const updatedToast=page.getByRole('group',{name:'Student updated',exact:true});
   await expect(updatedToast).toBeVisible();
   await updatedToast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(updatedToast).toHaveCount(0);
@@ -85,7 +85,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await studentId.fill('000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
-  const toast=page.getByRole('status').filter({hasText:'Student added'});
+  const toast=page.getByRole('group',{name:'Student added',exact:true});
   await expect(toast).toBeVisible();
   await expect(toast.getByRole('button',{name:'Dismiss notification'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK student added toast.png',animations:'disabled'});

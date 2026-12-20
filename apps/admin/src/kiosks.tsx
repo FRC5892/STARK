@@ -88,7 +88,7 @@ function KioskTestControl({device,busy,compact,setTestMode}:{device:Device;busy:
 function KioskActions({device,busy,edit,editing,revoke}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void}){
   if(device.status==='revoked')return null;
   return <Flex className="kiosk-table-actions" gap="3" align="center" justify="end">
-    <Button size="2" variant="ghost" color="red" disabled={busy} onClick={()=>revoke(device)}>Revoke</Button>
+    <Button size="2" variant="soft" color="red" disabled={busy} onClick={()=>revoke(device)}>Revoke</Button>
     <Button size="2" variant="soft" color="gray" aria-label={'Edit '+device.label} aria-haspopup="dialog"
       aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</Button>
   </Flex>;
