@@ -148,8 +148,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       expect(box!.x).toBeGreaterThanOrEqual(bounds!.x);
       expect(box!.x+box!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width);
       expect(box!.height).toBe(compact?44:36);
-      await expect(button).toHaveCSS('padding-block-start','2px');
-      await expect(button).toHaveCSS('padding-inline-start','12px');
+      await expect(button).toHaveCSS('padding-block-start','8px');
+      await expect(button).toHaveCSS('padding-inline-start','11.2px');
     }
     if(compact){
       const testRow=phone.getByRole('cell');
