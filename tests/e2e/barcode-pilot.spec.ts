@@ -74,9 +74,10 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
 
 test('a failed response keeps its original payload across reload; standby reconciles the saved scan',async({page})=>{
   let documents=0,reloadedIntoStandby=false;
-  await page.route('**/kiosk/',route=>{
-    if(route.request().isNavigationRequest())documents++;
-    return route.continue();
+  // Count committed documents, not network requests. An installed kiosk
+  // can reload from its cached shell without routing a document request.
+  page.on('framenavigated',frame=>{
+    if(frame===page.mainFrame()&&new URL(frame.url()).pathname==='/kiosk/')documents++;
   });
   await page.route('**/api/v1/kiosk/status',route=>{
     if(documents<2)return route.fulfill({json:status});
@@ -100,8 +101,10 @@ test('a failed response keeps its original payload across reload; standby reconc
   await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   expect(await pending(page)).toBe(1);
   expect(posts[0]).toMatchObject({externalId:secondId,activationId,requestId:expect.any(String),capturedAt:expect.any(String)});
+  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
   const attemptsBeforeReload=posts.length;
-  await page.reload();
+  const reloaded=await page.reload();
+  expect(reloaded?.fromServiceWorker()).toBe(true);
   await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
   await expect(page.getByText('Scan a badge',{exact:true})).toHaveCount(0);
   await expect.poll(()=>posts.length).toBeGreaterThan(attemptsBeforeReload);
