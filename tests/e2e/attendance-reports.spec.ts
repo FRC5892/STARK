@@ -23,8 +23,8 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:1100,role:'SYSTEM_AD
       return route.fulfill({json:{students:narrowed?[]:subsequent?[sage]:[avery,sage],hasMore:!subsequent&&!narrowed}});
     });
     await page.goto('/admin/');
-    await page.getByRole('link',{name:'Reports',exact:true}).click();
-    const report=page.getByRole('region',{name:'Attendance reports'});
+    await page.getByRole('link',{name:'Hours',exact:true}).click();
+    const report=page.getByRole('region',{name:'Attendance hours'});
     const from=report.getByLabel('From',{exact:true});
     const to=report.getByLabel('To',{exact:true});
     await expect(from).toHaveValue('2026-12-01');
@@ -65,7 +65,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:1100,role:'SYSTEM_AD
     await to.fill('2026-12-19');
     expect(requests).toHaveLength(2);
     await report.getByRole('button',{name:'Apply',exact:true}).click();
-    await expect(report.getByText('No students to report for this date range')).toBeVisible();
+    await expect(report.getByText('No students for this date range')).toBeVisible();
     expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
   });
 }

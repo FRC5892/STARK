@@ -50,7 +50,7 @@ for(const width of [320,1100]){
       expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(2);
     }
     const navigation=page.getByRole('navigation',{name:'Admin navigation'});
-    await expect(navigation.getByRole('link',{name:'Reports',exact:true})).toHaveAttribute('href','/admin/?view=reports');
+    await expect(navigation.getByRole('link',{name:'Hours',exact:true})).toHaveAttribute('href','/admin/?view=reports');
     await expect(navigation.getByRole('link',{name:'Manage',exact:true})).toHaveCount(0);
     await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -94,7 +94,7 @@ test('all four tabs fit or scroll within the phone shell with a pending count',a
   await page.goto('/admin/?view=reviews');
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await expect(nav.getByRole('link')).toHaveCount(4);
-  for(const name of ['Students','Reviews 25 pending','Reports','Manage']){
+  for(const name of ['Students','Reviews 25 pending','Hours','Manage']){
     await expect(nav.getByRole('link',{name,exact:true})).toBeVisible();
   }
   await expect(nav.getByRole('link',{name:'Manage',exact:true})).toBeInViewport({ratio:0.9});

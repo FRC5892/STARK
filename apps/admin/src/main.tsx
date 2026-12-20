@@ -29,7 +29,7 @@ type OperationalView = 'students' | 'reviews' | 'reports';
 type ManageView = 'admins' | 'kiosks';
 type AdminView = OperationalView | ManageView;
 const isManageView = (view:AdminView):view is ManageView => view==='admins'||view==='kiosks';
-const operationalTabs = [['students','Students'],['reviews','Reviews'],['reports','Reports']] as const;
+const operationalTabs = [['students','Students'],['reviews','Reviews'],['reports','Hours']] as const;
 const managementTabs = [['admins','Users'],['kiosks','Kiosks']] as const;
 
 function viewHref(view:AdminView) {

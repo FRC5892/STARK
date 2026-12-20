@@ -237,7 +237,7 @@ The admin entry advertises a full-bleed PNG Apple touch icon (180×180) and a si
 
 The kiosk entry uses its own Home Screen title (STARK Kiosk), full-bleed 180×180 Apple touch icon and 32×32 favicon under `/kiosk/`, distinguished from the admin gear by a blue barcode and orange scan line on the same navy gradient. Both PNG sizes use the editable master `apps/kiosk/branding/home-screen.svg`. The shortcut opens the existing kiosk route on every device and does not create a separate phone application or bypass kiosk pairing. No new dependencies or service worker.
 
-Manage is System-only and groups Users and Kiosks; legacy Users, Kiosks, and Settings bookmarks still open their respective screens. Fetch the device list only when Kiosks is the active Manage view. Students, Reviews, and Reports are available to both roles at the top level. The shared Add dialog uses the draft guard; Admin controls keep native validation and reload-baseline data on the actual input. See the [UI style guide](UI_STYLE_GUIDE.md) for layout, responsive forms, and copy.
+Manage is System-only and groups Users and Kiosks; legacy Users, Kiosks, and Settings bookmarks still open their respective screens. Fetch the device list only when Kiosks is the active Manage view. Students, Reviews, and Hours are available to both roles at the top level. The shared Add dialog uses the draft guard; Admin controls keep native validation and reload-baseline data on the actual input. See the [UI style guide](UI_STYLE_GUIDE.md) for layout, responsive forms, and copy.
 
 ## Kiosk device identity implementation
 

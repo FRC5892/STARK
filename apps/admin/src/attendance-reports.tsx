@@ -99,7 +99,7 @@ export function AttendanceReports() {
     if(dirty){setPage(1);setRange(draft);}
   }
 
-  return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reports">
+  return <Flex asChild direction="column" gap="4"><section aria-label="Attendance hours">
     <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
       <Flex direction={{initial:'column',sm:'row'}} align={{initial:'stretch',sm:'end'}} gap="3">
         <Grid columns={{initial:'1',xs:'2'}} gap="3">
@@ -118,9 +118,9 @@ export function AttendanceReports() {
       <Text size="2" color="gray">Dates are inclusive and use Central time.</Text>
       <Text size="2" color="gray">Pending checkouts and dismissed check-ins add no hours.</Text>
     </Flex>
-    {list.isPending&&!list.error?<Flex gap="2" align="center" role="status"><Spinner/><Text>Loading attendance report</Text></Flex>:
-      list.error?<AdminError>Could not load the attendance report. Try refreshing.</AdminError>:
-        rows.length===0?<Text color="gray">No students to report for this date range</Text>:
+    {list.isPending&&!list.error?<Flex gap="2" align="center" role="status"><Spinner/><Text>Loading attendance hours</Text></Flex>:
+      list.error?<AdminError>Could not load attendance hours. Try refreshing.</AdminError>:
+        rows.length===0?<Text color="gray">No students for this date range</Text>:
           wide?<ReportsTable rows={rows}/>:<ReportCards rows={rows}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
       <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
