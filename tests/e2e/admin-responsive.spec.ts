@@ -90,7 +90,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const accounts=page.getByRole(compact?'list':'table',{name:'Admin accounts'});
       const ownRow=accounts.locator('[data-account-record]').filter({hasText:admin.email});
       await expect(ownRow.getByText('You',{exact:true})).toHaveCount(0);
-      await expect(ownRow.getByRole('switch')).toHaveCount(0);
+      await expect(ownRow.getByRole('radiogroup',{name:'Account access'})).toHaveCount(0);
       await expect(ownRow.getByText(admin.displayName,{exact:true})).toBeVisible();
       await expect(ownRow.getByText('System Admin',{exact:true})).toBeVisible();
       await expect(ownRow.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
@@ -99,20 +99,23 @@ for(const colorScheme of ['light','dark'] as const) {
       if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Admin accounts '+width+'.png'});
       await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();
       const edit=page.getByRole('dialog',{name:'Edit admin'});
-      const access=edit.getByRole('switch',{name:'Account access'});
+      const access=edit.getByRole('radiogroup',{name:'Account access'});
+      const enabled=access.getByRole('radio',{name:'Enabled',exact:true});
+      const disabled=access.getByRole('radio',{name:'Disabled',exact:true});
       const saveAccess=edit.getByRole('button',{name:'Save'});
-      await expect(access).toBeChecked();
+      await expect(enabled).toBeChecked();
       await expect(saveAccess).toBeDisabled();
-      await access.focus();
+      await enabled.press('ArrowLeft');
+      await expect(disabled).toBeFocused();
+      await expect(enabled).toBeChecked();
       await page.keyboard.press('Space');
-      await expect(access).not.toBeChecked();
-      await expect(edit.getByText('Disabled',{exact:true})).toBeVisible();
+      await expect(disabled).toBeChecked();
       await expect(saveAccess).toBeEnabled();
-      if(capture&&width===390)await edit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin edit dialog.png'});
       await edit.getByRole('button',{name:'Cancel'}).click();
       await expect(edit).toHaveCount(0);
       await expect(ownRow.getByText('Active',{exact:true})).toBeVisible();
       await page.getByRole('button',{name:'Edit '+mentor.email}).click();
+      if(capture&&width===390)await edit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin edit dialog.png',animations:'disabled'});
       const role=edit.getByLabel('Role',{exact:true});
       await role.click();
       await page.getByRole('option',{name:'System Admin',exact:true}).click();
@@ -133,7 +136,12 @@ for(const colorScheme of ['light','dark'] as const) {
       const heading=panel.getByRole('heading',{name:'Recent security activity'});
       await expect(toggle).toHaveAttribute('aria-expanded','true');
       await expect(heading).toBeVisible();
-      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveClass(/rt-variant-solid/);
+      const addAdmin=tabActions.getByRole('button',{name:'Add admin',exact:true});
+      await expect(addAdmin).toHaveClass(/rt-variant-solid/);
+      await expect(addAdmin.locator('svg[aria-hidden="true"]')).toBeVisible();
+      await expect(tabActions.getByRole('button',{name:'Refresh',exact:true}).locator('time')).toBeVisible();
+      if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&width===320)
+        await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admins narrow toolbar.png',animations:'disabled'});
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&(width===390||width===768)){
@@ -335,7 +343,7 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin]}}));
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
-  for(const width of [320,951]){
+  for(const width of [305,320,951]){
     await page.setViewportSize({width,height:720});
     await page.goto('/admin/');
     for(const tab of [
@@ -347,6 +355,11 @@ test('tab summaries use the same spacing above actions on narrow and wide screen
       const actions=page.getByRole('group',{name:tab.actions});
       await expect(summary).toBeVisible();
       await expect(actions).toBeVisible();
+      await expect(actions.getByRole('button',{name:'Refresh'}).locator('time')).toBeVisible();
+      await expect.poll(async()=>{
+        const [add,refresh]=await Promise.all([actions.getByRole('button',{name:/^Add/}).boundingBox(),actions.getByRole('button',{name:'Refresh'}).boundingBox()]);
+        return !!add&&!!refresh&&Math.abs(add.y+add.height/2-refresh.y-refresh.height/2)<=1;
+      }).toBe(true);
       await expect.poll(async()=>{
         const [copy,toolbar]=await Promise.all([summary.boundingBox(),actions.boundingBox()]);
         return copy&&toolbar?Math.round(toolbar.y-copy.y-copy.height):null;
@@ -369,7 +382,7 @@ test('the narrow tab refresh row keeps the clock together after midnight',async 
   await page.goto('/admin/?view=kiosks');
   const actions=page.getByRole('group',{name:'Kiosk actions'});
   const timestamp=actions.locator('time');
-  const clock=timestamp.locator('.admin-list-clock');
+  const clock=timestamp.locator('span');
   await expect(clock).toBeVisible();
   const initialTime=await clock.textContent();
   const initialTimestamp=await timestamp.getAttribute('datetime');
@@ -382,7 +395,6 @@ test('the narrow tab refresh row keeps the clock together after midnight',async 
   await expect(timestamp).not.toHaveText(initialTime!);
   await expect(timestamp).toHaveAttribute('datetime',initialTimestamp!);
   await expect(clock).toHaveText(initialTime!);
-  await expect(clock).toHaveCSS('white-space','nowrap');
   expect(await clock.evaluate(el=>el.getClientRects().length)).toBe(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

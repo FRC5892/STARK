@@ -93,16 +93,6 @@ html {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.admin-list-refresh {
-  flex:1 1 0;
-  min-inline-size:min-content;
-}
-.admin-list-updated {
-  min-inline-size:0;
-  text-align:end;
-}
-.admin-list-clock { white-space: nowrap; }
-
 /* Position Radix's viewport and animate its notification wrapper. */
 .admin-notification-slot {
   position:fixed; inset-inline:var(--stark-space-4); inset-block-end:calc(var(--stark-space-4) + env(safe-area-inset-bottom, 0px));

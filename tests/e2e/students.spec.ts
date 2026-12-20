@@ -66,6 +66,12 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const studentActionsButtons=studentActions.getByRole('button');
   await expect(studentActionsButtons).toHaveCount(2);
   await expect(studentActionsButtons.nth(0)).toHaveAccessibleName('Add student');
+  await expect(studentActionsButtons.nth(0).locator('svg[aria-hidden="true"]')).toBeVisible();
+  const refresh=studentActions.getByRole('button',{name:'Refresh',exact:true});
+  await expect(refresh.locator('time')).toBeVisible();
+  const [toolbarBounds,refreshBounds]=await Promise.all([studentActions.boundingBox(),refresh.boundingBox()]);
+  expect(Math.abs(toolbarBounds!.x+toolbarBounds!.width-refreshBounds!.x-refreshBounds!.width)).toBeLessThanOrEqual(1);
+  if(process.env.STARK_PREVIEW_DIR)await studentActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students toolbar.png',animations:'disabled'});
   await expect(studentActionsButtons.nth(1)).toHaveAccessibleName('Refresh');
   await studentActions.getByRole('button',{name:'Add student'}).click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});

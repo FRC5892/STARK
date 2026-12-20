@@ -19,12 +19,12 @@ test('a failed kiosk refresh keeps the last successful update, and a later retry
   await page.goto('/admin/?view=kiosks');
   const actions=page.getByRole('group',{name:'Kiosk actions'});
   const refresh=actions.getByRole('button',{name:'Refresh'});
-  const lastUpdated=actions.locator('time');
+  const lastUpdated=refresh.locator('time');
   await expect(page.getByText('Original kiosk',{exact:true})).toBeVisible();
   await expect(lastUpdated).toHaveAttribute('datetime',original);
-  const label=actions.getByText(/Last updated/);
+  const label=refresh.getByText('Last updated',{exact:true});
   await expect(label).toBeVisible();
-  await expect(label.locator('..')).toHaveCSS('column-gap','4px');
+  await expect(refresh).toHaveAccessibleDescription(/Last updated/);
   const [addBox,toolbarBox,labelBox,refreshBox]=await Promise.all([
     actions.getByRole('button',{name:'Add kiosk'}).boundingBox(),
     actions.boundingBox(),label.boundingBox(),refresh.boundingBox(),
@@ -32,11 +32,13 @@ test('a failed kiosk refresh keeps the last successful update, and a later retry
   expect(addBox&&toolbarBox&&labelBox&&refreshBox).toBeTruthy();
   expect(Math.abs(addBox!.x-toolbarBox!.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(refreshBox!.x+refreshBox!.width-toolbarBox!.x-toolbarBox!.width)).toBeLessThanOrEqual(1);
-  expect(labelBox!.x+labelBox!.width).toBeLessThan(refreshBox!.x);
+  expect(labelBox!.x).toBeGreaterThan(refreshBox!.x);
+  expect(labelBox!.x+labelBox!.width).toBeLessThan(refreshBox!.x+refreshBox!.width);
+  expect(Math.abs((addBox!.y+addBox!.height/2)-(refreshBox!.y+refreshBox!.height/2))).toBeLessThanOrEqual(1);
   await expect(refresh).toBeEnabled();
 
   mode='fail';calls=0;
-  await refresh.click();
+  await label.click();
   await expect.poll(()=>calls).toBe(2);
   await expect(refresh).toBeEnabled();
   await expect(lastUpdated).toHaveAttribute('datetime',original);
