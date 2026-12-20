@@ -200,6 +200,9 @@ test('Admin uses Radix loading feedback and respects reduced motion',async({page
       const [title,loading]=await Promise.all([heading.boundingBox(),status.boundingBox()]);
       expect(title!.x+title!.width/2).toBeCloseTo(width/2,0);
       expect(loading!.x+loading!.width/2).toBeCloseTo(width/2,0);
+      const [spinner,label]=await Promise.all([status.locator('.rt-Spinner').boundingBox(),status.getByText('Checking sign-in…').boundingBox()]);
+      expect(spinner!.x+spinner!.width).toBeLessThan(label!.x);
+      expect(spinner!.y+spinner!.height/2).toBeCloseTo(label!.y+label!.height/2,0);
     }
     const preview=process.env.STARK_PREVIEW_DIR;
     if(preview)await page.screenshot({path:preview+'/Admin checking sign-in.png'});

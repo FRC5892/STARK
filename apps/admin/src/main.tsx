@@ -128,12 +128,12 @@ function AuthHome() {
     {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}
     <div key="admin-content" className={state.status==='signed-in'?'admin-workspace':undefined}>
-    {state.status === 'loading' ? <Card asChild size="2" variant="surface">
-        <Flex role="status" align="center" gap="3" width="fit-content" maxWidth="100%" mx="auto">
+    {state.status === 'loading' ? <Flex justify="center"><Card size="2" variant="surface">
+        <Flex role="status" align="center" gap="3">
           {!reduceMotion&&<Spinner size="3" aria-hidden="true" />}
           <Text size="4" weight="bold">Checking sign-in…</Text>
         </Flex>
-      </Card> :
+      </Card></Flex> :
       state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable</p></> :
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
       state.status === 'signed-out' ? <SignInForm /> :
