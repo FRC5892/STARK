@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 const email = 'synthetic-'+'x'.repeat(55)+'@gmail.com';
 const admin = {id:'admin',email,displayName:'Synthetic Administrator',role:'SYSTEM_ADMIN',active:true,bound:true};
 const mentor = {id:'mentor',email:'synthetic-mentor@gmail.com',displayName:null,role:'MENTOR',active:true,bound:true};
+const pending = {id:'pending',email:'mentor-pending@example.com',displayName:null,role:'MENTOR',active:true,bound:false};
 const audit = {id:'audit',actorId:admin.id,targetUserId:mentor.id,action:'USER_ROLE_MENTOR_TO_SYSTEM_ADMIN',occurredAt:'2026-12-17T06:00:00Z'};
 
 async function assertReadable(page:Page) {
@@ -35,13 +36,13 @@ for(const colorScheme of ['light','dark'] as const) {
     test(`admin uses readable ${colorScheme} layout at ${width}px`,async ({page})=>{
       await page.setViewportSize({width,height:844});
       await page.emulateMedia({colorScheme});
-      let users=[admin,mentor];
+      let users=[admin,mentor,pending];
       await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
       await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users}}));
       await page.route('**/api/v1/admin/users/mentor',async route=>{
         expect(route.request().method()).toBe('PATCH');
         expect(route.request().postDataJSON()).toEqual({role:'SYSTEM_ADMIN',active:true});
-        users=[admin,{...mentor,role:'SYSTEM_ADMIN'}];
+        users=[admin,{...mentor,role:'SYSTEM_ADMIN'},pending];
         await route.fulfill({json:{user:users[1]}});
       });
       await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
@@ -94,7 +95,23 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(ownRow.getByText(admin.displayName,{exact:true})).toBeVisible();
       await expect(ownRow.getByText('System Admin',{exact:true})).toBeVisible();
       await expect(ownRow.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
-      if(!compact)await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
+      if(compact){
+        const [identity,edit,role,status]=await Promise.all([
+          ownRow.locator('.staff-identity').boundingBox(),
+          ownRow.getByRole('button',{name:'Edit '+admin.email}).boundingBox(),
+          ownRow.getByText('System Admin',{exact:true}).boundingBox(),
+          ownRow.getByText('Active',{exact:true}).boundingBox(),
+        ]);
+        expect(identity && edit && role && status).toBeTruthy();
+        expect(Math.abs(edit!.y-identity!.y)).toBeLessThanOrEqual(1);
+        expect(edit!.x).toBeGreaterThanOrEqual(identity!.x+identity!.width);
+        expect(status!.x).toBeGreaterThan(role!.x+role!.width);
+        const pendingRow=accounts.locator('[data-account-record="pending"]');
+        await expect(pendingRow.getByText('Awaiting first sign-in')).toBeVisible();
+        expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);
+      }else{
+        await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
+      }
       const capture=process.env.STARK_PREVIEW_DIR&&[320,390,768].includes(width)&&colorScheme==='dark';
       if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Admin accounts '+width+'.png'});
       await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();

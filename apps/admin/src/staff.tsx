@@ -1,4 +1,4 @@
-import { Badge, Card, Flex, Table, Text } from '@radix-ui/themes';
+import { Badge, Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
@@ -149,10 +149,15 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           users.length===0?<p>No admin accounts</p>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Admin accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
-              <Flex direction="column" gap="3">
-                <AdminAccountIdentity user={user}/>
-                <Flex justify="between" gap="2" wrap="wrap" align="center"><Text size="2" color="gray">{adminRoleLabels[user.role]}</Text><AdminAccountStatus user={user}/></Flex>
-                <Flex justify="end">{editButton(user)}</Flex>
+              <Flex direction="column" gap="2">
+                <Grid columns="minmax(0, 1fr) auto" gap="3" align="start">
+                  <AdminAccountIdentity user={user}/>
+                  {editButton(user)}
+                </Grid>
+                <Flex gap="2" wrap="wrap" align="center">
+                  <Text size="2" color="gray">{adminRoleLabels[user.role]}</Text>
+                  <AdminAccountStatus user={user}/>
+                </Flex>
               </Flex>
             </Card>)}
           </Flex>:
