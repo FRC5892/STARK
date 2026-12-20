@@ -1,3 +1,4 @@
+import { useAdminFilter } from './admin-filters.js';
 import { Box, Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
 import { useState, type ComponentProps, type FormEvent } from 'react';
 import { AdminEmptyState, AdminButton, AdminError, AdminTableRow, AdminTextField } from './admin-controls.js';
@@ -24,10 +25,16 @@ function defaultRange():ReportRange {
   return {from:month+'-01',to:month+'-'+value('day')};
 }
 
-function validDate(value:string) {
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000-'))return false;
+function validDate(value:unknown):value is string {
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000-'))return false;
   const date=new Date(value+'T00:00:00Z');
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
+
+function validStoredRange(value:unknown):value is ReportRange {
+  if(!value||typeof value!=='object')return false;
+  const range=value as Partial<ReportRange>;
+  return validDate(range.from)&&validDate(range.to)&&range.from<=range.to;
 }
 
 function ReportDateField(props:Pick<ComponentProps<typeof AdminTextField>,'label'|'value'|'onChange'>) {
@@ -87,9 +94,9 @@ function ReportCards({rows}:{rows:ReportRow[]}) {
   </Flex>;
 }
 
-export function AttendanceReports() {
+export function AttendanceReports({accountId}:{accountId:string}) {
   const wide=useMediaQuery('(min-width: 900px)');
-  const [range,setRange]=useState<ReportRange>(defaultRange);
+  const [range,setRange]=useAdminFilter(accountId,'hours.range',defaultRange,validStoredRange);
   const [draft,setDraft]=useState(range);
   const [page,setPage]=useState(1);
   const [dateError,setDateError]=useState('');
