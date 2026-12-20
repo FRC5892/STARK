@@ -44,7 +44,7 @@ for(const {width,height,inset} of [
     await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
     await expectDocked();
     await navigation.getByRole('radio',{name:'Admins'}).click();
-    await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
+    await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
     await expectDocked();
   });
 }

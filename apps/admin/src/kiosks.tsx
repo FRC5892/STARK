@@ -1,10 +1,10 @@
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { useMediaQuery } from './use-media-query.js';
 import { Badge, Button, Card, Flex, Heading, IconButton, Link, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { KioskDialog } from './kiosk-dialog.js';
-import { RefreshIcon } from './refresh-icon.js';
+import { AdminDialog } from './admin-dialog.js';
+import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
-import { HttpError } from 'react-admin';
+import { HttpError } from 'ra-core';
 import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
 import './kiosks.css';
@@ -97,7 +97,7 @@ function KioskActions({device,busy,edit,editing,revoke}:{device:Device;busy:bool
 }
 
 export function KioskManagement(){
-  const compact=useMediaQuery('(max-width: 699px)',{noSsr:true});
+  const compact=useMediaQuery('(max-width: 699px)');
   const {records:devices,meta,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const activeActivationId:string|null=meta?.activeActivationId??null;
   const loaded=devices!==undefined;
@@ -201,11 +201,7 @@ export function KioskManagement(){
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
               Add kiosk
             </Button>
-            <Flex align="center" gap="2">
-              {updatedAt!==undefined&&<Text as="span" size="2" color="gray">Last updated <time dateTime={new Date(updatedAt).toISOString()}>{new Date(updatedAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</time></Text>}
-              <IconButton size="3" variant="ghost" color="gray" aria-label="Refresh" title="Refresh this tab"
-                disabled={busy} onClick={()=>{setError('');void refresh();}}><RefreshIcon/></IconButton>
-            </Flex>
+            <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}}/>
           </Flex>
         </header>
       </Flex>
@@ -243,7 +239,7 @@ export function KioskManagement(){
             </Table.Row>)}</Table.Body>
           </Table.Root>}
       </section>
-      {showAdd&&<KioskDialog id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>
+      {showAdd&&<AdminDialog id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>
         <Flex asChild direction="column" gap="3">
           <form aria-labelledby="kiosk-add-dialog-title" onSubmit={pair}>
             <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Pairing code</Text>
@@ -256,8 +252,8 @@ export function KioskManagement(){
             {feedback('pair')}
           </form>
         </Flex>
-      </KioskDialog>}
-      {draft&&<KioskDialog id="kiosk-edit-dialog" title="Edit kiosk" onDismiss={closeEdit}>
+      </AdminDialog>}
+      {draft&&<AdminDialog id="kiosk-edit-dialog" title="Edit kiosk" onDismiss={closeEdit}>
         <Flex asChild direction="column" gap="3">
           <form aria-labelledby="kiosk-edit-dialog-title" onSubmit={saveEdit}>
             <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Kiosk name</Text>
@@ -275,7 +271,7 @@ export function KioskManagement(){
             {feedback('edit')}
           </form>
         </Flex>
-      </KioskDialog>}
+      </AdminDialog>}
       <Card size="2" variant="surface">
         <Flex direction="column" gap="3">
           <Flex>

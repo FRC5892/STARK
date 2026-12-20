@@ -1,24 +1,15 @@
 .students { display:grid; gap:var(--stark-space-6); container: student-layout / inline-size; }
-.students :is(h2,h3,p,dl) { margin:0; }
-.student-workspace,.student-list-area,.student-editor,.student-form,.student-filters,.student-history,.student-history-content { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-4); align-content:start; min-width:0; }
+.students dl { margin:0; }
+.student-workspace,.student-list-area,.student-form,.student-filters,.student-history,.student-history-content { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-4); align-content:start; min-width:0; }
 .student-workspace { gap:var(--stark-space-6); align-items:start; }
 .student-actions { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); flex-wrap:wrap; }
 .student-list-area { container: student-list / inline-size; }
 .student-filters { align-items: end; }
 .student-name-field { display:grid; gap:var(--stark-space-2); min-width:0; }
 .student-name-preview { overflow-wrap:anywhere; }
-.student-name-preview strong { color:var(--stark-fg); }
 .student-list { display:grid; list-style:none; padding:0; margin:0; gap:var(--stark-space-3); }
-.student-row { display:flex; align-items:center; justify-content:space-between; gap:var(--stark-space-3); }
-.student-row > div { min-width:0; }
-.student-row button { flex:none; }
-.students small { display:block; color:var(--stark-muted); }
 .student-editor { order:-1; gap:var(--stark-space-6); }
-.student-history { border-top:1px solid var(--stark-divider); padding-top:var(--stark-space-6); }
 .student-history-content { padding-top:var(--stark-space-2); }
-.student-audit-entry { border-top:1px solid var(--stark-divider); padding-top:var(--stark-space-3); }
-.student-audit-entry strong { text-transform:capitalize; }
-.student-audit-entry dt { color:var(--stark-muted); font-size:.875rem; }
 .student-audit-entry dd { margin:0 0 var(--stark-space-2); }
 @container student-list (min-width:360px) {
   .student-filters { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); }

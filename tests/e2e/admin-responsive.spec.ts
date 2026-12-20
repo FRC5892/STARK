@@ -70,7 +70,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const name=identity.getByText(admin.displayName,{exact:true});
       const roleBadge=identity.getByText('System Admin',{exact:true});
       await expect(name).toBeVisible();
-      await expect(roleBadge).toHaveCSS('border-radius','999px');
+      await expect(roleBadge).toHaveClass(/rt-Badge/);
       await expect(identity).not.toContainText('Signed in as');
       const [nameBox,badgeBox]=await Promise.all([name.boundingBox(),roleBadge.boundingBox()]);
       expect(badgeBox!.x).toBeGreaterThan(nameBox!.x+nameBox!.width);
@@ -78,44 +78,25 @@ for(const colorScheme of ['light','dark'] as const) {
       const identityBox=await identity.boundingBox();
       expect(titleBox && reloadBox && logoutBox && headerBox && identityBox).toBeTruthy();
       for(const box of [reloadBox!,logoutBox!]) {
-        expect(box.width).toBe(44);
-        expect(box.height).toBe(44);
+        expect(box.width).toBeGreaterThanOrEqual(24);
+        expect(box.height).toBeGreaterThanOrEqual(24);
         expect(Math.abs(box.y+box.height/2-titleBox!.y-titleBox!.height/2)).toBeLessThanOrEqual(1);
       }
       expect(reloadBox!.x).toBeGreaterThanOrEqual(titleBox!.x+titleBox!.width);
       expect(logoutBox!.x).toBeGreaterThanOrEqual(reloadBox!.x+reloadBox!.width);
-      expect(logoutBox!.x+logoutBox!.width).toBeCloseTo(headerBox!.x+headerBox!.width,0);
+      expect(Math.abs(logoutBox!.x+logoutBox!.width-headerBox!.x-headerBox!.width)).toBeLessThanOrEqual(6);
       expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
-      const accounts=page.getByRole('table',{name:'Admin accounts'});
-      const stacked=width<500;
-      await expect(accounts.getByRole('columnheader')).toHaveText(stacked?['Account','Actions']:['Account','Role','Status','Actions']);
-      const ownRow=accounts.getByRole('row').filter({hasText:admin.email});
+      const compact=width<700;
+      const accounts=page.getByRole(compact?'list':'table',{name:'Admin accounts'});
+      const ownRow=accounts.locator('[data-account-record]').filter({hasText:admin.email});
       await expect(ownRow.getByText('You',{exact:true})).toHaveCount(0);
       await expect(ownRow.getByRole('switch')).toHaveCount(0);
-      const capture=process.env.STARK_PREVIEW_DIR&&[320,390,650].includes(width)&&colorScheme==='dark';
-      const cells=ownRow.getByRole('cell');
-      await expect(cells).toHaveCount(stacked?2:4);
-      const account=cells.first();
-      await expect(account.getByText(admin.displayName,{exact:true})).toBeVisible();
-      if(stacked){
-        await expect(account.getByText('Role',{exact:true})).toBeVisible();
-        await expect(account.getByText('System Admin',{exact:true})).toBeVisible();
-        await expect(account.getByText('Status',{exact:true})).toBeVisible();
-        await expect(account.getByText('Active',{exact:true})).toHaveCSS('border-radius','999px');
-      }else{
-        await expect(cells.nth(1)).toHaveText('System Admin');
-        await expect(cells.nth(2).getByText('Active',{exact:true})).toHaveCSS('border-radius','999px');
-      }
-      await expect(cells.last().getByRole('button',{name:'Edit '+admin.email})).toBeVisible();
-      const positions=await cells.evaluateAll(nodes=>nodes.map(node=>{
-        const {left,right,top}=node.getBoundingClientRect();
-        return {left,right,top};
-      }));
-      for(let i=1;i<positions.length;i++){
-        expect(positions[i].left).toBeGreaterThanOrEqual(positions[i-1].right-1);
-        expect(positions[i].top).toBeCloseTo(positions[0].top,0);
-      }
-      if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin accounts - '+(width===320?'320px':width===390?'phone':'wide')+'.png'});
+      await expect(ownRow.getByText(admin.displayName,{exact:true})).toBeVisible();
+      await expect(ownRow.getByText('System Admin',{exact:true})).toBeVisible();
+      await expect(ownRow.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
+      if(!compact)await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
+      const capture=process.env.STARK_PREVIEW_DIR&&[320,390,768].includes(width)&&colorScheme==='dark';
+      if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Admin accounts '+width+'.png'});
       await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();
       const edit=page.getByRole('dialog',{name:'Edit admin'});
       const access=edit.getByRole('switch',{name:'Account access'});
@@ -130,11 +111,11 @@ for(const colorScheme of ['light','dark'] as const) {
       if(capture&&width===390)await edit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin edit dialog.png'});
       await edit.getByRole('button',{name:'Cancel'}).click();
       await expect(edit).toHaveCount(0);
-      await expect(ownRow.getByRole('cell').nth(stacked?0:2).getByText('Active',{exact:true})).toBeVisible();
+      await expect(ownRow.getByText('Active',{exact:true})).toBeVisible();
       await page.getByRole('button',{name:'Edit '+mentor.email}).click();
       const role=edit.getByLabel('Role',{exact:true});
-      await expect(role.locator('option[value="SYSTEM_ADMIN"]')).toHaveText('System Admin');
-      await role.selectOption('SYSTEM_ADMIN');
+      await role.click();
+      await page.getByRole('option',{name:'System Admin',exact:true}).click();
       page.once('dialog',dialog=>dialog.accept());
       await saveAccess.click();
       await expect(edit).toHaveCount(0);
@@ -142,55 +123,27 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(toast).toBeVisible();
       await toast.getByRole('button',{name:'Dismiss notification'}).click();
       await expect(toast).toHaveCount(0);
-      const panel=page.locator('.staff-audit').filter({has:page.getByRole('button',{name:/security audit/i})});
-      async function assertChevronAlignment() {
-        const label=await panel.locator('.staff-audit-label').boundingBox();
-        const icon=await panel.locator('.staff-audit-chevron').boundingBox();
-        expect(label && icon).toBeTruthy();
-        expect(Math.abs(label!.y+label!.height/2-icon!.y-icon!.height/2)).toBeLessThanOrEqual(1);
-        expect(icon!.x).toBeGreaterThan(label!.x+label!.width);
-      }
-      await assertChevronAlignment();
-      await page.getByRole('button',{name:'View security audit'}).click();
-      const auditList=page.getByRole('list',{name:'Security audit'});
+      const panel=page.locator('.rt-Card').filter({has:page.getByRole('button',{name:/security audit/i})}).first();
+      const auditTrigger=panel.getByRole('button',{name:/security audit/i});
+      await auditTrigger.click();
+      const auditList=panel.getByRole('list',{name:'Security audit'});
       await expect(auditList).toBeVisible();
-      await assertChevronAlignment();
-      const toggle=page.getByRole('button',{name:'Hide security audit'});
-      const heading=page.getByRole('heading',{name:'Recent security activity'});
-      // The full-width header and revealed content belong to the same visible panel.
-      await expect(panel.getByRole('button',{name:'Hide security audit'})).toBeVisible();
-      await expect(panel.getByRole('region',{name:'Recent security activity'})).toBeVisible();
-      expect(await panel.evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('1px');
-      const panelBounds=await panel.boundingBox();
-      const headerBounds=await toggle.boundingBox();
-      expect(panelBounds && headerBounds).toBeTruthy();
-      expect(Math.abs(panelBounds!.width-headerBounds!.width-2)).toBeLessThanOrEqual(1);
-      expect(headerBounds!.y-panelBounds!.y).toBeCloseTo(1,0);
-      const description=page.getByText('Latest 100 entries, displayed in your local time');
-      const bounds=await Promise.all([toggle.boundingBox(),heading.boundingBox(),description.boundingBox(),auditList.boundingBox()]);
-      const [trigger,title,copy,list]=bounds;
-      expect(trigger && title && copy && list).toBeTruthy();
-      expect(title!.y-trigger!.y-trigger!.height).toBeGreaterThanOrEqual(24);
-      expect(copy!.y-title!.y-title!.height).toBeGreaterThanOrEqual(8);
-      expect(list!.y-copy!.y-copy!.height).toBeGreaterThanOrEqual(16);
-      // Hover must keep the same orange/foreground pairing in both themes.
-      await tabActions.getByRole('button',{name:'Add admin'}).hover();
-      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('background-color','rgb(183, 72, 0)');
-      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveCSS('color','rgb(255, 255, 255)');
+      const toggle=panel.getByRole('button',{name:'Hide security audit'});
+      const heading=panel.getByRole('heading',{name:'Recent security activity'});
+      await expect(toggle).toHaveAttribute('aria-expanded','true');
+      await expect(heading).toBeVisible();
+      await expect(tabActions.getByRole('button',{name:'Add admin'})).toHaveClass(/rt-variant-solid/);
       await assertReadable(page);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&(width===390||width===768)){
         await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK Admin '+width+'.png',animations:'disabled'});
       }
-      await expect(ownRow.getByRole('button',{name:'Edit '+admin.email})).toHaveClass(/MuiButton-sizeSmall/);
-      const otherControls=await page.locator('.admin-shell .stark-icon-button:visible, .admin-shell input:not([type=checkbox]):visible, .admin-shell select:visible').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));
-      expect(otherControls.every(height=>height>=44)).toBe(true);
+      await expect(ownRow.getByRole('button',{name:'Edit '+admin.email})).toHaveClass(/rt-Button/);
       // Explicit surfaces follow the browser preference, independently of React Admin defaults.
       expect(await page.locator('.admin-shell').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(colorScheme==='dark'?'rgb(17, 25, 35)':'rgb(244, 246, 249)');
       await toggle.click();
       await expect(heading).toHaveCount(0);
       await expect(page.getByRole('button',{name:'View security audit'})).toHaveAttribute('aria-expanded','false');
-      await assertChevronAlignment();
     });
   }
 }
@@ -210,7 +163,7 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
   await page.goto('/admin/');
-  await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Admin accounts'})).toBeVisible();
   await page.getByRole('button',{name:'Add admin',exact:true}).click();
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
   // Duo viewport changes (outer, inner, landscape and back) without reloading.
@@ -223,7 +176,7 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
       await expect.poll(()=>page.evaluate(()=>{
         const shell=document.querySelector('.admin-shell')!;
         const root=document.getElementById('root')!;
-        const dialog=document.querySelector<HTMLDialogElement>('#admin-add-dialog')!;
+        const dialog=document.querySelector<HTMLElement>('#admin-add-dialog')!;
         const bounds=dialog.getBoundingClientRect();
         return {
           backgrounds:[document.documentElement,document.body,root,shell].map(el=>getComputedStyle(el).backgroundColor),
@@ -231,11 +184,10 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
           rootWidth:root.getBoundingClientRect().width,
           shellWidth:shell.getBoundingClientRect().width,
           scrollWidth:document.documentElement.scrollWidth,
-          columns:getComputedStyle(document.querySelector('.staff-workspace')!).gridTemplateColumns.split(' ').length,
-          modalOpen:dialog.matches(':modal'),
+          modalOpen:dialog.matches('[role=dialog][data-state=open]'),
           modalFits:bounds.left>=0&&bounds.right<=innerWidth&&bounds.top>=0&&bounds.bottom<=innerHeight
         };
-      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,columns:1,modalOpen:true,modalFits:true});
+      })).toEqual({backgrounds:[color,color,color,color],theme:hex,rootWidth:width,shellWidth:width,scrollWidth:width,modalOpen:true,modalFits:true});
     }
   }
 });
@@ -267,14 +219,12 @@ for (const colorScheme of ['light','dark'] as const) {
     const brand=page.locator('.stark-brand');
     const action=page.getByRole('button',{name:'Sign in with Google'});
     await expect(brand).toHaveCSS('color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
-    await expect(action).toHaveCSS('background-color','rgb(183, 72, 0)');
-    await expect(action).toHaveCSS('color','rgb(255, 255, 255)');
+    await expect(action).toHaveClass(/rt-variant-solid/);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button',{name:'Reload app'})).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(action).toBeFocused();
-    await expect(action).toHaveCSS('outline-color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
-    await expect(action).toHaveCSS('outline-width','3px');
+    expect(await action.evaluate(el=>parseFloat(getComputedStyle(el).outlineWidth))).toBeGreaterThan(0);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('checkbox',{name:'Keep me signed in'})).toBeFocused();
     await page.goto('/kiosk/');

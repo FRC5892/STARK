@@ -56,7 +56,7 @@ test('Admins screen is restricted to system administrators and supports approval
   await expect(page.getByRole('heading',{name:'Admins'})).toBeVisible();
   await expect(page.getByRole('radio',{name:'Admins',exact:true})).toBeChecked();
   await expect(page.getByRole('heading',{name:'Admin accounts',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
+  await expect(page.getByRole('table',{name:'Admin accounts'}).or(page.getByRole('list',{name:'Admin accounts'}))).toBeVisible();
   const adminActions=page.getByRole('group',{name:'Admin actions'});
   await expect.poll(()=>adminActions.evaluate(el=>el.previousElementSibling?.textContent)).toContain('Mentors manage team operations');
   const adminActionsButtons=adminActions.getByRole('button');

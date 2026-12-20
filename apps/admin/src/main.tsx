@@ -1,12 +1,12 @@
-import { SegmentedControl, Theme } from '@radix-ui/themes';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import { Badge, SegmentedControl, Theme } from '@radix-ui/themes';
+import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
 import { AdminButton, AdminCheckbox, AdminIconButton } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Admin, defaultDarkTheme, defaultLightTheme } from 'react-admin';
+import { CoreAdminContext } from 'ra-core';
 import { AdminNotifications } from './admin-notifications.js';
 import { StudentManagement } from './students.js';
 import { KioskManagement } from './kiosks.js';
@@ -31,16 +31,16 @@ function SignInForm() {
   const [remember, setRemember] = useState(false);
   return <form className="admin-sign-in-form" action="/api/v1/auth/google" method={remember?'post':'get'}>
     {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved</p>}
-    <AdminButton type="submit" className="stark-primary">Sign in with Google</AdminButton>
+    <AdminButton type="submit" size="3">Sign in with Google</AdminButton>
     <div className="admin-sign-in-options">
-      <AdminCheckbox label="Keep me signed in" checked={remember} onChange={e=>setRemember(e.target.checked)} />
+      <AdminCheckbox label="Keep me signed in" checked={remember} onCheckedChange={setRemember} />
       <p className="stark-muted">Leave unchecked on shared devices</p>
     </div>
   </form>;
 }
 
 function AuthHome() {
-  const dark=useMediaQuery('(prefers-color-scheme: dark)',{noSsr:true});
+  const dark=useMediaQuery('(prefers-color-scheme: dark)');
   const [state, setState] = useState<AuthState>({status:'loading'});
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
@@ -106,7 +106,7 @@ function AuthHome() {
     finally { setPending(false); }
   }
 
-  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main className={state.status==='signed-out'?'stark-ui admin-shell admin-shell-signed-out':'stark-ui admin-shell'} data-reload-busy={pending}>
+  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={state.status==='signed-out'?'stark-ui admin-shell admin-shell-signed-out':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={state.status==='signed-out'?'stark-heading admin-heading admin-heading-signed-out':'stark-heading admin-heading'}>
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
@@ -119,7 +119,7 @@ function AuthHome() {
       </div>
       {state.status === 'signed-in' && <div className="stark-header-meta admin-identity">
         <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>
-        <span className="stark-header-pill admin-role-badge">{adminRoleLabels[state.user.role] ?? 'Unknown role'}</span>
+        <Badge color="gray" variant="soft" radius="full" size="1" className="admin-role-badge">{adminRoleLabels[state.user.role] ?? 'Unknown role'}</Badge>
       </div>}
       {error && <p className="admin-heading-error" role="alert">{error}</p>}
     </header>
@@ -154,11 +154,9 @@ function AuthHome() {
     </div>
   </main></Theme>;
 }
-const buttonTypography={fontFamily:'var(--stark-font)'};
-const adminLightTheme={...defaultLightTheme,typography:{...defaultLightTheme.typography,button:buttonTypography}};
-const adminDarkTheme={...defaultDarkTheme,typography:{...defaultDarkTheme.typography,button:buttonTypography}};
-
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root');
 
-createRoot(root).render(<Admin theme={adminLightTheme} darkTheme={adminDarkTheme} ready={AuthHome} notification={AdminNotifications} title="STARK Admin" dataProvider={adminDataProvider} queryClient={adminQueryClient} disableTelemetry />);
+createRoot(root).render(<CoreAdminContext dataProvider={adminDataProvider} queryClient={adminQueryClient}>
+  <AdminNotifications><AuthHome/></AdminNotifications>
+</CoreAdminContext>);

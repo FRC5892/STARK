@@ -1,9 +1,10 @@
+import { Badge, Card, Flex, Heading, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { AdminButton, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
-import { AddDialog } from './add-dialog.js';
+import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { HttpError, useCreate, useUpdate } from 'react-admin';
+import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { studentsResource, useAdminList } from './data-provider.js';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import './students.css';
@@ -90,7 +91,7 @@ export function StudentManagement() {
             {draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}
           </div>
           {field('graduationYear','Graduation year (optional)')}
-          <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onChange={e=>setDraft(d=>({...d,active:e.target.checked}))} />
+          <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
           {error&&<p role="alert">{error}</p>}
           <div className="student-actions"><AdminButton type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton><AdminButton type="submit" disabled={saving||auditBusy||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminButton></div>
         </form>;
@@ -101,28 +102,29 @@ export function StudentManagement() {
   return <section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
     <div className="admin-management-actions" role="group" aria-label="Student actions">
-      <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminButton>
+      <AdminButton type="button" variant="solid" color="orange" highContrast size="3" aria-haspopup="dialog" aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminButton>
       <TabRefreshButton updatedAt={updatedAt} disabled={isFetching||saving||auditBusy} onClick={()=>{if(canLeaveDraft()){setEditing(undefined);setError('');void refresh();}}} />
     </div>
     <div className="student-workspace">
       <div className="student-list-area">
         <div className="student-filters" role="group" aria-label="Student filters">
           <AdminTextField className="student-search" label="Search students" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID" />
-          <AdminSelectField label="Status" id="student-status-filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></AdminSelectField>
-          <AdminSelectField label="Sort by" id="student-sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
+          <AdminSelectField label="Status" id="student-status-filter" value={filter} onValueChange={setFilter}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></AdminSelectField>
+          <AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </div>
         <span className="stark-muted">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</span>
         {listError&&(!roster||accessDenied)&&<p role="alert">{accessDenied?'You no longer have access to students':'Could not load students. Try Refresh'}</p>}
         {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<p>No matching students</p>}
         <ul className="student-list" aria-label="Students">
-          {visible.map(s=><li key={s.id} className="stark-panel student-row">
-            <div><strong>{name(s)||'Details pending'}</strong>{s.preferredName&&s.preferredName!==s.firstName&&<small>Official name: {s.firstName} {s.lastName}</small>}<small>ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</small>{!s.active&&<small>Inactive</small>}</div>
-            <AdminButton size="small" type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</AdminButton>
-          </li>)}
+          {visible.map(s=><li key={s.id}><Card size="2" variant="surface"><Flex align="start" justify="between" gap="3">
+            <Flex direction="column" gap="1"><Text weight="medium">{name(s)||'Details pending'}</Text>{s.preferredName&&s.preferredName!==s.firstName&&<Text size="2" color="gray">Official name: {s.firstName} {s.lastName}</Text>}
+              <Text size="2" color="gray">ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</Text>{!s.active&&<div><Badge variant="outline" color="gray">Inactive</Badge></div>}</Flex>
+            <AdminButton size="2" type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</AdminButton>
+          </Flex></Card></li>)}
         </ul>
       </div>
-      {!accessDenied&&editing&&<div ref={editorRef} className="student-editor stark-panel">
-        <h3>Edit student</h3>
+      {!accessDenied&&editing&&<Card ref={editorRef} className="student-editor" size="2" variant="surface">
+        <Heading as="h3" size="3" mb="3">Edit student</Heading>
         {rosterForm}
         <div className="student-history">
           <AdminButton type="button" aria-expanded={audit!==null} disabled={auditBusy||saving} onClick={()=>void showAudit()}>{auditBusy?'Loading history…':audit?'Hide change history':'View change history'}</AdminButton>
@@ -133,10 +135,10 @@ export function StudentManagement() {
             <ul className="student-list">{audit.map(a=><li key={a.id} className="student-audit-entry"><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><dl>{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><div key={k}><dt>{label}</dt><dd>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</dd></div>)}</dl></li>)}</ul>
           </section>}
         </div>
-      </div>}
+      </Card>}
     </div>
-    {!accessDenied&&editing===null&&<AddDialog id="student-add-dialog" labelledBy="student-add-heading" onDismiss={()=>open(undefined)}>
-      <div className="student-form"><h3 id="student-add-heading">Add student</h3>{rosterForm}</div>
-    </AddDialog>}
+    {!accessDenied&&editing===null&&<AdminDialog id="student-add-dialog" title="Add student" onDismiss={()=>open(undefined)}>
+      {rosterForm}
+    </AdminDialog>}
   </section>;
 }

@@ -1,4 +1,4 @@
-import { HttpError, useGetList, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'react-admin';
+import { HttpError, useGetList, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'ra-core';
 import { QueryClient } from '@tanstack/react-query';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 

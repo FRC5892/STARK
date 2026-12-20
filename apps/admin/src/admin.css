@@ -4,39 +4,6 @@
   max-width: 1120px;
   margin: 0 auto;
 }
-.stark-ui.admin-shell :is(select, input:not([type=checkbox])):where(:not([data-stark-radix] *)) {
-  box-sizing: border-box;
-  block-size: var(--stark-control-height);
-  padding-block: var(--stark-space-1);
-}
-.admin-field {
-  display: grid;
-  gap: var(--stark-space-2);
-  min-inline-size: 0;
-  font-weight: 600;
-}
-.admin-field .MuiInputBase-root { inline-size: 100%; min-inline-size: 0; font: inherit; font-weight: 400; }
-.admin-field .MuiInputBase-input { inline-size: 100%; min-inline-size: 0; }
-.stark-ui .admin-field input::placeholder { color: var(--stark-muted); opacity: 1; }
-.stark-ui .admin-field .MuiNativeSelect-select { padding-inline-end: var(--stark-space-8); border-radius: var(--stark-control-radius); }
-.admin-field .MuiNativeSelect-icon { inset-inline-end: var(--stark-space-2); color: var(--stark-muted); }
-.admin-checkbox {
-  display: flex;
-  align-items: center;
-  gap: var(--stark-space-2);
-  min-block-size: var(--stark-control-height);
-  cursor: pointer;
-}
-.admin-checkbox .MuiCheckbox-root {
-  flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  padding: 0;
-  color: var(--stark-muted);
-}
-.admin-checkbox .MuiCheckbox-root.Mui-checked { color: var(--stark-accent); }
-.admin-checkbox .MuiCheckbox-root.Mui-focusVisible { outline: 3px solid var(--stark-accent); outline-offset: 2px; }
-.admin-checkbox .MuiCheckbox-root.Mui-disabled { opacity: .55; }
 .admin-heading p { margin: 0; color: var(--stark-muted); }
 
 .admin-shell .admin-heading {
@@ -71,7 +38,7 @@
   gap:var(--stark-space-4);
 }
 .admin-sign-in-form p { margin:0; }
-.admin-sign-in-options .admin-checkbox { justify-content:center; text-align:start; }
+.admin-sign-in-options { display:grid; justify-items:center; gap:var(--stark-space-1); }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 .admin-heading .admin-identity { margin-block-start:calc(-1 * var(--stark-space-2)); }
@@ -179,16 +146,19 @@ html {
 }
 .admin-list-updated {
   min-inline-size:0;
-  font-size:.875rem;
   text-align:end;
 }
 .admin-list-clock { white-space: nowrap; }
-.admin-management-actions .stark-icon-button { flex: 0 0 var(--stark-control-height); }
-.stark-ui .admin-add-dialog {
-  width: min(32rem, calc(100% - 2 * var(--stark-gutter)));
-  max-height: calc(100dvh - 2 * var(--stark-gutter));
-  overscroll-behavior: contain;
-  overflow: auto;
-  color: var(--stark-fg);
+
+/* The notification layer belongs to the Admin shell; Radix styles the callout. */
+.admin-notification-slot {
+  position:fixed; inset-inline:var(--stark-space-4); inset-block-end:calc(var(--stark-space-4) + env(safe-area-inset-bottom, 0px));
+  display:grid; justify-content:center; pointer-events:none;
 }
-.admin-add-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.admin-notification-slot > * { max-inline-size:min(32rem, 100%); min-inline-size:0; pointer-events:auto; }
+@media (prefers-reduced-motion:no-preference) {
+  .admin-notification-slot { animation:admin-notification-in 220ms ease-out; }
+}
+@keyframes admin-notification-in { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+/* Modal controls take precedence over incidental status messages. */
+body:has([role="dialog"][data-state="open"]) .admin-notification-slot { visibility:hidden; }

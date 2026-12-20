@@ -33,16 +33,19 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const statusFilter=filters.getByRole('combobox',{name:'Status',exact:true});
   const sortFilter=filters.getByRole('combobox',{name:'Sort by',exact:true});
   await expect.poll(async()=>{
-    const [query,status,sort]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    const [query,status,sort]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
     return !!query&&!!status&&!!sort&&query.y+query.height<=status.y&&status.y+status.height<=sort.y&&
       Math.abs(query.height-status.height)<=1&&Math.abs(status.height-sort.height)<=1;
   }).toBe(true);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students phone.png',animations:'disabled'});
   await search.fill('000123');
   await page.getByRole('button',{name:'Edit Test Student (000123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
   const activeStudent=page.getByRole('checkbox',{name:'Active student'});
-  await expect(activeStudent).toHaveAttribute('data-reload-value','true');
-  await activeStudent.uncheck();
+  await expect(activeStudent).toBeChecked();
+  await activeStudent.click();
+  await expect(activeStudent).not.toBeChecked();
+  await expect(page.getByRole('region',{name:'Student roster'})).toHaveAttribute('data-reload-dirty','true');
   await page.getByRole('button',{name:'Save student'}).click();
   const updatedToast=page.getByRole('status').filter({hasText:'Student updated'});
   await expect(updatedToast).toBeVisible();
@@ -53,7 +56,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByRole('button',{name:'Close',exact:true}).click();
   const status=page.getByRole('combobox',{name:'Status',exact:true});
   await expect(status).toBeVisible();
-  await status.selectOption('inactive');
+  await status.click();
+  await page.getByRole('option',{name:'Inactive',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Test Student (000123)'})).toBeVisible();
   await page.getByLabel('Search students').clear();
   const studentActions=page.getByRole('group',{name:'Student actions'});
@@ -88,7 +92,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize({width:951,height:600});
   await page.emulateMedia({colorScheme:'light'});
-  await status.selectOption('all');
+  await status.click();
+  await page.getByRole('option',{name:'All students',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Nickname Synthetic (000456)'})).toBeVisible();
   await expect.poll(async()=>{
     const list=await page.locator('.student-list-area').boundingBox();
@@ -96,15 +101,16 @@ test('mentor can manage student roster on phone and wider display',async({page})
     return !!list&&!!editor&&editor.x>=list.x+list.width;
   }).toBe(true);
   await expect.poll(async()=>{
-    const [query,statusBox,sortBox]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    const [query,statusBox,sortBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
     return !!query&&!!statusBox&&!!sortBox&&query.y+query.height<=statusBox.y&&
       Math.abs(statusBox.y-sortBox.y)<=1&&sortBox.x>=statusBox.x+statusBox.width;
   }).toBe(true);
   await page.getByRole('button',{name:'Close',exact:true}).click();
   await expect.poll(async()=>{
-    const [query,statusBox,sortBox]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    const [query,statusBox,sortBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
     return !!query&&!!statusBox&&!!sortBox&&Math.abs(query.y-statusBox.y)<=1&&
       Math.abs(statusBox.y-sortBox.y)<=1&&statusBox.x>=query.x+query.width&&sortBox.x>=statusBox.x+statusBox.width;
   }).toBe(true);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students wide.png',animations:'disabled'});
 });

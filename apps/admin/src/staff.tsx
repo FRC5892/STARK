@@ -1,10 +1,12 @@
+import { Badge, Card, Flex, Heading, Table, Text } from '@radix-ui/themes';
+import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminButton, AdminSelectField, AdminSwitch, AdminTextField } from './admin-controls.js';
-import { AddDialog } from './add-dialog.js';
+import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
-import { DataTable, HttpError, useCreate, useUpdate } from 'react-admin';
+import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
@@ -41,22 +43,18 @@ function accountStatus(active:boolean,bound:boolean){
 }
 
 function AdminAccountStatus({user}:{user:AdminAccount}) {
-  const status=accountStatus(user.active,user.bound);
-  return <span className="management-card-badge" data-state={status.state}>{status.label}</span>;
+  const {state,label}=accountStatus(user.active,user.bound);
+  return <Badge radius="full" color={state==='active'?'jade':state==='pending'?'amber':'gray'} variant={state==='disabled'?'outline':'soft'}>{label}</Badge>;
 }
 
 function AdminAccountIdentity({user}:{user:AdminAccount}) {
-  return <div className="staff-identity">
-    <strong>{user.displayName || user.email}</strong>
-    {user.displayName && <small>{user.email}</small>}
-    <dl className="staff-account-compact">
-      <dt>Role</dt><dd>{adminRoleLabels[user.role]}</dd>
-      <dt>Status</dt><dd><AdminAccountStatus user={user}/></dd>
-    </dl>
-  </div>;
+  return <Flex direction="column" gap="1" className="staff-identity">
+    <Text weight="medium">{user.displayName || user.email}</Text>
+    {user.displayName&&<Text size="2" color="gray">{user.email}</Text>}
+  </Flex>;
 }
-
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
+  const compact=useMediaQuery('(max-width: 699px)');
   const {records:accounts,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<AdminAccount>(adminAccountsResource);
   const [createAccount,createState]=useCreate<Pick<AdminAccount,'email'|'role'>,Error,AdminAccount>(
     adminAccountsResource,{}, {mutationMode:'pessimistic'},
@@ -129,66 +127,90 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   }
   const feedback=(area:typeof feedbackArea)=>feedbackArea===area && error && <p role="alert" className="staff-error">{error}</p>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
-  return <section className="staff" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
-    <header className="admin-tab-intro">
-      <h2 className="admin-section-heading">Admins</h2>
-      <p>Mentors manage team operations; System Admins also manage admin access and kiosks</p>
-      <div className="admin-management-actions" role="group" aria-label="Admin actions">
-        <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
-        <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
-      </div>
-    </header>
-    <div className="staff-workspace">
-    <section className="staff-accounts" aria-label="Admin accounts">
-      {feedback('accounts')}
-      {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</p>}
-      {loaded ? <DataTable aria-label="Admin accounts" className="staff-account-table" resource={adminAccountsResource}
-        data={users} bulkActionButtons={false} rowClick={false} empty={<p>No admin accounts</p>}>
-        <DataTable.Col source="email" label="Account" disableSort render={(user:AdminAccount)=><AdminAccountIdentity user={user}/>} />
-        <DataTable.Col source="role" label="Role" disableSort className="staff-role-column"
-          render={(user:AdminAccount)=>adminRoleLabels[user.role]} />
-        <DataTable.Col source="active" label="Status" disableSort className="staff-status-column"
-          render={(user:AdminAccount)=><AdminAccountStatus user={user}/>} />
-        <DataTable.Col label="Actions" align="right" headerClassName="staff-action-column" render={(user:AdminAccount)=><AdminButton size="small"
-          aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
-          disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>} />
-      </DataTable> : <p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>}
+  function editButton(user:AdminAccount){
+    return <AdminButton size="2" aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
+      disabled={busy} onClick={()=>edit(user)}>Edit</AdminButton>;
+  }
+  return <Flex asChild direction="column" gap="4">
+    <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
+      <Flex asChild direction="column" gap="4"><header>
+        <h2 className="admin-section-heading">Admins</h2>
+        <Text as="p">Mentors manage team operations; System Admins also manage admin access and kiosks</Text>
+        <Flex role="group" aria-label="Admin actions" align="center" justify="between" gap="3" wrap="wrap">
+          <AdminButton size="3" variant="solid" color="orange" highContrast aria-haspopup="dialog" aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add admin</AdminButton>
+          <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>void run('accounts',refresh)} />
+        </Flex>
+      </header></Flex>
+      <section aria-label="Admin accounts">
+        {feedback('accounts')}
+        {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</p>}
+        {!loaded?<p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>:
+          users.length===0?<p>No admin accounts</p>:
+          compact?<Flex direction="column" gap="3" role="list" aria-label="Admin accounts">
+            {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
+              <Flex direction="column" gap="3">
+                <AdminAccountIdentity user={user}/>
+                <Flex justify="between" gap="2" wrap="wrap" align="center"><Text size="2" color="gray">{adminRoleLabels[user.role]}</Text><AdminAccountStatus user={user}/></Flex>
+                <Flex justify="end">{editButton(user)}</Flex>
+              </Flex>
+            </Card>)}
+          </Flex>:
+          <Table.Root variant="surface" size="2">
+            <caption className="admin-section-heading">Admin accounts</caption>
+            <Table.Header><Table.Row>
+              <Table.ColumnHeaderCell>Account</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
+            </Table.Row></Table.Header>
+            <Table.Body>{users.map(user=><Table.Row key={user.id} data-account-record={user.id} align="start">
+              <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell>{adminRoleLabels[user.role]}</Table.Cell>
+              <Table.Cell><AdminAccountStatus user={user}/></Table.Cell><Table.Cell justify="end">{editButton(user)}</Table.Cell>
+            </Table.Row>)}</Table.Body>
+          </Table.Root>}
+      </section>
+      {showAdd&&<AdminDialog id="admin-add-dialog" title="Add admin" description="Add a Google email and assign a role. No invitation email is sent." onDismiss={closeAdd}>
+        <Flex asChild direction="column" gap="3"><form onSubmit={add} aria-labelledby="admin-add-dialog-title">
+          <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
+          <AdminSelectField label="Role" value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
+          <Flex gap="3" justify="end"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></Flex>
+          {feedback('approve')}
+        </form></Flex>
+      </AdminDialog>}
+      {draft&&<AdminDialog id="admin-edit-dialog" title="Edit admin" description={draft.original.email} onDismiss={closeEdit}>
+        <Flex asChild direction="column" gap="3"><form aria-labelledby="admin-edit-dialog-title" onSubmit={save}>
+          <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>
+            <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
+          </AdminSelectField>
+          <AdminSwitch label="Account access" checked={draft.active} disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}>
+            {accountStatus(draft.active,draft.original.bound).label}
+          </AdminSwitch>
+          <Flex gap="3" justify="end"><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
+            <AdminButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminButton></Flex>
+          {feedback('edit')}
+        </form></Flex>
+      </AdminDialog>}
+      <Card size="2" variant="surface">
+        <Flex direction="column" gap="3">
+          <Flex><AdminButton variant="ghost" aria-expanded={showLogs} aria-controls="staff-security-audit" disabled={busy} onClick={()=>void run('audit',async()=>{
+            if(showLogs){setShowLogs(false);setLogs([]);return;}
+            setLogs((await readSecurityAudit()).logs);setShowLogs(true);
+          })}>{showLogs?'Hide security audit':'View security audit'}</AdminButton></Flex>
+          {feedback('audit')}
+          <div id="staff-security-audit" hidden={!showLogs}>
+            {showLogs&&<Flex asChild direction="column" gap="3"><section aria-labelledby="staff-audit-heading">
+              <Heading as="h3" id="staff-audit-heading" size="3">Recent security activity</Heading>
+              <Text as="p" size="2" color="gray">Latest 100 entries, displayed in your local time</Text>
+              <Flex asChild direction="column" gap="2"><ul className="staff-audit-list" aria-label="Security audit">
+                {logs.map(log=><li key={log.id}><Card size="1" variant="surface"><Flex asChild direction="column" gap="1"><dl className="staff-audit-details">
+                  <Flex gap="2"><Text asChild color="gray"><dt>Time</dt></Text><dd>{new Date(log.occurredAt).toLocaleString()}</dd></Flex>
+                  <Flex gap="2"><Text asChild color="gray"><dt>Action</dt></Text><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></Flex>
+                  <Flex gap="2"><Text asChild color="gray"><dt>Actor</dt></Text><dd>{name(log.actorId)}</dd></Flex>
+                  <Flex gap="2"><Text asChild color="gray"><dt>Account</dt></Text><dd>{name(log.targetUserId)}</dd></Flex>
+                </dl></Flex></Card></li>)}
+              </ul></Flex>
+            </section></Flex>}
+          </div>
+        </Flex>
+      </Card>
     </section>
-    </div>
-    {showAdd&&<AddDialog id="admin-add-dialog" labelledBy="staff-approve-heading" onDismiss={closeAdd}>
-      <form onSubmit={add} className="staff-approve staff-form" aria-labelledby="staff-approve-heading">
-        <div className="staff-intro"><h3 id="staff-approve-heading">Add admin</h3><p>Add a Google email and assign a role. No invitation email is sent.</p></div>
-        <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
-        <AdminSelectField label="Role" data-reload-value="MENTOR" value={role} disabled={busy} onChange={e=>setRole(e.target.value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
-        <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
-        {feedback('approve')}
-      </form>
-    </AddDialog>}
-    {draft&&<AddDialog id="admin-edit-dialog" labelledBy="admin-edit-heading" onDismiss={closeEdit}>
-      <form className="staff-form" aria-labelledby="admin-edit-heading" onSubmit={save}>
-        <div className="staff-intro"><h3 id="admin-edit-heading">Edit admin</h3><p>{draft.original.email}</p></div>
-        <AdminSelectField label="Role" data-reload-value={draft.original.role} value={draft.role} disabled={busy} onChange={e=>setDraft({...draft,role:e.target.value as Role})}>
-          <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
-        </AdminSelectField>
-        <AdminSwitch label="Account access" tone={accountStatus(draft.active,draft.original.bound).tone}
-          data-reload-value={String(draft.original.active)} checked={draft.active} disabled={busy} onChange={e=>setDraft({...draft,active:e.target.checked})}>
-          {accountStatus(draft.active,draft.original.bound).label}
-        </AdminSwitch>
-        <div className="staff-toolbar">
-          <AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
-          <AdminButton className="stark-primary" type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminButton>
-        </div>
-        {feedback('edit')}
-      </form>
-    </AddDialog>}
-    <div className="staff-audit stark-panel">
-      <AdminButton className="staff-audit-toggle" type="button" aria-expanded={showLogs} aria-controls={showLogs?'staff-security-audit':undefined} disabled={busy} onClick={()=>void run('audit',async()=>{
-        if(showLogs){setShowLogs(false);setLogs([]);return;}
-        setLogs((await readSecurityAudit()).logs);setShowLogs(true);
-      })}><span className="staff-audit-label">{showLogs?'Hide security audit':'View security audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/></AdminButton>
-      {feedbackArea==='audit' && error && <div className="staff-audit-feedback">{feedback('audit')}</div>}
-      {showLogs && <section className="staff-audit-section" id="staff-security-audit" aria-labelledby="staff-audit-heading"><header className="staff-audit-heading"><h3 id="staff-audit-heading">Recent security activity</h3><p>Latest 100 entries, displayed in your local time</p></header>
-        <ul className="staff-list staff-audit-list" aria-label="Security audit">{logs.map(log=><li key={log.id}><dl className="staff-audit-row stark-panel"><div><dt>Time</dt><dd>{new Date(log.occurredAt).toLocaleString()}</dd></div><div><dt>Action</dt><dd>{log.action.toLowerCase().replaceAll('_',' ')}</dd></div><div><dt>Actor</dt><dd>{name(log.actorId)}</dd></div><div><dt>Account</dt><dd>{name(log.targetUserId)}</dd></div></dl></li>)}</ul></section>}
-    </div>
-  </section>;
+  </Flex>;
 }

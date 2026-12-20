@@ -1,6 +1,6 @@
 import { pilotIds, pilotPrefix } from '../../../packages/shared/src/barcode-pilot.js';
 import { Button, Flex, Text } from '@radix-ui/themes';
-import { KioskDialog } from './kiosk-dialog.js';
+import { AdminDialog } from './admin-dialog.js';
 
 // Pre-encoded Code 128 run widths for the two fixed test fixtures (including checksums).
 // This keeps the rendered badges vector-sharp without a barcode dependency.
@@ -21,7 +21,7 @@ function bars(pattern:string){
 }
 
 export function KioskTestBarcodes({id,onDismiss}:{id:string;onDismiss:()=>void}){
-  return <KioskDialog id={id} title="Test barcodes" description="Test scans don’t count toward attendance" light onDismiss={onDismiss}>
+  return <AdminDialog id={id} title="Test barcodes" description="Test scans don’t count toward attendance" light onDismiss={onDismiss}>
     <Flex direction="column" gap="7" className="kiosk-test-barcodes">
       {pilotIds.map((badge,index)=>{
         const label=index===0?'Test badge A':'Test badge B';
@@ -36,5 +36,5 @@ export function KioskTestBarcodes({id,onDismiss}:{id:string;onDismiss:()=>void})
       })}
       <Flex justify="end"><Button variant="soft" color="gray" onClick={onDismiss}>Close</Button></Flex>
     </Flex>
-  </KioskDialog>;
+  </AdminDialog>;
 }

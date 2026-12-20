@@ -1,7 +1,7 @@
 import { Dialog, Flex, Theme } from '@radix-ui/themes';
 import { useRef, type ReactNode } from 'react';
 
-export function KioskDialog({id,title,description,onDismiss,children,light=false}:{id:string;title:string;description?:string;onDismiss:()=>void;children:ReactNode;light?:boolean}){
+export function AdminDialog({id,title,description,onDismiss,children,light=false}:{id:string;title:string;description?:string;onDismiss:()=>void;children:ReactNode;light?:boolean}){
   const trigger=useRef(document.activeElement);
   const content=<Dialog.Root open onOpenChange={open=>{if(!open)onDismiss();}}>
     <Dialog.Content id={id} data-stark-radix maxWidth="520px" aria-labelledby={id+'-title'}
