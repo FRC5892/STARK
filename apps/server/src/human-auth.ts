@@ -124,6 +124,12 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   }));
   router.use(['/auth','/admin'], auth.initialize());
   router.use(['/auth','/admin'], auth.session());
+  // Every Admin API requires a verified human session before its role or action policy runs.
+  // OAuth entry points and kiosk pairing/device auth stay on their own branches.
+  router.use('/admin',(req,res,next)=>{
+    if(!req.user){res.status(401).json({error:'not_authenticated'});return;}
+    next();
+  });
   const startGoogleSignIn: RequestHandler = (req, res, next) => {
     const remember = req.method === 'POST';
     // A cross-site link cannot opt in to a longer session.

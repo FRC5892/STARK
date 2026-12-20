@@ -57,6 +57,23 @@ test('release probe advertises the build without database work or caching', asyn
   });
 });
 
+test('API requests share one boundary without exposing unversioned routes', async () => {
+  await withServer(async () => {}, async url => {
+    for (const path of ['/api', '/api/v1/unknown', '/api/v2/health', '/api/health', '/api/admin/integrations/attendance/hours']) {
+      const response=await fetch(url+path);
+      assert.equal(response.status,404,path);
+      assert.deepEqual(await response.json(),{error:'not_found'});
+      assert.equal(response.headers.get('cache-control'),'no-store',path);
+    }
+    const protectedRoute=await fetch(url+'/api/v1/admin/integrations/attendance/hours');
+    assert.equal(protectedRoute.status,503);
+    assert.deepEqual(await protectedRoute.json(),{error:'authentication_unavailable'});
+    assert.equal(protectedRoute.headers.get('cache-control'),'no-store');
+    assert.equal(protectedRoute.headers.get('x-stark-version'),'test');
+    assert.equal((await fetch(url+'/api/v1/version',{method:'POST'})).status,404);
+  });
+});
+
 test('entry documents bypass stale validators while hashed assets stay immutable', async () => {
   const root = await mkdtemp(join(tmpdir(),'stark-cache-'));
   try {

@@ -8,3 +8,5 @@ This is a read-only preview of the reporting contract. Today it requires an exis
 - The response contains `from`, `to`, `page`, `rows`, and `hasMore`. Row fields are `studentKey` (STARK's internal opaque identifier), `completedMs`, `approvedMs`, `totalMs`, `pendingCount`, `meetingCount`, and `sessionCount`. No student names, badge numbers, or raw scans are in the payload. Identifiers and hours should still be treated as private.
 - The same totals calculation powers the Admin Hours tab. Neither consumer can change attendance via these routes. Responses are not cacheable.
 - The integration router requires an authorization middleware before any data handler. A future external mount can supply a separately approved and scoped machine policy without changing calculation or output. Do not reuse browser session cookies as an integration credential.
+
+All API traffic enters through the shared `/api` router. Existing endpoints keep their `/api/v1` URLs. Health and version are explicit public probes, Admin always checks the human session before route permissions, and Google sign-in and kiosk pairing retain their separate policies.

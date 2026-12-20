@@ -1,8 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import { resolve } from 'node:path';
-import { readinessSchema } from '@stark/shared';
-import { createReadinessCheck } from './readiness.js';
+import { createApiRouter } from './api.js';
 
 export interface AppOptions {
   checkDatabase: () => Promise<void>;
@@ -13,23 +12,9 @@ export interface AppOptions {
 
 export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: AppOptions) {
   const app = express();
-  const checkReadiness = createReadinessCheck(checkDatabase);
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use('/api/v1', (_req, res, next) => { res.set('X-STARK-Version', version); next(); });
-  // Lightweight release probe: no session, no database query.
-  app.get('/api/v1/version', (_req, res) => res.set('Cache-Control', 'no-store').json({ version }));
-  app.get('/api/v1/health', async (_req, res) => {
-    res.set('Cache-Control', 'no-store');
-    const ready = await checkReadiness();
-    const body = readinessSchema.parse({ service: 'stark', status: ready ? 'ready' : 'unavailable', version });
-    res.status(ready ? 200 : 503).json(body);
-  });
-  if (humanAuth) app.use('/api/v1', humanAuth);
-  else app.use(['/api/v1/auth','/api/v1/admin','/api/v1/kiosk/status','/api/v1/kiosk/pair/start','/api/v1/kiosk/pair/claim'], (_req, res) => res.set('Cache-Control', 'no-store').status(503).json({ error: 'authentication_unavailable' }));
-  app.use('/api', (_req, res) => {
-    res.set('Cache-Control', 'no-store').status(404).json({ error: 'not_found' });
-  });
+  app.use('/api', createApiRouter({ checkDatabase, version, humanAuth }));
   // A form submission to STARK can navigate to Google via its OAuth redirect.
   // Only the Admin document needs this additional destination.
   app.get(['/admin/', '/admin/index.html'], helmet.contentSecurityPolicy({
