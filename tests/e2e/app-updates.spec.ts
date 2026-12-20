@@ -80,7 +80,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   const update=page.getByRole('button',{name:'Update',exact:true});
   await expect(update).toBeVisible();
-  await expect(update).toHaveAttribute('data-accent-color','orange');
+  await expect(update).toHaveCSS('background-color','rgb(183, 72, 0)');
   await expect(update).toHaveText('');
   await expect(email).toHaveValue('unsaved@example.com');
   await expect(page.locator('.admin-tab-content > section[data-reload-dirty]')).toHaveAttribute('data-reload-dirty','true');
@@ -134,7 +134,8 @@ test('automatic updates retain the loaded kiosk if the server cannot be reached'
   await page.route('**/api/v1/kiosk/status',route=>route.fulfill({headers,json:{status:'unpaired'}}));
   await page.route('**/api/v1/version',route=>{probes++;return route.abort('internetdisconnected');});
   await page.goto('/kiosk/');
-  await expect(page.getByRole('button',{name:'Update',exact:true})).toBeVisible();
+  const update=page.getByRole('button',{name:'Update',exact:true});
+  await expect(update).toHaveCSS('background-color','rgb(183, 72, 0)');
   await page.clock.fastForward(5000);
   await expect.poll(()=>probes).toBeGreaterThan(0);
   expect(navigations).toBe(1);

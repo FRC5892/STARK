@@ -142,7 +142,7 @@ function AuthHome() {
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
         <AdminIconButton aria-label={update?'Update':'Reload app'} title={update?'Update available':'Reload app'}
-          color={update?'orange':undefined} variant={update?'solid':undefined} highContrast={!!update} onClick={reload}>
+          data-update-ready={update?true:undefined} color={update?'orange':undefined} variant={update?'solid':undefined} onClick={reload}>
           <RefreshIcon/>
         </AdminIconButton>
         {state.status === 'signed-in' && <AdminIconButton aria-label={pending ? 'Signing out…' : 'Sign out'} title={pending ? 'Signing out…' : 'Sign out'} disabled={pending} onClick={() => void signOut()}>
