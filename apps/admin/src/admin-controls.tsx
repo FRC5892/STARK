@@ -54,12 +54,16 @@ export function AdminButton({type='button',variant,color,highContrast,...props}:
     color={color??(type==='submit'?'orange':'gray')} highContrast={highContrast??(type==='submit')}/>;
 }
 
+export function AdminPrimaryButton(props:ComponentProps<typeof Button>) {
+  return <AdminButton {...props} variant="solid" color="orange" highContrast={false} data-brand-primary />;
+}
+
 export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Button>,'children'|'aria-controls'|'disabled'|'onClick'>) {
   const size=useTabActionSize();
-  return <AdminButton {...props} size={size} variant="solid" color="orange" highContrast aria-haspopup="dialog">
+  return <AdminPrimaryButton {...props} size={size} aria-haspopup="dialog">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10"/></svg>
     {children}
-  </AdminButton>;
+  </AdminPrimaryButton>;
 }
 
 export function AdminIconButton({variant='soft',color='gray',size='3',...props}:ComponentProps<typeof IconButton>) {

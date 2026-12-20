@@ -35,7 +35,12 @@
 .pair-code strong { font-size:1.6rem; font-size:clamp(1.6rem,6vw,3rem); letter-spacing:.07em; }
 .pair-code small { color:var(--stark-muted); }
 .pair-actions { display:flex; flex-wrap:wrap; justify-content:center; }
-.kiosk-shell .update-message { grid-column:1 / -1; margin:0; font-size:1rem; color:var(--stark-muted); }
+.stark-ui button.stark-icon-button[data-update-ready],
+.stark-ui button.stark-icon-button[data-update-ready]:hover:not(:disabled) {
+  background:var(--stark-primary-fill);
+  border-color:var(--stark-accent);
+  color:var(--stark-primary-text);
+}
 .kiosk-keypad-hint { display:block; margin-top:var(--stark-space-3); }
 
 .barcode-pilot { margin:0 auto; max-width:24rem; }

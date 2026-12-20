@@ -135,13 +135,15 @@ function AuthHome() {
         navigate(section);
       }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <Badge ml="1" color="amber" size="1">{reviewCount.data}</Badge></>}</TabNav.Link>;
   }
+  const reload=()=>setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading');
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';
   return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={showAuthLayout?'stark-heading admin-heading admin-heading-auth':'stark-heading admin-heading'}>
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
-        <AdminIconButton aria-label="Reload app" title="Reload app" onClick={() => setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading')}>
-          <RefreshIcon />
+        <AdminIconButton aria-label={update?'Update':'Reload app'} title={update?'Update available':'Reload app'}
+          data-update-ready={update?true:undefined} color={update?'orange':undefined} variant={update?'solid':undefined} onClick={reload}>
+          <RefreshIcon/>
         </AdminIconButton>
         {state.status === 'signed-in' && <AdminIconButton aria-label={pending ? 'Signing out…' : 'Sign out'} title={pending ? 'Signing out…' : 'Sign out'} disabled={pending} onClick={() => void signOut()}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/></svg>
@@ -153,7 +155,6 @@ function AuthHome() {
       </div>}
       {error && <AdminError className="admin-heading-error">{error}</AdminError>}
     </header>
-    {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}
     <div key="admin-content" className={state.status==='signed-in'?'admin-workspace':undefined}>
     {state.status === 'loading' ? <Flex justify="center"><Card size="2" variant="surface">

@@ -78,7 +78,12 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   next=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await expect(page.getByText(/Update available/)).toBeVisible();
+  // A modal makes the header inaccessible until the dialog closes. Inspect
+  // the indicator behind it without relaxing the modal or touching the draft.
+  const update=page.locator('header button[aria-label="Update"]');
+  await expect(update).toBeVisible();
+  await expect(update).toHaveCSS('background-color','rgb(183, 72, 0)');
+  await expect(update).toHaveText('');
   await expect(email).toHaveValue('unsaved@example.com');
   await expect(page.locator('.admin-tab-content > section[data-reload-dirty]')).toHaveAttribute('data-reload-dirty','true');
   await page.clock.fastForward(3000);
@@ -111,7 +116,7 @@ test('kiosk waits for pairing before accepting an automatic update',async({page}
   await page.route('**/api/v1/version',route=>route.fulfill({headers,json:{version:nextVersion}}));
   await page.goto('/kiosk/');
   await page.getByRole('button',{name:'Generate pairing code'}).click();
-  await expect(page.getByText(/Update available/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Update',exact:true})).toBeDisabled();
   await page.clock.fastForward(3000);
   expect(navigations).toBe(1);
   await expect(page.getByText('ABC123DE45')).toBeVisible();
@@ -131,7 +136,8 @@ test('automatic updates retain the loaded kiosk if the server cannot be reached'
   await page.route('**/api/v1/kiosk/status',route=>route.fulfill({headers,json:{status:'unpaired'}}));
   await page.route('**/api/v1/version',route=>{probes++;return route.abort('internetdisconnected');});
   await page.goto('/kiosk/');
-  await expect(page.getByText(/Update available/)).toBeVisible();
+  const update=page.getByRole('button',{name:'Update',exact:true});
+  await expect(update).toHaveCSS('background-color','rgb(183, 72, 0)');
   await page.clock.fastForward(5000);
   await expect.poll(()=>probes).toBeGreaterThan(0);
   expect(navigations).toBe(1);
@@ -199,7 +205,7 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   deployed=true;
   // No clicks, focus events, or explicit refreshes after initial navigation.
   await page.clock.fastForward(5*60_000+1000);
-  await expect(page.getByText(/Update available/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Update',exact:true})).toBeVisible();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);
   await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
@@ -208,7 +214,7 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   // The test server still serves the original bundle, simulating stale HTML
   // during a rollout. Avoid a loop, but allow another unattended attempt.
   await page.clock.fastForward(60_000);
-  await expect(page.getByText(/Update available/)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Update',exact:true})).toBeVisible();
   await page.clock.fastForward(2000);
   expect(navigations).toBe(2);
   expect(probes).toBe(1);

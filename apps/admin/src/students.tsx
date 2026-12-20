@@ -1,6 +1,6 @@
 import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminEmptyState, AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -93,7 +93,7 @@ export function StudentManagement() {
           {field('graduationYear','Graduation year (optional)')}
           <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
           {error&&<AdminError>{error}</AdminError>}
-          <Flex wrap="wrap" align="center" justify="between" gap="3"><AdminButton type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton><AdminButton type="submit" disabled={saving||auditBusy||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminButton></Flex>
+          <Flex wrap="wrap" align="center" justify="between" gap="3"><AdminButton type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={saving||auditBusy||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminPrimaryButton></Flex>
         </form></Grid>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&

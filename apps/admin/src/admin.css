@@ -31,6 +31,13 @@
   inset-inline-end:max(var(--stark-gutter), env(safe-area-inset-right, 0px));
 }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
+/* Keep primary actions and the update indicator on the shared brand fill. */
+.radix-themes button[data-brand-primary],
+.admin-heading button[data-update-ready] {
+  --accent-9:var(--stark-primary-fill);
+  --accent-10:var(--stark-primary-fill);
+  --accent-contrast:var(--stark-primary-text);
+}
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 .admin-heading .admin-identity { margin-block-start:calc(-1 * var(--stark-space-2)); }
 
