@@ -5,12 +5,13 @@ test('a previously opened kiosk relaunches offline and reconnects before accepti
   const expiry=new Date(Date.now()+30*60_000).toISOString();
   const id='98c0a0bc-3bb3-4a4b-b7f8-af9c596ff060';
   const status={status:'standby',device:{id,label:'Synthetic kiosk',activation:null,test:{id,expiresAt:expiry}},rosterAvailable:true};
-  let requests=0,scans=0,failStatus=false,hold:Promise<void>|undefined;
+  let requests=0,scans=0,failStatus=false,holdStatus=false;
   let release!:()=>void;
+  const hold=new Promise<void>(resolve=>{release=resolve;});
   await context.route('**/api/v1/kiosk/status',async route=>{
     requests++;
     if(failStatus)return route.abort('timedout');
-    if(hold)await hold;
+    if(holdStatus)await hold;
     await route.fulfill({json:status});
   });
   await context.route('**/api/v1/kiosk/attendance/test',route=>{scans++;return route.fulfill({json:{outcome:'checked_in'}});});
@@ -54,7 +55,7 @@ test('a previously opened kiosk relaunches offline and reconnects before accepti
   await context.setOffline(false);
   await expect.poll(()=>requests).toBeGreaterThan(1);
   await expect(badge(reopened)).toHaveText('Offline');
-  hold=new Promise(resolve=>{release=resolve;});
+  holdStatus=true;
   failStatus=false;
   const baseline=requests;
   await expect.poll(()=>requests).toBeGreaterThan(baseline);
