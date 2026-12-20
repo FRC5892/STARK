@@ -13,13 +13,18 @@ for(const width of [320,1100]){
     let pending=[...rows];
     let resolved:unknown[]=[];
     const writes:unknown[]=[];
+    const auditPages:string[]=[];
     const endpoint='**/api/v1/admin/attendance/reviews';
     await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'m',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
     await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
     await page.route(endpoint+'/count',route=>route.fulfill({json:{count:pending.length}}));
-    await page.route(endpoint+'?*',route=>route.fulfill({json:{
-      reviews:new URL(route.request().url()).searchParams.get('state')==='resolved'?resolved:pending,hasMore:false,
-    }}));
+    await page.route(endpoint+'?*',route=>{
+      const params=new URL(route.request().url()).searchParams;
+      if(params.get('state')!=='resolved')return route.fulfill({json:{reviews:pending,hasMore:false}});
+      const auditPage=params.get('page')??'1';
+      auditPages.push(auditPage);
+      return route.fulfill({json:{reviews:auditPage==='1'?resolved.slice(0,2):resolved.slice(2),hasMore:auditPage==='1'&&resolved.length>2}});
+    });
     await page.route(endpoint,async route=>{
       expect(route.request().method()).toBe('POST');
       const input=route.request().postDataJSON();
@@ -79,10 +84,24 @@ for(const width of [320,1100]){
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
     await expect(page.getByText('No missed checkouts to review')).toBeVisible();
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
-    await page.getByRole('radio',{name:'Resolved'}).click();
-    await expect(sage.getByText('Dismissed',{exact:true})).toBeVisible();
-    await expect(page.getByRole(entryRole,{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();
-    if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-resolved.png`});
+    const trigger=page.getByRole('button',{name:'Review audit',exact:true});
+    const history=page.getByRole('region',{name:'Review decisions'});
+    await expect(trigger).toHaveAttribute('aria-expanded','false');
+    await expect(history).toHaveCount(0);
+    expect(auditPages).toEqual([]);
+    if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-audit-closed.png`});
+    await trigger.click();
+    await expect(trigger).toHaveAttribute('aria-expanded','true');
+    await expect(history.getByRole('article',{name:/Sage Example/}).getByText('Dismissed',{exact:true})).toBeVisible();
+    await expect(history.getByRole('article',{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();
+    await expect(page.getByText('No missed checkouts to review')).toBeVisible();
+    await expect(history.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
+    if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-audit-open.png`});
+    await history.getByRole('button',{name:'Next'}).click();
+    await expect(history.getByRole('article',{name:/Robin Example/})).toBeVisible();
+    expect(auditPages).toEqual(['1','2']);
+    await trigger.click();
+    await expect(history).toHaveCount(0);
   });
 }
 

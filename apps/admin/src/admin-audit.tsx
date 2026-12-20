@@ -43,7 +43,7 @@ function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntr
   </section></Flex>;
 }
 
-export function AdminAudit<T extends {id:string}>(props:Props<T>){
+export function AdminAuditDisclosure({title,children}:{title:string;children:ReactNode}){
   const [open,setOpen]=useState(false);
   return <Collapsible.Root open={open} onOpenChange={setOpen}>
     <Card size="2" variant="surface">
@@ -51,15 +51,21 @@ export function AdminAudit<T extends {id:string}>(props:Props<T>){
         <Collapsible.Trigger asChild>
           <Button type="button" size="2" variant="ghost" color="gray">
             <Flex asChild width="100%" align="center" justify="between" gap="3"><span>
-              <Text weight="medium">{props.kind==='kiosk'?'Kiosk audit':'Security audit'}</Text>
+              <Text weight="medium">{title}</Text>
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                 <path d={open?'m4 10 4-4 4 4':'m4 6 4 4 4-4'}/>
               </svg>
             </span></Flex>
           </Button>
         </Collapsible.Trigger>
-        <Collapsible.Content>{open&&<AuditEntries {...props}/>}</Collapsible.Content>
+        <Collapsible.Content>{open&&children}</Collapsible.Content>
       </Flex>
     </Card>
   </Collapsible.Root>;
+}
+
+export function AdminAudit<T extends {id:string}>(props:Props<T>){
+  return <AdminAuditDisclosure title={props.kind==='kiosk'?'Kiosk audit':'Security audit'}>
+    <AuditEntries {...props}/>
+  </AdminAuditDisclosure>;
 }
