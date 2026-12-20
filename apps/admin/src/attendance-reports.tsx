@@ -39,18 +39,18 @@ function ReportsTable({rows}:{rows:ReportRow[]}) {
     <caption className="admin-section-heading">Attendance totals by student</caption>
     <Table.Header><Table.Row>
       <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Completed hours</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved hours</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Pending checkouts</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Hours</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Pending checkouts</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
     </Table.Row></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
       <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>
-      <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
       <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
+      <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
       <Table.Cell><Participation row={row}/></Table.Cell>
     </AdminTableRow>)}</Table.Body>
   </Table.Root>;
@@ -65,8 +65,8 @@ function ReportCards({rows}:{rows:ReportRow[]}) {
           <Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)} hours</Text>
         </Flex>
         <DataList.Root size="1" orientation="horizontal">
-          <DataList.Item><DataList.Label>Completed hours</DataList.Label><DataList.Value>{formatHours(row.completedMs)}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Approved hours</DataList.Label><DataList.Value>{formatHours(row.approvedMs)}</DataList.Value></DataList.Item>
+          <DataList.Item><DataList.Label>Hours</DataList.Label><DataList.Value>{formatHours(row.completedMs)}</DataList.Value></DataList.Item>
+          <DataList.Item><DataList.Label>Approved</DataList.Label><DataList.Value>{formatHours(row.approvedMs)}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Pending checkouts</DataList.Label><DataList.Value>{row.pendingCount}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Participation</DataList.Label><DataList.Value><Participation row={row}/></DataList.Value></DataList.Item>
         </DataList.Root>

@@ -40,7 +40,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:1100,role:'SYSTEM_AD
       expect(endBox?.height).toBe(applyBox?.height);
     }
     const list=report.getByRole(width===320?'list':'table',{name:'Attendance totals by student'});
-    if(width!==320)await expect(list.getByRole('columnheader',{name:'Hours',exact:true})).toBeVisible();
+    if(width!==320)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Pending checkouts','Participation']);
     const item=width===320?'listitem':'row';
     const entry=list.getByRole(item).filter({hasText:'Avery Example'});
     await expect(entry).toContainText('2 meetings · 3 sessions');
