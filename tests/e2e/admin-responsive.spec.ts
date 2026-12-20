@@ -155,8 +155,17 @@ test('mobile sign-in screen uses readable colors and fits the viewport',async ({
   await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
   await page.goto('/admin/?auth=denied');
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
-  await expect(page.getByRole('alert')).toBeVisible();
+  const alert=page.getByRole('alert');
+  await expect(alert).toBeVisible();
+  await expect(alert).toHaveAttribute('data-accent-color','red');
+  await expect(alert).toHaveClass(/rt-Text/);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole('button',{name:'Reload app'}).focus();
+  await page.keyboard.press('Tab');
+  const signIn=page.getByRole('button',{name:'Sign in with Google'});
+  await expect(signIn).toBeFocused();
+  await expect(signIn).toHaveCSS('outline-style','solid');
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Admin Radix alert and focus.png'});
   await page.goto('/admin/');
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   const preview=process.env.STARK_PREVIEW_DIR;

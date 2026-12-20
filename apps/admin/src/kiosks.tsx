@@ -1,6 +1,7 @@
 import { useMediaQuery } from './use-media-query.js';
 import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
+import { AdminError } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
@@ -87,7 +88,7 @@ function KioskTestControl({device,busy,compact,setTestMode}:{device:Device;busy:
 
 function KioskActions({device,busy,edit,editing,revoke}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void}){
   if(device.status==='revoked')return null;
-  return <Flex className="kiosk-table-actions" gap="3" align="center" justify="end">
+  return <Flex className="kiosk-table-actions" gap="3" wrap="wrap" align="center" justify="end">
     <Button size="2" variant="soft" color="red" disabled={busy} onClick={()=>revoke(device)}>Revoke</Button>
     <Button size="2" variant="soft" color="gray" aria-label={'Edit '+device.label} aria-haspopup="dialog"
       aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</Button>
@@ -178,7 +179,7 @@ export function KioskManagement(){
     });
   }
   function feedback(area:'pair'|'list'|'audit'|'edit'){
-    return feedbackArea===area&&error&&<p role="alert">{error}</p>;
+    return feedbackArea===area&&error&&<AdminError>{error}</AdminError>;
   }
   function testControl(device:Device){
     return <KioskTestControl device={device} busy={busy} compact={compact} setTestMode={setTestMode}/>;
@@ -205,7 +206,7 @@ export function KioskManagement(){
       </Flex>
       <section aria-label="Registered kiosk devices">
         {feedback('list')}
-        {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
+        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</AdminError>}
         {!devices?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:
           devices.length===0?<p>No registered kiosks</p>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">

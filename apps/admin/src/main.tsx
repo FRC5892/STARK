@@ -2,7 +2,7 @@ import { Badge, Card, Flex, Spinner, TabNav, Text, Theme } from '@radix-ui/theme
 import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
-import { AdminButton, AdminCheckbox, AdminIconButton } from './admin-controls.js';
+import { AdminButton, AdminError, AdminCheckbox, AdminIconButton } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -30,7 +30,7 @@ type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-ori
 function SignInForm() {
   const [remember, setRemember] = useState(false);
   return <Flex asChild direction="column" align="center" gap="4"><form action="/api/v1/auth/google" method={remember?'post':'get'}>
-    {new URLSearchParams(location.search).get('auth') === 'denied' && <Text as="p" align="center" role="alert">Sign-in was declined or this account is not approved</Text>}
+    {new URLSearchParams(location.search).get('auth') === 'denied' && <AdminError align="center">Sign-in was declined or this account is not approved</AdminError>}
     <AdminButton type="submit" size="3">Sign in with Google</AdminButton>
     <Flex direction="column" align="center" gap="1">
       <AdminCheckbox label="Keep me signed in" checked={remember} onCheckedChange={setRemember} />
@@ -122,7 +122,7 @@ function AuthHome() {
         <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>
         <Badge color="gray" variant="soft" radius="full" size="1" className="admin-role-badge">{adminRoleLabels[state.user.role] ?? 'Unknown role'}</Badge>
       </div>}
-      {error && <p className="admin-heading-error" role="alert">{error}</p>}
+      {error && <AdminError className="admin-heading-error">{error}</AdminError>}
     </header>
     {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}

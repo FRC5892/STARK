@@ -4,7 +4,6 @@
   max-width: 1120px;
   margin: 0 auto;
 }
-.admin-heading p { margin: 0; color: var(--stark-muted); }
 
 .admin-shell .admin-heading {
   display:grid;
@@ -94,15 +93,6 @@ html {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.admin-management-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--stark-space-2);
-}
-.admin-management-actions button { white-space: nowrap; }
-.admin-management-actions > button { flex:none; }
 .admin-list-refresh {
   flex:1 1 0;
   min-inline-size:min-content;

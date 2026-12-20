@@ -2,7 +2,7 @@ import { Badge, Card, DataList, Flex, Heading, Table, Text } from '@radix-ui/the
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminButton, AdminSelectField, AdminSwitch, AdminTextField } from './admin-controls.js';
+import { AdminButton, AdminError, AdminSelectField, AdminSwitch, AdminTextField } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
@@ -125,7 +125,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       showInfo('Access updated');await refreshAudit();
     });
   }
-  const feedback=(area:typeof feedbackArea)=>feedbackArea===area && error && <p role="alert" className="staff-error">{error}</p>;
+  const feedback=(area:typeof feedbackArea)=>feedbackArea===area && error && <AdminError>{error}</AdminError>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   function editButton(user:AdminAccount){
     return <AdminButton size="2" aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
@@ -143,7 +143,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       </header></Flex>
       <section aria-label="Admin accounts">
         {feedback('accounts')}
-        {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</p>}
+        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to admin accounts':'Could not load admin accounts. Try Refresh'}</AdminError>}
         {!loaded?<p>{isFetching?'Loading admin accounts…':'Admin accounts unavailable'}</p>:
           users.length===0?<p>No admin accounts</p>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Admin accounts">

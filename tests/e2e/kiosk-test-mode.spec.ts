@@ -137,6 +137,13 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     expect(Math.abs(barcodeControl!.y+barcodeControl!.height/2-testControl!.y-testControl!.height/2)).toBeLessThanOrEqual(1);
     expect(barcodeControl!.height).toBeGreaterThanOrEqual(24);
     const bounds=await (compact?main:main.getByRole('cell').last()).boundingBox();
+    if(width===744){
+      // Model a cramped Actions cell independently of the runner's system font.
+      await actions.evaluate(el=>el.style.inlineSize='82px');
+      const [revoke,edit]=await Promise.all((await actions.getByRole('button').all()).map(button=>button.boundingBox()));
+      expect(edit!.y).toBeGreaterThanOrEqual(revoke!.y+revoke!.height);
+      await actions.evaluate(el=>el.style.removeProperty('inline-size'));
+    }
     for(const button of await actions.getByRole('button').all()){
       const box=await button.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(bounds!.x-1);

@@ -48,3 +48,7 @@ export function AdminButton({type='button',variant,color,highContrast,...props}:
 export function AdminIconButton({variant='soft',color='gray',size='3',...props}:ComponentProps<typeof IconButton>) {
   return <IconButton {...props} type="button" variant={variant} color={color} size={size}/>;
 }
+
+export function AdminError(props:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>) {
+  return <Text as="p" role="alert" color="red" highContrast {...props}/>;
+}

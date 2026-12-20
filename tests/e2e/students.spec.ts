@@ -81,6 +81,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent.getByRole('alert')).toHaveText(/already assigned/);
+  await expect(addStudent.getByRole('alert')).toHaveAttribute('data-accent-color','red');
+  if(process.env.STARK_PREVIEW_DIR)await addStudent.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students Radix form and alert.png',animations:'disabled'});
   await expect(preferredName).toHaveValue('Nickname');
   await studentId.fill('000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
