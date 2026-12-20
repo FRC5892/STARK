@@ -1,5 +1,5 @@
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { Badge, Button, Card, Flex, Heading, IconButton, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
+import { Badge, Button, Card, Flex, Heading, IconButton, Link, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { KioskDialog } from './kiosk-dialog.js';
 import { RefreshIcon } from './refresh-icon.js';
@@ -194,7 +194,7 @@ export function KioskManagement(){
       <Flex asChild direction="column" gap="4">
         <header>
           <h2 className="admin-section-heading">Kiosks</h2>
-          <Text as="p">Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</Text>
+          <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Only one device can be active at a time.</Text>
           <Flex role="group" aria-label="Kiosk actions" align="center" justify="between" gap="3" wrap="wrap">
             <Button size="3" variant="solid" highContrast aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined}
               disabled={busy} onClick={()=>setShowAdd(true)}>

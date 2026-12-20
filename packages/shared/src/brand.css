@@ -101,10 +101,10 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   letter-spacing: normal;
   margin: 0 0 var(--stark-space-2);
 }
-.stark-ui h2 { font-size: 1.35rem; margin: 0 0 var(--stark-space-2); }
-.stark-ui h3 { font-size: 1.1rem; margin: 0; }
-.stark-ui p { margin: var(--stark-space-2) 0 var(--stark-space-4); }
-.stark-ui a { color: var(--stark-link); }
+.stark-ui h2:where(:not([data-stark-radix] *)) { font-size: 1.35rem; margin: 0 0 var(--stark-space-2); }
+.stark-ui h3:where(:not([data-stark-radix] *)) { font-size: 1.1rem; margin: 0; }
+.stark-ui p:where(:not([data-stark-radix] *)) { margin: var(--stark-space-2) 0 var(--stark-space-4); }
+.stark-ui a:where(:not([data-stark-radix] *)) { color: var(--stark-link); }
 .stark-ui .stark-brand { color: var(--stark-accent); }
 
 .stark-heading {
