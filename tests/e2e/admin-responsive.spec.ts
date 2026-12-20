@@ -120,6 +120,7 @@ for(const colorScheme of ['light','dark'] as const) {
         await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
         for(const label of [
           accounts.getByRole('columnheader',{name:'Actions'}),
+          ownRow.getByRole('cell',{name:'System',exact:true}),
           ownRow.getByRole('button',{name:'Edit '+admin.email}),
         ]){
           expect(await label.evaluate(el=>{

@@ -166,7 +166,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Actions</Text></Table.ColumnHeaderCell>
             </Table.Row></Table.Header>
             <Table.Body>{users.map(user=><AdminTableRow key={user.id} data-account-record={user.id}>
-              <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell>{adminRoleLabels[user.role]}</Table.Cell>
+              <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell><Text wrap="nowrap">{adminRoleLabels[user.role]}</Text></Table.Cell>
               <Table.Cell><AdminAccountStatus user={user}/></Table.Cell><Table.Cell justify="end">{editButton(user)}</Table.Cell>
             </AdminTableRow>)}</Table.Body>
           </Table.Root>}
