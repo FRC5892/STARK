@@ -68,12 +68,14 @@ function KioskRow({device,busy,edit,editing,revoke,setTestMode}:{device:Device;b
       {test&&<div className="kiosk-test-copy" data-testing="true"><strong>Test mode</strong>
         <small>Ends at {new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small></div>}
       <div className="kiosk-card-operations">
+        <div className="kiosk-primary-operations">
+          <AdminButton aria-label={test?'End test':'Start test mode'} disabled={busy} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test'}</AdminButton>
+          <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
+          {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
+            disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
+        </div>
         <AdminButton aria-label={'Edit '+device.label} aria-haspopup="dialog"
           aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>
-        <AdminButton aria-label={test?'End test':'Start test mode'} disabled={busy} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test'}</AdminButton>
-        <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
-        {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
-          disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
       </div>
       {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
     </div>}
