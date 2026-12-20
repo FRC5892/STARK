@@ -1,9 +1,9 @@
-import { Badge, Card, DataList, Flex, Table, Text } from '@radix-ui/themes';
+import { Badge, Card, Flex, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField } from './admin-controls.js';
-import { AdminAudit, auditKeys } from './admin-audit.js';
+import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
@@ -193,12 +193,12 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         </form></Flex>
       </AdminDialog>}
       {!accessDenied&&<AdminAudit kind="security" read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
-        <DataList.Root size="2" className="staff-audit-details">
-          <DataList.Item><DataList.Label>Time</DataList.Label><DataList.Value>{new Date(log.occurredAt).toLocaleString()}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Action</DataList.Label><DataList.Value>{log.action.toLowerCase().replaceAll('_',' ')}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Actor</DataList.Label><DataList.Value>{name(log.actorId)}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Account</DataList.Label><DataList.Value>{name(log.targetUserId)}</DataList.Value></DataList.Item>
-        </DataList.Root>
+        <AuditRecordDetails fields={[
+          ['Time',new Date(log.occurredAt).toLocaleString()],
+          ['Action',log.action.toLowerCase().replaceAll('_',' ')],
+          ['Actor',name(log.actorId)],
+          ['Account',name(log.targetUserId)],
+        ]}/>
       }/>}
     </section>
   </Flex>;

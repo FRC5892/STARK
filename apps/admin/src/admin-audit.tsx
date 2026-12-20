@@ -1,12 +1,20 @@
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Card, Flex, Separator, Text } from '@radix-ui/themes';
+import { Button, Card, DataList, Flex, Separator, Text } from '@radix-ui/themes';
 import { useState, type ReactNode } from 'react';
 import { AdminError } from './admin-controls.js';
 
 export const auditKeys={kiosk:['admin','kiosk-audit'],security:['admin','security-audit']} as const;
 type Kind=keyof typeof auditKeys;
 type Props<T>={kind:Kind;read:(signal:AbortSignal)=>Promise<T[]>;listClassName:string;renderEntry:(entry:T)=>ReactNode};
+
+export function AuditRecordDetails({fields}:{fields:ReadonlyArray<readonly [string,ReactNode]>}){
+  return <DataList.Root size="1">
+    {fields.map(([label,value])=><DataList.Item key={label}>
+      <DataList.Label minWidth="0">{label}</DataList.Label><DataList.Value>{value}</DataList.Value>
+    </DataList.Item>)}
+  </DataList.Root>;
+}
 
 function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntry}:Props<T>){
   const audit=useQuery({

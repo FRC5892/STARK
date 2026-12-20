@@ -1,4 +1,4 @@
-import { AdminAudit } from './admin-audit.js';
+import { AdminAudit, AuditRecordDetails } from './admin-audit.js';
 import { useMediaQuery } from './use-media-query.js';
 import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
@@ -102,12 +102,13 @@ async function readKioskAudit(signal:AbortSignal) {
 
 function KioskAudit({devices}:{devices:Device[]|undefined}){
   return <AdminAudit kind="kiosk" read={readKioskAudit} listClassName="kiosk-audit-list" renderEntry={log=>
-    <Flex direction="column" gap="1">
-      <Text size="2" weight="medium">{log.action.replaceAll('_',' ')}</Text>
-      <Text size="2">{devices?.find(device=>device.id===log.deviceId)?.label||log.deviceId}</Text>
-      {log.detail&&<Text size="2">{log.detail}</Text>}
-      <Text size="1" color="gray">{new Date(log.occurredAt).toLocaleString()} · {log.actorId}</Text>
-    </Flex>
+    <AuditRecordDetails fields={[
+      ['Time',new Date(log.occurredAt).toLocaleString()],
+      ['Action',log.action.replaceAll('_',' ')],
+      ['Actor',log.actorId],
+      ['Kiosk',devices?.find(device=>device.id===log.deviceId)?.label||log.deviceId],
+      ...(log.detail?[['Details',log.detail] as const]:[]),
+    ]}/>
   }/>;
 }
 
