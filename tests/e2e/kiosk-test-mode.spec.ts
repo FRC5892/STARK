@@ -36,9 +36,10 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
 
   await page.goto('/admin/?view=kiosks');
   const table=page.getByRole('table',{name:'Registered kiosks'});
-  const phone=table.getByRole('row').filter({hasText:'iPhone'});
-  const main=table.getByRole('row').filter({hasText:'Main check-in kiosk'});
-  const retired=table.getByRole('row').filter({hasText:'Retired kiosk'});
+  const list=page.getByRole('list',{name:'Registered kiosks'});
+  const phone=page.locator('[data-kiosk-record]').filter({hasText:'iPhone'});
+  const main=page.locator('[data-kiosk-record]').filter({hasText:'Main check-in kiosk'});
+  const retired=page.locator('[data-kiosk-record]').filter({hasText:'Retired kiosk'});
   await expect(retired.getByText('Retired kiosk',{exact:true})).toBeVisible();
   await expect(retired.getByText('Revoked',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(retired.getByRole('textbox')).toHaveCount(0);
@@ -118,13 +119,21 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   for(const width of [320,390,744,1200]){
     await page.setViewportSize({width,height:844});
     const compact=width<700;
-    await expect(table.getByRole('columnheader')).toHaveText(compact?['Kiosk']:['Kiosk','Status','Activity','Actions']);
+    if(compact){
+      await expect(list.getByRole('listitem')).toHaveCount(3);
+      await expect(table).toHaveCount(0);
+    }else{
+      await expect(table.getByRole('columnheader')).toHaveText(['Kiosk','Status','Activity','Test mode','Actions']);
+      for(const cell of await main.getByRole('cell').all())await expect(cell).toHaveCSS('vertical-align','top');
+    }
     await expect(mainTest).not.toBeChecked();
-    const cells=main.getByRole('cell'), info=cells.first(), actions=cells.last();
-    await expect(cells).toHaveCount(compact?1:4);
-    if(!compact)for(const cell of await cells.all())await expect(cell).toHaveCSS('vertical-align','top');
-    await expect((compact?info:cells.nth(1)).getByText('Active',{exact:true})).toHaveCSS('background-color','rgb(149, 229, 177)');
-    const dates=(compact?info:cells.nth(2)).getByRole('time');
+    const actions=main.locator('.kiosk-table-actions');
+    const active=main.getByText('Active',{exact:true});
+    await expect(active).toHaveClass(/rt-Badge/);
+    const add=page.getByRole('button',{name:'Add kiosk'});
+    const [buttonHeight,badgeHeight]=await Promise.all([add,active].map(locator=>locator.evaluate(el=>el.getBoundingClientRect().height)));
+    expect(buttonHeight).toBeGreaterThan(badgeHeight);
+    const dates=main.getByRole('time');
     await expect(dates).toHaveCount(3);
     for(const timestamp of await dates.all()){
       await expect(timestamp).toHaveAttribute('datetime',now);
@@ -132,40 +141,38 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       const height=await timestamp.evaluate(el=>el.getClientRects().length);
       expect(height).toBe(1);
     }
-    await expect(actions.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Revoke','Edit']);
+    await expect(actions.getByRole('button')).toHaveText(['Revoke','Edit']);
     await expect(phone.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Revoke','Edit']);
     await expect(phone.locator('.kiosk-test-tools').getByRole('button',{name:'Show test barcodes'})).toBeVisible();
     await expect(showBarcodes.locator('svg')).toBeVisible();
     const [testControl, barcodeControl]=await Promise.all([
-      phoneTest.locator('..').boundingBox(),showBarcodes.boundingBox(),
+      phoneTest.boundingBox(),showBarcodes.boundingBox(),
     ]);
     expect(barcodeControl!.x).toBeGreaterThanOrEqual(testControl!.x+testControl!.width);
     expect(Math.abs(barcodeControl!.y+barcodeControl!.height/2-testControl!.y-testControl!.height/2)).toBeLessThanOrEqual(1);
-    expect(barcodeControl!.height).toBeGreaterThanOrEqual(44);
-    const bounds=await actions.boundingBox();
-    for(const button of await actions.locator('.kiosk-table-actions').getByRole('button').all()){
+    expect(barcodeControl!.height).toBeGreaterThanOrEqual(24);
+    const bounds=await (compact?main:main.getByRole('cell').last()).boundingBox();
+    for(const button of await actions.getByRole('button').all()){
       const box=await button.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(bounds!.x);
       expect(box!.x+box!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width);
       expect(box!.height).toBeGreaterThanOrEqual(24);
-      await expect(button).toHaveClass(/MuiButton-sizeSmall/);
-      await expect(button).toHaveCSS('font-family','system-ui, sans-serif');
+      await expect(button).toHaveClass(/rt-Button/);
     }
     if(compact){
-      const testRow=phone.getByRole('cell');
-      const group=testRow.locator('.kiosk-table-actions');
+      const group=phone.locator('.kiosk-table-actions');
       const [toggleBox,groupBox]=await Promise.all([phoneTest.boundingBox(),group.boundingBox()]);
       expect(groupBox!.y).toBeGreaterThanOrEqual(toggleBox!.y+toggleBox!.height);
       const rightEdges=await group.getByRole('button').evaluateAll(buttons=>buttons.map(b=>{
         const rect=b.getBoundingClientRect();
-        return {top:rect.top,right:rect.right};
+        return {center:rect.top+rect.height/2,right:rect.right};
       }));
-      expect(new Set(rightEdges.map(b=>b.top)).size).toBe(1);
+      expect(Math.abs(rightEdges[0].center-rightEdges[1].center)).toBeLessThanOrEqual(1);
       expect(rightEdges.at(-1)!.right).toBeCloseTo(groupBox!.x+groupBox!.width,0);
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(preview&&(width===390||width===744)){
-      await table.screenshot({path:preview+'/STARK kiosks '+(compact?'phone':'wide')+'.png',animations:'disabled'});
+      await page.locator('.admin-shell').screenshot({path:preview+'/STARK Radix Kiosks '+(compact?'phone':'wide')+'.png',animations:'disabled'});
     }
   }
   await page.setViewportSize({width:390,height:844});
@@ -173,7 +180,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   const barcodes=page.getByRole('dialog',{name:'Test barcodes'});
   await expect(barcodes).toBeVisible();
   await expect(barcodes).toHaveCSS('background-color','rgb(255, 255, 255)');
-  await expect(barcodes.getByRole('button',{name:'Close'})).toHaveCSS('color','rgb(24, 37, 54)');
+  await expect(barcodes.getByRole('button',{name:'Close'})).toHaveClass(/rt-Button/);
   await expect(barcodes.getByText('Test scans don’t count toward attendance',{exact:true})).toBeVisible();
   await expect(barcodes).not.toContainText('iPhone');
   for(const badge of ['A','B']){

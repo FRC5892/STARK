@@ -29,7 +29,7 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
     return route.fulfill({json:{devices:[{id:'kiosk',label:refreshing?'Updated kiosk':'Cached kiosk',status:'standby',registeredAt:date,lastSeenAt:null,revokedAt:null,activation:null}],activeActivationId:null}});
   });
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
-  const tab=(name:string)=>nav.getByRole('button',{name,exact:true});
+  const tab=(name:string)=>nav.getByRole('radio',{name,exact:true});
   const showing=(name:string)=>page.getByText(name,{exact:true});
   try {
     await page.goto('/admin/?view=admins');
@@ -84,10 +84,10 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await page.goto('/admin/?view=students');
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
-  await nav.getByRole('button',{name:'Admins',exact:true}).click();
+  await nav.getByRole('radio',{name:'Admins',exact:true}).click();
   await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
   expired=true;
-  await nav.getByRole('button',{name:'Students',exact:true}).click();
+  await nav.getByRole('radio',{name:'Students',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   await expect(page.getByText('Cached Student',{exact:true})).toHaveCount(0);
   await expect(nav).toHaveCount(0);

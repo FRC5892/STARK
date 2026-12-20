@@ -40,10 +40,10 @@ for(const {width,height,inset} of [
       })).toBe(true);
     }
     await expectDocked(true);
-    await navigation.getByRole('button',{name:'Students'}).click();
+    await navigation.getByRole('radio',{name:'Students'}).click();
     await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
     await expectDocked();
-    await navigation.getByRole('button',{name:'Admins'}).click();
+    await navigation.getByRole('radio',{name:'Admins'}).click();
     await expect(page.getByRole('table',{name:'Admin accounts'})).toBeVisible();
     await expectDocked();
   });

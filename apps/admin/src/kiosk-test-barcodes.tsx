@@ -1,6 +1,6 @@
 import { pilotIds, pilotPrefix } from '../../../packages/shared/src/barcode-pilot.js';
-import { AddDialog } from './add-dialog.js';
-import { AdminButton } from './admin-controls.js';
+import { Button, Flex, Text } from '@radix-ui/themes';
+import { KioskDialog } from './kiosk-dialog.js';
 
 // Pre-encoded Code 128 run widths for the two fixed test fixtures (including checksums).
 // This keeps the rendered badges vector-sharp without a barcode dependency.
@@ -21,24 +21,20 @@ function bars(pattern:string){
 }
 
 export function KioskTestBarcodes({id,onDismiss}:{id:string;onDismiss:()=>void}){
-  return <AddDialog className="kiosk-test-barcodes-dialog" id={id} labelledBy={id+'-heading'} onDismiss={onDismiss}>
-    <div className="kiosk-test-barcodes">
-      <header className="staff-intro">
-        <h3 id={id+'-heading'}>Test barcodes</h3>
-        <p>Test scans don’t count toward attendance</p>
-      </header>
+  return <KioskDialog id={id} title="Test barcodes" description="Test scans don’t count toward attendance" light onDismiss={onDismiss}>
+    <Flex direction="column" gap="7" className="kiosk-test-barcodes">
       {pilotIds.map((badge,index)=>{
         const label=index===0?'Test badge A':'Test badge B';
         const {path,width}=bars(patterns[`${pilotPrefix}${badge}`]);
         return <figure key={badge}>
-          <figcaption>{label}</figcaption>
+          <Text asChild weight="medium"><figcaption>{label}</figcaption></Text>
           <svg role="img" aria-label={label+' barcode'} viewBox={`0 0 ${width} 72`} shapeRendering="crispEdges">
             <rect width={width} height="72" fill="white"/>
             <path d={path} fill="black"/>
           </svg>
         </figure>;
       })}
-      <div className="staff-toolbar"><AdminButton onClick={onDismiss}>Close</AdminButton></div>
-    </div>
-  </AddDialog>;
+      <Flex justify="end"><Button variant="soft" color="gray" onClick={onDismiss}>Close</Button></Flex>
+    </Flex>
+  </KioskDialog>;
 }

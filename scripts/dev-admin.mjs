@@ -146,18 +146,18 @@ async function checkPreview(page, role) {
   await dialog.getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Morgan Fixture (000777)'})).toBeVisible();
   if(role==='MENTOR'){
-    await expect(page.getByRole('button',{name:'Admins',exact:true})).toHaveCount(0);
-    await expect(page.getByRole('button',{name:'Kiosks',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('radio',{name:'Admins',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('radio',{name:'Kiosks',exact:true})).toHaveCount(0);
     return;
   }
-  await page.getByRole('button',{name:'Admins',exact:true}).click();
+  await page.getByRole('radio',{name:'Admins',exact:true}).click();
   await expect(page.getByText('mentor@example.test')).toBeVisible();
   await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
   const adminEdit=page.getByRole('dialog',{name:'Edit admin'});
   await expect(adminEdit.getByRole('switch',{name:'Account access'})).toBeChecked();
   await adminEdit.getByRole('button',{name:'Cancel'}).click();
-  await page.getByRole('button',{name:'Kiosks',exact:true}).click();
-  const backup=page.getByRole('row').filter({hasText:'Backup kiosk'});
+  await page.getByRole('radio',{name:'Kiosks',exact:true}).click();
+  const backup=page.locator('[data-kiosk-record]').filter({hasText:'Backup kiosk'});
   const testMode=backup.getByRole('switch',{name:'Test mode'});
   await expect(testMode).not.toBeChecked();
   await testMode.click();

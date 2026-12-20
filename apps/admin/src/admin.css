@@ -4,7 +4,7 @@
   max-width: 1120px;
   margin: 0 auto;
 }
-.stark-ui.admin-shell :is(select, input:not([type=checkbox])) {
+.stark-ui.admin-shell :is(select, input:not([type=checkbox])):where(:not([data-stark-radix] *)) {
   box-sizing: border-box;
   block-size: var(--stark-control-height);
   padding-block: var(--stark-space-1);
@@ -130,23 +130,6 @@ html {
   overflow-x:auto;
   scrollbar-width:thin;
 }
-.stark-ui .admin-nav button {
-  flex:0 0 auto;
-  min-height:var(--stark-control-height);
-  text-transform:none;
-  border:0;
-  border-bottom:3px solid transparent;
-  border-radius:0;
-  background:transparent;
-  color:var(--stark-muted);
-  white-space:nowrap;
-}
-.stark-ui .admin-nav button:hover { color:var(--stark-fg); background:var(--stark-subtle); }
-.stark-ui .admin-nav button[aria-current="page"] {
-  border-bottom-color:var(--stark-accent);
-  color:var(--stark-accent);
-}
-.stark-ui .admin-nav button:focus-visible { outline-offset:-4px; }
 
 .stark-ui .admin-sign-in-status {
   justify-content: flex-start;

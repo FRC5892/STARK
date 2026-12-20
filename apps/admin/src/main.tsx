@@ -1,3 +1,6 @@
+import { SegmentedControl, Theme } from '@radix-ui/themes';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
 import { AdminButton, AdminCheckbox, AdminIconButton } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
@@ -37,6 +40,7 @@ function SignInForm() {
 }
 
 function AuthHome() {
+  const dark=useMediaQuery('(prefers-color-scheme: dark)',{noSsr:true});
   const [state, setState] = useState<AuthState>({status:'loading'});
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
@@ -102,7 +106,7 @@ function AuthHome() {
     finally { setPending(false); }
   }
 
-  return <main className={state.status==='signed-out'?'stark-ui admin-shell admin-shell-signed-out':'stark-ui admin-shell'} data-reload-busy={pending}>
+  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main className={state.status==='signed-out'?'stark-ui admin-shell admin-shell-signed-out':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={state.status==='signed-out'?'stark-heading admin-heading admin-heading-signed-out':'stark-heading admin-heading'}>
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
@@ -131,19 +135,24 @@ function AuthHome() {
       state.status === 'signed-out' ? <SignInForm /> :
       state.status === 'signed-in' ? <>
         <div className="admin-nav-dock">
-          <nav className="admin-nav" aria-label="Admin navigation">
-            <AdminButton type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</AdminButton>
-            {state.user.role==='SYSTEM_ADMIN'&&<>
-              <AdminButton type="button" aria-current={view==='admins'?'page':undefined} onClick={()=>navigate('admins')}>Admins</AdminButton>
-              <AdminButton type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</AdminButton>
-            </>}
+          <nav className="admin-nav" aria-label="Admin navigation" data-stark-radix>
+            <SegmentedControl.Root aria-label="Admin section" size="2" radius="large"
+              value={state.user.role==='MENTOR'?'students':view} onValueChange={value=>{
+                if(value==='students'||value==='admins'||value==='kiosks')navigate(value);
+              }}>
+              <SegmentedControl.Item value="students">Students</SegmentedControl.Item>
+              {state.user.role==='SYSTEM_ADMIN'&&<>
+                <SegmentedControl.Item value="admins">Admins</SegmentedControl.Item>
+                <SegmentedControl.Item value="kiosks">Kiosks</SegmentedControl.Item>
+              </>}
+            </SegmentedControl.Root>
           </nav>
         </div>
         <div className="admin-tab-content">
           {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}
         </div></> : null}
     </div>
-  </main>;
+  </main></Theme>;
 }
 const buttonTypography={fontFamily:'var(--stark-font)'};
 const adminLightTheme={...defaultLightTheme,typography:{...defaultLightTheme.typography,button:buttonTypography}};

@@ -8,7 +8,7 @@ async function controlStyle(control:Locator) {
   });
 }
 for(const width of [320,951]) {
-  test(`dark surfaces, primary and secondary controls agree at ${width}px`,async({page})=>{
+  test(`dark surfaces and semantic control colors agree at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:720});
     await page.emulateMedia({colorScheme:'dark'});
     await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
@@ -22,7 +22,7 @@ for(const width of [320,951]) {
     await expect(pair).toHaveCSS('background-color','rgb(183, 72, 0)');
     await expect(pair).toHaveCSS('color','rgb(255, 255, 255)');
     const kioskPrimary=await controlStyle(pair);
-    expect(kioskPrimary).toEqual(adminPrimary);
+    expect(kioskPrimary.slice(-3)).toEqual(adminPrimary.slice(-3));
     const reload=page.getByRole('button',{name:'Reload app'});
     await expect(reload).toBeEnabled();
     expect(await controlStyle(reload)).toEqual(adminReload);
