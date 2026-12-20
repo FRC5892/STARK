@@ -1,7 +1,7 @@
 import { useMediaQuery } from './use-media-query.js';
-import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
+import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminAddButton, AdminError } from './admin-controls.js';
+import { AdminAddButton, AdminBinaryControl, AdminError } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
@@ -73,7 +73,7 @@ function KioskTestControl({device,busy,compact,setTestMode}:{device:Device;busy:
   return <Flex align="center" justify={compact?'between':'start'} gap="2">
     {compact&&<Text size="2">Test mode</Text>}
     <Flex className="kiosk-test-tools" align="center" gap="2">
-      <Switch aria-label="Test mode" size="2" variant="soft" color="jade" checked={!!test} disabled={busy}
+      <AdminBinaryControl label="Test mode" checked={!!test} disabled={busy}
         onCheckedChange={()=>setTestMode(device,test)}/>
       {test&&<IconButton size="2" variant="ghost" color="gray" aria-label="Show test barcodes" title="Show test barcodes" aria-haspopup="dialog"
         aria-controls={barcodeOpen?barcodeDialogId:undefined} disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>
@@ -255,10 +255,11 @@ export function KioskManagement(){
               <TextField.Root value={draft.value} data-reload-value={draft.original}
                 onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'}/>
             </label></Flex>
-            <Flex asChild align="center" justify="between" gap="3"><label><Text size="2">{draft.active?'Active':'Standby'}</Text>
-              <Switch aria-label="Active kiosk" color="jade" variant="soft" checked={draft.active}
+            <Flex align="center" justify="between" gap="3" wrap="wrap">
+              <Text size="2" weight="medium">Kiosk status</Text>
+              <AdminBinaryControl label="Kiosk status" offLabel="Standby" onLabel="Active" checked={draft.active}
                 disabled={busy||editedDevice?.status==='revoked'} onCheckedChange={active=>setDraft({...draft,active})}/>
-            </label></Flex>
+            </Flex>
             <Flex justify="end" gap="3">
               <Button type="button" variant="soft" color="gray" disabled={actionBusy} onClick={closeEdit}>Cancel</Button>
               <Button highContrast type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</Button>

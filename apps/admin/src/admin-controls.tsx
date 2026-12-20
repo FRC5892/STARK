@@ -1,5 +1,5 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
-import { Button, Checkbox, Flex, IconButton, Select, Switch, Text, TextField } from '@radix-ui/themes';
+import { Button, Checkbox, Flex, IconButton, SegmentedControl, Select, Text, TextField } from '@radix-ui/themes';
 
 type DraftBaseline = {'data-reload-value'?: string};
 type TextFieldProps = {label:string; className?:string} & DraftBaseline & ComponentProps<typeof TextField.Root>;
@@ -33,11 +33,14 @@ export function AdminCheckbox({label,checked,disabled,onCheckedChange}:CheckProp
   </label></Flex>;
 }
 
-export function AdminSwitch({label,children,checked,disabled,onCheckedChange}:{children:ReactNode} & CheckProps) {
-  return <Flex asChild justify="between" align="center" gap="2"><label>
-    <Text size="2">{children}</Text>
-    <Switch aria-label={label} color="jade" variant="soft" checked={checked} disabled={disabled} onCheckedChange={onCheckedChange}/>
-  </label></Flex>;
+export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLabel='Off',onLabel='On'}:{
+  label:string;checked:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void;offLabel?:string;onLabel?:string;
+}) {
+  return <SegmentedControl.Root size="2" aria-label={label} value={checked?'on':'off'} disabled={disabled}
+    onValueChange={value=>onCheckedChange(value==='on')}>
+    <SegmentedControl.Item value="off">{offLabel}</SegmentedControl.Item>
+    <SegmentedControl.Item value="on">{onLabel}</SegmentedControl.Item>
+  </SegmentedControl.Root>;
 }
 
 export function AdminButton({type='button',variant,color,highContrast,...props}:ComponentProps<typeof Button>) {

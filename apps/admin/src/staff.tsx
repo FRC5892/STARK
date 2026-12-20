@@ -2,7 +2,7 @@ import { Badge, Card, DataList, Flex, Heading, Table, Text } from '@radix-ui/the
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminAddButton, AdminButton, AdminError, AdminSelectField, AdminSwitch, AdminTextField } from './admin-controls.js';
+import { AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useState, type FormEvent } from 'react';
@@ -180,9 +180,12 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>
             <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
           </AdminSelectField>
-          <AdminSwitch label="Account access" checked={draft.active} disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}>
-            {accountStatus(draft.active,draft.original.bound).label}
-          </AdminSwitch>
+          <Flex align="center" justify="between" gap="3" wrap="wrap">
+            <Text size="2" weight="medium">Account access</Text>
+            <AdminBinaryControl label="Account access" offLabel="Disabled" onLabel="Enabled" checked={draft.active}
+              disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
+          </Flex>
+          {draft.active&&!draft.original.bound&&<Text size="2" color="gray">Awaiting first sign-in</Text>}
           <Flex gap="3" justify="end"><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
             <AdminButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminButton></Flex>
           {feedback('edit')}
