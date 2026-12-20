@@ -170,9 +170,9 @@ export function AttendanceReviews() {
       notify(draft.kind==='stray_scan'?'Check-in dismissed':count===1?'Hours approved':`Hours approved for ${count} sessions`,{type:'success'});
     } catch (cause) {
       if(cause instanceof HttpError&&cause.status===409){
-        setDraft(null);clearSelection();setError('A selected session is no longer pending. Review the refreshed list');
+        setDraft(null);clearSelection();setError('A selected session is no longer pending. Review the refreshed list.');
         await refresh();
-      } else setError('Could not confirm the decision. Refresh before trying again');
+      } else setError('Could not confirm the decision. Refresh before trying again.');
     } finally { setBusy(false); }
   }
   const entries=rows.map(row=>({
@@ -199,7 +199,7 @@ export function AttendanceReviews() {
     </Flex></Card>}
     {!draft&&error&&<AdminError>{error}</AdminError>}
     {list.isPending&&!list.error?<Flex align="center" gap="2" role="status"><Spinner/><Text>Loading reviews</Text></Flex>:
-      list.error?<AdminError>Could not load reviews. Try refreshing</AdminError>:
+      list.error?<AdminError>Could not load reviews. Try refreshing.</AdminError>:
         rows.length===0?<Text color="gray">{resolved?'No resolved reviews':'No missed checkouts to review'}</Text>:
           wide?<ReviewTable entries={entries} resolved={resolved} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
             entries.map(props=><ReviewCard key={props.row.id} {...props}/>)}

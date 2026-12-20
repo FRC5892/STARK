@@ -222,7 +222,7 @@ export function KioskManagement(){
       </Flex>
       <section aria-label="Registered kiosk devices">
         {feedback('list')}
-        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</AdminError>}
+        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh.'}</AdminError>}
         {!devices?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:
           devices.length===0?<p>No registered kiosks</p>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
