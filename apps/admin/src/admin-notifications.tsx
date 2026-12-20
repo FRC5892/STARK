@@ -1,45 +1,48 @@
-import { Alert, AlertTitle, Fade, useMediaQuery } from '@mui/material';
-import { Notification, useCloseNotification, useNotify } from 'react-admin';
+import * as Toast from '@radix-ui/react-toast';
+import { Box, Card, Flex, IconButton, Text, Theme } from '@radix-ui/themes';
+import { createContext, useCallback, useContext, useId, useRef, useState, type ReactNode } from 'react';
 
-const infoAccent='#174f82';
-const toastMotionMs=220;
-
-function InfoToast({title,detail}:{title:string;detail?:string}){
-  const close=useCloseNotification();
-  return <Alert severity="info" role="status" onClick={close}
-    onClose={event=>{event.stopPropagation();close();}} closeText="Dismiss notification"
-    sx={{
-      width:'min(100%, 32rem)', boxSizing:'border-box',
-      fontFamily:'var(--stark-font)', color:'#000', background:'#fff',
-      cursor:'pointer', border:0, borderRadius:'var(--stark-panel-radius)',
-      boxShadow:'0 0 8px 2px rgba(0, 0, 0, .78), 0 0 28px 8px rgba(0, 0, 0, .62)',
-      '@keyframes stark-toast-slide-in':{
-        from:{transform:'translateY(12px)'},
-        to:{transform:'translateY(0)'},
-      },
-      '@media (prefers-reduced-motion: no-preference)':{
-        animation:`${toastMotionMs}ms ease-out stark-toast-slide-in`,
-      },
-      '& .MuiAlert-icon':{color:infoAccent,opacity:1},
-      '& .MuiAlert-message':{minWidth:0,overflowWrap:'anywhere'},
-    }}>
-    <AlertTitle sx={{color:infoAccent,fontWeight:700,marginBottom:detail?'var(--stark-space-1)':0}}>{title}</AlertTitle>
-    {detail}
-  </Alert>;
-}
+type Info={id:number;title:string;detail?:string};
+const AdminInfo=createContext<((title:string,detail?:string)=>void)|null>(null);
 
 export function useAdminInfo(){
-  const notify=useNotify();
-  return (title:string,detail?:string)=>notify(<InfoToast title={title} detail={detail}/>,{type:'info'});
+  const show=useContext(AdminInfo);
+  if(!show)throw new Error('Missing Admin notifications provider');
+  return show;
 }
 
-export function AdminNotifications(){
-  const reduceMotion=useMediaQuery('(prefers-reduced-motion: reduce)');
-  return <Notification autoHideDuration={8000} slots={{transition:Fade}} transitionDuration={reduceMotion?0:toastMotionMs}
-    slotProps={{clickAwayListener:{mouseEvent:false,touchEvent:false}}} sx={{
-    bottom:'calc(var(--stark-space-4) + env(safe-area-inset-bottom, 0px))',
-    left:'var(--stark-space-4)', right:'var(--stark-space-4)', transform:'none',
-    justifyContent:'center', pointerEvents:'none',
-    '& > div':{maxWidth:'100%',pointerEvents:'auto'},
-  }}/>;
+export function AdminNotifications({children}:{children:ReactNode}){
+  const [info,setInfo]=useState<Info|null>(null);
+  const sequence=useRef(0);
+  const titleId=useId();
+  const show=useCallback((title:string,detail?:string)=>setInfo({id:++sequence.current,title,detail}),[]);
+  const dismiss=(id:number)=>setInfo(current=>current?.id===id?null:current);
+  return <AdminInfo.Provider value={show}>
+    <Toast.Provider duration={8000} swipeDirection="down">
+      {children}
+      {info&&<Toast.Root key={info.id} className="admin-notification" open type="background"
+        onOpenChange={open=>{if(!open)dismiss(info.id);}} onClick={()=>dismiss(info.id)}>
+        <Card role="group" aria-labelledby={titleId} size="2" variant="classic">
+          <Flex align="start" gap="3">
+            <Text size="3" color="blue" highContrast aria-hidden="true">ⓘ</Text>
+            <Flex direction="column" gap="1" flexGrow="1" minWidth="0">
+              <Toast.Title asChild><Text id={titleId} size="3" weight="bold" color="blue" highContrast>{info.title}</Text></Toast.Title>
+              {info.detail&&<Toast.Description asChild><Text size="2">{info.detail}</Text></Toast.Description>}
+            </Flex>
+            <Box flexShrink="0">
+              <Toast.Close asChild>
+                <IconButton size="2" variant="ghost" color="gray" aria-label="Dismiss notification"
+                  onClick={event=>event.stopPropagation()}>×</IconButton>
+              </Toast.Close>
+            </Box>
+          </Flex>
+        </Card>
+      </Toast.Root>}
+      <div className="admin-notification-slot" data-stark-radix>
+        <Theme asChild appearance="light" accentColor="blue" panelBackground="solid" hasBackground={false}>
+          <Box minHeight="0"><Toast.Viewport className="admin-notification-list" /></Box>
+        </Theme>
+      </div>
+    </Toast.Provider>
+  </AdminInfo.Provider>;
 }

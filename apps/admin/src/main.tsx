@@ -1,9 +1,12 @@
+import { Badge, Card, Flex, Spinner, TabNav, Text, Theme } from '@radix-ui/themes';
+import { useMediaQuery } from './use-media-query.js';
+import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
-import { AdminButton, AdminCheckbox, AdminIconButton } from './admin-controls.js';
+import { AdminButton, AdminError, AdminCheckbox, AdminIconButton } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Admin } from 'react-admin';
+import { CoreAdminContext } from 'ra-core';
 import { AdminNotifications } from './admin-notifications.js';
 import { StudentManagement } from './students.js';
 import { KioskManagement } from './kiosks.js';
@@ -26,17 +29,19 @@ type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-ori
 
 function SignInForm() {
   const [remember, setRemember] = useState(false);
-  return <form className="admin-sign-in-form" action="/api/v1/auth/google" method={remember?'post':'get'}>
-    {new URLSearchParams(location.search).get('auth') === 'denied' && <p role="alert">Sign-in was declined or this account is not approved</p>}
-    <AdminButton type="submit" className="stark-primary">Sign in with Google</AdminButton>
-    <div className="admin-sign-in-options">
-      <AdminCheckbox label="Keep me signed in" checked={remember} onChange={e=>setRemember(e.target.checked)} />
-      <p className="stark-muted">Leave unchecked on shared devices</p>
-    </div>
-  </form>;
+  return <Flex asChild direction="column" align="center" gap="4"><form action="/api/v1/auth/google" method={remember?'post':'get'}>
+    {new URLSearchParams(location.search).get('auth') === 'denied' && <AdminError align="center">Sign-in was declined or this account is not approved</AdminError>}
+    <AdminButton type="submit" size="3">Sign in with Google</AdminButton>
+    <Flex direction="column" align="center" gap="1">
+      <AdminCheckbox label="Keep me signed in" checked={remember} onCheckedChange={setRemember} />
+      <Text as="p" align="center" color="gray">Leave unchecked on shared devices</Text>
+    </Flex>
+  </form></Flex>;
 }
 
 function AuthHome() {
+  const dark=useMediaQuery('(prefers-color-scheme: dark)');
+  const reduceMotion=useMediaQuery('(prefers-reduced-motion: reduce)');
   const [state, setState] = useState<AuthState>({status:'loading'});
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
@@ -102,7 +107,7 @@ function AuthHome() {
     finally { setPending(false); }
   }
 
-  return <main className={state.status==='signed-out'?'stark-ui admin-shell admin-shell-signed-out':'stark-ui admin-shell'} data-reload-busy={pending}>
+  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={state.status==='signed-out'?'stark-ui admin-shell admin-shell-signed-out':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={state.status==='signed-out'?'stark-heading admin-heading admin-heading-signed-out':'stark-heading admin-heading'}>
       <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
@@ -115,37 +120,49 @@ function AuthHome() {
       </div>
       {state.status === 'signed-in' && <div className="stark-header-meta admin-identity">
         <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>
-        <span className="stark-header-pill admin-role-badge">{adminRoleLabels[state.user.role] ?? 'Unknown role'}</span>
+        <Badge color="gray" variant="soft" radius="full" size="1" className="admin-role-badge">{adminRoleLabels[state.user.role] ?? 'Unknown role'}</Badge>
       </div>}
-      {error && <p className="admin-heading-error" role="alert">{error}</p>}
+      {error && <AdminError className="admin-heading-error">{error}</AdminError>}
     </header>
     {update && <p role="status">Update available. STARK will reload when changes are saved and the app is idle.</p>}
     {reloadMessage && <p role="status">{reloadMessage}</p>}
     <div key="admin-content" className={state.status==='signed-in'?'admin-workspace':undefined}>
-    {state.status === 'loading' ? <p className="stark-panel stark-pending admin-sign-in-status" role="status">
-        <span className="stark-spinner" aria-hidden="true" />
-        <span>Checking sign-in…</span>
-      </p> :
+    {state.status === 'loading' ? <Card asChild size="2" variant="surface">
+        <Flex role="status" align="center" gap="3" width="fit-content" maxWidth="100%">
+          {!reduceMotion&&<Spinner size="3" aria-hidden="true" />}
+          <Text size="4" weight="bold">Checking sign-in…</Text>
+        </Flex>
+      </Card> :
       state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable</p></> :
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
       state.status === 'signed-out' ? <SignInForm /> :
       state.status === 'signed-in' ? <>
         <div className="admin-nav-dock">
-          <nav className="admin-nav" aria-label="Admin navigation">
-            <AdminButton type="button" aria-current={view==='students'||state.user.role==='MENTOR'?'page':undefined} onClick={()=>navigate('students')}>Students</AdminButton>
-            {state.user.role==='SYSTEM_ADMIN'&&<>
-              <AdminButton type="button" aria-current={view==='admins'?'page':undefined} onClick={()=>navigate('admins')}>Admins</AdminButton>
-              <AdminButton type="button" aria-current={view==='kiosks'?'page':undefined} onClick={()=>navigate('kiosks')}>Kiosks</AdminButton>
-            </>}
-          </nav>
+          <TabNav.Root aria-label="Admin navigation" data-stark-radix size="2">
+            {([['students', 'Students'], ['admins', 'Admins'], ['kiosks', 'Kiosks']] as const)
+              .filter(([section]) => section === 'students' || state.user.role === 'SYSTEM_ADMIN')
+              .map(([section, label]) => {
+                const href = new URL(location.href);
+                href.searchParams.set('view', section);
+                return <TabNav.Link key={section} href={href.pathname + href.search + href.hash}
+                  active={section === (state.user.role === 'MENTOR' ? 'students' : view)}
+                  onClick={event => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    navigate(section);
+                  }}>{label}</TabNav.Link>;
+              })}
+          </TabNav.Root>
         </div>
         <div className="admin-tab-content">
           {state.user.role==='SYSTEM_ADMIN'&&view==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:state.user.role==='SYSTEM_ADMIN'&&view==='kiosks'?<KioskManagement/>:<StudentManagement/>}
         </div></> : null}
     </div>
-  </main>;
+  </main></Theme>;
 }
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root');
 
-createRoot(root).render(<Admin ready={AuthHome} notification={AdminNotifications} title="STARK Admin" dataProvider={adminDataProvider} queryClient={adminQueryClient} disableTelemetry />);
+createRoot(root).render(<CoreAdminContext dataProvider={adminDataProvider} queryClient={adminQueryClient}>
+  <AdminNotifications><AuthHome/></AdminNotifications>
+</CoreAdminContext>);

@@ -146,21 +146,25 @@ async function checkPreview(page, role) {
   await dialog.getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Morgan Fixture (000777)'})).toBeVisible();
   if(role==='MENTOR'){
-    await expect(page.getByRole('button',{name:'Admins',exact:true})).toHaveCount(0);
-    await expect(page.getByRole('button',{name:'Kiosks',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('link',{name:'Admins',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
     return;
   }
-  await page.getByRole('button',{name:'Admins',exact:true}).click();
+  await page.getByRole('link',{name:'Admins',exact:true}).click();
   await expect(page.getByText('mentor@example.test')).toBeVisible();
   await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
   const adminEdit=page.getByRole('dialog',{name:'Edit admin'});
   await expect(adminEdit.getByRole('switch',{name:'Account access'})).toBeChecked();
   await adminEdit.getByRole('button',{name:'Cancel'}).click();
-  await page.getByRole('button',{name:'Kiosks',exact:true}).click();
-  const backup=page.getByRole('listitem').filter({hasText:'Backup kiosk'});
-  await backup.getByRole('button',{name:'Start test mode'}).click();
+  await page.getByRole('link',{name:'Kiosks',exact:true}).click();
+  const backup=page.locator('[data-kiosk-record]').filter({hasText:'Backup kiosk'});
+  const testMode=backup.getByRole('switch',{name:'Test mode'});
+  await expect(testMode).not.toBeChecked();
+  await testMode.click();
+  await expect(testMode).toBeChecked();
   await expect(backup.getByRole('button',{name:'Show test barcodes'})).toBeVisible();
-  await backup.getByRole('button',{name:'End test'}).click();
+  await testMode.click();
+  await expect(testMode).not.toBeChecked();
   await expect(backup.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
   await backup.getByRole('button',{name:'Edit Backup kiosk'}).click();
   const kioskEdit=page.getByRole('dialog',{name:'Edit kiosk'});

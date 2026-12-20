@@ -5,8 +5,7 @@ const build=process.env.STARK_VERSION ?? 'local';
 const nextVersion='next-synthetic-release';
 const headers={'x-stark-version':nextVersion};
 
-// React Admin uses a hash router: framenavigated also fires for in-document
-// route changes, which are not a reload and do not discard the draft.
+// In-document navigation does not reload the app or discard the draft.
 function isDocumentNavigation(page:Page,request:Request) {
   return request.isNavigationRequest() && request.resourceType()==='document' && request.frame()===page.mainFrame();
 }
@@ -70,7 +69,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await expect(email).toBeEditable();
   await email.pressSequentially('unsaved@example.com');
   await expect(email).toHaveValue('unsaved@example.com');
-  await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','true');
+  await expect(page.locator('.admin-tab-content > section[data-reload-dirty]')).toHaveAttribute('data-reload-dirty','true');
   await email.blur();
   await expect(email).toHaveValue('unsaved@example.com');
   // Mark the actual document; an internal hash route change keeps this marker.
@@ -81,7 +80,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await expect(page.getByText(/Update available/)).toBeVisible();
   await expect(email).toHaveValue('unsaved@example.com');
-  await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','true');
+  await expect(page.locator('.admin-tab-content > section[data-reload-dirty]')).toHaveAttribute('data-reload-dirty','true');
   await page.clock.fastForward(3000);
   await expect(email).toHaveValue('unsaved@example.com');
   await expect(page.locator('html')).toHaveAttribute('data-reload-test-document','original');
@@ -90,7 +89,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   await page.keyboard.press('Escape');
   await expect(email).toHaveValue('unsaved@example.com');
   await email.fill('');
-  await expect(page.locator('.staff').first()).toHaveAttribute('data-reload-dirty','false');
+  await expect(page.locator('.admin-tab-content > section[data-reload-dirty]')).toHaveAttribute('data-reload-dirty','false');
   await email.blur();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);

@@ -1,55 +1,8 @@
-.admin-shell .kiosk-management p { margin:0; }
-.kiosk-card {
-  display:grid;
-  grid-template-columns:minmax(0,1fr);
-  gap:var(--stark-space-4);
-}
-.kiosk-card[data-kiosk-status="active"] {
-  border-color:var(--stark-success-border);
-  background-color:var(--stark-success-surface);
-}
-.kiosk-card-header { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-2); }
-.kiosk-card-times { display:grid; gap:var(--stark-space-1); }
-.kiosk-card-times time { color:var(--stark-fg); white-space:nowrap; }
-
-.kiosk-test-controls {
-  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
-  gap:var(--stark-space-2); border-top:1px solid var(--stark-divider); padding-top:var(--stark-space-3);
-}
-.kiosk-card-operations { display:flex; align-items:flex-start; width:100%; gap:var(--stark-space-2); }
-.kiosk-primary-operations { display:flex; flex:1 1 0; min-width:0; flex-wrap:wrap; gap:var(--stark-space-2); }
-.kiosk-card-operations > button { flex:none; }
-@container staff-accounts (width < 400px) {
-  .kiosk-card-operations, .kiosk-primary-operations { gap:var(--stark-space-1); }
-  .admin-shell .kiosk-card-operations button { min-width:44px; padding-inline:var(--stark-space-2); }
-}
-.kiosk-test-copy { display:grid; gap:var(--stark-space-1); }
-.kiosk-test-copy[data-testing="true"] strong { color:var(--stark-warning); }
-.kiosk-test-copy small { color:var(--stark-muted); }
-@container staff-accounts (min-width: 560px) {
-  .kiosk-card-times { display:flex; flex-wrap:wrap; gap:var(--stark-space-6); }
-  .kiosk-card-times small { display:grid; }
-}
-@container staff-accounts (min-width: 850px) {
-  .kiosk-card-header { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--stark-space-6); }
-}
-/* Keep the scanner view white, even when the surrounding Admin is dark. */
-.kiosk-test-barcodes-dialog {
-  color-scheme: light;
-  --stark-surface: #fff;
-  --stark-fg: #182536;
-  --stark-border: #728398;
-  --stark-divider: #c2cdd9;
-  --stark-subtle: #eaf0f6;
-  --stark-accent: var(--stark-accent-light);
-}
-.kiosk-test-barcodes { display:grid; gap:var(--stark-space-4); }
-.kiosk-test-barcodes figure { display:grid; gap:var(--stark-space-2); margin:0; }
-.kiosk-test-barcodes figure + figure { margin-block-start:var(--stark-space-6); }
-.kiosk-test-barcodes figcaption { font-weight:600; }
-/* One CSS px per barcode module on mobile, two at full dialog width. */
+/* Content layout only: Radix owns the styling of its controls. */
+.kiosk-audit-list, .kiosk-test-barcodes figure { margin:0; }
+.kiosk-activity time { white-space:nowrap; }
+.kiosk-audit-list { list-style:none; padding:0; }
+/* Square CSS pixels preserve crisp bars at common reader distances. */
 .kiosk-test-barcodes svg { display:block; width:213px; max-width:100%; height:auto; }
-@media (min-width: 550px) {
-  .kiosk-test-barcodes svg { width:426px; }
-}
-.kiosk-test-barcodes .staff-toolbar { justify-content:flex-end; }
+@media (min-width:550px) { .kiosk-test-barcodes svg { width:426px; } }
+.kiosk-device-name { overflow-wrap:anywhere; }

@@ -1,12 +1,13 @@
-import { AdminButton, AdminSwitch, AdminTextField } from './admin-controls.js';
+import { useMediaQuery } from './use-media-query.js';
+import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Switch, Table, Text, TextField } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AddDialog } from './add-dialog.js';
+import { AdminError } from './admin-controls.js';
+import { AdminDialog } from './admin-dialog.js';
 import { TabRefreshButton } from './refresh-icon.js';
 import { useEffect,useState, type FormEvent } from 'react';
-import { HttpError } from 'react-admin';
+import { HttpError } from 'ra-core';
 import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
-import './staff.css';
 import './kiosks.css';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
@@ -14,11 +15,12 @@ type KioskTest={id:string;expiresAt:string};
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
   revokedAt:string|null;activation:{id:string;openedAt:string}|null;test?:KioskTest|null};
 type Audit = {id:string;deviceId:string;actorId:string;action:string;detail:string|null;occurredAt:string};
-const cardDateTime=new Intl.DateTimeFormat(undefined,{
-  year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',
-});
+const recentDateTime=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const olderDateTime=new Intl.DateTimeFormat(undefined,{year:'2-digit',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
 function KioskTimestamp({value}:{value:string}){
-  return <time dateTime={value}>{cardDateTime.format(new Date(value))}</time>;
+  const date=new Date(value);
+  const format=date.getFullYear()===new Date().getFullYear()?recentDateTime:olderDateTime;
+  return <time dateTime={value}>{format.format(date)}</time>;
 }
 const messages:Record<string,string> = {
   pairing_invalid:'The pairing code is invalid, expired or already used. Ask the kiosk for a new code.',
@@ -47,41 +49,54 @@ function useCurrentTest(candidate:KioskTest|null|undefined){
   return test;
 }
 
-function KioskRow({device,busy,edit,editing,revoke,setTestMode}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void;setTestMode:(device:Device,test:KioskTest|null)=>void}) {
+function KioskStatus({device}:{device:Device}){
+  return <Badge size="1" radius="full" color={device.status==='active'?'jade':device.status==='revoked'?'red':'gray'}
+    variant={device.status==='active'?'soft':'outline'}>
+    {device.status==='active'?'Active':device.status==='standby'?'Standby':'Revoked'}
+  </Badge>;
+}
+
+function KioskActivity({device}:{device:Device}){
+  return <DataList.Root size="2" className="kiosk-activity">
+    <DataList.Item><DataList.Label>Registered</DataList.Label><DataList.Value><KioskTimestamp value={device.registeredAt}/></DataList.Value></DataList.Item>
+    {device.activation&&<DataList.Item><DataList.Label>Activated</DataList.Label><DataList.Value><KioskTimestamp value={device.activation.openedAt}/></DataList.Value></DataList.Item>}
+    <DataList.Item><DataList.Label>Last seen</DataList.Label><DataList.Value>{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</DataList.Value></DataList.Item>
+  </DataList.Root>;
+}
+
+function KioskTestControl({device,busy,compact,setTestMode}:{device:Device;busy:boolean;compact:boolean;setTestMode:(device:Device,test:KioskTest|null)=>void}){
+  const test=useCurrentTest(device.test);
   const [barcodeTestId,setBarcodeTestId]=useState<string|null>(null);
   const barcodeDialogId='kiosk-test-barcodes-'+device.id;
-  const test=useCurrentTest(device.test);
-  const status=device.status==='active'?'Active':device.status==='standby'?'Standby':'Revoked';
-  return <li className="kiosk-card stark-panel" data-kiosk-status={device.status}>
-    <div className="kiosk-card-header">
-      <div className="management-card-title">
-        <strong>{device.label}</strong>
-        <span className="management-card-badge" data-state={device.status}>{status}</span>
-      </div>
-      <div className="kiosk-card-times">
-        <small><span>Registered</span>{' '}<KioskTimestamp value={device.registeredAt}/></small>
-        {device.activation&&<small><span>Activated</span>{' '}<KioskTimestamp value={device.activation.openedAt}/></small>}
-        <small><span>Last seen</span>{' '}{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:<span>Not connected yet</span>}</small>
-      </div>
-    </div>
-    {device.status!=='revoked'&&<div className="kiosk-test-controls" role="group" aria-label={'Test controls for '+device.label}>
-      {test&&<div className="kiosk-test-copy" data-testing="true"><strong>Test mode</strong>
-        <small>Ends at {new Date(test.expiresAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</small></div>}
-      <div className="kiosk-card-operations">
-        <div className="kiosk-primary-operations">
-          <AdminButton aria-label={test?'End test':'Start test mode'} disabled={busy} onClick={()=>setTestMode(device,test)}>{test?'End test':'Start test'}</AdminButton>
-          <AdminButton className="stark-danger" disabled={busy} onClick={()=>revoke(device)}>Revoke</AdminButton>
-          {test&&<AdminButton aria-haspopup="dialog" aria-controls={barcodeTestId===test.id?barcodeDialogId:undefined}
-            disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>Show test barcodes</AdminButton>}
-        </div>
-        <AdminButton aria-label={'Edit '+device.label} aria-haspopup="dialog"
-          aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</AdminButton>
-      </div>
-      {test&&barcodeTestId===test.id&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
-    </div>}
-  </li>;
+  const barcodeOpen=!!test&&barcodeTestId===test.id;
+  if(device.status==='revoked')return null;
+  return <Flex align="center" justify={compact?'between':'start'} gap="2">
+    {compact&&<Text size="2">Test mode</Text>}
+    <Flex className="kiosk-test-tools" align="center" gap="2">
+      <Switch aria-label="Test mode" size="2" variant="soft" color="jade" checked={!!test} disabled={busy}
+        onCheckedChange={()=>setTestMode(device,test)}/>
+      {test&&<IconButton size="2" variant="ghost" color="gray" aria-label="Show test barcodes" title="Show test barcodes" aria-haspopup="dialog"
+        aria-controls={barcodeOpen?barcodeDialogId:undefined} disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+          <path d="M2 4h2v16H2zm4 0h1v16H6zm3 0h3v16H9zm5 0h1v16h-1zm3 0h2v16h-2zm4 0h1v16h-1z"/>
+        </svg>
+      </IconButton>}
+      {barcodeOpen&&<KioskTestBarcodes id={barcodeDialogId} onDismiss={()=>setBarcodeTestId(null)} />}
+    </Flex>
+  </Flex>;
 }
+
+function KioskActions({device,busy,edit,editing,revoke}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void}){
+  if(device.status==='revoked')return null;
+  return <Flex className="kiosk-table-actions" gap="3" wrap="wrap" align="center" justify="end">
+    <Button size="2" variant="soft" color="red" disabled={busy} onClick={()=>revoke(device)}>Revoke</Button>
+    <Button size="2" variant="soft" color="gray" aria-label={'Edit '+device.label} aria-haspopup="dialog"
+      aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</Button>
+  </Flex>;
+}
+
 export function KioskManagement(){
+  const compact=useMediaQuery('(max-width: 699px)');
   const {records:devices,meta,updatedAt,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const activeActivationId:string|null=meta?.activeActivationId??null;
   const loaded=devices!==undefined;
@@ -164,60 +179,119 @@ export function KioskManagement(){
     });
   }
   function feedback(area:'pair'|'list'|'audit'|'edit'){
-    return feedbackArea===area&&error&&<p role="alert">{error}</p>;
+    return feedbackArea===area&&error&&<AdminError>{error}</AdminError>;
   }
-  return <section className="staff kiosk-management" aria-label="Kiosk management" data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label || editDirty}>
-    <header className="admin-tab-intro">
-      <h2 className="admin-section-heading">Kiosks</h2>
-      <p>Open <a href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</a> on the kiosk device to pair it. Only one device can be active at a time.</p>
-      <div className="admin-management-actions" role="group" aria-label="Kiosk actions">
-        <AdminButton type="button" className="stark-primary" aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminButton>
-        <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}} />
-      </div>
-    </header>
-    <div className="staff-workspace">
-      <section className="staff-accounts kiosk-list-area" aria-label="Registered kiosk devices">
+  function testControl(device:Device){
+    return <KioskTestControl device={device} busy={busy} compact={compact} setTestMode={setTestMode}/>;
+  }
+  function actions(device:Device){
+    return <KioskActions device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke}/>;
+  }
+  return <Flex asChild direction="column" gap="4">
+    <section className="kiosk-management" aria-label="Kiosk management" data-stark-radix
+      data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label || editDirty}>
+      <Flex asChild direction="column" gap="4">
+        <header>
+          <h2 className="admin-section-heading">Kiosks</h2>
+          <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Only one device can be active at a time.</Text>
+          <Flex role="group" aria-label="Kiosk actions" align="center" justify="between" gap="3" wrap="wrap">
+            <Button size="3" variant="solid" highContrast aria-haspopup="dialog" aria-controls={showAdd?'kiosk-add-dialog':undefined}
+              disabled={busy} onClick={()=>setShowAdd(true)}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+              Add kiosk
+            </Button>
+            <TabRefreshButton updatedAt={updatedAt} disabled={busy} onClick={()=>{setError('');void refresh();}}/>
+          </Flex>
+        </header>
+      </Flex>
+      <section aria-label="Registered kiosk devices">
         {feedback('list')}
-        {listError&&!loaded&&!error&&<p role="alert">{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</p>}
-        {!loaded?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:devices.length===0?<p>No registered kiosks</p>:<ul className="staff-list" aria-label="Registered kiosks">{devices.map(device=><KioskRow key={device.id} device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke} setTestMode={setTestMode}/>)}</ul>}
+        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try Refresh'}</AdminError>}
+        {!devices?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:
+          devices.length===0?<p>No registered kiosks</p>:
+          compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
+            {devices.map(device=><Card key={device.id} size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
+              <Flex direction="column" gap="3">
+                <Flex align="center" justify="between" gap="3"><Heading className="kiosk-device-name" as="h3" size="3">{device.label}</Heading><KioskStatus device={device}/></Flex>
+                <Separator size="4"/>
+                <KioskActivity device={device}/>
+                {testControl(device)}
+                {device.status!=='revoked'&&<><Separator size="4"/>{actions(device)}</>}
+              </Flex>
+            </Card>)}
+          </Flex>:
+          <Table.Root variant="surface" size="2">
+            <caption className="admin-section-heading">Registered kiosks</caption>
+            <Table.Header><Table.Row>
+              <Table.ColumnHeaderCell>Kiosk</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Activity</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell>Test mode</Table.ColumnHeaderCell>
+              <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
+            </Table.Row></Table.Header>
+            <Table.Body>{devices.map(device=><Table.Row key={device.id} align="start" data-kiosk-record={device.id}>
+              <Table.RowHeaderCell className="kiosk-device-name">{device.label}</Table.RowHeaderCell>
+              <Table.Cell><KioskStatus device={device}/></Table.Cell>
+              <Table.Cell><KioskActivity device={device}/></Table.Cell>
+              <Table.Cell>{testControl(device)}</Table.Cell>
+              <Table.Cell>{actions(device)}</Table.Cell>
+            </Table.Row>)}</Table.Body>
+          </Table.Root>}
       </section>
-    </div>
-    {showAdd&&<AddDialog id="kiosk-add-dialog" labelledBy="kiosk-add-heading" onDismiss={closeAdd}>
-      <form className="staff-form kiosk-pair-form" aria-labelledby="kiosk-add-heading" onSubmit={pair}>
-        <div className="staff-intro"><h3 id="kiosk-add-heading">Add kiosk</h3><p>Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes.</p></div>
-        <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy} />
-        <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy} />
-        <div className="staff-toolbar"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminButton></div>
-        {feedback('pair')}
-      </form>
-    </AddDialog>}
-    {draft&&<AddDialog id="kiosk-edit-dialog" labelledBy="kiosk-edit-heading" onDismiss={closeEdit}>
-      <form className="staff-form" aria-labelledby="kiosk-edit-heading" onSubmit={saveEdit}>
-        <div className="staff-intro"><h3 id="kiosk-edit-heading">Edit kiosk</h3></div>
-        <AdminTextField label="Kiosk name" value={draft.value} data-reload-value={draft.original}
-          onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'} />
-        <AdminSwitch label="Active kiosk" tone={draft.active?'success':'warning'} checked={draft.active} data-reload-value={String(draft.wasActive)}
-          disabled={busy||editedDevice?.status==='revoked'} onChange={e=>setDraft({...draft,active:e.target.checked})}>
-          {draft.active?'Active':'Standby'}
-        </AdminSwitch>
-        <div className="staff-toolbar">
-          <AdminButton type="button" disabled={actionBusy} onClick={closeEdit}>Cancel</AdminButton>
-          <AdminButton className="stark-primary" type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminButton>
-        </div>
-        {feedback('edit')}
-      </form>
-    </AddDialog>}
-    <div className="staff-audit stark-panel">
-      <AdminButton type="button" className="staff-audit-toggle" aria-expanded={logs!==null} aria-controls="kiosk-audit-content" disabled={busy} onClick={()=>logs?setLogs(null):void run(async()=>setLogs((await api<{logs:Audit[]}>('/audit')).logs),'audit')}>
-        <span className="staff-audit-label">{logs?'Hide kiosk audit':'View kiosk audit'}</span><span className="staff-audit-chevron" aria-hidden="true"/>
-      </AdminButton>
-      <div id="kiosk-audit-content" hidden={logs===null&&!(feedbackArea==='audit'&&error)} className={logs!==null||feedbackArea==='audit'&&error?'staff-audit-section':undefined}>
-        {feedback('audit')}
-        {logs&&<section aria-label="Recent kiosk activity" className="staff-audit-heading">
-          <h3>Recent kiosk activity</h3>
-          {logs.length===0?<p>No recorded kiosk activity</p>:<ul className="staff-list" aria-label="Kiosk audit">{logs.map(log=><li className="staff-audit-row stark-panel" key={log.id}><strong>{log.action.replaceAll('_',' ')}</strong><span>{devices?.find(d=>d.id===log.deviceId)?.label||log.deviceId}</span><span>{log.detail}</span><small>{new Date(log.occurredAt).toLocaleString()} · {log.actorId}</small></li>)}</ul>}
-        </section>}
-      </div>
-    </div>
-  </section>;
+      {showAdd&&<AdminDialog id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>
+        <Flex asChild direction="column" gap="3">
+          <form aria-labelledby="kiosk-add-dialog-title" onSubmit={pair}>
+            <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Pairing code</Text>
+              <TextField.Root data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>
+            </label></Flex>
+            <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Kiosk name</Text>
+              <TextField.Root data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
+            </label></Flex>
+            <Flex justify="end" gap="3"><Button type="button" variant="soft" color="gray" disabled={busy} onClick={closeAdd}>Close</Button><Button type="submit" highContrast disabled={busy||!loaded}>{busy?'Adding…':'Add'}</Button></Flex>
+            {feedback('pair')}
+          </form>
+        </Flex>
+      </AdminDialog>}
+      {draft&&<AdminDialog id="kiosk-edit-dialog" title="Edit kiosk" onDismiss={closeEdit}>
+        <Flex asChild direction="column" gap="3">
+          <form aria-labelledby="kiosk-edit-dialog-title" onSubmit={saveEdit}>
+            <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Kiosk name</Text>
+              <TextField.Root value={draft.value} data-reload-value={draft.original}
+                onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'}/>
+            </label></Flex>
+            <Flex asChild align="center" justify="between" gap="3"><label><Text size="2">{draft.active?'Active':'Standby'}</Text>
+              <Switch aria-label="Active kiosk" color="jade" variant="soft" checked={draft.active}
+                disabled={busy||editedDevice?.status==='revoked'} onCheckedChange={active=>setDraft({...draft,active})}/>
+            </label></Flex>
+            <Flex justify="end" gap="3">
+              <Button type="button" variant="soft" color="gray" disabled={actionBusy} onClick={closeEdit}>Cancel</Button>
+              <Button highContrast type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</Button>
+            </Flex>
+            {feedback('edit')}
+          </form>
+        </Flex>
+      </AdminDialog>}
+      <Card size="2" variant="surface">
+        <Flex direction="column" gap="3">
+          <Flex>
+            <Button variant="ghost" color="gray" aria-expanded={logs!==null} aria-controls="kiosk-audit-content" disabled={busy} onClick={()=>logs?setLogs(null):void run(async()=>setLogs((await api<{logs:Audit[]}>('/audit')).logs),'audit')}>
+              {logs?'Hide kiosk audit':'View kiosk audit'}
+            </Button>
+          </Flex>
+          <div id="kiosk-audit-content" hidden={logs===null&&!(feedbackArea==='audit'&&error)}>
+            {feedback('audit')}
+            {logs&&<Flex asChild direction="column" gap="2"><section aria-label="Recent kiosk activity">
+              <Heading as="h3" size="3">Recent kiosk activity</Heading>
+              {logs.length===0?<p>No recorded kiosk activity</p>:<Flex asChild direction="column" gap="2"><ul className="kiosk-audit-list" aria-label="Kiosk audit">
+                {logs.map(log=><li key={log.id}><Card size="1" variant="surface"><Flex direction="column" gap="1">
+                  <Text weight="medium">{log.action.replaceAll('_',' ')}</Text><Text size="2">{devices?.find(d=>d.id===log.deviceId)?.label||log.deviceId}</Text>
+                  <Text size="2">{log.detail}</Text><Text size="1" color="gray">{new Date(log.occurredAt).toLocaleString()} · {log.actorId}</Text>
+                </Flex></Card></li>)}
+              </ul></Flex>}
+            </section></Flex>}
+          </div>
+        </Flex>
+      </Card>
+    </section>
+  </Flex>;
 }

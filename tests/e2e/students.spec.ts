@@ -27,33 +27,39 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.route('**/api/v1/admin/students/synthetic-student/audit',route=>route.fulfill({json:{logs:[{id:'audit',action:'UPDATED',actor:'Synthetic Mentor',occurredAt:updatedAt,before:student,after:students[0]}]}}));
   await page.goto('/admin/');
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Admins'})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Admins'})).toHaveCount(0);
   const filters=page.getByRole('group',{name:'Student filters'});
   const search=filters.getByRole('searchbox',{name:'Search students'});
   const statusFilter=filters.getByRole('combobox',{name:'Status',exact:true});
   const sortFilter=filters.getByRole('combobox',{name:'Sort by',exact:true});
   await expect.poll(async()=>{
-    const [query,status,sort]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    const [query,status,sort]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
     return !!query&&!!status&&!!sort&&query.y+query.height<=status.y&&status.y+status.height<=sort.y&&
       Math.abs(query.height-status.height)<=1&&Math.abs(status.height-sort.height)<=1;
   }).toBe(true);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students phone.png',animations:'disabled'});
   await search.fill('000123');
   await page.getByRole('button',{name:'Edit Test Student (000123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
   const activeStudent=page.getByRole('checkbox',{name:'Active student'});
-  await expect(activeStudent).toHaveAttribute('data-reload-value','true');
-  await activeStudent.uncheck();
+  await expect(activeStudent).toBeChecked();
+  await activeStudent.click();
+  await expect(activeStudent).not.toBeChecked();
+  await expect(page.getByRole('region',{name:'Student roster'})).toHaveAttribute('data-reload-dirty','true');
   await page.getByRole('button',{name:'Save student'}).click();
-  const updatedToast=page.getByRole('status').filter({hasText:'Student updated'});
+  const updatedToast=page.getByRole('group',{name:'Student updated',exact:true});
   await expect(updatedToast).toBeVisible();
   await updatedToast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(updatedToast).toHaveCount(0);
   await page.getByRole('button',{name:'View change history'}).click();
-  await expect(page.getByText('Synthetic → Corrected')).toBeVisible();
+  const history=page.getByRole('region',{name:'Student change history'});
+  await expect(history.getByRole('definition').filter({hasText:'Synthetic → Corrected'})).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await history.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student audit details.png'});
   await page.getByRole('button',{name:'Close',exact:true}).click();
   const status=page.getByRole('combobox',{name:'Status',exact:true});
   await expect(status).toBeVisible();
-  await status.selectOption('inactive');
+  await status.click();
+  await page.getByRole('option',{name:'Inactive',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Test Student (000123)'})).toBeVisible();
   await page.getByLabel('Search students').clear();
   const studentActions=page.getByRole('group',{name:'Student actions'});
@@ -75,11 +81,13 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent.getByRole('alert')).toHaveText(/already assigned/);
+  await expect(addStudent.getByRole('alert')).toHaveAttribute('data-accent-color','red');
+  if(process.env.STARK_PREVIEW_DIR)await addStudent.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students Radix form and alert.png',animations:'disabled'});
   await expect(preferredName).toHaveValue('Nickname');
   await studentId.fill('000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
-  const toast=page.getByRole('status').filter({hasText:'Student added'});
+  const toast=page.getByRole('group',{name:'Student added',exact:true});
   await expect(toast).toBeVisible();
   await expect(toast.getByRole('button',{name:'Dismiss notification'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK student added toast.png',animations:'disabled'});
@@ -88,7 +96,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.setViewportSize({width:951,height:600});
   await page.emulateMedia({colorScheme:'light'});
-  await status.selectOption('all');
+  await status.click();
+  await page.getByRole('option',{name:'All students',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Nickname Synthetic (000456)'})).toBeVisible();
   await expect.poll(async()=>{
     const list=await page.locator('.student-list-area').boundingBox();
@@ -96,15 +105,16 @@ test('mentor can manage student roster on phone and wider display',async({page})
     return !!list&&!!editor&&editor.x>=list.x+list.width;
   }).toBe(true);
   await expect.poll(async()=>{
-    const [query,statusBox,sortBox]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    const [query,statusBox,sortBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
     return !!query&&!!statusBox&&!!sortBox&&query.y+query.height<=statusBox.y&&
       Math.abs(statusBox.y-sortBox.y)<=1&&sortBox.x>=statusBox.x+statusBox.width;
   }).toBe(true);
   await page.getByRole('button',{name:'Close',exact:true}).click();
   await expect.poll(async()=>{
-    const [query,statusBox,sortBox]=await Promise.all([search.boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
+    const [query,statusBox,sortBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
     return !!query&&!!statusBox&&!!sortBox&&Math.abs(query.y-statusBox.y)<=1&&
       Math.abs(statusBox.y-sortBox.y)<=1&&statusBox.x>=query.x+query.width&&sortBox.x>=statusBox.x+statusBox.width;
   }).toBe(true);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students wide.png',animations:'disabled'});
 });

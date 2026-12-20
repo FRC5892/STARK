@@ -4,47 +4,6 @@
   max-width: 1120px;
   margin: 0 auto;
 }
-.stark-ui.admin-shell :is(button:not(.stark-icon-button), select, input:not([type=checkbox])) {
-  box-sizing: border-box;
-  block-size: var(--stark-control-height);
-  padding-block: var(--stark-space-1);
-}
-.admin-field {
-  display: grid;
-  gap: var(--stark-space-2);
-  min-inline-size: 0;
-  font-weight: 600;
-}
-.admin-field .MuiInputBase-root { inline-size: 100%; min-inline-size: 0; font: inherit; font-weight: 400; }
-.admin-field .MuiInputBase-input { inline-size: 100%; min-inline-size: 0; }
-.stark-ui .admin-field input::placeholder { color: var(--stark-muted); opacity: 1; }
-.stark-ui .admin-field .MuiNativeSelect-select { padding-inline-end: var(--stark-space-8); border-radius: var(--stark-control-radius); }
-.admin-field .MuiNativeSelect-icon { inset-inline-end: var(--stark-space-2); color: var(--stark-muted); }
-.stark-ui .admin-mui-button { min-inline-size: 0; text-transform: none; letter-spacing: normal; }
-.stark-ui .admin-mui-button:hover:not(:disabled) { background: var(--stark-subtle); }
-.stark-ui .admin-mui-button:is(.stark-primary, [type=submit]):hover:not(:disabled) {
-  background: var(--stark-primary-fill);
-  color: var(--stark-primary-text);
-  border-color: var(--stark-accent);
-}
-.admin-checkbox {
-  display: flex;
-  align-items: center;
-  gap: var(--stark-space-2);
-  min-block-size: var(--stark-control-height);
-  cursor: pointer;
-}
-.admin-checkbox .MuiCheckbox-root {
-  flex: none;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  padding: 0;
-  color: var(--stark-muted);
-}
-.admin-checkbox .MuiCheckbox-root.Mui-checked { color: var(--stark-accent); }
-.admin-checkbox .MuiCheckbox-root.Mui-focusVisible { outline: 3px solid var(--stark-accent); outline-offset: 2px; }
-.admin-checkbox .MuiCheckbox-root.Mui-disabled { opacity: .55; }
-.admin-heading p { margin: 0; color: var(--stark-muted); }
 
 .admin-shell .admin-heading {
   display:grid;
@@ -71,15 +30,6 @@
   inset-block-start:max(var(--stark-gutter), env(safe-area-inset-top, 0px));
   inset-inline-end:max(var(--stark-gutter), env(safe-area-inset-right, 0px));
 }
-.admin-sign-in-form {
-  display:grid;
-  justify-items:center;
-  text-align:center;
-  gap:var(--stark-space-4);
-}
-.admin-sign-in-form p { margin:0; }
-.stark-ui.admin-shell .admin-sign-in-form button[type=submit] { padding:var(--stark-control-padding); }
-.admin-sign-in-options .admin-checkbox { justify-content:center; text-align:start; }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 .admin-heading .admin-identity { margin-block-start:calc(-1 * var(--stark-space-2)); }
@@ -127,44 +77,10 @@ html {
   block-size:var(--admin-tab-top-inset);
   background:var(--stark-bg);
 }
-/* Keep horizontal overflow on the inner tab strip, not the sticky element. */
-.admin-nav {
+/* The dock decoration ignores input; the navigation stays interactive. */
+.admin-nav-dock > nav {
   pointer-events:auto;
-  background:var(--stark-bg);
-  display:flex;
-  gap:var(--stark-space-1);
-  margin:0;
-  border-bottom:1px solid var(--stark-divider);
-  overflow-x:auto;
-  scrollbar-width:thin;
 }
-.stark-ui .admin-nav button {
-  flex:0 0 auto;
-  min-height:var(--stark-control-height);
-  padding:var(--stark-space-3) var(--stark-space-4);
-  border:0;
-  border-bottom:3px solid transparent;
-  border-radius:0;
-  background:transparent;
-  color:var(--stark-muted);
-  white-space:nowrap;
-}
-.stark-ui .admin-nav button:hover { color:var(--stark-fg); background:var(--stark-subtle); }
-.stark-ui .admin-nav button[aria-current="page"] {
-  border-bottom-color:var(--stark-accent);
-  color:var(--stark-accent);
-}
-.stark-ui .admin-nav button:focus-visible { outline-offset:-4px; }
-
-.stark-ui .admin-sign-in-status {
-  justify-content: flex-start;
-  width: fit-content;
-  max-width: 100%;
-  box-sizing: border-box;
-  font-size: 1.125rem;
-  font-weight: 600;
-}
-.admin-sign-in-status .stark-spinner { color: var(--stark-accent); margin-right: var(--stark-space-3); }
 
 .stark-ui .admin-section-heading {
   /* The active tab names the section visually; preserve heading navigation. */
@@ -177,43 +93,27 @@ html {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Separate the tab's summary from its controls, not from its own copy. */
-.admin-tab-intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--stark-space-4);
-}
-.stark-ui .admin-tab-intro > p { margin: 0; }
-.admin-tab-intro a { overflow-wrap: anywhere; }
-.admin-management-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--stark-space-2);
-}
-.admin-management-actions button { white-space: nowrap; }
-.admin-management-actions > button { flex:none; }
 .admin-list-refresh {
-  display:flex;
   flex:1 1 0;
   min-inline-size:min-content;
-  justify-content:flex-end;
-  align-items:center;
-  gap:var(--stark-space-1);
 }
 .admin-list-updated {
   min-inline-size:0;
-  font-size:.875rem;
   text-align:end;
 }
 .admin-list-clock { white-space: nowrap; }
-.admin-management-actions .stark-icon-button { flex: 0 0 var(--stark-control-height); }
-.stark-ui .admin-add-dialog {
-  width: min(32rem, calc(100% - 2 * var(--stark-gutter)));
-  max-height: calc(100dvh - 2 * var(--stark-gutter));
-  overscroll-behavior: contain;
-  overflow: auto;
-  color: var(--stark-fg);
+
+/* Position Radix's viewport and animate its notification wrapper. */
+.admin-notification-slot {
+  position:fixed; inset-inline:var(--stark-space-4); inset-block-end:calc(var(--stark-space-4) + env(safe-area-inset-bottom, 0px));
+  max-inline-size:32rem; margin:0 auto; pointer-events:none;
 }
-.admin-add-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.admin-notification-list { margin:0; padding:0; list-style:none; }
+.admin-notification { pointer-events:auto; }
+@media (prefers-reduced-motion:no-preference) {
+  .admin-notification { animation:admin-notification-in 220ms ease-out; }
+}
+@keyframes admin-notification-in { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+.admin-notification[data-swipe=move] { animation:none; transform:translateY(var(--radix-toast-swipe-move-y)); }
+/* Modal controls take precedence over incidental status messages. */
+body:has([role="dialog"][data-state="open"]) .admin-notification-slot { visibility:hidden; }
