@@ -1,7 +1,7 @@
 import { useAdminFilter } from './admin-filters.js';
 import { Box, Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
 import { useState, type ComponentProps, type FormEvent } from 'react';
-import { AdminEmptyState, AdminButton, AdminError, AdminTableRow, AdminTextField } from './admin-controls.js';
+import { AdminEmptyState, AdminButton, AdminError, AdminTableRow, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 
@@ -38,7 +38,7 @@ function validStoredRange(value:unknown):value is ReportRange {
 
 function ReportDateField(props:Pick<ComponentProps<typeof AdminTextField>,'label'|'value'|'onChange'>) {
   return <Box position="relative">
-    <AdminTextField {...props} type="date" size="3" required/>
+    <AdminTextField {...props} {...adminFilterFieldProps} type="date" required/>
     <svg className="attendance-report-date-icon" width="16" height="16" viewBox="0 0 24 24"
       fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
       strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -119,13 +119,13 @@ export function AttendanceReports({accountId}:{accountId:string}) {
 
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance hours">
     <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
-      <Flex align="end" wrap="wrap" gap="3">
+      <Flex {...adminFilterLayoutProps} wrap="wrap">
         <Grid columns="repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr))"
-          flexBasis="min(100%, 22rem)" flexGrow={{initial:'1', sm:'0'}} flexShrink="0" gap="3">
+          flexBasis="min(100%, 22rem)" flexGrow={{initial:'1', sm:'0'}} flexShrink="0" gap={adminFilterLayoutProps.gap}>
           <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
           <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
         </Grid>
-        <AdminButton type="submit" size="3" disabled={!dirty}>Apply</AdminButton>
+        <AdminButton type="submit" size={adminFilterFieldProps.size} disabled={!dirty}>Apply</AdminButton>
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>

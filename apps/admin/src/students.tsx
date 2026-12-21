@@ -1,7 +1,7 @@
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
@@ -106,11 +106,11 @@ export function StudentManagement({accountId}:{accountId:string}) {
     </Flex>
     <div className="student-workspace">
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">
-        <div className="student-filters" role="group" aria-label="Student filters">
-          <AdminTextField className="student-search" label="Search students" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID" />
-          <AdminSelectField label="Status" id="student-status-filter" value={filter} onValueChange={setFilter}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></AdminSelectField>
-          <AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
-        </div>
+        <Grid {...adminFilterLayoutProps} className="student-filters" role="group" aria-label="Student filters">
+          <AdminTextField {...adminFilterFieldProps} className="student-search" label="Search students" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID" />
+          <AdminSelectField {...adminFilterFieldProps} label="Status" id="student-status-filter" value={filter} onValueChange={setFilter}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></AdminSelectField>
+          <AdminSelectField {...adminFilterFieldProps} label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
+        </Grid>
         <Text color="gray">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</Text>
         {listError&&(!roster||accessDenied)&&<AdminError>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
         {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<AdminEmptyState>No matching students</AdminEmptyState>}
