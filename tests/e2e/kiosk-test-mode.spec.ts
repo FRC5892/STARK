@@ -52,6 +52,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   const mainOn=main.getByRole('radiogroup',{name:'Test mode'}).getByRole('radio',{name:'On',exact:true});
   const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
   await expect(phoneOff).toBeChecked();
+  await expect(phoneOff.locator('svg path').first()).toBeAttached();
+  await expect(phoneOn.locator('svg path')).toHaveCount(0);
   await expect(phone.locator('.rt-Badge')).toHaveText('Standby');
   await expect(retired.getByRole('radiogroup',{name:'Test mode'})).toHaveCount(0);
   if(preview)await phone.screenshot({path:preview+'/STARK kiosk test segments off.png',animations:'disabled'});
@@ -71,6 +73,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   });
   await phoneOn.press('Space');
   await expect(phoneOn).toBeChecked();
+  await expect(phoneOn.locator('svg path').first()).toBeAttached();
+  await expect(phoneOff.locator('svg path')).toHaveCount(0);
   await expect(phone.locator('.rt-Badge')).toHaveText('Test mode');
   await expect(phone.getByText(/^Ends at /)).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
