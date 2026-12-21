@@ -96,8 +96,8 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
     }
     const [arrow,copy]=await Promise.all([toast.locator('svg').boundingBox(),toast.locator('.kiosk-attendance-toast-copy').boundingBox()]);
     expect(arrow!.x+arrow!.width/2).toBeCloseTo(copy!.x+copy!.width/2,0);
-    if(edge==='top')expect(arrow!.y+arrow!.height).toBeLessThan(copy!.y);
-    else expect(arrow!.y).toBeGreaterThan(copy!.y+copy!.height);
+    const gap=edge==='top'?copy!.y-arrow!.y-arrow!.height:arrow!.y-copy!.y-copy!.height;
+    expect(gap).toBeGreaterThanOrEqual(17);
     if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-'+outcome+'-'+width+'.png'});
     await toast.click();
     await expect(toast).toHaveCount(0);
