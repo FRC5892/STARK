@@ -15,7 +15,7 @@
 }
 .kiosk-header-actions button.stark-icon-button.kiosk-header-reset::before { left:1px; right:1px; }
 .kiosk-header-actions button.stark-icon-button:not([data-update-ready]):hover:not(:disabled)::before { background:var(--stark-divider); }
-.stark-ui button.kiosk-header-reset { width:auto; min-width:var(--stark-control-height); padding:0 var(--stark-space-2); font-size:.875rem; }
+.stark-ui button.kiosk-header-reset { width:auto; min-width:var(--stark-control-height); padding:0 .875rem; font-size:.875rem; }
 .kiosk-shell .stark-page-title { margin:0; }
 .kiosk-title-row { display:flex; align-items:center; min-height:var(--stark-control-height); }
 .kiosk-header-meta { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; }
