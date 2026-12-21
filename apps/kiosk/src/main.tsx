@@ -208,14 +208,8 @@ function Kiosk(){
   const refreshStatus=canRefresh&&!update;
   const headerAction=update?'Update':canRefresh?'Refresh kiosk status and roster':'Reload app';
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
-    <div>
-      <div className="kiosk-title-row">
-        <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
-      </div>
-      <div className="kiosk-header-meta">
-        {paired&&connection==='online'&&<p className="stark-header-subheading kiosk-header-name">{paired.device.label}</p>}
-        <span className="stark-header-pill kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
-      </div>
+    <div className="kiosk-title-row">
+      <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
     </div>
     <div className="kiosk-header-actions">
     <button ref={refreshStatus?keypadAction:reloadButton} type="button" className="stark-icon-button" data-update-ready={update?true:undefined}
@@ -227,6 +221,10 @@ function Kiosk(){
     </button>
     {refreshStatus&&<button ref={reloadButton} type="button" className="stark-icon-button kiosk-header-reset" aria-label="Reset screen" title="Reset screen"
       disabled={!canReload} onClick={()=>reloadApp()}>Reset</button>}
+    </div>
+    <div className="kiosk-header-meta">
+      {paired&&connection==='online'&&<p className="stark-header-subheading kiosk-header-name">{paired.device.label}</p>}
+      <span className="stark-header-pill kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
     </div>
     </header>
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{connection==='online'&&!displayOnly&&!destination&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
