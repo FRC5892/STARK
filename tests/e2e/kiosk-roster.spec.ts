@@ -61,7 +61,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
     {width:320,height:690,columns:1,key:'narrow-phone'},
   ]){
     await page.setViewportSize({width,height});
-    await expect(roster.getByRole('listitem').first()).toHaveClass('kiosk-roster-summary');
+    await expect(roster.getByRole('listitem').first()).toHaveClass('kiosk-scan-tile');
     expect(await roster.getByRole('list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(columns>1)await expect(roster.getByRole('list')).toHaveCSS('column-gap','16px');
@@ -111,6 +111,7 @@ test('kiosk status stays beside the station name at each width',async({page})=>{
     expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height-4);
     expect(name!.y-(heading!.y+heading!.height)).toBeLessThanOrEqual(14);
     expect(name!.x).toBe(heading!.x);
+    expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(icon!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(preview)await page.screenshot({path:preview+'/stark-kiosk-subheading-'+view+'.png'});
@@ -271,19 +272,23 @@ test.describe('touch kiosk with a short roster',()=>{
     await Promise.all([rosterLoaded(),refresh.click()]);
     await expect(roster.getByText('Casey Sample')).toBeVisible();
     await expect(roster.getByText('ID ••••4321',{exact:true})).toBeVisible();
-    expect(await expectHeaderAtTop()).toBeCloseTo(emptyTop,0);
+    expect((await header.boundingBox())!.y).toBeCloseTo(emptyTop,0);
     if(preview)await page.screenshot({path:preview+'/STARK kiosk after first check-in wide.png',animations:'disabled'});
     for(const [width,height] of [[320,690],[390,844],[669,840]]){
       await page.setViewportSize({width,height});
       await expect(manual).toBeVisible();
-      await expectHeaderAtTop();
-      const content=page.locator('.kiosk-content-header');
-      const summary=roster.getByRole('listitem').first();
-      await expect(summary.getByLabel('2 checked in now')).toBeVisible();
-      const [m,r,section]=await Promise.all([manual.boundingBox(),roster.boundingBox(),content.boundingBox()]);
-      expect(r!.y).toBeGreaterThanOrEqual(section!.y+section!.height);
-      expect(r!.width).toBeCloseTo(section!.width,0);
-      expect(m!.x+m!.width/2).toBeCloseTo(section!.x+section!.width/2,0);
+      const tile=roster.getByRole('listitem').first();
+      const summary=tile.locator('.kiosk-roster-summary');
+      await expect(tile.getByLabel('2 checked in now')).toBeVisible();
+      const tileButton=tile.getByRole('button',{name:'Scan or use keypad'});
+      await expect(tileButton).toBeVisible();
+      const [m,h,card,firstStudent]=await Promise.all([
+        tileButton.boundingBox(),summary.boundingBox(),tile.boundingBox(),roster.locator('li[data-state]').first().boundingBox(),
+      ]);
+      expect(m!.y).toBeGreaterThanOrEqual(h!.y+h!.height);
+      expect(m!.x+m!.width/2).toBeCloseTo(card!.x+card!.width/2,0);
+      expect(card!.width).toBeCloseTo(firstStudent!.width,0);
+      if(width>=580)expect(card!.y).toBeCloseTo(firstStudent!.y,0);
       if(preview&&width===390)await page.screenshot({path:preview+'/STARK kiosk after first check-in.png',animations:'disabled'});
     }
     entries=[];
