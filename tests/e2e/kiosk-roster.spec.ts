@@ -78,7 +78,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   await expect(roster).toHaveCount(0);
 });
 
-test('kiosk status stays beside the title on narrow phones and the station name sits below the title',async({page})=>{
+test('kiosk status stays beside the station name below the title',async({page})=>{
   const label='Backup classroom iPhone';
   await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
     status:'active',device:{id:kioskId,label,activation:{id:activationId}},
@@ -102,8 +102,9 @@ test('kiosk status stays beside the title on narrow phones and the station name 
   ]){
     await page.setViewportSize({width,height});
     const heading=await title.boundingBox(), badge=await status.boundingBox(), icon=await reload.boundingBox(), name=await station.boundingBox();
-    expect(badge!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
-    expect(badge!.y).toBeLessThan(heading!.y+heading!.height);
+    expect(badge!.x).toBeGreaterThanOrEqual(name!.x+name!.width);
+    expect(Math.abs(badge!.y+badge!.height/2-name!.y-name!.height/2)).toBeLessThanOrEqual(1);
+    expect(badge!.height).toBeCloseTo(20,0);
     // Font line boxes can overlap by a few pixels across Chromium builds.
     expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height-4);
     expect(name!.y-(heading!.y+heading!.height)).toBeLessThanOrEqual(14);
@@ -115,7 +116,7 @@ test('kiosk status stays beside the title on narrow phones and the station name 
   }
 });
 
-test('every kiosk status fits beside the title at 320 pixels',async({page})=>{
+test('every kiosk status fits in the header at 320 pixels',async({page})=>{
   await page.setViewportSize({width:320,height:568});
   const device={id:kioskId,label:'Backup classroom iPhone',activation:{id:activationId}};
   const testSession={id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()};
@@ -143,9 +144,17 @@ test('every kiosk status fits beside the title at 320 pixels',async({page})=>{
   async function expectAlongside(label:string){
     await expect(badge).toHaveText(label);
     const heading=await title.boundingBox(), status=await badge.boundingBox(), icon=await reload.boundingBox();
-    expect(status!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
-    expect(status!.y).toBeLessThan(heading!.y+heading!.height);
-    expect(icon!.x).toBeGreaterThanOrEqual(status!.x+status!.width);
+    expect(status!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height-1);
+    expect(icon!.y+icon!.height).toBeLessThanOrEqual(status!.y+1);
+    expect(status!.x+status!.width).toBeLessThanOrEqual(320);
+    const name=await page.locator('.kiosk-header-name').boundingBox();
+    if(name){
+      expect(status!.x).toBeGreaterThanOrEqual(name.x+name.width);
+      expect(Math.abs(status!.y+status!.height/2-name.y-name.height/2)).toBeLessThanOrEqual(1);
+    }else{
+      expect(status!.x).toBe(heading!.x);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
   await page.goto('/kiosk/');
   try{await expectAlongside('Checking');}finally{release();}
