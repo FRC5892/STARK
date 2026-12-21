@@ -166,7 +166,7 @@ try {
     assert.equal(rosterStudent.status(), 201);
     assert.equal((await post(system, '/admin/kiosks/' + device.id + '/activate', { expectedActivationId: null })).status(), 200);
     await kioskPage.reload();
-    await expect(kioskPage.getByRole('button', { name: 'Scan or enter manually' })).toBeEnabled();
+    await expect(kioskPage.getByRole('button', { name: 'Scan or use keypad' })).toBeEnabled();
     const { Student, AttendanceSession, KioskTestScan } = db.orm.public;
     const known = await Student.where({ externalId: knownId }).first();
     assert.ok(known);

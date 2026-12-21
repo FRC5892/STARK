@@ -406,7 +406,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
       </form>:<div className="barcode-scanner-ready">
         {manualAvailable?<>
           <button className="barcode-manual-start" type="button" disabled={!ready}
-            onClick={()=>beginManual()}>Scan or enter manually</button>
+            onClick={()=>beginManual()}>Scan or use keypad</button>
           <p className="barcode-keypad-hint">Scan a badge or type your student ID</p>
         </>:<p className="barcode-pilot-title barcode-scan-instruction">Scan a badge</p>}
       </div>)}

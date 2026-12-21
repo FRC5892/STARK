@@ -57,7 +57,7 @@ For a disposable **local Node** run, `STARK_KIOSK_ROSTER=true` enables today’s
 
 Start Test mode from Admin → Settings → Kiosks for a paired device. Printed badge A displays as Casey Sample and B as Jordan Sample on the kiosk. Type either printed test badge's
 digits (`00000000001234` or `00000000001235`), preserving leading zeros. On a phone,
-tap **Scan or enter manually** for the native number keyboard. Keypad **−** or **Backspace** deletes the
+tap **Scan or use keypad** for the native number keyboard. Keypad **−** or **Backspace** deletes the
 last digit; **×**, **Decimal**, or **Escape** cancels. Press **Enter** once to review
 Check in or Check out, then again to confirm, or use the equivalent buttons.
 Reviews expire after 15 seconds without a write. Prefixed barcodes still submit

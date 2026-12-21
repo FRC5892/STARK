@@ -68,7 +68,7 @@ test('header Refresh preserves entry and Reset reloads without losing pairing',a
 
 test('number pad shows digits, corrects a typo, and reviews before recording',async({page})=>{
   const {previewBodies,confirmations}=await setup(page);
-  const manualButton=page.getByRole('button',{name:'Scan or enter manually'});
+  const manualButton=page.getByRole('button',{name:'Scan or use keypad'});
   await expect(manualButton).toBeVisible();
   await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
   await expect(page.getByText('Scan a badge or type your student ID',{exact:true})).not.toBeVisible();
@@ -138,7 +138,7 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   await page.clock.install();
   const {confirmations,scans}=await setup(page);
   const begin=async()=>{
-    await page.getByRole('button',{name:'Scan or enter manually'}).click();
+    await page.getByRole('button',{name:'Scan or use keypad'}).click();
     const emptyInput=page.getByRole('textbox',{name:'Student ID'});
     await expect(emptyInput).toBeFocused();
     await expect(emptyInput).toHaveAttribute('placeholder','Student ID');
@@ -179,7 +179,7 @@ test('a lost manual receipt retries the same saved request after reload',async({
     return reloaded?r.fulfill({json:{outcome:'checked_in'}}):r.abort();
   });
   const input=page.getByRole('textbox',{name:'Student ID'});
-  await page.getByRole('button',{name:'Scan or enter manually'}).click();
+  await page.getByRole('button',{name:'Scan or use keypad'}).click();
   await input.fill(badgeId);
   await input.press('Enter');
   await expect(page.getByText('Confirm check-in',{exact:true})).toBeVisible();
@@ -196,7 +196,7 @@ test('a lost manual receipt retries the same saved request after reload',async({
 
 test('full keyboard Backspace erases a digit and invalidates the review',async({page})=>{
   const {previewBodies,confirmations}=await setup(page);
-  await page.getByRole('button',{name:'Scan or enter manually'}).click();
+  await page.getByRole('button',{name:'Scan or use keypad'}).click();
   const input=page.getByRole('textbox',{name:'Student ID'});
   await input.fill(badgeId);
   await input.press('Enter');
@@ -253,7 +253,7 @@ test.describe('non-touch keypad kiosk',()=>{
     const {previewBodies,confirmations}=await setup(page);
     const hint=page.getByText('Scan a badge or type your student ID',{exact:true});
     await expect(hint).toBeVisible();
-    const manualButton=page.getByRole('button',{name:'Scan or enter manually'});
+    const manualButton=page.getByRole('button',{name:'Scan or use keypad'});
     await expect(manualButton).toHaveCSS('position','absolute');
     if(previewDir)await page.screenshot({path:previewDir+'/stark-scanner-keypad.png'});
     await page.getByRole('button',{name:'Reset screen'}).focus();
