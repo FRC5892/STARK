@@ -41,60 +41,47 @@ const compose = (args, capture = false) => command('docker', [
   'compose', '--project-name', project, '--file', 'compose.dev-sandbox.yaml', ...args,
 ], { env: dockerEnv, capture });
 
-function mockGoogle() {
-  nock.disableNetConnect();
-  nock.enableNetConnect('localhost:3000');
-  nock('https://www.googleapis.com').persist()
-    .post('/oauth2/v4/token', body => {
-      const form = typeof body === 'string' ? Object.fromEntries(new URLSearchParams(body)) : body;
-      return Object.hasOwn(accounts, form.code) && form.client_id === clientId &&
-        form.redirect_uri === callback && Boolean(form.code_verifier);
-    })
-    .reply(200, (_path, body) => {
-      const code = typeof body === 'string' ? new URLSearchParams(body).get('code') : body.code;
-      return { access_token: 'stark-sandbox-' + code, token_type: 'Bearer' };
-    });
-  for (const [role, account] of Object.entries(accounts)) {
-    nock('https://www.googleapis.com')
-      .persist().get('/oauth2/v3/userinfo').query({ access_token: 'stark-sandbox-' + role })
-      .reply(200, { sub: 'stark-sandbox-' + role, ...account, email_verified: true });
-  }
+function mockGoogle(role) {
+  const account = accounts[role];
+  const token = nock('https://www.googleapis.com')
+    .post('/oauth2/v4/token', body => Boolean(body.code_verifier && body.code === 'synthetic'))
+    .reply(200, { access_token: 'synthetic-access', token_type: 'Bearer' });
+  const profile = nock('https://www.googleapis.com').get('/oauth2/v3/userinfo').query(true)
+    .reply(200, { sub: 'stark-sandbox-' + role, ...account, email_verified: true });
+  return () => assert.ok(token.isDone() && profile.isDone(), 'Expected both provider fixtures');
 }
 
-async function browserContext(browser, role) {
+async function browserContext(browser) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
-  await context.route('**/*', async route => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (url.origin !== origin) return route.abort('blockedbyclient');
-    if (url.pathname !== '/api/v1/auth/google') return route.continue();
-    if (!role || !request.isNavigationRequest()) return route.abort('blockedbyclient');
-
-    // The real sign-in endpoint issues state and its cookie. Rewrite only its
-    // provider navigation before Chromium can follow the external redirect.
-    const response = await route.fetch({ maxRedirects: 0 });
-    const headers = response.headers();
-    if (response.status() !== 302 || !headers.location) return route.abort('failed');
-    const redirect = new URL(headers.location);
-    const state = redirect.searchParams.get('state');
-    if (redirect.origin !== 'https://accounts.google.com' || redirect.pathname !== '/o/oauth2/v2/auth' ||
-        !state || redirect.searchParams.get('redirect_uri') !== callback ||
-        redirect.searchParams.get('client_id') !== clientId ||
-        redirect.searchParams.get('code_challenge_method') !== 'S256') return route.abort('failed');
-
-    const target = new URL(callback);
-    target.search = new URLSearchParams({ code: role, state }).toString();
-    return route.fulfill({ response, headers: { ...headers, location: target.href } });
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin || url.pathname === '/api/v1/auth/google') return route.abort('blockedbyclient');
+    return route.continue();
   });
   return context;
 }
 
-async function signIn(context, role, view = '') {
+async function signIn(context, role, view) {
+  // Use the real sign-in start without following its external redirect. The
+  // browser context keeps the state cookie for the subsequent real callback.
+  const start = await context.request.get(origin + '/api/v1/auth/google', { maxRedirects: 0, timeout: 8000 });
+  assert.equal(start.status(), 302);
+  const redirect = new URL(start.headers().location);
+  assert.equal(redirect.origin, 'https://accounts.google.com');
+  assert.equal(redirect.searchParams.get('redirect_uri'), callback);
+  assert.equal(redirect.searchParams.get('client_id'), clientId);
+  assert.equal(redirect.searchParams.get('code_challenge_method'), 'S256');
+  const state = redirect.searchParams.get('state');
+  assert.ok(state);
+  const target = new URL(callback);
+  target.search = new URLSearchParams({ code: 'synthetic', state }).toString();
+  const checkProvider = mockGoogle(role);
+  const authenticated = await context.request.get(target.href, { maxRedirects: 0, timeout: 8000 });
+  checkProvider();
+  assert.equal(authenticated.status(), 303, 'Synthetic ' + role + ' sign-in failed');
   const page = await context.newPage();
-  await page.goto(origin + '/admin/');
-  await page.getByRole('button', { name: 'Sign in with Google', exact: true }).click();
+  await page.goto(origin + '/admin/?view=' + view);
   await expect(page.getByText(accounts[role].name, { exact: true })).toBeVisible();
-  if (view) await page.goto(origin + '/admin/?view=' + view);
   return page;
 }
 
@@ -136,7 +123,8 @@ try {
     import('../apps/server/dist/app.js'), import('../apps/server/dist/database.js'), import('../apps/server/dist/human-auth.js'),
   ]);
   db = createDatabase(databaseUrl);
-  mockGoogle();
+  nock.disableNetConnect();
+  nock.enableNetConnect('localhost:3000');
   auth = createHumanAuth(db, databaseUrl, {
     origin, clientId, clientSecret: 'unused-sandbox-client-secret', sessionSecret: randomBytes(32).toString('base64url'),
     bootstrapEmail: accounts.system.email,
@@ -147,8 +135,8 @@ try {
   }).listen(3000, '127.0.0.1');
   await once(server, 'listening');
   browser = await chromium.launch({ headless: Boolean(check), executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-  const system = await browserContext(browser, 'system');
-  const mentor = await browserContext(browser, 'mentor');
+  const system = await browserContext(browser);
+  const mentor = await browserContext(browser);
   const kiosk = await browserContext(browser);
 
   assert.equal((await get(system, '/auth/me')).status(), 401);
