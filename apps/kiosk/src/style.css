@@ -10,9 +10,10 @@
 .stark-ui .kiosk-header-actions button.stark-icon-button:not([data-update-ready]) { position:relative; z-index:0; background:transparent; }
 .kiosk-header-actions button.stark-icon-button:not([data-update-ready])::before {
   content:''; position:absolute; z-index:-1; pointer-events:none;
-  top:3px; right:1px; bottom:3px; left:1px;
+  top:3px; right:3px; bottom:3px; left:3px;
   background:var(--stark-subtle); border-radius:var(--stark-control-radius);
 }
+.kiosk-header-actions button.stark-icon-button.kiosk-header-reset::before { left:1px; right:1px; }
 .kiosk-header-actions button.stark-icon-button:not([data-update-ready]):hover:not(:disabled)::before { background:var(--stark-divider); }
 .stark-ui button.kiosk-header-reset { width:auto; min-width:var(--stark-control-height); padding:0 var(--stark-space-2); font-size:.875rem; }
 .kiosk-shell .stark-page-title { margin:0; }
