@@ -207,8 +207,6 @@ function Kiosk(){
   const canReload=!busy&&!pair&&connection!=='offline';
   const refreshStatus=canRefresh&&!update;
   const headerAction=update?'Update':canRefresh?'Refresh kiosk status and roster':'Reload app';
-  const resetScreen=canRefresh?<button ref={reloadButton} type="button" className="kiosk-reset" aria-label="Reset screen" title="Reset screen"
-    disabled={!canReload} onClick={()=>reloadApp()}>Reset</button>:null;
   return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
     <div>
       <div className="kiosk-title-row">
@@ -216,16 +214,22 @@ function Kiosk(){
         <span className="stark-header-pill kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
       </div>
       {paired&&connection==='online'&&<div className="stark-header-meta kiosk-name-row">
-        <p className="stark-header-subheading kiosk-header-name">{paired.device.label}</p>{resetScreen}
+        <p className="stark-header-subheading kiosk-header-name">{paired.device.label}</p>
       </div>}
     </div>
-    <button ref={canRefresh?keypadAction:reloadButton} type="button" className="stark-icon-button" data-update-ready={update?true:undefined}
+    <div className="kiosk-header-actions">
+    <button ref={refreshStatus?keypadAction:reloadButton} type="button" className="stark-icon-button" data-update-ready={update?true:undefined}
       aria-label={headerAction} title={refreshStatus?'Refresh status and roster':headerAction}
       disabled={refreshStatus?busy:!canReload}
       onMouseDown={event=>{if(refreshStatus&&document.activeElement?.matches('[data-reload-idle-focus]'))event.preventDefault();}}
       onClick={()=>{if(refreshStatus){void refresh();invalidateRoster();}else reloadApp();}}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
     </button>
+    {refreshStatus&&<button ref={reloadButton} type="button" className="stark-icon-button" aria-label="Reset screen" title="Reset screen"
+      disabled={!canReload} onClick={()=>reloadApp()}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18m-8 3-3 3 3 3m-3-3h6"/></svg>
+    </button>}
+    </div>
     </header>
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{connection==='online'&&!displayOnly&&!destination&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>

@@ -34,6 +34,34 @@ async function setup(page:Page){
   return {previewBodies,confirmations,scans};
 }
 
+test('header Refresh preserves entry and Reset reloads without losing pairing',async({page})=>{
+  await setup(page);
+  await page.setViewportSize({width:320,height:844});
+  const header=page.locator('header.stark-heading');
+  const refresh=header.getByRole('button',{name:'Refresh kiosk status and roster'});
+  const reset=header.getByRole('button',{name:'Reset screen'});
+  await expect(refresh).toBeVisible();
+  await expect(reset).toBeVisible();
+  const boxes=await Promise.all([refresh.boundingBox(),reset.boundingBox()]);
+  expect(boxes[0]!.x+boxes[0]!.width).toBeLessThanOrEqual(boxes[1]!.x);
+  expect(boxes[1]!.x+boxes[1]!.width).toBeLessThanOrEqual(320);
+  if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-header-phone.png'});
+  await page.keyboard.press('Numpad1');
+  const entry=page.getByRole('textbox',{name:'Student ID'});
+  await expect(entry).toHaveValue('1');
+  const status=page.waitForResponse('**/api/v1/kiosk/status');
+  await refresh.click();
+  await status;
+  await expect(entry).toHaveValue('1');
+  const confirmed=page.waitForEvent('dialog').then(async dialog=>{
+    expect(dialog.message()).toContain('discard unsaved changes');
+    await dialog.accept();
+  });
+  await Promise.all([confirmed,page.waitForEvent('framenavigated'),reset.click()]);
+  await expect(page.getByText('Classroom demo',{exact:true})).toBeVisible();
+  await expect(entry).toHaveCount(0);
+});
+
 test('number pad shows digits, corrects a typo, and reviews before recording',async({page})=>{
   const {previewBodies,confirmations}=await setup(page);
   const manualButton=page.getByRole('button',{name:'Scan or enter manually'});
