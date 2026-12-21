@@ -13,6 +13,14 @@ For layout and workflow development without Google credentials, Docker, or a dat
 
 The command opens the actual Admin UI with live source updates in an isolated Chromium window. All API responses are synthetic, edits reset when the browser closes, and the preview cannot reach the real API or Google. Use pairing code `DEADBEEF01` in the preview. Close the window or press Ctrl+C to stop. Use `npm run dev:admin -- --check` for a headless smoke check of both roles. Use the real auth/integration tests and a separate development OAuth client when checking sign-in, permissions, or persistence. The preview is not a substitute for those checks.
 
+### Full-stack sandbox without Google credentials
+
+Run `npm ci`, `npx playwright install chromium`, then `npm run dev:full-stack`. Use a local Docker Compose installation and keep port 3000 free. The command starts the real Admin and Kiosk UI, server, and a freshly migrated PostgreSQL 17 database. Separate Chromium windows are opened for synthetic System, Mentor, and an unpaired kiosk. You can pair the kiosk and try workflows with actual database writes. Edits survive page reloads but are lost when the sandbox stops.
+
+Only the Google provider exchange is simulated, using the local test harness. Session creation, role checks, pairing and persistence go through the real app. The sandbox binds to loopback, blocks external browser requests, and uses its own disposable Docker database instead of reading your .env or database settings. Use only synthetic records; it does not enable official kiosk attendance. Close all sandbox windows or press Ctrl+C to clean up. Run `npm run dev:full-stack -- --check` for a headless smoke check including kiosk pairing and reload. Use the approved dev OAuth client to test against Google itself.
+
+### Host-run app with a dev OAuth client
+
 For development with the app running on the host:
 
 1. `docker compose up -d db`
