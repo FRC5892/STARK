@@ -192,12 +192,12 @@ try {
     const completed = await AttendanceSession.where({ studentId: known.id }).first();
     assert.ok(completed?.checkOutAt && completed.creditedMs > 0n);
 
-    await kioskPage.getByRole('button', { name: 'Scan or enter manually' }).click();
-    await kioskPage.getByRole('textbox', { name: 'Student ID' }).fill(unknownId);
-    await kioskPage.getByRole('button', { name: 'Review ID' }).click();
+    for (const digit of unknownId) await kioskPage.keyboard.press('Numpad' + digit);
+    await expect(kioskPage.getByRole('textbox', { name: 'Student ID' })).toHaveValue(unknownId);
+    await kioskPage.keyboard.press('NumpadEnter');
     await expect(kioskPage.getByText('Confirm attendance', { exact: true })).toBeVisible();
     assert.equal(await Student.where({ externalId: unknownId }).first(), null);
-    await kioskPage.getByRole('button', { name: 'Confirm', exact: true }).click();
+    await kioskPage.keyboard.press('NumpadEnter');
     await expect(kioskPage.getByText('Details pending', { exact: true })).toBeVisible();
     const provisional = await Student.where({ externalId: unknownId }).first();
     assert.ok(provisional && provisional.firstName === null);
@@ -215,7 +215,11 @@ try {
     assert.ok((await pending.json()).reviews.some(row => row.id === missed.id));
     await mentorPage.goto(origin + '/admin/?view=reviews');
     await expect(mentorPage.getByText('Synthetic Student', { exact: true })).toBeVisible();
-    console.log('Full-stack sandbox passed: roles, pairing, regular check-in/checkout, provisional entry, persistence and Pending.');
+    const hours = await get(mentor, '/admin/attendance/reports?from=' + meetingDay(yesterday) + '&to=' + meetingDay(new Date()));
+    assert.equal(hours.status(), 200);
+    const totals = (await hours.json()).students.find(row => row.id === known.id);
+    assert.ok(totals?.completedMs > 0 && totals.pendingCount === 1);
+    console.log('Full-stack sandbox passed: roles, pairing, regular check-in/checkout, keypad entry, persistence, Pending and Hours.');
   } else {
     console.log('STARK sandbox: separate Chromium windows for System, Mentor, and Kiosk. Use synthetic IDs only. Closing all windows or pressing Ctrl+C removes the sandbox database.');
     await mentorPage.bringToFront();
