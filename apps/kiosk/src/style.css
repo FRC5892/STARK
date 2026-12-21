@@ -175,9 +175,10 @@
 .kiosk-roster[data-has-entries="true"] .kiosk-scan-tile {
   padding:var(--stark-space-2); border:1px solid var(--stark-accent);
   border-radius:var(--stark-control-radius); background:var(--stark-subtle);
-  grid-column:1 / -1; width:100%; max-width:23rem; box-sizing:border-box;
   margin-bottom:var(--stark-space-3);
 }
+/* Start the roster at column one on the next row, below the counts tile. */
+.kiosk-roster-list .kiosk-scan-tile + li { grid-column-start:1; }
 .stark-ui .kiosk-roster[data-has-entries="true"] button.barcode-manual-start {
   background:var(--stark-primary-fill); color:var(--stark-primary-text); border-color:var(--stark-accent);
 }
