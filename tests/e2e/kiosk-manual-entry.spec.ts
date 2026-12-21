@@ -59,11 +59,23 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
     const positions=await toast.evaluate(element=>{
       const animation=element.getAnimations()[0];
       animation.pause();
-      return [0,500,5000,500].map(ms=>{
-        animation.currentTime=ms;
+      const bounds=()=>{
         const box=element.getBoundingClientRect();
         return {top:box.top,bottom:box.bottom,left:box.left,width:box.width};
-      });
+      };
+      animation.currentTime=0;
+      const start=bounds();
+      animation.currentTime=300;
+      const shown=bounds();
+      // Sample the companion exit animation without a real five-second delay.
+      element.setAttribute('data-leaving','true');
+      const exit=element.getAnimations()[0];
+      exit.pause();
+      exit.currentTime=400;
+      const end=bounds();
+      element.removeAttribute('data-leaving');
+      element.getAnimations()[0].currentTime=300;
+      return [start,shown,end];
     });
     if(width===390){
       expect(positions[1].width).toBe(viewport.width);
@@ -98,6 +110,38 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
   await expect(toast).toBeInViewport();
 });
 }
+
+test('rapid scans keep showing confirmed students and drain the buffer in order',async({page})=>{
+  await setup(page);
+  const sent:string[]=[];
+  let release!:()=>void;
+  const delayed=new Promise<void>(resolve=>{release=resolve;});
+  await page.unroute('**/api/v1/kiosk/attendance/test');
+  await page.route('**/api/v1/kiosk/attendance/test',async r=>{
+    sent.push(r.request().postDataJSON().externalId);
+    if(sent.length===2)await delayed;
+    await r.fulfill({json:{outcome:'checked_in'}});
+  });
+  async function scan(id:string){
+    await page.keyboard.type(id);
+    await page.keyboard.press('Enter');
+  }
+  const toast=page.locator('.kiosk-attendance-toast');
+  await scan(badgeId);
+  await expect(toast).toContainText('Casey Sample');
+  const ids=Array.from({length:16},(_,i)=>'00987654'+String(320+i));
+  try{
+    for(const id of ids)await scan(id);
+    await expect.poll(()=>sent).toEqual([badgeId,ids[0]]);
+    await expect(toast).toContainText('Casey Sample');
+    await expect(page.getByText(/wait for saved requests/i)).toHaveCount(0);
+  }finally{
+    release();
+  }
+  await expect.poll(()=>sent).toEqual([badgeId,...ids]);
+  await expect(toast).toContainText('ID ••••4335');
+  await expect(toast).not.toContainText(ids.at(-1)!);
+});
 
 test('active kiosk receipts prefer the roster name to the masked ID',async({page})=>{
   const id='00987654321';

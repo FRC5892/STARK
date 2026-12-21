@@ -110,8 +110,7 @@
   padding:3rem .5rem; padding-left:max(.5rem,env(safe-area-inset-left,0px)); padding-right:max(.5rem,env(safe-area-inset-right,0px));
   border:0; border-radius:0; line-height:1.1; box-shadow:0 0 .75rem rgba(0,0,0,.45);
   font-size:2rem; font-size:clamp(2rem,6vw,4.5rem);
-  /* Match the existing five-second receipt lifetime. */
-  animation:kiosk-attendance-slide 5s ease-in-out both;
+  animation:kiosk-attendance-enter .3s ease-out both;
 }
 .stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] {
   top:0; --kiosk-toast-travel:calc(-100% - 1rem);
@@ -140,12 +139,17 @@
   .stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] { border-radius:0 0 1.5rem 1.5rem; }
   .stark-ui button.kiosk-attendance-toast[data-outcome="checked_out"] { border-radius:1.5rem 1.5rem 0 0; }
 }
-@keyframes kiosk-attendance-slide {
-  0%,100% { transform:translateY(var(--kiosk-toast-travel)); }
-  6%,92% { transform:translateY(0); }
+.stark-ui button.kiosk-attendance-toast[data-leaving] { animation:kiosk-attendance-exit .4s ease-in both; }
+@keyframes kiosk-attendance-enter {
+  from { transform:translateY(var(--kiosk-toast-travel)); }
+  to { transform:translateY(0); }
+}
+@keyframes kiosk-attendance-exit {
+  from { transform:translateY(0); }
+  to { transform:translateY(var(--kiosk-toast-travel)); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .stark-ui button.kiosk-attendance-toast { animation:none; }
+  .stark-ui button.kiosk-attendance-toast,.stark-ui button.kiosk-attendance-toast[data-leaving] { animation:none; }
 }
 
 .kiosk-workspace { display:grid; min-width:0; align-items:center; }
