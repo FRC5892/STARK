@@ -105,6 +105,20 @@ test('header Refresh preserves entry and Reset reloads without losing pairing',a
   expect(name!.x+name!.width).toBeLessThanOrEqual(badge!.x);
   expect(Math.abs(name!.y+name!.height/2-badge!.y-badge!.height/2)).toBeLessThanOrEqual(1);
   if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-header-phone.png'});
+  for(const width of [580,900]){
+    await page.setViewportSize({width,height:680});
+    const [logo,meta,actions]=await Promise.all([
+      header.locator('.kiosk-title-row').boundingBox(),
+      header.locator('.kiosk-header-meta').boundingBox(),
+      header.locator('.kiosk-header-actions').boundingBox(),
+    ]);
+    expect(meta!.x).toBeGreaterThanOrEqual(logo!.x+logo!.width);
+    expect(meta!.x+meta!.width).toBeLessThanOrEqual(actions!.x);
+    expect(meta!.x+meta!.width/2).toBeCloseTo((logo!.x+logo!.width+actions!.x)/2,0);
+    expect(meta!.y+meta!.height/2).toBeCloseTo(logo!.y+logo!.height/2,0);
+  }
+  if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-header-wide.png'});
+  await page.setViewportSize({width:320,height:844});
   await page.keyboard.press('Numpad1');
   const entry=page.getByRole('textbox',{name:'Student ID'});
   await expect(entry).toHaveValue('1');

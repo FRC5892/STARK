@@ -128,6 +128,12 @@
 .kiosk-attendance-toast small { margin-top:.3em; font-size:1rem; }
 /* On wider screens, round only the corners that face into the page. */
 @media (min-width: 580px) {
+  .kiosk-shell .stark-heading {
+    grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+  }
+  .kiosk-header-actions { grid-column:3; grid-row:1; }
+  .kiosk-header-meta { grid-column:2; grid-row:1; justify-content:center; text-align:center; }
+  .kiosk-header-meta .kiosk-header-name { min-width:0; }
   .stark-ui button.kiosk-attendance-toast { width:31rem; max-width:calc(100% - 2rem); margin:0 auto; font-size:clamp(2rem,5vw,3.5rem); }
   .stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] { border-radius:0 0 1.5rem 1.5rem; }
   .stark-ui button.kiosk-attendance-toast[data-outcome="checked_out"] { border-radius:1.5rem 1.5rem 0 0; }
