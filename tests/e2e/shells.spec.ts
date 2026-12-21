@@ -292,6 +292,18 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(renameDialog).toHaveCount(0);
   await expect(page.locator('[data-kiosk-record]').filter({hasText:'Workshop kiosk'})).toBeVisible();
   expect(renameWrites).toBe(2);
+
+  // Revoking a standby kiosk must not send the active backup's activation ID.
+  await page.route('**/api/v1/admin/kiosks/synthetic-pi/revoke',route=>{
+    expect(route.request().postDataJSON()).toEqual({expectedActivationId:null});
+    devices[0]={...devices[0],status:'revoked',activation:null};
+    return route.fulfill({json:{ok:true}});
+  });
+  const renamedCard=page.locator('[data-kiosk-record]').filter({hasText:'Workshop kiosk'});
+  page.once('dialog',dialog=>dialog.accept());
+  await renamedCard.getByRole('button',{name:'Revoke'}).click();
+  await expect(renamedCard.getByText('Revoked',{exact:true})).toBeVisible();
+  await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
 });
 
 test('signed-out admin centers sign-in and keeps the week-long session opt-in',async({page})=>{

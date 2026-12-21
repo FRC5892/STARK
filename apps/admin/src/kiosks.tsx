@@ -182,7 +182,7 @@ export function KioskManagement(){
   function revoke(device:Device){
     if(busy||!window.confirm('Revoke '+device.label+'? This device will need to be paired again.'))return;
     void run(async()=>{
-      await api('/'+device.id+'/revoke','POST',{expectedActivationId:activeActivationId});
+      await api('/'+device.id+'/revoke','POST',{expectedActivationId:device.activation?.id??null});
       await refresh();showInfo('Kiosk updated');
     });
   }
