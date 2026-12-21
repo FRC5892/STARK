@@ -175,6 +175,8 @@
 .kiosk-roster[data-has-entries="true"] .kiosk-scan-tile {
   padding:var(--stark-space-2); border:1px solid var(--stark-accent);
   border-radius:var(--stark-control-radius); background:var(--stark-subtle);
+  grid-column:1 / -1; width:100%; max-width:23rem; box-sizing:border-box;
+  margin-bottom:var(--stark-space-3);
 }
 .stark-ui .kiosk-roster[data-has-entries="true"] button.barcode-manual-start {
   background:var(--stark-primary-fill); color:var(--stark-primary-text); border-color:var(--stark-accent);
@@ -224,11 +226,6 @@
 @media (min-width: 580px) {
   .kiosk-shell .kiosk-workspace[data-scanner="true"] .kiosk-roster[data-has-entries="false"] .kiosk-scan-tile > section { max-width:23rem; }
   .kiosk-roster-list { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
-  /* Give the taller scan card its own space without stretching the student rows. */
-  .kiosk-workspace[data-scanner="true"] .kiosk-roster[data-has-entries="true"] .kiosk-roster-list {
-    grid-auto-rows:minmax(2rem,auto);
-  }
-  .kiosk-workspace[data-scanner="true"] .kiosk-roster[data-has-entries="true"] .kiosk-scan-tile { grid-row:span 4; }
 }
 @media (min-width: 860px) {
   .kiosk-roster-list { grid-template-columns:repeat(3,minmax(0,1fr)); }

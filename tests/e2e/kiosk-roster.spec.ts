@@ -61,7 +61,11 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
     {width:320,height:690,columns:1,key:'narrow-phone'},
   ]){
     await page.setViewportSize({width,height});
-    await expect(roster.getByRole('listitem').first()).toHaveClass('kiosk-scan-tile');
+    const tile=roster.getByRole('listitem').first();
+    await expect(tile).toHaveClass('kiosk-scan-tile');
+    const [card,firstRow]=await Promise.all([tile.boundingBox(),rows.first().boundingBox()]);
+    expect(firstRow!.x).toBeCloseTo(card!.x,0);
+    expect(firstRow!.y-card!.y-card!.height).toBeGreaterThanOrEqual(12);
     expect(await roster.getByRole('list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(columns>1)await expect(roster.getByRole('list')).toHaveCSS('column-gap','16px');
@@ -293,12 +297,16 @@ test.describe('touch kiosk with a short roster',()=>{
       ]);
       expect(m!.y).toBeGreaterThanOrEqual(h!.y+h!.height);
       expect(m!.x+m!.width/2).toBeCloseTo(card!.x+card!.width/2,0);
-      expect(card!.width).toBeCloseTo(firstStudent!.width,0);
+      expect(firstStudent!.x).toBeCloseTo(card!.x,0);
+      expect(firstStudent!.y-card!.y-card!.height).toBeGreaterThanOrEqual(12);
+      const secondStudent=(await roster.locator('li[data-state]').nth(1).boundingBox())!;
       if(width>=580){
-        expect(card!.y).toBeCloseTo(firstStudent!.y,0);
-        expect(firstStudent!.height).toBeLessThanOrEqual(40);
-        expect(card!.height).toBeGreaterThan(firstStudent!.height*2);
-        await expect(tile).toHaveCSS('grid-row-start','span 4');
+        expect(secondStudent.x).toBeGreaterThan(firstStudent!.x);
+        expect(secondStudent.y).toBeCloseTo(firstStudent!.y,0);
+      }else{
+        expect(card!.width).toBeCloseTo(firstStudent!.width,0);
+        expect(secondStudent.x).toBeCloseTo(firstStudent!.x,0);
+        expect(secondStudent.y).toBeGreaterThan(firstStudent!.y);
       }
       if(preview&&width===390)await page.screenshot({path:preview+'/STARK kiosk after first check-in.png',animations:'disabled'});
     }

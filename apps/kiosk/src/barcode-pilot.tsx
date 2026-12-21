@@ -198,8 +198,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
           const name=path==='test'?(id===pilotIds[0]?pilotStudentNames[0]:id===pilotIds[1]?pilotStudentNames[1]:undefined):data.studentName;
           setResult({...data,studentLabel:kioskStudentLabel(name,maskKioskStudentId(id))});
           clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
-          if(confirmed)exitTimer.current=window.setTimeout(()=>setLeaving(true),4600);
-          timer.current=window.setTimeout(()=>setResult(null),5000);
+          if(confirmed)exitTimer.current=window.setTimeout(()=>setLeaving(true),2600);
+          timer.current=window.setTimeout(()=>setResult(null),confirmed?3000:5000);
         }
       }catch{
         if(alive.current)setUnconfirmed('confirmation' in next!.payload?'Request not confirmed · Retry when connected':'Scan not confirmed · Retry when connected');
