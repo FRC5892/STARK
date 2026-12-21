@@ -47,7 +47,8 @@ test('header Refresh preserves entry and Reset reloads without losing pairing',a
   expect(boxes[1]!.x+boxes[1]!.width).toBeLessThanOrEqual(320);
   const badge=await header.getByLabel('Kiosk activation status').boundingBox();
   const name=await header.getByText('Classroom demo',{exact:true}).boundingBox();
-  expect(badge!.y+badge!.height).toBeLessThanOrEqual(name!.y);
+  expect(name!.x+name!.width).toBeLessThanOrEqual(badge!.x);
+  expect(Math.abs(name!.y+name!.height/2-badge!.y-badge!.height/2)).toBeLessThanOrEqual(1);
   if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-header-phone.png'});
   await page.keyboard.press('Numpad1');
   const entry=page.getByRole('textbox',{name:'Student ID'});

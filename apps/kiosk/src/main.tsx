@@ -211,11 +211,11 @@ function Kiosk(){
     <div>
       <div className="kiosk-title-row">
         <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
+      </div>
+      <div className="kiosk-header-meta">
+        {paired&&connection==='online'&&<p className="stark-header-subheading kiosk-header-name">{paired.device.label}</p>}
         <span className="stark-header-pill kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
       </div>
-      {paired&&connection==='online'&&<div className="stark-header-meta kiosk-name-row">
-        <p className="stark-header-subheading kiosk-header-name">{paired.device.label}</p>
-      </div>}
     </div>
     <div className="kiosk-header-actions">
     <button ref={refreshStatus?keypadAction:reloadButton} type="button" className="stark-icon-button" data-update-ready={update?true:undefined}
