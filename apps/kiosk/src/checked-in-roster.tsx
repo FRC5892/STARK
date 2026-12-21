@@ -1,5 +1,5 @@
 import { kioskStudentLabel } from './student-label.js';
-import { useEffect,useState } from 'react';
+import { useEffect,useState,type ReactNode } from 'react';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 export type RosterScope={kind:'test'|'live';id:string};
@@ -18,10 +18,12 @@ function entriesFrom(value:unknown,scope:RosterScope):Entry[]{
   return data.entries as Entry[];
 }
 
-export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:RosterScope;revision:number;onAuthorizationChange:()=>void}){
+export function CheckedInRoster({scope,revision,onAuthorizationChange,children}:{scope:RosterScope|null;revision:number;onAuthorizationChange:()=>void;children:ReactNode}){
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
-  const {kind,id}=scope;
+  const kind=scope?.kind,id=scope?.id;
+  useEffect(()=>{setSnapshot(null);},[kind,id]);
   useEffect(()=>{
+    if(!kind||!id)return;
     let controller:AbortController|null=null;
     const current={kind,id};
     function clear(){
@@ -63,20 +65,22 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:Ro
       document.removeEventListener('visibilitychange',visibility);
     };
   },[kind,id,revision,onAuthorizationChange]);
-  const current=snapshot?.scope.id===id&&snapshot.scope.kind===kind?snapshot:null;
-  const entries=current?.entries;
-  if(!entries?.length){
-    return current?.problem?<p className="kiosk-roster-unavailable stark-muted" role="status">Roster unavailable · Retrying</p>:null;
-  }
+  const current=snapshot&&snapshot.scope.id===id&&snapshot.scope.kind===kind?snapshot:null;
+  const entries=current?.entries??[];
   const checkedIn=entries.filter(entry=>entry.state==='in').length;
-  return <aside className="kiosk-roster" aria-labelledby="kiosk-roster-heading">
-    <header className="kiosk-roster-header">
-      <div><div className="kiosk-roster-title">
+  return <>
+    <div className="kiosk-content-header" data-has-roster={entries.length>0}>
+      {children}
+      {entries.length>0&&<div className="kiosk-roster-header">
+        <div className="kiosk-roster-title">
         <h2 id="kiosk-roster-heading">Checked in now</h2>
         <span className="stark-header-pill kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>
       </div>
-      <p className="stark-muted"><strong>{entries.length}</strong> checked in today</p></div>
-    </header>
+        <p className="stark-muted"><strong>{entries.length}</strong> checked in today</p>
+      </div>}
+    </div>
+    {current?.problem&&<p className="kiosk-roster-unavailable stark-muted" role="status">Roster unavailable · Retrying</p>}
+    {entries.length>0&&<aside className="kiosk-roster" aria-labelledby="kiosk-roster-heading">
     <ul className="kiosk-roster-list" role="list">
       {entries.map((entry,index)=><li key={entry.changedAt+'-'+index} data-state={entry.state}>
         <span className={entry.name?'kiosk-roster-entry':'kiosk-roster-entry stark-muted'}>{kioskStudentLabel(entry.name,entry.maskedId)}</span>
@@ -86,5 +90,6 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:Ro
         </span>
       </li>)}
     </ul>
-  </aside>;
+    </aside>}
+  </>;
 }

@@ -53,8 +53,8 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
     await expect(toast).toHaveCSS('background-color',color);
     await expect(toast).toHaveCSS('padding-top','48px');
     await expect(toast).toHaveCSS('padding-bottom','48px');
-    await expect(toast).toHaveCSS('padding-left','8px');
-    await expect(toast).toHaveCSS('padding-right','8px');
+    await expect(toast).toHaveCSS('padding-left',width===390?'8px':'28px');
+    await expect(toast).toHaveCSS('padding-right',width===390?'8px':'28px');
     await expect(toast.locator('svg')).toHaveCSS('order',edge==='bottom'?'1':'0');
     const positions=await toast.evaluate(element=>{
       const animation=element.getAnimations()[0];
@@ -82,6 +82,10 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
       expect(positions[1].bottom).toBeCloseTo(viewport.height);
       for(const i of [0,2])expect(positions[i].top).toBeGreaterThanOrEqual(viewport.height);
     }
+    const [arrow,copy]=await Promise.all([toast.locator('svg').boundingBox(),toast.locator('.kiosk-attendance-toast-copy').boundingBox()]);
+    expect(arrow!.x+arrow!.width/2).toBeCloseTo(copy!.x+copy!.width/2,0);
+    if(edge==='top')expect(arrow!.y+arrow!.height).toBeLessThan(copy!.y);
+    else expect(arrow!.y).toBeGreaterThan(copy!.y+copy!.height);
     if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-'+outcome+'-'+width+'.png'});
     await toast.click();
     await expect(toast).toHaveCount(0);

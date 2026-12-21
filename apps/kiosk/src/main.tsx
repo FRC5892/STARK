@@ -227,7 +227,9 @@ function Kiosk(){
       <span className="stark-header-pill kiosk-status-badge" data-state={badgeState} role="status" aria-label="Kiosk activation status">{badgeLabel}</span>
     </div>
     </header>
-    <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{connection==='online'&&!displayOnly&&!destination&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
+    <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}>
+    <CheckedInRoster scope={rosterScope} revision={rosterRevision} onAuthorizationChange={refresh}>
+    <section>{connection==='online'&&!displayOnly&&!destination&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
         {connection==='unavailable'&&<p className="stark-error">STARK is temporarily unavailable</p>}
         <p className="stark-pending stark-muted" role="status"><span className="stark-spinner" aria-hidden="true"/>Reconnecting automatically</p>
@@ -248,8 +250,7 @@ function Kiosk(){
       {!displayOnly&&connection!=='checking'&&!destination&&<small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
       {error&&<p role="alert">{error}</p>}
     </section>
-    {rosterScope&&<CheckedInRoster key={rosterScope.kind+rosterScope.id} scope={rosterScope}
-      revision={rosterRevision} onAuthorizationChange={refresh}/>}
+    </CheckedInRoster>
     </div>
     </main>;
 }

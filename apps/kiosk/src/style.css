@@ -89,11 +89,11 @@
 @media not all and (any-pointer: coarse) {
   /* Keypad users can start typing; keep the button discoverable with Tab
      for a full keyboard without relying on pointer detection for access. */
-  .stark-ui button.barcode-manual-start:not(:focus) {
+  .stark-ui .kiosk-workspace:not(.kiosk-workspace-with-roster) button.barcode-manual-start:not(:focus) {
     position:absolute; width:1px; height:1px; min-height:0; min-width:0;
     padding:0; margin:0; overflow:hidden; clip:rect(0,0,0,0); border:0;
   }
-  .barcode-manual-start:focus + .barcode-keypad-hint { display:none; }
+  .barcode-manual-start:focus + .barcode-keypad-hint,.kiosk-workspace-with-roster .barcode-manual-start + .barcode-keypad-hint { display:none; }
 }
 .barcode-manual-review { margin:var(--stark-space-3) 0 0; color:var(--stark-muted); }
 .barcode-manual-review:empty { margin:0; }
@@ -106,7 +106,7 @@
 /* Successful receipts use the screen edge, not space in the scanner layout. */
 .stark-ui button.kiosk-attendance-toast {
   position:fixed; z-index:10; left:0; right:0; width:100%;
-  display:flex; align-items:center; justify-content:center; text-align:center;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
   padding:3rem .5rem; padding-left:max(.5rem,env(safe-area-inset-left,0px)); padding-right:max(.5rem,env(safe-area-inset-right,0px));
   border:0; border-radius:0; line-height:1.1; box-shadow:0 0 .75rem rgba(0,0,0,.45);
   font-size:2rem; font-size:clamp(2rem,6vw,4.5rem);
@@ -123,8 +123,8 @@
   padding-bottom:calc(3rem + env(safe-area-inset-bottom,0px));
   background:#b42337; color:#fff;
 }
-.kiosk-attendance-toast svg { flex:none; width:1em; height:1em; margin-right:.35em; }
-.kiosk-attendance-toast[data-outcome="checked_out"] svg { order:1; margin-right:0; margin-left:.35em; }
+.kiosk-attendance-toast svg { flex:none; width:1.25em; height:1.25em; margin-bottom:.28em; }
+.kiosk-attendance-toast[data-outcome="checked_out"] svg { order:1; margin-bottom:0; margin-top:.28em; }
 .kiosk-attendance-toast strong,.kiosk-attendance-toast small { display:block; }
 .kiosk-attendance-toast-copy { min-width:0; overflow-wrap:break-word; }
 .kiosk-attendance-toast small { margin-top:.35em; font-size:1.25rem; font-size:clamp(1.25rem,3vw,1.75rem); }
@@ -136,7 +136,7 @@
   .kiosk-header-actions { grid-column:3; grid-row:1; }
   .kiosk-header-meta { grid-column:2; grid-row:1; justify-content:center; text-align:center; }
   .kiosk-header-meta .kiosk-header-name { min-width:0; }
-  .stark-ui button.kiosk-attendance-toast { width:max-content; max-width:calc(100% - 2rem); margin:0 auto; font-size:clamp(2rem,5vw,3.5rem); }
+  .stark-ui button.kiosk-attendance-toast { width:max-content; max-width:calc(100% - 2rem); margin:0 auto; padding-left:max(1.75rem,env(safe-area-inset-left,0px)); padding-right:max(1.75rem,env(safe-area-inset-right,0px)); font-size:clamp(2rem,5vw,3.5rem); }
   .stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] { border-radius:0 0 1.5rem 1.5rem; }
   .stark-ui button.kiosk-attendance-toast[data-outcome="checked_out"] { border-radius:1.5rem 1.5rem 0 0; }
 }
@@ -150,22 +150,20 @@
 
 .kiosk-workspace { display:grid; min-width:0; align-items:center; }
 .kiosk-workspace[data-scanner="true"] { align-content:start; margin-top:var(--stark-space-3); }
-.kiosk-shell .kiosk-workspace[data-scanner="true"] > section { align-self:start; margin:0 auto; width:100%; }
+.kiosk-shell .kiosk-workspace[data-scanner="true"] > .kiosk-content-header > section { align-self:start; margin:0 auto; width:100%; }
 .kiosk-workspace-with-roster {
   /* Keep short roster rows together instead of distributing spare screen height. */
   align-content:start;
   align-items:start;
-  grid-gap:var(--stark-space-4);
   margin:var(--stark-space-3) 0 0;
 }
-.kiosk-shell .kiosk-workspace-with-roster > section { align-self:start; margin:0 auto; width:100%; }
+.kiosk-shell .kiosk-workspace-with-roster > .kiosk-content-header > section { align-self:start; margin:0 auto; width:100%; }
 .kiosk-workspace-with-roster .barcode-pilot-feedback { min-height:0; }
 .kiosk-workspace-with-roster .barcode-pilot-feedback:empty { padding-top:0; }
-.kiosk-roster { min-width:0; }
-.kiosk-roster-header {
-  display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between;
-  margin-bottom:var(--stark-space-3);
-}
+.kiosk-content-header { min-width:0; }
+.kiosk-content-header[data-has-roster="true"] { display:grid; align-items:center; grid-gap:var(--stark-space-2); }
+.kiosk-roster { min-width:0; margin-top:var(--stark-space-2); }
+.kiosk-roster-header { min-width:0; }
 .kiosk-roster-title { display:flex; flex-wrap:wrap; align-items:center; }
 .kiosk-roster-header h2,.kiosk-roster-header p { margin:0; }
 .kiosk-roster-header p { font-size:.875rem; }
@@ -205,19 +203,21 @@
 }
 .kiosk-shell .kiosk-roster-unavailable { margin:0; }
 @media (min-width: 580px) {
+  .kiosk-workspace-with-roster .kiosk-content-header[data-has-roster="true"] { grid-template-columns:minmax(0,1fr) auto; }
+  .kiosk-shell .kiosk-workspace-with-roster .kiosk-content-header[data-has-roster="true"] > section { align-self:start; justify-self:start; max-width:23rem; margin:0; }
   .kiosk-roster-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
-@media (min-width: 900px) {
-  .kiosk-workspace-with-roster { grid-template-columns:15rem minmax(0,1fr); }
-  .kiosk-shell .kiosk-workspace-with-roster > section { position:sticky; top:var(--stark-gutter); }
-  .kiosk-workspace-with-roster > section:only-child { grid-column:1 / -1; }
+@media (min-width: 860px) {
+  .kiosk-roster-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
-@media (min-width: 1170px) {
-  .kiosk-workspace-with-roster { grid-template-columns:17rem minmax(0,1fr); }
-  .kiosk-roster-list { grid-template-columns:repeat(3,minmax(0,1fr)); grid-column-gap:var(--stark-space-6); }
-}
-@media (min-width: 1390px) {
+@media (min-width: 1120px) {
   .kiosk-roster-list { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
+@media (min-width: 1390px) {
+  .kiosk-roster-list { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
+@media (min-width: 1660px) {
+  .kiosk-roster-list { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}
 .kiosk-workspace-view-only { align-content:start; margin:var(--stark-space-4) 0; }
-.kiosk-workspace-view-only > section:empty { display:none; }
+.kiosk-workspace-view-only .kiosk-content-header > section:empty { display:none; }

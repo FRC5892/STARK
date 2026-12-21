@@ -422,7 +422,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 4v15m-7-7 7 7 7-7"/>
         </svg>
-        <span className="kiosk-attendance-toast-copy"><strong>{copy[result.outcome]}</strong>
+        <span className="kiosk-attendance-toast-copy">
+          <strong>{copy[result.outcome]}</strong>
           {result.studentLabel&&<small>{result.studentLabel}</small>}
           {result.detailsPending&&<small>Details pending</small>}</span>
       </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
