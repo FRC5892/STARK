@@ -56,7 +56,10 @@ for(const colorScheme of ['light','dark'] as const) {
         ]);
         return !!add&&!!toolbar&&Math.abs(add.x-toolbar.x)<=1;
       }).toBe(true);
-      const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
+      const title=page.getByRole('heading',{name:'STARK Admin',level:1});
+      const titleBox=await title.boundingBox();
+      if(width===320) expect(await title.evaluate(el=>el.getBoundingClientRect().height
+        <= parseFloat(getComputedStyle(el).lineHeight)+1)).toBe(true);
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
       const logout=page.getByRole('button',{name:'Logout',exact:true});
       const logoutBox=await logout.boundingBox();
