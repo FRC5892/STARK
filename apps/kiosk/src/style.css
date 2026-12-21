@@ -173,8 +173,11 @@
   padding:0; border:0;
 }
 .kiosk-roster[data-has-entries="true"] .kiosk-scan-tile {
-  padding:var(--stark-space-2); border:1px solid var(--stark-divider);
+  padding:var(--stark-space-2); border:1px solid var(--stark-accent);
   border-radius:var(--stark-control-radius); background:var(--stark-subtle);
+}
+.stark-ui .kiosk-roster[data-has-entries="true"] button.barcode-manual-start {
+  background:var(--stark-primary-fill); color:var(--stark-primary-text); border-color:var(--stark-accent);
 }
 .kiosk-scan-tile .kiosk-roster-summary { margin-bottom:var(--stark-space-2); }
 .kiosk-workspace-view-only .kiosk-scan-tile .kiosk-roster-summary { margin-bottom:0; }
