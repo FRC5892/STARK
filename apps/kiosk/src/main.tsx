@@ -225,10 +225,8 @@ function Kiosk(){
       onClick={()=>{if(refreshStatus){void refresh();invalidateRoster();}else reloadApp();}}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
     </button>
-    {refreshStatus&&<button ref={reloadButton} type="button" className="stark-icon-button" aria-label="Reset screen" title="Reset screen"
-      disabled={!canReload} onClick={()=>reloadApp()}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18m-8 3-3 3 3 3m-3-3h6"/></svg>
-    </button>}
+    {refreshStatus&&<button ref={reloadButton} type="button" className="stark-icon-button kiosk-header-reset" aria-label="Reset screen" title="Reset screen"
+      disabled={!canReload} onClick={()=>reloadApp()}>Reset</button>
     </div>
     </header>
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}><section>{connection==='online'&&!displayOnly&&!destination&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}

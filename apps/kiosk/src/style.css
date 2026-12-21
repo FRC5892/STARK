@@ -6,6 +6,7 @@
 .kiosk-shell > .kiosk-workspace { flex:1 0 auto; }
 .kiosk-shell .stark-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; grid-gap:var(--stark-space-2); }
 .kiosk-header-actions { display:grid; grid-auto-flow:column; align-items:center; grid-column-gap:var(--stark-space-1); }
+.stark-ui button.kiosk-header-reset { width:auto; min-width:var(--stark-control-height); padding:0 var(--stark-space-2); font-size:.875rem; }
 .kiosk-shell .stark-page-title { margin:0; }
 .kiosk-title-row { display:flex; align-items:center; min-height:var(--stark-control-height); }
 .kiosk-header-meta { display:flex; flex-wrap:wrap; align-items:center; }
