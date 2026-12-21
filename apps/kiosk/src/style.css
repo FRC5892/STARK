@@ -5,7 +5,7 @@
 .kiosk-shell > .stark-heading { flex:none; }
 .kiosk-shell > .kiosk-workspace { flex:1 0 auto; }
 .kiosk-shell .stark-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; grid-gap:var(--stark-space-2); }
-.kiosk-header-actions { display:flex; align-items:center; gap:var(--stark-space-1); }
+.kiosk-header-actions { display:grid; grid-auto-flow:column; align-items:center; grid-column-gap:var(--stark-space-1); }
 .kiosk-shell .stark-page-title { margin:0; }
 .kiosk-title-row { display:flex; flex-wrap:wrap; align-items:center; align-content:center; min-height:var(--stark-control-height); }
 .kiosk-status-badge {
@@ -45,7 +45,6 @@
 .kiosk-keypad-hint { display:block; margin-top:var(--stark-space-3); }
 
 .barcode-pilot { margin:0 auto; max-width:24rem; }
-.kiosk-name-row { margin-top:calc(-1 * var(--stark-space-3)); }
 .kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
 
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
