@@ -249,7 +249,7 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.getByRole('table',{name:'Registered kiosks'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/two-active-kiosks.png',animations:'disabled'});
   await editButton.click();
-  await expect(active).toBeChecked();
+  await expect(status).toBeChecked();
   await status.click();
   page.once('dialog',dialog=>dialog.accept());
   await saveKiosk.click();
