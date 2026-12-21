@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: stark_sandbox
+      POSTGRES_PASSWORD: ${STARK_SANDBOX_DB_PASSWORD:?Run npm run dev:full-stack}
+      POSTGRES_DB: stark_sandbox
+    ports:
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "stark_sandbox", "-d", "stark_sandbox"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data
