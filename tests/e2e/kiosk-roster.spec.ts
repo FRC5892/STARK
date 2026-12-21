@@ -201,7 +201,7 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
   await expect(page.getByText('Test mode',{exact:true})).toHaveCount(1);
   await expect(page.getByText(/Test ends at|No attendance recorded/)).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Scan or enter manually'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Scan or use keypad'})).toBeVisible();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(roster).toHaveCount(0);
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
@@ -240,12 +240,12 @@ test.describe('touch kiosk with a short roster',()=>{
     await page.goto('/kiosk/');
     await initial;
     const roster=page.getByRole('complementary',{name:'Checked in now'});
-    await expect(page.getByRole('button',{name:'Scan or enter manually'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Scan or use keypad'})).toBeVisible();
     await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
     await expect(page.locator('.barcode-pilot-feedback')).toBeEmpty();
     await expect(roster).toHaveCount(0);
     const header=page.locator('.kiosk-shell > header');
-    const manual=page.getByRole('button',{name:'Scan or enter manually'});
+    const manual=page.getByRole('button',{name:'Scan or use keypad'});
     const expectHeaderAtTop=async()=>{
       const position=await header.evaluate(el=>{
         const shell=el.parentElement!;
