@@ -243,7 +243,8 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
         case 'test_mode_active':
         case 'request_mismatch': res.status(409).json({error:result.outcome});return;
         case 'checked_in':
-        case 'checked_out': res.json({outcome:result.outcome,detailsPending:result.detailsPending});return;
+        case 'checked_out': res.json({outcome:result.outcome,detailsPending:result.detailsPending,
+          ...(liveAttendance&&result.studentName?{studentName:result.studentName}:{})});return;
         default: res.json({outcome:result.outcome});
       }
     },

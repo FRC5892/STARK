@@ -1,5 +1,6 @@
 import { useEffect,useEffectEvent,useLayoutEffect,useRef,useState, type FormEvent, type RefObject } from 'react';
 import { appFetch,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { kioskStudentLabel,maskKioskStudentId } from './student-label.js';
 import { isPilotId,isTestStudentId,pilotIds,pilotPrefix,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
 
 type Payload={requestId:string;externalId:string;capturedAt:string}&({activationId:string}|{testId:string;confirmation?:string});
@@ -13,7 +14,8 @@ function isManualReview(value:unknown):value is ManualReview{
   return typeof p.requestId==='string'&&typeof p.confirmation==='string'&&
     (p.action==='checked_in'||p.action==='checked_out')&&typeof p.expiresAt==='string'&&Number.isFinite(Date.parse(p.expiresAt));
 }
-type Receipt={outcome:Outcome;detailsPending?:boolean};
+type Receipt={outcome:Outcome;detailsPending?:boolean;studentName?:string};
+type Feedback=Receipt&{studentLabel?:string};
 type ScanPanelProps={deviceId:string;destination:Destination|null;online:boolean;refreshStatus:()=>void;onAttendanceChanged:()=>void;retryRef:RefObject<HTMLButtonElement|null>};
 const maximumPending=12;
 const storeName='pending-barcode';
@@ -60,7 +62,9 @@ function requestId(){
 function receipt(value:unknown,scope:'test'|'barcode'):value is Receipt{
   if(!value||typeof value!=='object')return false;
   const data=value as Partial<Receipt>;
-  if(data.outcome==='checked_in'||data.outcome==='checked_out')return scope==='test'?data.detailsPending===undefined:typeof data.detailsPending==='boolean';
+  if(data.outcome==='checked_in'||data.outcome==='checked_out')return scope==='test'?
+    data.detailsPending===undefined&&data.studentName===undefined:
+    typeof data.detailsPending==='boolean'&&(data.studentName===undefined||typeof data.studentName==='string');
   return data.outcome==='duplicate_scan'||data.outcome==='inactive_student'||data.outcome==='review_required'||data.outcome==='test_ended'||data.outcome==='test_scan_expired'||data.outcome==='test_manual_expired'||data.outcome==='test_manual_changed';
 }
 const copy:Record<Outcome,string>={
@@ -80,7 +84,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   const [storageError,setStorageError]=useState(false);
   const [unconfirmed,setUnconfirmed]=useState<string|null>(null);
   const [message,setMessage]=useState('');
-  const [result,setResult]=useState<Receipt|null>(null);
+  const [result,setResult]=useState<Feedback|null>(null);
   const [manual,setManual]=useState(false);
   const [digits,setDigits]=useState('');
   const [review,setReview]=useState<ManualReview|null>(null);
@@ -181,7 +185,9 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         if(data.outcome==='test_ended')refreshStatus();
         if(data.outcome==='checked_in'||data.outcome==='checked_out')onAttendanceChanged();
         if(activeDevice.current===next!.deviceId&&feedback===nextScan.current){
-          setResult(data);
+          const id=next!.payload.externalId;
+          const name=path==='test'?(id===pilotIds[0]?pilotStudentNames[0]:id===pilotIds[1]?pilotStudentNames[1]:undefined):data.studentName;
+          setResult({...data,studentLabel:kioskStudentLabel(name,maskKioskStudentId(id))});
           clearTimeout(timer.current);
           timer.current=window.setTimeout(()=>setResult(null),5000);
         }
@@ -416,7 +422,9 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 4v15m-7-7 7 7 7-7"/>
         </svg>
-        <span><strong>{copy[result.outcome]}</strong>{result.detailsPending&&<small>Details pending</small>}</span>
+        <span className="kiosk-attendance-toast-copy"><strong>{copy[result.outcome]}</strong>
+          {result.studentLabel&&<small>{result.studentLabel}</small>}
+          {result.detailsPending&&<small>Details pending</small>}</span>
       </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
         <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p className="stark-warning">{message}</p>}

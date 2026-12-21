@@ -27,8 +27,11 @@ export function meetingDay(at: Date) {
 type Action = 'checked_in' | 'checked_out';
 type ReviewReason = 'activation_closed' | 'scan_time' | 'meeting_day_changed' | 'state_changed';
 type Rejection = 'duplicate_scan' | 'inactive_student';
-type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date} |
+type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date; studentName?:string} |
   {outcome:'review_required'; reason:string} | {outcome:Rejection};
+function displayName(student:{firstName:string|null;preferredName:string|null;lastName:string|null}) {
+  return [student.preferredName??student.firstName,student.lastName].filter(Boolean).join(' ').trim();
+}
 type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'|'test_mode_active'};
 
 /**
@@ -61,7 +64,13 @@ export async function recordBarcode(
       if(existing.outcome==='checked_in'||existing.outcome==='checked_out'){
         const event=await AttendanceEvent.where({requestId}).first();
         if(!event||existing.detailsPending===null) throw new Error('Incomplete attendance outcome');
-        return {outcome:existing.outcome,detailsPending:existing.detailsPending,occurredAt:event.occurredAt};
+        // A late retry still acknowledges the event, but only an active kiosk sees names.
+        const active=await KioskActivation.where({id:activationId,deviceId:device.id,openSlot:'active'}).first();
+        const session=active&&!active.closedAt&&!(device.testId&&device.testExpiresAt&&device.testExpiresAt>receivedAt)?
+          await AttendanceSession.where({id:event.sessionId}).first():null;
+        const student=session?await Student.where({id:session.studentId,active:true}).first():null;
+        const studentName=student?displayName(student):'';
+        return {outcome:existing.outcome,detailsPending:existing.detailsPending,occurredAt:event.occurredAt,...(studentName?{studentName}:{})};
       }
       if(existing.outcome==='review_required'&&existing.reviewReason!==null)
         return {outcome:'review_required',reason:existing.reviewReason};
@@ -123,6 +132,7 @@ export async function recordBarcode(
     }
     await AttendanceRequest.create({...request,outcome,detailsPending});
     await AttendanceEvent.create({requestId,sessionId,action:outcome,occurredAt:now,source:'kiosk_barcode'});
-    return {outcome,detailsPending,occurredAt:now};
+    const studentName=displayName(student);
+    return {outcome,detailsPending,occurredAt:now,...(studentName?{studentName}:{})};
   });
 }

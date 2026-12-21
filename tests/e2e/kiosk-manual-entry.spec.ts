@@ -47,8 +47,9 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
     await page.route('**/api/v1/kiosk/attendance/test',r=>r.fulfill({json:{outcome}}));
     await page.keyboard.type('STARK:'+badgeId);
     await page.keyboard.press('Enter');
-    const toast=page.getByRole('button',{name:label,exact:true});
+    const toast=page.locator('.kiosk-attendance-toast').filter({hasText:label});
     await expect(toast).toHaveAttribute('data-outcome',outcome);
+    await expect(toast.getByText('Casey Sample',{exact:true})).toBeVisible();
     await expect(toast).toHaveCSS('background-color',color);
     await expect(toast).toHaveCSS('padding-top','48px');
     await expect(toast).toHaveCSS('padding-bottom','48px');
@@ -88,11 +89,28 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.keyboard.type('STARK:'+badgeId);
   await page.keyboard.press('Enter');
-  const toast=page.getByRole('button',{name:'Checked Out',exact:true});
+  const toast=page.locator('.kiosk-attendance-toast').filter({hasText:'Checked Out'});
   await expect(toast).toHaveCSS('animation-name','none');
   await expect(toast).toBeInViewport();
 });
 }
+
+test('active kiosk receipts prefer the roster name to the masked ID',async({page})=>{
+  const id='00987654321';
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
+    status:'active',attendanceAvailable:true,device:{id:deviceId,label:'Classroom demo',activation:{id:testId}},
+  }}));
+  await page.route('**/api/v1/kiosk/attendance/barcode',r=>r.fulfill({json:{
+    outcome:'checked_in',detailsPending:false,studentName:'Casey Sample',
+  }}));
+  await page.goto('/kiosk/');
+  await expect(page.locator('[data-scan-ready="true"]')).toBeVisible();
+  await page.keyboard.type(id);
+  await page.keyboard.press('Enter');
+  const toast=page.locator('.kiosk-attendance-toast');
+  await expect(toast.getByText('Casey Sample',{exact:true})).toBeVisible();
+  await expect(toast).not.toContainText(/4321/);
+});
 
 test('header Refresh preserves entry and Reset reloads without losing pairing',async({page})=>{
   await setup(page);
@@ -354,6 +372,8 @@ test('an unprefixed student barcode is captured in Test mode without a focused f
   await page.keyboard.type(externalId);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Checked Out',{exact:true})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast')).toContainText('ID ••••4321');
+  await expect(page.locator('.kiosk-attendance-toast')).not.toContainText(externalId);
   expect(scans).toEqual([{testId,externalId,requestId:expect.any(String),capturedAt:expect.any(String)}]);
   expect(previewBodies).toEqual([]);
   await expect(page.getByRole('textbox')).toHaveCount(0);

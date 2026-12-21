@@ -1,3 +1,4 @@
+import { kioskStudentLabel } from './student-label.js';
 import { useEffect,useState } from 'react';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
@@ -78,7 +79,7 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange}:{scope:Ro
     </header>
     <ul className="kiosk-roster-list" role="list">
       {entries.map((entry,index)=><li key={entry.changedAt+'-'+index} data-state={entry.state}>
-        <span className={entry.name?'kiosk-roster-entry':'kiosk-roster-entry stark-muted'}>{entry.name??(typeof entry.maskedId==='string'&&/^••••[0-9]{0,4}$/.test(entry.maskedId)?'ID '+entry.maskedId:'Name pending')}</span>
+        <span className={entry.name?'kiosk-roster-entry':'kiosk-roster-entry stark-muted'}>{kioskStudentLabel(entry.name,entry.maskedId)}</span>
         <span className="kiosk-roster-entry-meta">
           <time dateTime={entry.changedAt}>{clock.format(new Date(entry.changedAt))}</time>
           <span className="kiosk-roster-entry-state">{entry.state==='in'?'In':'Out'}</span>
