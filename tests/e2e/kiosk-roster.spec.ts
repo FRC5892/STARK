@@ -198,13 +198,13 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(roster).toHaveCount(0);
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
-  await expect(roster.getByText('Casey Sample')).toBeVisible();
+  await expect(roster.locator('li[data-state]').getByText('Casey Sample')).toBeVisible();
   await expect(roster.getByText('00000000001234')).toHaveCount(0);
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-roster-test.png'});
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
   await expect(roster.locator('li[data-state]').getByText('Out',{exact:true})).toBeVisible();
   await expect(roster.locator('li[data-state]')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await expect(roster.getByText('Casey Sample')).toBeVisible();
+  await expect(roster.locator('li[data-state]').getByText('Casey Sample')).toBeVisible();
   await expect(page.getByLabel('0 checked in now')).toBeVisible();
   await expect(page.getByText('1 checked in today',{exact:false})).toBeVisible();
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
@@ -270,8 +270,8 @@ test.describe('touch kiosk with a short roster',()=>{
       {name:null,maskedId:'••••4321',state:'in',changedAt:isoTime(1)}];
     const refresh=page.getByRole('button',{name:'Refresh kiosk status and roster'});
     await Promise.all([rosterLoaded(),refresh.click()]);
-    await expect(roster.getByText('Casey Sample')).toBeVisible();
-    await expect(roster.getByText('ID ••••4321',{exact:true})).toBeVisible();
+    await expect(roster.locator('li[data-state]').getByText('Casey Sample')).toBeVisible();
+    await expect(roster.locator('li[data-state]').getByText('ID ••••4321',{exact:true})).toBeVisible();
     expect((await header.boundingBox())!.y).toBeCloseTo(emptyTop,0);
     if(preview)await page.screenshot({path:preview+'/STARK kiosk after first check-in wide.png',animations:'disabled'});
     for(const [width,height] of [[320,690],[390,844],[669,840]]){
