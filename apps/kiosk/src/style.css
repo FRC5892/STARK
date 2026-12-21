@@ -6,6 +6,8 @@
 .kiosk-shell > .kiosk-workspace { flex:1 0 auto; }
 .kiosk-shell .stark-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; grid-gap:var(--stark-space-2); }
 .kiosk-header-actions { display:grid; grid-auto-flow:column; align-items:center; grid-column-gap:var(--stark-space-1); }
+.stark-ui .kiosk-header-actions button.stark-icon-button:not([data-update-ready]) { background:var(--stark-subtle); }
+.stark-ui .kiosk-header-actions button.stark-icon-button:not([data-update-ready]):hover:not(:disabled) { background:var(--stark-divider); }
 .stark-ui button.kiosk-header-reset { width:auto; min-width:var(--stark-control-height); padding:0 var(--stark-space-1); font-size:.875rem; }
 .kiosk-shell .stark-page-title { margin:0; }
 .kiosk-title-row { display:flex; align-items:center; min-height:var(--stark-control-height); }
