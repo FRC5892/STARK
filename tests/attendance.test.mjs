@@ -49,21 +49,24 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
     assert.equal(unnamed.lastName,null);
     assert.equal((await run({...first,externalId:overnightId})).outcome,'request_mismatch');
     assert.equal((await run(first,hashes[1])).outcome,'request_mismatch');
+    const second=await KioskActivation.create({deviceId:standby.id,openSlot:'active',openedAt:at(0),openedById:owner.id});
     now=at(1);
-    const duplicate=scan(newId,1);
-    assert.equal((await run(duplicate)).outcome,'duplicate_scan');
+    const duplicate=scan(newId,1,second.id);
+    assert.equal((await run(duplicate,hashes[1])).outcome,'duplicate_scan');
     now=at(9);
-    const checkout=scan(newId,9);
-    assert.deepEqual(await run(checkout),{outcome:'checked_out',detailsPending:true,occurredAt:now});
-    assert.equal((await run(duplicate)).outcome,'duplicate_scan');
+    const checkout=scan(newId,9,second.id);
+    assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:now});
+    assert.equal((await run(duplicate,hashes[1])).outcome,'duplicate_scan');
     const sessions=await AttendanceSession.where({studentId:unnamed.id}).all();
     assert.equal(sessions.length,1);
+    assert.equal((await AttendanceRequest.where({id:first.requestId}).first()).deviceId,active.id);
+    assert.equal((await AttendanceRequest.where({id:checkout.requestId}).first()).deviceId,standby.id);
     assert.equal(sessions[0].creditedMs,9000n);
     assert.equal(sessions[0].openSlot,null);
     assert.equal((await AttendanceEvent.where({sessionId:sessions[0].id}).all()).length,2);
     await Student.where({id:unnamed.id}).updateFirst({firstName:'Synthetic',lastName:'Completed'});
     assert.equal((await Student.where({externalId:newId}).first()).id,unnamed.id);
-    assert.deepEqual(await run(checkout),{outcome:'checked_out',detailsPending:true,occurredAt:at(9)});
+    assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:at(9)});
     assert.equal((await Student.where({externalId:newId}).all()).length,1);
 
     const rename=await Student.create({externalId:renamedId,firstName:'Synthetic',lastName:'Renamed'});
@@ -87,33 +90,32 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
       studentId:overnight.id,meetingDay:'2026-12-18',checkInAt:now,openSlot:'open',
     }));
 
-    // Failover wins the activation lock before a queued scan can read it.
+    // Deactivating A wins the lock before a queued scan can read it; B stays active.
     let release, locked;
     const wait=new Promise(resolve=>{release=resolve;});
     const hasLocks=new Promise(resolve=>{locked=resolve;});
-    const switchDevice=db.transaction(async tx=>{
+    const deactivateDevice=db.transaction(async tx=>{
       for (const lock of [6245,6244]){
         await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, ${lock}::int)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
       }
       const A=tx.orm.public.KioskActivation;
-      await A.where({id:activation.id}).updateFirst({openSlot:null,closedAt:now,closedById:owner.id,closeReason:'switched'});
-      const next=await A.create({deviceId:standby.id,openSlot:'active',openedAt:now,openedById:owner.id});
+      await A.where({id:activation.id}).updateFirst({openSlot:null,closedAt:now,closedById:owner.id,closeReason:'maintenance'});
       locked();
       await wait;
-      return next;
     });
-    await Promise.race([hasLocks,switchDevice]);
+    await Promise.race([hasLocks,deactivateDevice]);
     const delayed=scan(newId,122);
     const inFlight=run(delayed);
     release();
-    const next=await switchDevice;
+    await deactivateDevice;
+    assert.equal((await KioskActivation.where({id:second.id}).first()).openSlot,'active');
     assert.deepEqual(await inFlight,{outcome:'review_required',reason:'activation_closed'});
     assert.deepEqual(await run(delayed),{outcome:'review_required',reason:'activation_closed'});
     assert.deepEqual(await run(first),outcomes[0]);
-    assert.equal((await run({...first,activationId:next.id},hashes[1])).outcome,'request_mismatch');
-    assert.equal((await run(scan(overnightId,122,next.id),hashes[1])).outcome,'duplicate_scan');
+    assert.equal((await run({...first,activationId:second.id},hashes[1])).outcome,'request_mismatch');
+    assert.equal((await run(scan(overnightId,122,second.id),hashes[1])).outcome,'duplicate_scan');
     now=at(185);
-    assert.deepEqual(await run(scan(newId,123,next.id),hashes[1]),{outcome:'review_required',reason:'scan_time'});
+    assert.deepEqual(await run(scan(newId,123,second.id),hashes[1]),{outcome:'review_required',reason:'scan_time'});
     await KioskDevice.where({id:active.id}).updateFirst({revokedAt:now,revokedById:owner.id});
     assert.equal((await run(first)).outcome,'not_authenticated');
     assert.ok(await AttendanceRequest.where({id:delayed.requestId}).first());

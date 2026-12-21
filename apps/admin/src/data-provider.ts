@@ -104,8 +104,8 @@ export const adminDataProvider:DataProvider={
       return {data:users,total:users.length,meta:{loadedAt:Date.now()}};
     }
     if(resource===kiosksResource){
-      const {devices,activeActivationId}=await readList<{devices:RecordType[];activeActivationId:string|null}>(kiosksPath,signal,true);
-      return {data:devices,total:devices.length,meta:{activeActivationId,loadedAt:Date.now()}};
+      const {devices}=await readList<{devices:RecordType[]}>(kiosksPath,signal,true);
+      return {data:devices,total:devices.length,meta:{loadedAt:Date.now()}};
     }
     if(resource===pendingReviewsResource||resource===resolvedReviewsResource){
       const state=resource===resolvedReviewsResource?'resolved':'pending';

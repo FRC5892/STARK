@@ -2632,6 +2632,7 @@
               "uniques": [
                 {
                   "columns": [
+                    "device_id",
                     "open_slot"
                   ]
                 }
@@ -3502,7 +3503,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "c778a11847d36f51de8dce789997f0993d4d5a077b62b235de230e1ff15cf34e"
+    "storageHash": "ad8182f0607fc187983d4b9b34bca0fb69783bdff0101783dbc9f5844eafcbde"
   },
   "execution": {
     "executionHash": "2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d",

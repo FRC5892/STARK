@@ -69,7 +69,7 @@ ScanRequest: UUID, authenticated device/activation, immutable payload, device ti
 
 Provisional attendance identity: an exact numeric ID with no roster details yet can carry attendance using a stable internal key. It shares the same logical ID namespace as named and inactive students; do not use placeholder names or a second identity for the same ID. The physical schema will be chosen with the attendance migration. Roster completion by an authorized mentor must retain the identity's original attendance history and record an audit entry. CSV preview should be able to distinguish completing an existing unnamed identity from adding a new one once that model exists. Enrollment is a separate flow, not a kiosk prerequisite.
 
-Constraints: unique external ID and request UUID; partial unique OPEN session per student/day and open activation globally; foreign keys, restricted deletes, nonnegative duration, ordered timestamps and reporting dates. Use reviewed SQL migrations for constraints Prisma cannot express. No cached totals.
+Constraints: unique external ID and request UUID; partial unique OPEN session per student/day and open activation per kiosk; foreign keys, restricted deletes, nonnegative duration, ordered timestamps and reporting dates. Use reviewed SQL migrations for constraints Prisma cannot express. No cached totals.
 
 # 9. Atomic transaction and manual confirmation
 

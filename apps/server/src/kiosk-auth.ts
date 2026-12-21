@@ -63,9 +63,10 @@ export function createKioskAdmin(db:DB, origin:string) {
   router.get('/',async(_req,res)=>{
     const data=await db.transaction(async tx=>{
       await activationLock(tx);
-      const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).first();
+      const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).all();
+      const activeByDevice=new Map(active.map(activation=>[activation.deviceId,activation]));
       const devices=await tx.orm.public.KioskDevice.select('id','label','registeredAt','revokedAt','lastSeenAt','testId','testExpiresAt').orderBy(d=>d.registeredAt.desc()).all();
-      return {devices:devices.map(d=>view(d,active)),activeActivationId:active?.id??null};
+      return {devices:devices.map(d=>view(d,activeByDevice.get(d.id)??null))};
     });
     res.json(data);
   });
@@ -138,18 +139,17 @@ export function createKioskAdmin(db:DB, origin:string) {
       if(!await authorizedAdmin(tx,actorId))return {status:403,error:'forbidden'};
       const device=await tx.orm.public.KioskDevice.where({id:id.data}).first();
       if(!device||device.revokedAt)return {status:404,error:'not_found'};
-      const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).first();
+      const active=await tx.orm.public.KioskActivation.where({deviceId:device.id,openSlot:'active'}).first();
       if((active?.id??null)!==parsed.data.expectedActivationId)return {status:409,error:'activation_changed'};
       if(command.data==='activate'){
-        if(active?.deviceId===device.id)return {status:200};
-        if(active)await closeActivation(tx,active,actorId,'switched');
+        if(active)return {status:200};
         const next=await tx.orm.public.KioskActivation.create({deviceId:device.id,openSlot:'active',openedById:actorId});
         await tx.orm.public.KioskAudit.create({deviceId:device.id,actorId,action:'KIOSK_ACTIVATED',detail:next.id});
       }else if(command.data==='deactivate'){
-        if(active?.deviceId!==device.id)return {status:409,error:'activation_changed'};
+        if(!active)return {status:409,error:'activation_changed'};
         await closeActivation(tx,active,actorId,'maintenance');
       }else{
-        if(active?.deviceId===device.id)await closeActivation(tx,active,actorId,'revoked');
+        if(active)await closeActivation(tx,active,actorId,'revoked');
         await tx.orm.public.KioskDevice.where({id:device.id}).updateFirst({revokedAt:new Date(),revokedById:actorId,testId:null,testExpiresAt:null});
         await tx.orm.public.KioskAudit.create({deviceId:device.id,actorId,action:'KIOSK_REVOKED'});
       }
@@ -183,7 +183,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
         await tx.orm.public.KioskDevice.where({id:device.id}).updateFirst({lastSeenAt:now});
         device.lastSeenAt=now;
       }
-      const active=await tx.orm.public.KioskActivation.where({openSlot:'active'}).first();
+      const active=await tx.orm.public.KioskActivation.where({deviceId:device.id,openSlot:'active'}).first();
       return view(device,active);
     });
     if(!data){res.clearCookie(deviceName,cookie);res.json({status:'unpaired'});return;}
