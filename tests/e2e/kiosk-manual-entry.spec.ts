@@ -34,12 +34,14 @@ async function setup(page:Page){
   return {previewBodies,confirmations,scans};
 }
 
-test('attendance receipts enter and exit at opposite edges and can be dismissed',async({page})=>{
+for(const width of [390,900]){
+test(`attendance receipts enter and exit at opposite edges at ${width}px`,async({page})=>{
   await setup(page);
+  await page.setViewportSize({width,height:844});
   const viewport=page.viewportSize()!;
   for(const [outcome,label,edge,color] of [
-    ['checked_in','Checked in','top','rgb(149, 229, 177)'],
-    ['checked_out','Checked out','bottom','rgb(180, 35, 55)'],
+    ['checked_in','Checked In','top','rgb(149, 229, 177)'],
+    ['checked_out','Checked Out','bottom','rgb(180, 35, 55)'],
   ] as const){
     await page.unroute('**/api/v1/kiosk/attendance/test');
     await page.route('**/api/v1/kiosk/attendance/test',r=>r.fulfill({json:{outcome}}));
@@ -54,10 +56,19 @@ test('attendance receipts enter and exit at opposite edges and can be dismissed'
       return [0,500,5000,500].map(ms=>{
         animation.currentTime=ms;
         const box=element.getBoundingClientRect();
-        return {top:box.top,bottom:box.bottom,width:box.width};
+        return {top:box.top,bottom:box.bottom,left:box.left,width:box.width};
       });
     });
-    expect(positions[1].width).toBe(viewport.width);
+    if(width===390){
+      expect(positions[1].width).toBe(viewport.width);
+      await expect(toast).toHaveCSS('border-top-left-radius','0px');
+      await expect(toast).toHaveCSS('border-bottom-left-radius','0px');
+    }else{
+      expect(positions[1].width).toBeLessThan(viewport.width);
+      expect(positions[1].left+positions[1].width/2).toBeCloseTo(viewport.width/2);
+      await expect(toast).toHaveCSS('border-top-left-radius',edge==='bottom'?'24px':'0px');
+      await expect(toast).toHaveCSS('border-bottom-left-radius',edge==='top'?'24px':'0px');
+    }
     if(edge==='top'){
       expect(positions[1].top).toBeCloseTo(0);
       for(const i of [0,2])expect(positions[i].bottom).toBeLessThanOrEqual(0);
@@ -65,17 +76,18 @@ test('attendance receipts enter and exit at opposite edges and can be dismissed'
       expect(positions[1].bottom).toBeCloseTo(viewport.height);
       for(const i of [0,2])expect(positions[i].top).toBeGreaterThanOrEqual(viewport.height);
     }
-    if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-'+outcome+'.png'});
+    if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-'+outcome+'-'+width+'.png'});
     await toast.click();
     await expect(toast).toHaveCount(0);
   }
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.keyboard.type('STARK:'+badgeId);
   await page.keyboard.press('Enter');
-  const toast=page.getByRole('button',{name:'Checked out',exact:true});
+  const toast=page.getByRole('button',{name:'Checked Out',exact:true});
   await expect(toast).toHaveCSS('animation-name','none');
   await expect(toast).toBeInViewport();
 });
+}
 
 test('header Refresh preserves entry and Reset reloads without losing pairing',async({page})=>{
   await setup(page);
@@ -171,7 +183,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   expect(confirmations).toEqual([]);
   if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-confirm.png'});
   await page.keyboard.press('NumpadEnter');
-  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([{requestId,testId,externalId:badgeId,
     confirmation:'fixture-confirmation',capturedAt:expect.any(String)}]);
   await expect(page.getByRole('textbox',{name:'Student ID'})).toHaveCount(0);
@@ -204,7 +216,7 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   await input.focus();
   await page.keyboard.type('STARK:'+badgeId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked Out',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([]);
   expect(scans).toHaveLength(1);
 });
@@ -307,7 +319,7 @@ test.describe('non-touch keypad kiosk',()=>{
     expect(previewBodies).toHaveLength(1);
     expect(confirmations).toHaveLength(0);
     await page.keyboard.press('NumpadEnter');
-    await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+    await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
     expect(confirmations).toHaveLength(1);
     await manualButton.focus();
     await expect(manualButton).toHaveCSS('position','static');
@@ -322,7 +334,7 @@ test('an unprefixed student barcode is captured in Test mode without a focused f
   await page.getByRole('button',{name:'Reset screen'}).focus();
   await page.keyboard.type(externalId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked Out',{exact:true})).toBeVisible();
   expect(scans).toEqual([{testId,externalId,requestId:expect.any(String),capturedAt:expect.any(String)}]);
   expect(previewBodies).toEqual([]);
   await expect(page.getByRole('textbox')).toHaveCount(0);

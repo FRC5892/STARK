@@ -182,13 +182,13 @@ try {
       await expect(kioskPage.getByText(receiptText, { exact: true })).toBeVisible();
       return data;
     }
-    assert.equal((await scanFromBrowser(knownId, 'checked_in', 'Checked in')).detailsPending, false);
+    assert.equal((await scanFromBrowser(knownId, 'checked_in', 'Checked In')).detailsPending, false);
     await expect(kioskPage.getByText('Synthetic Student', { exact: true })).toBeVisible();
     await kioskPage.reload();
     await expect(kioskPage.getByText('Synthetic Student', { exact: true })).toBeVisible();
     // The scanner intentionally rejects a repeated scan inside this window.
     await new Promise(resolve => setTimeout(resolve, duplicateScanMs + 100));
-    await scanFromBrowser(knownId, 'checked_out', 'Checked out');
+    await scanFromBrowser(knownId, 'checked_out', 'Checked Out');
     const completed = await AttendanceSession.where({ studentId: known.id }).first();
     assert.ok(completed?.checkOutAt && completed.creditedMs > 0n);
 

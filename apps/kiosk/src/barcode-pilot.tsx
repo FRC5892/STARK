@@ -64,7 +64,7 @@ function receipt(value:unknown,scope:'test'|'barcode'):value is Receipt{
   return data.outcome==='duplicate_scan'||data.outcome==='inactive_student'||data.outcome==='review_required'||data.outcome==='test_ended'||data.outcome==='test_scan_expired'||data.outcome==='test_manual_expired'||data.outcome==='test_manual_changed';
 }
 const copy:Record<Outcome,string>={
-  checked_in:'Checked in',checked_out:'Checked out',duplicate_scan:'Already scanned',
+  checked_in:'Checked In',checked_out:'Checked Out',duplicate_scan:'Already scanned',
   inactive_student:'Student inactive',review_required:'Scan needs review',
   test_ended:'Test ended · Nothing recorded',test_scan_expired:'Request expired · Try again',
   test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Attendance changed · Enter the ID again',

@@ -126,6 +126,12 @@
 .kiosk-attendance-toast svg { flex:none; width:1em; height:1em; margin-right:.35em; }
 .kiosk-attendance-toast strong,.kiosk-attendance-toast small { display:block; }
 .kiosk-attendance-toast small { margin-top:.3em; font-size:1rem; }
+/* On wider screens, round only the corners that face into the page. */
+@media (min-width: 580px) {
+  .stark-ui button.kiosk-attendance-toast { width:31rem; max-width:calc(100% - 2rem); margin:0 auto; font-size:clamp(2rem,5vw,3.5rem); }
+  .stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] { border-radius:0 0 1.5rem 1.5rem; }
+  .stark-ui button.kiosk-attendance-toast[data-outcome="checked_out"] { border-radius:1.5rem 1.5rem 0 0; }
+}
 @keyframes kiosk-attendance-slide {
   0%,100% { transform:translateY(var(--kiosk-toast-travel)); }
   6%,92% { transform:translateY(0); }
