@@ -6,7 +6,7 @@ import { BarcodePilot } from './barcode-pilot.js';
 import './style.css';
 
 type KioskTest={id:string;expiresAt:string};
-type Status={status:'unpaired'}|{status:'active'|'standby';barcodePilot?:boolean;rosterAvailable?:boolean;device:{id?:string;label:string;activation:{id:string}|null;test?:KioskTest|null}};
+type Status={status:'unpaired'}|{status:'active'|'standby';barcodePilot?:boolean;attendanceAvailable?:boolean;rosterAvailable?:boolean;device:{id?:string;label:string;activation:{id:string}|null;test?:KioskTest|null}};
 type Pair={code:string;expiresAt:string};
 type Connection='checking'|'online'|'offline'|'unavailable';
 class ApiError extends Error {
@@ -195,6 +195,7 @@ function Kiosk(){
     return()=>clearTimeout(timer);
   },[test,refresh]);
   const destination=test?{id:test.id,kind:'test' as const}:
+    paired?.device.activation&&paired.attendanceAvailable===true?{id:paired.device.activation.id,kind:'live' as const}:
     paired?.barcodePilot===true&&paired.device.activation?{id:paired.device.activation.id,kind:'local' as const}:null;
   const rosterScope:RosterScope|null=connection==='online'&&paired?.rosterAvailable===true?
     test?{kind:'test',id:test.id}:

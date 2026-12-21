@@ -3,7 +3,7 @@ import { appFetch,onResume,reloadApp } from '../../../packages/shared/src/browse
 import { isPilotId,isTestStudentId,pilotIds,pilotPrefix,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
 
 type Payload={requestId:string;externalId:string;capturedAt:string}&({activationId:string}|{testId:string;confirmation?:string});
-type Destination={kind:'local'|'test';id:string};
+type Destination={kind:'local'|'test'|'live';id:string};
 type Pending={deviceId:string;payload:Payload};
 type Outcome='checked_in'|'checked_out'|'duplicate_scan'|'inactive_student'|'review_required'|'test_ended'|'test_scan_expired'|'test_manual_expired'|'test_manual_changed';
 type ManualReview={requestId:string;action:'checked_in'|'checked_out';expiresAt:string;confirmation:string};
@@ -84,6 +84,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   const [manual,setManual]=useState(false);
   const [digits,setDigits]=useState('');
   const [review,setReview]=useState<ManualReview|null>(null);
+  const [liveReview,setLiveReview]=useState<string|null>(null);
+  const manualAvailable=destination?.kind==='test'||destination?.kind==='live';
   const [looking,setLooking]=useState(false);
   const lookup=useRef<AbortController|null>(null);
   const alive=useRef(true);
@@ -100,7 +102,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     const current=lookup.current;
     lookup.current=null;
     current?.abort();
-    setLooking(false);setReview(null);
+    setLooking(false);setReview(null);setLiveReview(null);
   }
   function cancelManual(){
     resetLookup();
@@ -108,7 +110,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     setManual(false);setDigits('');setMessage('');
   }
   function beginManual(digit=''){
-    if(!ready||destination?.kind!=='test')return;
+    if(!ready||!manualAvailable)return;
     resetLookup();setManual(true);setDigits(digit);setResult(null);setMessage('');
   }
 
@@ -121,28 +123,28 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   useEffect(()=>{
     activeDevice.current=deviceId;
     lookup.current?.abort();lookup.current=null;
-    setManual(false);setDigits('');setLooking(false);setReview(null);
+    setManual(false);setDigits('');setLooking(false);setReview(null);setLiveReview(null);
     if(input.current)input.current.value='';
     setResult(null);setMessage('');setUnconfirmed(null);
   },[deviceId,modeId]);
   useEffect(()=>{
-    if(!ready||destination?.kind!=='test'){
+    if(!ready||!manualAvailable){
       lookup.current?.abort();lookup.current=null;
-      setManual(false);setDigits('');setLooking(false);setReview(null);
+      setManual(false);setDigits('');setLooking(false);setReview(null);setLiveReview(null);
       if(input.current)input.current.value='';
     }
-  },[ready,modeId,destination?.kind]);
+  },[ready,modeId,manualAvailable]);
   useEffect(()=>{
     if(!manual)return;
     const delay=review?Math.max(0,Date.parse(review.expiresAt)-Date.now()):45_000;
     const expiry=window.setTimeout(()=>{
       lookup.current?.abort();lookup.current=null;
-      setManual(false);setDigits('');setLooking(false);setReview(null);
+      setManual(false);setDigits('');setLooking(false);setReview(null);setLiveReview(null);
       if(input.current)input.current.value='';
-      setMessage(review?'Confirmation expired · Enter the ID again':'Entry cleared · Type the ID again');
+      setMessage((review||liveReview)?'Confirmation expired · Enter the ID again':'Entry cleared · Type the ID again');
     },delay);
     return()=>clearTimeout(expiry);
-  },[manual,review,digits]);
+  },[manual,review,liveReview,digits]);
   useLayoutEffect(()=>{
     if(manual)input.current?.focus();
   },[manual]);
@@ -217,11 +219,17 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     }
   }
   async function submitManual(){
-    if(!ready||destination?.kind!=='test'||!navigator.onLine||lookup.current)return;
+    if(!ready||!destination||!manualAvailable||!navigator.onLine||lookup.current)return;
     const id=input.current?.value??'';
     if(!id)return;
     if(!isTestStudentId(id)){
       setMessage('Enter a numeric student ID');
+      return;
+    }
+    if(destination.kind==='live'){
+      if(liveReview!==id){setLiveReview(id);setMessage('');return;}
+      cancelManual();
+      await enqueue(id);
       return;
     }
     if(review){
@@ -260,11 +268,11 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   function submitScan(value:string){
     const prefixed=value.slice(0,pilotPrefix.length).toUpperCase()===pilotPrefix;
     const id=prefixed?value.slice(pilotPrefix.length):value;
-    if((prefixed&&isPilotId(id))||(!prefixed&&destination?.kind==='test'&&isTestStudentId(id))){
+    if((prefixed&&destination?.kind!=='live'&&isPilotId(id))||(!prefixed&&manualAvailable&&isTestStudentId(id))){
       if(manual)cancelManual();
       void enqueue(id);
     }else{
-      setResult(null);setMessage(destination?.kind==='test'?'Scan a numeric student badge or STARK test barcode':'Use a STARK test barcode · Real student IDs are off');
+      setResult(null);setMessage(destination?.kind==='test'?'Scan a numeric student badge or STARK test barcode':destination?.kind==='live'?'Scan a numeric student badge':'Use a STARK test barcode · Real student IDs are off');
     }
   }
   function capture(event:FormEvent<HTMLFormElement>){
@@ -279,7 +287,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   }
 
   // HID scanners send key events followed by Enter. Capture the short
-  // sequence on the page, not in a field. Numeric badges queue only in Test mode.
+  // sequence on the page, not in a field. Numeric badges are accepted in Test mode and regular attendance.
   const onKioskKey=useEffectEvent((event:KeyboardEvent)=>{
     if(!ready||!navigator.onLine||document.hidden||event.defaultPrevented||event.isComposing||
       event.metaKey||event.ctrlKey||event.altKey)return;
@@ -331,7 +339,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
       }
       return;
     }
-    if(keypadDigit&&destination?.kind==='test'){
+    if(keypadDigit&&manualAvailable){
       event.preventDefault();
       if(event.repeat)return;
       if(!manual){beginManual(key);return;}
@@ -364,7 +372,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   return <div className="barcode-pilot" data-reload-busy={writes>0||sending||looking} data-reload-dirty={manual&&!!digits}>
     {destination&&(manual?<form onSubmit={capture} className="barcode-pilot-form">
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
-          inputMode={review?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
+          inputMode={review||liveReview?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
           maxLength={64}
           placeholder="Student ID" aria-label="Student ID" aria-describedby="barcode-pilot-hint"
           disabled={!ready} data-reload-value="" data-reload-idle-focus
@@ -381,20 +389,20 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
                 <path d="m3 3 10 10M13 3 3 13" fill="none" stroke="currentColor" strokeWidth="3"/>
               </svg>{' '}<span>Cancel</span>
             </span>
-            <span><strong>Enter</strong>{' '}<span>{review?'Confirm':'Review'}</span></span>
+            <span><strong>Enter</strong>{' '}<span>{review||liveReview?'Confirm':'Review'}</span></span>
           </span>
         </small>
         <div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">
           {review?<div className="stark-panel">
             <strong>Confirm {review.action==='checked_out'?'checkout':'check-in'}</strong>
             <span>{digits===pilotIds[0]?pilotStudentNames[0]:digits===pilotIds[1]?pilotStudentNames[1]:'Test badge'}</span>
-          </div>:looking?<span>Checking test ID…</span>:null}
+          </div>:liveReview?<div className="stark-panel"><strong>Confirm attendance</strong><span>Student ID {liveReview.length>4?'••••'+liveReview.slice(-4):'••••'}</span></div>:looking?<span>Checking test ID…</span>:null}
         </div><div className="barcode-manual-actions">
           <button type="button" onClick={cancelManual}>Cancel</button>
-          <button className="stark-primary" type="submit" disabled={looking}>{review?manualLabel:'Review ID'}</button>
+          <button className="stark-primary" type="submit" disabled={looking}>{review?manualLabel:liveReview?'Confirm':'Review ID'}</button>
         </div>
       </form>:<div className="barcode-scanner-ready">
-        {destination.kind==='test'?<>
+        {manualAvailable?<>
           <button className="barcode-manual-start" type="button" disabled={!ready}
             onClick={()=>beginManual()}>Scan or enter manually</button>
           <p className="barcode-keypad-hint">Scan a badge or type your student ID</p>
