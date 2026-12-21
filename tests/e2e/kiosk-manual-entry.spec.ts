@@ -34,6 +34,134 @@ async function setup(page:Page){
   return {previewBodies,confirmations,scans};
 }
 
+for(const width of [390,900]){
+test(`attendance receipts enter and exit at opposite edges at ${width}px`,async({page})=>{
+  await setup(page);
+  await page.setViewportSize({width,height:844});
+  const viewport=page.viewportSize()!;
+  for(const [outcome,label,edge,color] of [
+    ['checked_in','Checked In','top','rgb(149, 229, 177)'],
+    ['checked_out','Checked Out','bottom','rgb(180, 35, 55)'],
+  ] as const){
+    await page.unroute('**/api/v1/kiosk/attendance/test');
+    await page.route('**/api/v1/kiosk/attendance/test',r=>r.fulfill({json:{outcome}}));
+    await page.keyboard.type('STARK:'+badgeId);
+    await page.keyboard.press('Enter');
+    const toast=page.locator('.kiosk-attendance-toast').filter({hasText:label});
+    await expect(toast).toHaveAttribute('data-outcome',outcome);
+    await expect(toast.getByText('Casey Sample',{exact:true})).toBeVisible();
+    await expect(toast).toHaveCSS('background-color',color);
+    await expect(toast).toHaveCSS('padding-top',edge==='top'?'36px':'48px');
+    await expect(toast).toHaveCSS('padding-bottom',edge==='bottom'?'36px':'48px');
+    await expect(toast).toHaveCSS('padding-left',width===390?'8px':'28px');
+    await expect(toast).toHaveCSS('padding-right',width===390?'8px':'28px');
+    await expect(toast.locator('svg')).toHaveCSS('order',edge==='bottom'?'1':'0');
+    const positions=await toast.evaluate(element=>{
+      const animation=element.getAnimations()[0];
+      animation.pause();
+      const bounds=()=>{
+        const box=element.getBoundingClientRect();
+        return {top:box.top,bottom:box.bottom,left:box.left,width:box.width};
+      };
+      animation.currentTime=0;
+      const start=bounds();
+      animation.currentTime=300;
+      const shown=bounds();
+      // Sample the companion exit animation without a real five-second delay.
+      element.setAttribute('data-leaving','true');
+      const exit=element.getAnimations()[0];
+      exit.pause();
+      exit.currentTime=400;
+      const end=bounds();
+      element.removeAttribute('data-leaving');
+      element.getAnimations()[0].currentTime=300;
+      return [start,shown,end];
+    });
+    if(width===390){
+      expect(positions[1].width).toBe(viewport.width);
+      await expect(toast).toHaveCSS('border-top-left-radius','0px');
+      await expect(toast).toHaveCSS('border-bottom-left-radius','0px');
+    }else{
+      expect(positions[1].width).toBeLessThan(viewport.width);
+      expect(positions[1].left+positions[1].width/2).toBeCloseTo(viewport.width/2);
+      await expect(toast).toHaveCSS('border-top-left-radius',edge==='bottom'?'24px':'0px');
+      await expect(toast).toHaveCSS('border-bottom-left-radius',edge==='top'?'24px':'0px');
+    }
+    if(edge==='top'){
+      expect(positions[1].top).toBeCloseTo(0);
+      for(const i of [0,2])expect(positions[i].bottom).toBeLessThanOrEqual(0);
+    }else{
+      expect(positions[1].bottom).toBeCloseTo(viewport.height);
+      for(const i of [0,2])expect(positions[i].top).toBeGreaterThanOrEqual(viewport.height);
+    }
+    const [arrow,copy,frame]=await Promise.all([toast.locator('svg').boundingBox(),toast.locator('.kiosk-attendance-toast-copy').boundingBox(),toast.boundingBox()]);
+    expect(arrow!.x+arrow!.width/2).toBeCloseTo(copy!.x+copy!.width/2,0);
+    const gap=edge==='top'?copy!.y-arrow!.y-arrow!.height:arrow!.y-copy!.y-copy!.height;
+    const edgeGap=edge==='top'?arrow!.y-frame!.y:frame!.y+frame!.height-arrow!.y-arrow!.height;
+    expect(gap).toBeCloseTo(36,0);
+    expect(gap).toBeCloseTo(edgeGap,0);
+    if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-'+outcome+'-'+width+'.png'});
+    await toast.click();
+    await expect(toast).toHaveCount(0);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.keyboard.type('STARK:'+badgeId);
+  await page.keyboard.press('Enter');
+  const toast=page.locator('.kiosk-attendance-toast').filter({hasText:'Checked Out'});
+  await expect(toast).toHaveCSS('animation-name','none');
+  await expect(toast).toBeInViewport();
+});
+}
+
+test('rapid scans keep showing confirmed students and drain the buffer in order',async({page})=>{
+  await setup(page);
+  const sent:string[]=[];
+  let release!:()=>void;
+  const delayed=new Promise<void>(resolve=>{release=resolve;});
+  await page.unroute('**/api/v1/kiosk/attendance/test');
+  await page.route('**/api/v1/kiosk/attendance/test',async r=>{
+    sent.push(r.request().postDataJSON().externalId);
+    if(sent.length===2)await delayed;
+    await r.fulfill({json:{outcome:'checked_in'}});
+  });
+  async function scan(id:string){
+    await page.keyboard.type(id);
+    await page.keyboard.press('Enter');
+  }
+  const toast=page.locator('.kiosk-attendance-toast');
+  await scan(badgeId);
+  await expect(toast).toContainText('Casey Sample');
+  const ids=Array.from({length:16},(_,i)=>'00987654'+String(320+i));
+  try{
+    for(const id of ids)await scan(id);
+    await expect.poll(()=>sent).toEqual([badgeId,ids[0]]);
+    await expect(toast).toContainText('Casey Sample');
+    await expect(page.getByText(/wait for saved requests/i)).toHaveCount(0);
+  }finally{
+    release();
+  }
+  await expect.poll(()=>sent).toEqual([badgeId,...ids]);
+  await expect(toast).toContainText('ID ••••4335');
+  await expect(toast).not.toContainText(ids.at(-1)!);
+});
+
+test('active kiosk receipts prefer the roster name to the masked ID',async({page})=>{
+  const id='00987654321';
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
+    status:'active',attendanceAvailable:true,device:{id:deviceId,label:'Classroom demo',activation:{id:testId}},
+  }}));
+  await page.route('**/api/v1/kiosk/attendance/barcode',r=>r.fulfill({json:{
+    outcome:'checked_in',detailsPending:false,studentName:'Casey Sample',
+  }}));
+  await page.goto('/kiosk/');
+  await expect(page.locator('[data-scan-ready="true"]')).toBeVisible();
+  await page.keyboard.type(id);
+  await page.keyboard.press('Enter');
+  const toast=page.locator('.kiosk-attendance-toast');
+  await expect(toast.getByText('Casey Sample',{exact:true})).toBeVisible();
+  await expect(toast).not.toContainText(/4321/);
+});
+
 test('header Refresh preserves entry and Reset reloads without losing pairing',async({page})=>{
   await setup(page);
   await page.setViewportSize({width:320,height:844});
@@ -50,6 +178,19 @@ test('header Refresh preserves entry and Reset reloads without losing pairing',a
   expect(name!.x+name!.width).toBeLessThanOrEqual(badge!.x);
   expect(Math.abs(name!.y+name!.height/2-badge!.y-badge!.height/2)).toBeLessThanOrEqual(1);
   if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-header-phone.png'});
+  for(const width of [580,900]){
+    await page.setViewportSize({width,height:680});
+    const [logo,meta,actions]=await Promise.all([
+      header.locator('.kiosk-title-row').boundingBox(),
+      header.locator('.kiosk-header-meta').boundingBox(),
+      header.locator('.kiosk-header-actions').boundingBox(),
+    ]);
+    expect(meta!.x).toBeCloseTo(logo!.x,0);
+    expect(meta!.y).toBeGreaterThanOrEqual(logo!.y+logo!.height);
+    expect(actions!.x).toBeGreaterThanOrEqual(logo!.x+logo!.width);
+  }
+  if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-header-wide.png'});
+  await page.setViewportSize({width:320,height:844});
   await page.keyboard.press('Numpad1');
   const entry=page.getByRole('textbox',{name:'Student ID'});
   await expect(entry).toHaveValue('1');
@@ -128,7 +269,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   expect(confirmations).toEqual([]);
   if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-confirm.png'});
   await page.keyboard.press('NumpadEnter');
-  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([{requestId,testId,externalId:badgeId,
     confirmation:'fixture-confirmation',capturedAt:expect.any(String)}]);
   await expect(page.getByRole('textbox',{name:'Student ID'})).toHaveCount(0);
@@ -161,7 +302,7 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   await input.focus();
   await page.keyboard.type('STARK:'+badgeId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked Out',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([]);
   expect(scans).toHaveLength(1);
 });
@@ -264,7 +405,7 @@ test.describe('non-touch keypad kiosk',()=>{
     expect(previewBodies).toHaveLength(1);
     expect(confirmations).toHaveLength(0);
     await page.keyboard.press('NumpadEnter');
-    await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+    await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
     expect(confirmations).toHaveLength(1);
     await manualButton.focus();
     await expect(manualButton).toHaveCSS('position','static');
@@ -279,7 +420,9 @@ test('an unprefixed student barcode is captured in Test mode without a focused f
   await page.getByRole('button',{name:'Reset screen'}).focus();
   await page.keyboard.type(externalId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked Out',{exact:true})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast')).toContainText('ID ••••4321');
+  await expect(page.locator('.kiosk-attendance-toast')).not.toContainText(externalId);
   expect(scans).toEqual([{testId,externalId,requestId:expect.any(String),capturedAt:expect.any(String)}]);
   expect(previewBodies).toEqual([]);
   await expect(page.getByRole('textbox')).toHaveCount(0);

@@ -1,5 +1,6 @@
 import { useEffect,useEffectEvent,useLayoutEffect,useRef,useState, type FormEvent, type RefObject } from 'react';
 import { appFetch,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { kioskStudentLabel,maskKioskStudentId } from './student-label.js';
 import { isPilotId,isTestStudentId,pilotIds,pilotPrefix,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
 
 type Payload={requestId:string;externalId:string;capturedAt:string}&({activationId:string}|{testId:string;confirmation?:string});
@@ -13,9 +14,11 @@ function isManualReview(value:unknown):value is ManualReview{
   return typeof p.requestId==='string'&&typeof p.confirmation==='string'&&
     (p.action==='checked_in'||p.action==='checked_out')&&typeof p.expiresAt==='string'&&Number.isFinite(Date.parse(p.expiresAt));
 }
-type Receipt={outcome:Outcome;detailsPending?:boolean};
+type Receipt={outcome:Outcome;detailsPending?:boolean;studentName?:string};
+type Feedback=Receipt&{studentLabel?:string};
 type ScanPanelProps={deviceId:string;destination:Destination|null;online:boolean;refreshStatus:()=>void;onAttendanceChanged:()=>void;retryRef:RefObject<HTMLButtonElement|null>};
-const maximumPending=12;
+// Buffer a line of students without waiting for individual network round trips.
+const maximumPending=32;
 const storeName='pending-barcode';
 let database:Promise<IDBDatabase>|undefined;
 
@@ -60,11 +63,13 @@ function requestId(){
 function receipt(value:unknown,scope:'test'|'barcode'):value is Receipt{
   if(!value||typeof value!=='object')return false;
   const data=value as Partial<Receipt>;
-  if(data.outcome==='checked_in'||data.outcome==='checked_out')return scope==='test'?data.detailsPending===undefined:typeof data.detailsPending==='boolean';
+  if(data.outcome==='checked_in'||data.outcome==='checked_out')return scope==='test'?
+    data.detailsPending===undefined&&data.studentName===undefined:
+    typeof data.detailsPending==='boolean'&&(data.studentName===undefined||typeof data.studentName==='string');
   return data.outcome==='duplicate_scan'||data.outcome==='inactive_student'||data.outcome==='review_required'||data.outcome==='test_ended'||data.outcome==='test_scan_expired'||data.outcome==='test_manual_expired'||data.outcome==='test_manual_changed';
 }
 const copy:Record<Outcome,string>={
-  checked_in:'Checked in',checked_out:'Checked out',duplicate_scan:'Already scanned',
+  checked_in:'Checked In',checked_out:'Checked Out',duplicate_scan:'Already scanned',
   inactive_student:'Student inactive',review_required:'Scan needs review',
   test_ended:'Test ended · Nothing recorded',test_scan_expired:'Request expired · Try again',
   test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Attendance changed · Enter the ID again',
@@ -80,7 +85,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   const [storageError,setStorageError]=useState(false);
   const [unconfirmed,setUnconfirmed]=useState<string|null>(null);
   const [message,setMessage]=useState('');
-  const [result,setResult]=useState<Receipt|null>(null);
+  const [result,setResult]=useState<Feedback|null>(null);
+  const [leaving,setLeaving]=useState(false);
   const [manual,setManual]=useState(false);
   const [digits,setDigits]=useState('');
   const [review,setReview]=useState<ManualReview|null>(null);
@@ -90,7 +96,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   const lookup=useRef<AbortController|null>(null);
   const alive=useRef(true);
   const inFlight=useRef(false);
-  const activeDevice=useRef(deviceId);
+  const activeScope=useRef({deviceId,modeId:destination?.id});
+  const exitTimer=useRef<number|undefined>(undefined);
   const timer=useRef<number|undefined>(undefined);
   const nextScan=useRef(0);
   const local=items?.filter(x=>x.deviceId===deviceId)??[];
@@ -117,11 +124,12 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   useEffect(()=>{
     alive.current=true;
     void stored().then(value=>{if(alive.current)setItems(value);},()=>{if(alive.current)setStorageError(true);});
-    return()=>{alive.current=false;lookup.current?.abort();clearTimeout(timer.current);};
+    return()=>{alive.current=false;lookup.current?.abort();clearTimeout(timer.current);clearTimeout(exitTimer.current);};
   },[]);
   useEffect(()=>onResume(()=>setUnconfirmed(null)),[]);
   useEffect(()=>{
-    activeDevice.current=deviceId;
+    activeScope.current={deviceId,modeId};
+    clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
     lookup.current?.abort();lookup.current=null;
     setManual(false);setDigits('');setLooking(false);setReview(null);setLiveReview(null);
     if(input.current)input.current.value='';
@@ -179,10 +187,18 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         if(!alive.current)return;
         setItems(old=>old?.filter(x=>x.payload.requestId!==next!.payload.requestId)??null);
         if(data.outcome==='test_ended')refreshStatus();
-        if(data.outcome==='checked_in'||data.outcome==='checked_out')onAttendanceChanged();
-        if(activeDevice.current===next!.deviceId&&feedback===nextScan.current){
-          setResult(data);
-          clearTimeout(timer.current);
+        const confirmed=data.outcome==='checked_in'||data.outcome==='checked_out';
+        if(confirmed)onAttendanceChanged();
+        const requestScope='testId' in next!.payload?next!.payload.testId:next!.payload.activationId;
+        // Show confirmations as they arrive, even if the next students are already queued.
+        // Never show a receipt from a kiosk or mode the screen has since left.
+        if(activeScope.current.deviceId===next!.deviceId&&activeScope.current.modeId===requestScope&&
+          (confirmed||feedback===nextScan.current)){
+          const id=next!.payload.externalId;
+          const name=path==='test'?(id===pilotIds[0]?pilotStudentNames[0]:id===pilotIds[1]?pilotStudentNames[1]:undefined):data.studentName;
+          setResult({...data,studentLabel:kioskStudentLabel(name,maskKioskStudentId(id))});
+          clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
+          if(confirmed)exitTimer.current=window.setTimeout(()=>setLeaving(true),4600);
           timer.current=window.setTimeout(()=>setResult(null),5000);
         }
       }catch{
@@ -205,7 +221,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
       setMessage('Wait for saved requests to finish before trying again');return;
     }
     reservations.current.add(id);
-    setWrites(n=>n+1);setMessage('');setResult(null);nextScan.current++;
+    setWrites(n=>n+1);setMessage('');nextScan.current++;
     try {
       const scope=destination.kind==='test'?{testId:destination.id,...(confirmation?{confirmation:confirmation.confirmation}:{})}:{activationId:destination.id};
       const next={deviceId,payload:{requestId:confirmation?.requestId??requestId(),...scope,externalId:id,capturedAt:new Date().toISOString()}};
@@ -411,9 +427,16 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         </>:<p className="barcode-pilot-title barcode-scan-instruction">Scan a badge</p>}
       </div>)}
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
-      {result&&destination?<div className="stark-panel barcode-pilot-result" data-outcome={confirmed?'success':'notice'}>
-        <strong>{copy[result.outcome]}</strong>{result.detailsPending&&<small>Details pending</small>}
-      </div>:!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
+      {result&&destination?(confirmed?<button key={result.outcome} type="button" className="kiosk-attendance-toast"
+        data-leaving={leaving||undefined} data-outcome={result.outcome} onClick={()=>setResult(null)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 4v15m-7-7 7 7 7-7"/>
+        </svg>
+        <span className="kiosk-attendance-toast-copy">
+          <strong>{copy[result.outcome]}</strong>
+          {result.studentLabel&&<small>{result.studentLabel}</small>}
+          {result.detailsPending&&<small>Details pending</small>}</span>
+      </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
         <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p className="stark-warning">{message}</p>}
       {storageError&&<p className="stark-error">Scanner storage unavailable · No new scans accepted</p>}

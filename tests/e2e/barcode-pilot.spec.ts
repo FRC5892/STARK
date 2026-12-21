@@ -55,10 +55,10 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
     await expect(reset).toBeFocused();
     expect(new URL(page.url()).searchParams.has('stark_reload')).toBe(false);
     await expect.poll(()=>pending(page)).toBe(1);
-    await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+    await expect(page.getByText('Checked In',{exact:true})).toHaveCount(0);
     expect(calls).toBe(1);
   } finally { release(); }
-  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
   await expect(page.getByText('Details pending',{exact:true})).toBeVisible();
   await expect(page.getByText(firstId,{exact:false})).toHaveCount(0);
   await expect.poll(()=>pending(page)).toBe(0);
@@ -67,7 +67,7 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
   await page.setViewportSize({width:1024,height:600});
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked Out',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-out-monitor.png'});
 });
@@ -98,7 +98,7 @@ test('a failed response keeps its original payload across reload; standby reconc
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Scan not confirmed · Retry when connected')).toBeVisible();
-  await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Checked In',{exact:true})).toHaveCount(0);
   expect(await pending(page)).toBe(1);
   expect(posts[0]).toMatchObject({externalId:secondId,activationId,requestId:expect.any(String),capturedAt:expect.any(String)});
   await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
@@ -132,9 +132,9 @@ test('distinct barcodes can be captured back to back while the first scan is sen
     await page.keyboard.type('STARK:'+secondId);
     await page.keyboard.press('Enter');
     await expect.poll(()=>pending(page)).toBe(2);
-    await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+    await expect(page.getByText('Checked In',{exact:true})).toHaveCount(0);
   } finally { release(); }
   await expect.poll(()=>ids).toEqual([firstId,secondId]);
-  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(0);
 });

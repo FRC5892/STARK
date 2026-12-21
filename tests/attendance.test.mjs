@@ -66,7 +66,7 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
     assert.equal((await AttendanceEvent.where({sessionId:sessions[0].id}).all()).length,2);
     await Student.where({id:unnamed.id}).updateFirst({firstName:'Synthetic',lastName:'Completed'});
     assert.equal((await Student.where({externalId:newId}).first()).id,unnamed.id);
-    assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:at(9)});
+    assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:at(9),studentName:'Synthetic Completed'});
     assert.equal((await Student.where({externalId:newId}).all()).length,1);
 
     const rename=await Student.create({externalId:renamedId,firstName:'Synthetic',lastName:'Renamed'});

@@ -89,11 +89,11 @@
 @media not all and (any-pointer: coarse) {
   /* Keypad users can start typing; keep the button discoverable with Tab
      for a full keyboard without relying on pointer detection for access. */
-  .stark-ui button.barcode-manual-start:not(:focus) {
+  .stark-ui .kiosk-workspace:not(.kiosk-workspace-with-roster) button.barcode-manual-start:not(:focus) {
     position:absolute; width:1px; height:1px; min-height:0; min-width:0;
     padding:0; margin:0; overflow:hidden; clip:rect(0,0,0,0); border:0;
   }
-  .barcode-manual-start:focus + .barcode-keypad-hint { display:none; }
+  .barcode-manual-start:focus + .barcode-keypad-hint,.kiosk-workspace-with-roster .barcode-manual-start + .barcode-keypad-hint { display:none; }
 }
 .barcode-manual-review { margin:var(--stark-space-3) 0 0; color:var(--stark-muted); }
 .barcode-manual-review:empty { margin:0; }
@@ -103,32 +103,89 @@
 .barcode-pilot-feedback { min-height:6.25rem; padding-top:var(--stark-space-4); }
 .barcode-pilot-feedback .barcode-pilot-result { display:block; padding:var(--stark-space-3); }
 .barcode-pilot-result strong { display:block; font-size:1.35rem; }
-.barcode-pilot-result small { display:block; font-size:1rem; }
-.barcode-pilot-result[data-outcome="success"] {
-  background:var(--stark-success-surface); border-color:var(--stark-success-border); color:var(--stark-success);
+/* Successful receipts use the screen edge, not space in the scanner layout. */
+.stark-ui button.kiosk-attendance-toast {
+  position:fixed; z-index:10; left:0; right:0; width:100%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+  --kiosk-arrow-space:2.25rem;
+  padding:3rem .5rem; padding-left:max(.5rem,env(safe-area-inset-left,0px)); padding-right:max(.5rem,env(safe-area-inset-right,0px));
+  border:0; border-radius:0; line-height:1.1; box-shadow:0 0 .75rem rgba(0,0,0,.45);
+  font-size:2rem; font-size:clamp(2rem,6vw,4.5rem);
+  animation:kiosk-attendance-enter .3s ease-out both;
+}
+.stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] {
+  top:0; --kiosk-toast-travel:calc(-100% - 1rem);
+  padding-top:var(--kiosk-arrow-space);
+  padding-top:calc(var(--kiosk-arrow-space) + env(safe-area-inset-top,0px));
+  background:#95e5b1; color:#101820;
+}
+.stark-ui button.kiosk-attendance-toast[data-outcome="checked_out"] {
+  bottom:0; --kiosk-toast-travel:calc(100% + 1rem);
+  padding-bottom:var(--kiosk-arrow-space);
+  padding-bottom:calc(var(--kiosk-arrow-space) + env(safe-area-inset-bottom,0px));
+  background:#b42337; color:#fff;
+}
+.kiosk-attendance-toast svg { flex:none; width:1.25em; height:1.25em; margin-bottom:var(--kiosk-arrow-space); }
+.kiosk-attendance-toast[data-outcome="checked_out"] svg { order:1; margin-bottom:0; margin-top:var(--kiosk-arrow-space); }
+.kiosk-attendance-toast strong,.kiosk-attendance-toast small { display:block; }
+.kiosk-attendance-toast-copy { min-width:0; overflow-wrap:break-word; }
+.kiosk-attendance-toast small { margin-top:.35em; font-size:1.25rem; font-size:clamp(1.25rem,3vw,1.75rem); }
+/* On wider screens, round only the corners that face into the page. */
+@media (min-width: 580px) {
+  .stark-ui button.kiosk-attendance-toast {
+    width:23rem; width:max-content; max-width:calc(100% - 2rem); margin:0 auto;
+    padding-left:1.75rem; padding-right:1.75rem;
+    padding-left:max(1.75rem,env(safe-area-inset-left,0px)); padding-right:max(1.75rem,env(safe-area-inset-right,0px));
+    font-size:3rem; font-size:clamp(2rem,5vw,3.5rem);
+  }
+  .stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] { border-radius:0 0 1.5rem 1.5rem; }
+  .stark-ui button.kiosk-attendance-toast[data-outcome="checked_out"] { border-radius:1.5rem 1.5rem 0 0; }
+}
+.stark-ui button.kiosk-attendance-toast[data-leaving] { animation:kiosk-attendance-exit .4s ease-in both; }
+@keyframes kiosk-attendance-enter {
+  from { transform:translateY(var(--kiosk-toast-travel)); }
+  to { transform:translateY(0); }
+}
+@keyframes kiosk-attendance-exit {
+  from { transform:translateY(0); }
+  to { transform:translateY(var(--kiosk-toast-travel)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .stark-ui button.kiosk-attendance-toast,.stark-ui button.kiosk-attendance-toast[data-leaving] { animation:none; }
 }
 
 .kiosk-workspace { display:grid; min-width:0; align-items:center; }
 .kiosk-workspace[data-scanner="true"] { align-content:start; margin-top:var(--stark-space-3); }
-.kiosk-shell .kiosk-workspace[data-scanner="true"] > section { align-self:start; margin:0 auto; width:100%; }
+.kiosk-shell .kiosk-workspace[data-scanner="true"] .kiosk-scan-tile > section { align-self:start; margin:0 auto; width:100%; }
 .kiosk-workspace-with-roster {
   /* Keep short roster rows together instead of distributing spare screen height. */
   align-content:start;
   align-items:start;
-  grid-gap:var(--stark-space-4);
   margin:var(--stark-space-3) 0 0;
 }
-.kiosk-shell .kiosk-workspace-with-roster > section { align-self:start; margin:0 auto; width:100%; }
+.kiosk-shell .kiosk-workspace-with-roster .kiosk-scan-tile > section { align-self:start; margin:0 auto; width:100%; }
 .kiosk-workspace-with-roster .barcode-pilot-feedback { min-height:0; }
 .kiosk-workspace-with-roster .barcode-pilot-feedback:empty { padding-top:0; }
 .kiosk-roster { min-width:0; }
-.kiosk-roster-header {
-  display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between;
-  margin-bottom:var(--stark-space-3);
+.kiosk-roster[data-has-entries="false"] .kiosk-roster-list { display:block; }
+.kiosk-roster-list .kiosk-scan-tile {
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+  padding:0; border:0;
 }
+.kiosk-roster[data-has-entries="true"] .kiosk-scan-tile {
+  padding:var(--stark-space-2); border:1px solid var(--stark-accent);
+  border-radius:var(--stark-control-radius); background:var(--stark-subtle);
+}
+.stark-ui .kiosk-roster[data-has-entries="true"] button.barcode-manual-start {
+  background:var(--stark-primary-fill); color:var(--stark-primary-text); border-color:var(--stark-accent);
+}
+.kiosk-scan-tile .kiosk-roster-summary { margin-bottom:var(--stark-space-2); }
+.kiosk-workspace-view-only .kiosk-scan-tile .kiosk-roster-summary { margin-bottom:0; }
+.kiosk-roster-summary { min-width:0; }
 .kiosk-roster-title { display:flex; flex-wrap:wrap; align-items:center; }
-.kiosk-roster-header h2,.kiosk-roster-header p { margin:0; }
-.kiosk-roster-header p { font-size:.875rem; }
+.kiosk-roster-summary h2,.kiosk-roster-summary p { margin:0; }
+.kiosk-roster-summary h2 { font-size:1rem; }
+.kiosk-roster-summary p { font-size:.875rem; }
 .kiosk-roster-list {
   display:grid;
   grid-template-columns:minmax(0,1fr);
@@ -157,7 +214,7 @@
 .kiosk-roster-list li[data-state="in"] .kiosk-roster-entry-state {
   background:var(--stark-success); color:var(--stark-bg);
 }
-.kiosk-roster-header p strong { color:var(--stark-fg); }
+.kiosk-roster-summary p strong { color:var(--stark-fg); }
 .kiosk-roster-list time {
   font-size:.8rem;
   color:var(--stark-muted);
@@ -165,19 +222,25 @@
 }
 .kiosk-shell .kiosk-roster-unavailable { margin:0; }
 @media (min-width: 580px) {
-  .kiosk-roster-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .kiosk-shell .kiosk-workspace[data-scanner="true"] .kiosk-roster[data-has-entries="false"] .kiosk-scan-tile > section { max-width:23rem; }
+  .kiosk-roster-list { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+  /* Give the taller scan card its own space without stretching the student rows. */
+  .kiosk-workspace[data-scanner="true"] .kiosk-roster[data-has-entries="true"] .kiosk-roster-list {
+    grid-auto-rows:minmax(2rem,auto);
+  }
+  .kiosk-workspace[data-scanner="true"] .kiosk-roster[data-has-entries="true"] .kiosk-scan-tile { grid-row:span 4; }
 }
-@media (min-width: 900px) {
-  .kiosk-workspace-with-roster { grid-template-columns:15rem minmax(0,1fr); }
-  .kiosk-shell .kiosk-workspace-with-roster > section { position:sticky; top:var(--stark-gutter); }
-  .kiosk-workspace-with-roster > section:only-child { grid-column:1 / -1; }
+@media (min-width: 860px) {
+  .kiosk-roster-list { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
-@media (min-width: 1170px) {
-  .kiosk-workspace-with-roster { grid-template-columns:17rem minmax(0,1fr); }
-  .kiosk-roster-list { grid-template-columns:repeat(3,minmax(0,1fr)); grid-column-gap:var(--stark-space-6); }
-}
-@media (min-width: 1390px) {
+@media (min-width: 1120px) {
   .kiosk-roster-list { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
+@media (min-width: 1390px) {
+  .kiosk-roster-list { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}
+@media (min-width: 1660px) {
+  .kiosk-roster-list { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}
 .kiosk-workspace-view-only { align-content:start; margin:var(--stark-space-4) 0; }
-.kiosk-workspace-view-only > section:empty { display:none; }
+.kiosk-workspace-view-only .kiosk-scan-tile > section:empty { display:none; }

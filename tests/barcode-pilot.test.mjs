@@ -15,6 +15,7 @@ test('regular attendance and the legacy pilot are opt-in, paired, and separate',
   const secret=randomBytes(32).toString('base64url');
   const credentialHash=createHash('sha256').update('kiosk:'+secret).digest('hex');
   const id='00000000001234', notReserved='00765432109876';
+  const namedId='00765432109877';
   const cookie='stark-kiosk-local='+secret;
   const app=express();
   const server=app.listen(0,'127.0.0.1');
@@ -56,6 +57,12 @@ test('regular attendance and the legacy pilot are opt-in, paired, and separate',
     assert.equal((await scan(normal,{},'/regular')).status,401);
     assert.equal((await scan(normal,{cookie},'/off')).status,404);
     assert.deepEqual(await (await scan(normal,{cookie},'/regular')).json(),{outcome:'checked_in',detailsPending:true});
+    await Student.create({externalId:namedId,firstName:'Cassandra',preferredName:'Casey',lastName:'Sample'});
+    const named={...payload,requestId:randomUUID(),externalId:namedId,capturedAt:new Date().toISOString()};
+    const namedResponse=await scan(named,{cookie},'/regular');
+    assert.equal(namedResponse.headers.get('cache-control'),'no-store');
+    assert.deepEqual(await namedResponse.json(),{outcome:'checked_in',detailsPending:false,studentName:'Casey Sample'});
+    assert.deepEqual(await (await scan(named,{cookie},'/regular')).json(),{outcome:'checked_in',detailsPending:false,studentName:'Casey Sample'});
     const roster=await (await fetch(origin+'/regular/attendance/roster',{headers:{cookie}})).json();
     assert.equal(roster.scope,'live');
     assert.ok(roster.entries.some(row=>row.maskedId==='••••9876'));
@@ -65,8 +72,8 @@ test('regular attendance and the legacy pilot are opt-in, paired, and separate',
       if(device){
         await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT id FROM attendance_requests WHERE device_id=$1)',[device.id]);
         await cleanup.query('DELETE FROM attendance_requests WHERE device_id=$1',[device.id]);
-        await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id IN ($1,$2))',[id,notReserved]);
-        await cleanup.query('DELETE FROM students WHERE external_id IN ($1,$2)',[id,notReserved]);
+        await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id IN ($1,$2,$3))',[id,notReserved,namedId]);
+        await cleanup.query('DELETE FROM students WHERE external_id IN ($1,$2,$3)',[id,notReserved,namedId]);
         await cleanup.query('DELETE FROM kiosk_activations WHERE device_id=$1',[device.id]);
         await cleanup.query('DELETE FROM kiosk_devices WHERE id=$1',[device.id]);
       }

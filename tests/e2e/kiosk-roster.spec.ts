@@ -23,15 +23,16 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   });
   await page.goto('/kiosk/');
   const roster=page.getByRole('complementary',{name:'Checked in now'});
-  const rows=roster.getByRole('listitem');
+  const rows=roster.locator('li[data-state]');
   await expect(rows).toHaveCount(56);
   await expect(roster).toHaveCSS('border-top-width','0px');
   await expect(roster).toHaveCSS('padding-left','0px');
   await expect(rows.first()).toHaveCSS('border-top-width','1px');
   await expect(roster.getByText('Alexandra Adler-Santiago')).toBeVisible();
-  const count=roster.getByLabel('42 checked in now');
+  const summary=roster.locator('.kiosk-roster-summary');
+  const count=summary.getByLabel('42 checked in now');
   await expect(count).toBeVisible();
-  await expect(roster.getByText('56 checked in today',{exact:false})).toBeVisible();
+  await expect(summary.getByText('56 checked in today',{exact:false})).toBeVisible();
   await expect(roster.getByText('Times in Central Time')).toHaveCount(0);
   const outRow=rows.filter({hasText:'Harper Adler'});
   const inRow=rows.filter({hasText:'Avery Bennett'});
@@ -47,22 +48,23 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   await expect(count).toHaveAttribute('data-state','active');
   await expect(count).toHaveCSS('border-radius','999px');
   await expect(page.locator('header.stark-heading').getByRole('button',{name:'Reset screen'})).toBeVisible();
-  const heading=await roster.getByRole('heading').boundingBox();
+  const heading=await summary.getByRole('heading').boundingBox();
   const badge=await count.boundingBox();
   expect(badge!.x-heading!.x-heading!.width).toBeLessThanOrEqual(12);
   expect(badge!.x).toBeGreaterThan(heading!.x);
   expect(Math.abs(badge!.y+badge!.height/2-heading!.y-heading!.height/2)).toBeLessThan(2);
   await expect(roster.locator('time').first()).toHaveText('3:12 PM');
   for(const {width,height,columns,key} of [
-    {width:1440,height:900,columns:4,key:'monitor'},
+    {width:1440,height:900,columns:5,key:'monitor'},
     {width:744,height:840,columns:2,key:'duo-inner'},
     {width:390,height:844,columns:1,key:'phone'},
     {width:320,height:690,columns:1,key:'narrow-phone'},
   ]){
     await page.setViewportSize({width,height});
+    await expect(roster.getByRole('listitem').first()).toHaveClass('kiosk-scan-tile');
     expect(await roster.getByRole('list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if(columns>1)await expect(roster.getByRole('list')).toHaveCSS('column-gap',key==='monitor'?'24px':'16px');
+    if(columns>1)await expect(roster.getByRole('list')).toHaveCSS('column-gap','16px');
     if(key==='monitor')expect((await rows.last().boundingBox())!.y+(await rows.last().boundingBox())!.height).toBeLessThan(height);
     for(const [row,label] of [[inRow,'In'],[outRow,'Out']] as const){
       const [time,status]=await Promise.all([row.locator('time').boundingBox(),row.getByText(label,{exact:true}).boundingBox()]);
@@ -78,7 +80,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
   await expect(roster).toHaveCount(0);
 });
 
-test('kiosk status stays beside the station name below the title',async({page})=>{
+test('kiosk status stays beside the station name at each width',async({page})=>{
   const label='Backup classroom iPhone';
   await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
     status:'active',device:{id:kioskId,label,activation:{id:activationId}},
@@ -108,10 +110,9 @@ test('kiosk status stays beside the station name below the title',async({page})=
     // Font line boxes can overlap by a few pixels across Chromium builds.
     expect(name!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height-4);
     expect(name!.y-(heading!.y+heading!.height)).toBeLessThanOrEqual(14);
-    expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(name!.x).toBe(heading!.x);
+    expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(icon!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
-    expect(icon!.y+icon!.height).toBeLessThanOrEqual(badge!.y+1);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(preview)await page.screenshot({path:preview+'/stark-kiosk-subheading-'+view+'.png'});
   }
@@ -193,23 +194,23 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
   await expect(page.getByText('Test mode',{exact:true})).toHaveCount(1);
   await expect(page.getByText(/Test ends at|No attendance recorded/)).toHaveCount(0);
-  await expect(page.getByText('Scan a badge or type your student ID',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Scan or use keypad'})).toBeVisible();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(roster).toHaveCount(0);
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
-  await expect(roster.getByText('Casey Sample')).toBeVisible();
+  await expect(roster.locator('li[data-state]').getByText('Casey Sample')).toBeVisible();
   await expect(roster.getByText('00000000001234')).toHaveCount(0);
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-roster-test.png'});
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
-  await expect(roster.getByRole('listitem').getByText('Out',{exact:true})).toBeVisible();
-  await expect(roster.getByRole('listitem')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await expect(roster.getByText('Casey Sample')).toBeVisible();
-  await expect(roster.getByLabel('0 checked in now')).toBeVisible();
-  await expect(roster.getByText('1 checked in today',{exact:false})).toBeVisible();
+  await expect(roster.locator('li[data-state]').getByText('Out',{exact:true})).toBeVisible();
+  await expect(roster.locator('li[data-state]')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(roster.locator('li[data-state]').getByText('Casey Sample')).toBeVisible();
+  await expect(page.getByLabel('0 checked in now')).toBeVisible();
+  await expect(page.getByText('1 checked in today',{exact:false})).toBeVisible();
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
-  await expect(roster.getByRole('listitem').getByText('In',{exact:true})).toBeVisible();
-  await expect(roster.getByRole('listitem')).toHaveCount(1);
-  await expect(roster.getByLabel('1 checked in now')).toBeVisible();
+  await expect(roster.locator('li[data-state]').getByText('In',{exact:true})).toBeVisible();
+  await expect(roster.locator('li[data-state]')).toHaveCount(1);
+  await expect(page.getByLabel('1 checked in now')).toBeVisible();
   testing=false;
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
   await expect(roster).toHaveCount(0);
@@ -269,17 +270,36 @@ test.describe('touch kiosk with a short roster',()=>{
       {name:null,maskedId:'••••4321',state:'in',changedAt:isoTime(1)}];
     const refresh=page.getByRole('button',{name:'Refresh kiosk status and roster'});
     await Promise.all([rosterLoaded(),refresh.click()]);
-    await expect(roster.getByText('Casey Sample')).toBeVisible();
-    await expect(roster.getByText('ID ••••4321',{exact:true})).toBeVisible();
-    expect(await expectHeaderAtTop()).toBeCloseTo(emptyTop,0);
+    await expect(roster.locator('li[data-state]').getByText('Casey Sample')).toBeVisible();
+    await expect(roster.locator('li[data-state]').getByText('ID ••••4321',{exact:true})).toBeVisible();
+    expect((await header.boundingBox())!.y).toBeCloseTo(emptyTop,0);
     if(preview)await page.screenshot({path:preview+'/STARK kiosk after first check-in wide.png',animations:'disabled'});
     for(const [width,height] of [[320,690],[390,844],[669,840]]){
       await page.setViewportSize({width,height});
       await expect(manual).toBeVisible();
-      await expectHeaderAtTop();
-      const [m,r]=await Promise.all([manual.boundingBox(),roster.boundingBox()]);
-      expect(r!.y-m!.y-m!.height).toBeGreaterThanOrEqual(0);
-      expect(r!.y-m!.y-m!.height).toBeLessThanOrEqual(16);
+      const tile=roster.getByRole('listitem').first();
+      const summary=tile.locator('.kiosk-roster-summary');
+      await expect(tile.getByLabel('2 checked in now')).toBeVisible();
+      const tileButton=tile.getByRole('button',{name:'Scan or use keypad'});
+      await expect(tileButton).toBeVisible();
+      await expect(tileButton).toHaveCSS('background-color','rgb(183, 72, 0)');
+      expect(await tile.evaluate(el=>{
+        const style=getComputedStyle(el);
+        const logo=document.querySelector('.stark-brand')!;
+        return style.borderTopColor===getComputedStyle(logo).color;
+      })).toBe(true);
+      const [m,h,card,firstStudent]=await Promise.all([
+        tileButton.boundingBox(),summary.boundingBox(),tile.boundingBox(),roster.locator('li[data-state]').first().boundingBox(),
+      ]);
+      expect(m!.y).toBeGreaterThanOrEqual(h!.y+h!.height);
+      expect(m!.x+m!.width/2).toBeCloseTo(card!.x+card!.width/2,0);
+      expect(card!.width).toBeCloseTo(firstStudent!.width,0);
+      if(width>=580){
+        expect(card!.y).toBeCloseTo(firstStudent!.y,0);
+        expect(firstStudent!.height).toBeLessThanOrEqual(40);
+        expect(card!.height).toBeGreaterThan(firstStudent!.height*2);
+        await expect(tile).toHaveCSS('grid-row-start','span 4');
+      }
       if(preview&&width===390)await page.screenshot({path:preview+'/STARK kiosk after first check-in.png',animations:'disabled'});
     }
     entries=[];
@@ -304,7 +324,7 @@ test('shows a masked ID only for a student without a name',async({page})=>{
   }}));
   await page.goto('/kiosk/');
   const roster=page.getByRole('complementary',{name:'Checked in now'});
-  const named=roster.getByRole('listitem').filter({hasText:'Casey Sample'});
+  const named=roster.locator('li[data-state]').filter({hasText:'Casey Sample'});
   await expect(named).toBeVisible();
   await expect(named).not.toContainText('••••');
   await expect(roster.getByText('ID ••••0123',{exact:true})).toBeVisible();
