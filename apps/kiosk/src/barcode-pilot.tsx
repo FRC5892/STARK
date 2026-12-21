@@ -342,6 +342,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     if(keypadDigit&&manualAvailable){
       event.preventDefault();
       if(event.repeat)return;
+      // An intentional keypad entry starts a new interaction, not a scanner terminator.
+      frame.terminatorUntil=0;
       if(!manual){beginManual(key);return;}
       const field=input.current;
       if(!field)return;
