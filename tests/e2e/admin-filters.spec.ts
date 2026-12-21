@@ -90,3 +90,33 @@ test('Admin ignores invalid stored filters and works when saving filter settings
   await expect(search).toHaveValue('Synthetic');
   await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
 });
+
+for(const width of [320,390,951]) {
+  test(`Hours and Students share filter control sizing at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await page.emulateMedia({colorScheme:'dark'});
+    await mockAdmin(page);
+    await page.goto('/admin/?view=reports');
+    const from=page.getByLabel('From',{exact:true});
+    await expect(from).toHaveValue('2026-12-01');
+    const height=(await from.locator('..').boundingBox())!.height;
+    expect(height).toBeGreaterThanOrEqual(40);
+    expect((await page.getByLabel('To',{exact:true}).locator('..').boundingBox())!.height).toBe(height);
+    expect((await page.getByRole('button',{name:'Apply',exact:true}).boundingBox())!.height).toBe(height);
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/hours-filters-${width}.png`});
+    await page.getByRole('link',{name:'Students',exact:true}).click();
+    const group=page.getByRole('group',{name:'Student filters'});
+    const search=group.getByRole('searchbox',{name:'Search students'}).locator('..');
+    const status=group.getByRole('combobox',{name:'Status'});
+    const sort=group.getByRole('combobox',{name:'Sort by'});
+    for(const control of [search,status,sort]){
+      await expect(control).toBeVisible();
+      expect((await control.boundingBox())!.height).toBe(height);
+    }
+    const [statusBox,sortBox]=await Promise.all([status.boundingBox(),sort.boundingBox()]);
+    if(width===320)expect(sortBox!.y).toBeGreaterThan(statusBox!.y);
+    else expect(sortBox!.y).toBe(statusBox!.y);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/student-filters-${width}.png`});
+  });
+}

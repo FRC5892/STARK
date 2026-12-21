@@ -7,6 +7,10 @@ export function useTabActionSize() {
   return useMediaQuery('(max-width: 359px)')?'2':'3';
 }
 
+// Keep filter controls on a common Radix size and surface without restyling inputs.
+export const adminFilterFieldProps = {size:'3',variant:'surface'} as const;
+export const adminFilterLayoutProps = {gap:'3',align:'end'} as const;
+
 type DraftBaseline = {'data-reload-value'?: string};
 type TextFieldProps = {label:string; className?:string} & DraftBaseline & ComponentProps<typeof TextField.Root>;
 type CheckProps = {label:string;checked?:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void} & DraftBaseline;
@@ -20,13 +24,13 @@ export function AdminTextField({label,className,id,...props}:TextFieldProps) {
   </Flex>;
 }
 
-export function AdminSelectField({label,id,value,onValueChange,disabled,children,required}:{label:string;id?:string;value:string;onValueChange:(value:string)=>void;disabled?:boolean;children:ReactNode;required?:boolean}) {
+export function AdminSelectField({label,id,value,onValueChange,disabled,children,required,size,variant}:{label:string;id?:string;value:string;onValueChange:(value:string)=>void;disabled?:boolean;children:ReactNode;required?:boolean;size?:ComponentProps<typeof Select.Root>['size'];variant?:ComponentProps<typeof Select.Trigger>['variant']}) {
   const generated=useId();
   const selectId=id??generated;
   return <Flex direction="column" gap="1">
     <Text as="label" size="2" weight="medium" htmlFor={selectId}>{label}</Text>
-    <Select.Root value={value} onValueChange={onValueChange} disabled={disabled} required={required}>
-      <Select.Trigger id={selectId}/>
+    <Select.Root value={value} onValueChange={onValueChange} disabled={disabled} required={required} size={size}>
+      <Select.Trigger id={selectId} variant={variant}/>
       <Select.Content>{Children.map(children,child=>isValidElement<{value:string;children:ReactNode}>(child)?<Select.Item value={child.props.value}>{child.props.children}</Select.Item>:null)}</Select.Content>
     </Select.Root>
   </Flex>;

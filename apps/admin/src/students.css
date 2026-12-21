@@ -1,12 +1,12 @@
 .students { container: student-layout / inline-size; }
 .student-workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-6); align-items:start; }
 .student-list-area { container: student-list / inline-size; }
-.student-filters { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-4); align-items:end; }
+.student-filters { grid-template-columns:minmax(0,1fr); }
 .student-name-preview { overflow-wrap:anywhere; }
 .student-list { list-style:none; padding:0; margin:0; }
 .student-editor { order:-1; }
-@container student-list (min-width:360px) {
-  .student-filters { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); }
+@container student-list (min-width:348px) {
+  .student-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .student-search { grid-column: 1 / -1; }
 }
 @container student-list (min-width:560px) {
