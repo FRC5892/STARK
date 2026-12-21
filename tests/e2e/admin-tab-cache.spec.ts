@@ -68,7 +68,7 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
     await manageTab('Users');
     await expect(showing('new@example.test')).toBeVisible();
 
-    await page.getByRole('button',{name:'Sign out',exact:true}).click();
+    await page.getByRole('button',{name:'Logout',exact:true}).click();
     await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
     await expect(showing('new@example.test')).toHaveCount(0);
   } finally {

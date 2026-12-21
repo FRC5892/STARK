@@ -143,12 +143,11 @@ function AuthHome() {
       <div className="stark-heading-actions" role="group" aria-label="App actions">
         <AdminIconButton aria-label={update?'Update':'Reload app'} title={update?'Update available':'Reload app'}
           data-update-ready={update?true:undefined} color={update?'orange':undefined}
-          variant={update?'solid':'ghost'} size={update?'3':'4'} m={update?undefined:'3'} onClick={reload}>
+          variant={update?'solid':'soft'} size="3" onClick={reload}>
           <RefreshIcon/>
         </AdminIconButton>
-        {state.status === 'signed-in' && <AdminIconButton variant="ghost" size="4" m="3" aria-label={pending ? 'Signing out…' : 'Sign out'} title={pending ? 'Signing out…' : 'Sign out'} disabled={pending} onClick={() => void signOut()}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/></svg>
-        </AdminIconButton>}
+        {state.status === 'signed-in' && <AdminButton variant="soft" size="3" color="gray"
+          disabled={pending} aria-busy={pending||undefined} onClick={() => void signOut()}>Logout</AdminButton>}
       </div>
       {state.status === 'signed-in' && <div className="stark-header-meta admin-identity">
         <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>
