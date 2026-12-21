@@ -1,13 +1,13 @@
 # STARK synthetic pilot checklist
 
-Run this with a Raspberry Pi 3B+ running Chromium, an iPhone backup, an approved test administrator, and synthetic records only. Use only test device registrations; do not switch or revoke a device in operational use. Do not collect real student IDs, OAuth codes, cookies, pairing secrets, or database URLs in results. This checklist does not authorize importing real data or changing production.
+Run this with a Raspberry Pi 3B+ running Chromium, an iPhone backup, an approved test administrator, and synthetic records only. Use only test device registrations; do not change activation or revoke a device in operational use. Do not collect real student IDs, OAuth codes, cookies, pairing secrets, or database URLs in results. This checklist does not authorize importing real data or changing production.
 
 ## 1. Sign-in and physical kiosk failover
 
 - [ ] In Safari and the iPhone Home Screen Admin app, sign in with an approved test account. Test the default and “Keep me signed in” flows, then reopen the app and verify the active session is recognized. Check sign-out separately. CI verifies the configured lifetimes; a short pilot cannot verify elapsed seven-day behavior.
-- [ ] Open the kiosk on the Pi and add it through Admin → Settings → Kiosks → Add kiosk. Verify the Pi claims the pairing and shows Standby before activation. Activate it and verify only the Pi shows Active.
+- [ ] Open the kiosk on the Pi and add it through Admin → Settings → Kiosks → Add kiosk. Verify the Pi claims the pairing and shows Standby before activation. Activate it and verify the Pi shows Active.
 - [ ] After opening the kiosk URL on the laptop or Pi, unplug the full keyboard and mouse. On the actual USB number pad use Enter to generate and check pairing, refresh status, and retry after reconnecting. Use keypad + to reload when idle, and confirm it cannot reload during pairing. Administrator approval and activation still happen separately. Record the keypad model and Num Lock behavior. Pairing is separate from the Test mode attendance check below.
-- [ ] Pair the iPhone as a second kiosk. It must start in Standby without disrupting the Pi. Switch activation to the iPhone; verify the Pi returns to Standby and only the phone is Active. Switch back and verify the two switch events in the kiosk audit.
+- [ ] Pair the iPhone as a second kiosk. It must start in Standby without disrupting the Pi. Enable the iPhone and verify both show Active. Disable the iPhone and confirm the Pi remains Active. Re-enable the phone and verify that it is ready without re-pairing; check the per-device audit entries.
 - [ ] With the Pi active, disconnect Wi-Fi and verify the status shows Offline, then returns to Active only after reconnecting and verifying with the server. Reload/restart Chromium and verify registration persists. Revoke the test backup and verify it returns to Setup required.
 - [ ] Record Pi and browser versions, startup and idle baseline, and screenshots with test data only. Do not test real scans or assert attendance latency yet; the attendance endpoint is not implemented.
 
@@ -24,4 +24,4 @@ Run this with a Raspberry Pi 3B+ running Chromium, an iPhone backup, an approved
 
 ## 3. Record the go/no-go
 
-For each item record date/time (Central), reviewer, version, pass/fail, and sanitized evidence. Leave unrun items unchecked. Before real data, obtain school/team approval, confirm retention and backup ownership, and complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback). Keep HeroHours authoritative for eligibility until a separate reconciliation confirms the totals and audit trail.
+For each item record date/time (Central), reviewer, version, pass/fail, and sanitized evidence. Leave unrun items unchecked. Before real data, obtain school/team approval, confirm retention and backup ownership, and complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback). Start the January attendance period at zero hours. A roster import is optional; do not import historical HeroHours attendance or hours.

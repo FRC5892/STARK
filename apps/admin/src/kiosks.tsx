@@ -25,7 +25,7 @@ function KioskTimestamp({value}:{value:string}){
 const messages:Record<string,string> = {
   pairing_invalid:'The pairing code is invalid, expired or already used. Ask the kiosk for a new code.',
   test_changed:'Test mode changed on this kiosk. Refresh the list and try again.',
-  activation_changed:'The active kiosk has changed. Refresh the list before trying again.',
+  activation_changed:'This kiosk’s status has changed. Refresh the list before trying again.',
   invalid_input:'Check the pairing code and kiosk name',
   not_found:'This kiosk is unavailable or revoked',
   rate_limited:'Too many attempts. Wait a minute and try again.',
@@ -117,8 +117,7 @@ function KioskAudit({devices}:{devices:Device[]|undefined}){
 
 export function KioskManagement(){
   const compact=useMediaQuery('(max-width: 699px)');
-  const {records:devices,meta,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
-  const activeActivationId:string|null=meta?.activeActivationId??null;
+  const {records:devices,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
   const [draft,setDraft]=useState<{id:string;original:string;value:string;wasActive:boolean;active:boolean;expectedActivationId:string|null}|null>(null);
@@ -147,7 +146,7 @@ export function KioskManagement(){
   function openEdit(device:Device){
     const active=device.status==='active';
     setError('');
-    setDraft({id:device.id,original:device.label,value:device.label,wasActive:active,active,expectedActivationId:activeActivationId});
+    setDraft({id:device.id,original:device.label,value:device.label,wasActive:active,active,expectedActivationId:device.activation?.id??null});
   }
   function closeEdit(){
     if(actionBusy)return;
@@ -160,7 +159,7 @@ export function KioskManagement(){
     const name=draft.value.trim();
     if(!name)return;
     const action=draft.active===draft.wasActive?null:draft.active?'activate':'deactivate';
-    if(action&&!window.confirm(action==='activate'?'Activate '+name+'? Any current active kiosk will become standby.':'Deactivate '+name+'? No kiosk will be active.'))return;
+    if(action&&!window.confirm(action==='activate'?'Activate '+name+'? Other kiosks will stay as they are.':'Deactivate '+name+'? This kiosk will stop accepting scans.'))return;
     void run(async()=>{
       const renaming=name!==draft.original;
       if(renaming){
@@ -183,13 +182,13 @@ export function KioskManagement(){
   function revoke(device:Device){
     if(busy||!window.confirm('Revoke '+device.label+'? This device will need to be paired again.'))return;
     void run(async()=>{
-      await api('/'+device.id+'/revoke','POST',{expectedActivationId:activeActivationId});
+      await api('/'+device.id+'/revoke','POST',{expectedActivationId:device.activation?.id??null});
       await refresh();showInfo('Kiosk updated');
     });
   }
   function setTestMode(device:Device,test:KioskTest|null){
     if(busy)return;
-    if(!test&&device.status==='active'&&!window.confirm('Start test mode on the active kiosk? Until the test ends, scans on this kiosk won’t count toward attendance.'))return;
+    if(!test&&device.status==='active'&&!window.confirm('Start test mode on this kiosk? Until the test ends, scans on this kiosk won’t count toward attendance.'))return;
     void run(async()=>{
       await api('/'+device.id+'/test','POST',{enabled:!test,expectedTestId:test?.id??null});
       await refresh();
@@ -215,7 +214,7 @@ export function KioskManagement(){
           <Flex role="group" aria-label="Kiosk actions">
             <AdminAddButton aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminAddButton>
           </Flex>
-          <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Only one device can be active at a time.</Text>
+          <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Enable each kiosk you want ready to scan.</Text>
         </header>
       </Flex>
       <section aria-label="Registered kiosk devices">

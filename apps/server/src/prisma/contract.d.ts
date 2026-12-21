@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'c778a11847d36f51de8dce789997f0993d4d5a077b62b235de230e1ff15cf34e'>;
+  StorageHashBase<'ad8182f0607fc187983d4b9b34bca0fb69783bdff0101783dbc9f5844eafcbde'>;
 export type ExecutionHash =
   ExecutionHashBase<'2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d'>;
 export type ProfileHash =
@@ -1018,7 +1018,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['open_slot'] }];
+              uniques: readonly [{ readonly columns: readonly ['device_id', 'open_slot'] }];
               indexes: readonly [
                 {
                   readonly name: 'kiosk_activations_closed_by_id_idx_faa103f9';

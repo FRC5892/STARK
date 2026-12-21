@@ -34,7 +34,7 @@ The system's most important integrity rule is that properly checked-out sessions
 
 - Preserve original scan history and a complete audit trail for manual approvals and corrections.
 
-- Support multiple registered kiosks but only one active kiosk at a time, including emergency mobile failover.
+- Support independently activated paired kiosks. Normally use one; a pre-enabled backup can take over without Admin.
 
 Success measures: a student can scan and move on without navigating forms; the next student can scan immediately; missing check-outs are clearly surfaced; only approved hours count toward eligibility reports; and authorized staff can export student and attendance data.
 
@@ -68,7 +68,7 @@ Success measures: a student can scan and move on without navigating forms; the n
 
 - Named overlapping reporting periods, arbitrary date ranges and configurable participation-hour thresholds.
 
-- Audit history, persistent request recovery, single-active-kiosk failover, and downloadable attendance data.
+- Audit history, persistent request recovery, pre-enabled backup kiosks, and downloadable attendance data.
 
 ## Out of scope / later enhancements
 
@@ -142,9 +142,9 @@ Use the existing Raspberry Pi 3B+ (minimum supported hardware), monitor, handhel
 
 Future release: fixed, reusable QR URL; mobile-friendly numeric ID entry; no student account; optional remember-ID stored locally with ability to change it; one-tap submission after initial entry. Use the same attendance engine, confirmations and prior-day warnings. No rotating QR, location logging or network restrictions. Record QR/mobile source on every event independently. Public mobile access must never reveal the live list, count, roster, reports or history; return only minimal confirmation. Rate-limit submissions and invalid-ID attempts, accounting for shared school networks. Accept the trust-first residual risk of ID sharing. Revisit location auditing only if abuse warrants it and school approval is obtained.
 
-## Single active kiosk and future expansion
+## Independent kiosk activation
 
-Multiple registered devices are allowed, including a Raspberry Pi and an iPhone backup. Exactly one may be active for new scans at any time (zero during setup or maintenance). System administrators explicitly switch the active kiosk; standby credentials remain valid. Concurrent active kiosks and offline conflict reconciliation are deferred.
+Multiple registered devices are allowed, including a Raspberry Pi and an iPhone backup. Normally only one kiosk is in use. System users activate or deactivate each paired device independently. A pre-enabled backup needs no Admin action during failover; a standby backup must first be activated. Active kiosks share the same meeting attendance and roster. New offline scans remain out of scope.
 
 ## Responsive kiosk on mobile devices
 
@@ -152,7 +152,7 @@ Multiple registered devices are allowed, including a Raspberry Pi and an iPhone 
 
 - Support a handheld USB HID keyboard scanner on the iPhone if compatibility testing succeeds, using a suitable data adapter if needed. Manual numeric entry is the required fallback. Camera and webcam barcode scanning are excluded from project scope, including planned future enhancements; no camera permissions, decoding libraries or camera settings. Guided Access is optional. Keep human administration and kiosk credentials isolated; separate web origins remain a proposed approach.
 
-- The administration portal shows registered devices, active/standby/revoked state, current activation, last seen and explicit switch confirmation. Switching back to a previous device creates a new activation; it does not reuse the old activation ID.
+- The administration portal shows registered devices, active/standby/revoked state, current activation, last seen and per-device status controls. Re-enabling a device creates a new activation ID.
 
 ## Network connectivity and request recovery
 
@@ -347,7 +347,7 @@ On retry, look up the original request before evaluating current attendance stat
 
 - Each scan request retains its original UUID, authenticated kiosk ID, server-issued activation ID, device scan time and server receipt time. Bind the immutable payload to the originating device and activation; derive device identity from authentication, not a browser-supplied ID. Validate activation ownership server-side.
 
-- Serialize activation changes with attendance transactions so a scan either commits under the old active activation before the switch or is handled as a delayed request afterward. Enforce at most one active activation at the database level.
+- Serialize activation changes with attendance transactions so a scan either commits under that device’s activation before deactivation or is handled as a delayed request afterward. Enforce at most one open activation per device at the database level.
 
 - For a previously committed request, return its original outcome without toggling, even after failover. For an unseen request from the current active activation, apply normal eligibility and staleness rules. For an unseen request from a closed activation, record review-required without changing attendance. Repeated review requests return the existing review status. Revoked credentials cannot authenticate.
 
@@ -373,7 +373,7 @@ Keep kiosk UI, request persistence, transport and attendance domain logic separa
 | **KioskDevice**                 | ID, label, credential hash, active status, registration/revocation actor and time, last seen. Multiple registered devices; separate activation history and revocation.                                                                                              |
 | ReportingPeriod / Configuration | Named reporting periods with inclusive dates, optional common target, kiosk visibility and display order; separate team timezone, duplicate-scan interval and display configuration.                                                                                |
 | ScanRequest                     | Unique UUID, immutable submitted ID/payload, kiosk ID, activation ID, device scan time, server receipt time, terminal outcome (check-in/out, rejection or review required), linked event/session and original response. Atomic with attendance transition.          |
-| KioskActivation                 | Server-generated ID, kiosk ID, opened/closed timestamps, activating/closing actor, reason; at most one open activation. Scan requests reference original activation.                                                                                                |
+| KioskActivation                 | Server-generated ID, kiosk ID, opened/closed timestamps, activating/closing actor, reason; at most one open activation per kiosk. Scan requests reference original activation.                                                                                                |
 
 The exact schema may change during implementation. The key design constraint is preserving raw attendance events independently from derived sessions and approved participation-hour totals.
 
@@ -413,9 +413,9 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Device credentials have no scheduled server-side expiration or mandatory rotation. Transparently renew browser cookie lifetime during authenticated operation as needed. Reboot, deployment and network recovery require no human sign-in when the cookie remains intact. Clearing browser data requires pairing again.
 
-- Registration and activation are independent. Registering a backup does not revoke or deactivate the current kiosk. System administrators explicitly switch active devices in an atomic operation; every activation receives a new server-generated ID. Revocation is effective on subsequent requests; return revoked kiosks to setup. Retain original kiosk IDs and audit registration, activation, switching and revocation.
+- Registration and activation are independent. Registering a backup does not revoke or deactivate the current kiosk. System administrators change only the selected kiosk’s status; every activation receives a new server-generated ID. Revocation is effective on subsequent requests; return revoked kiosks to setup. Retain original kiosk IDs and audit registration, activation, deactivation and revocation.
 
-- Show device name, active/standby/revoked status, registration and last-seen time in system administration; allow rename, activate, switch and revoke. Highlight only the active device’s entire card with a green border and a theme-appropriate green tint, while retaining the explicit status label. Do not silently discard unconfirmed scan requests on authentication failure or revocation. Preserve them for authorized recovery or audited mentor review; never blindly resubmit under a replacement identity.
+- Show device name, active/standby/revoked status, registration and last-seen time in system administration; allow rename, activate, deactivate and revoke. Show Active on each enabled device. Do not silently discard unconfirmed scan requests on authentication failure or revocation. Preserve them for authorized recovery or audited mentor review; never blindly resubmit under a replacement identity.
 
 - Device credentials establish possession, not physical location or hardware identity. Hardware certificates, IP restrictions, GPS and mutual TLS are not required. Future offline authorization and revocation policy are deferred.
 
@@ -429,7 +429,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Compatibility: Chromium on Raspberry Pi 3B+ (1 GB RAM), standard USB keyboard-emulating handheld scanners and responsive Safari on iPhone for authorized backup kiosk operation. Keep the frontend lightweight with minimal animations and background processing. No camera processing or decoding dependencies. Public mobile QR attendance is deferred.
 
-- Scale: support at least 100 active students with modest growth; one active kiosk at launch.
+- Scale: support at least 100 active students with modest growth; typically one kiosk in use at launch.
 
 - Maintainability: no kiosk-side application deployment; centralized configuration and server-side logic.
 
@@ -439,7 +439,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Confirm the team's official timezone (assumed to be the team's local timezone; likely America/Chicago, but must be configurable and verified).
 
-- Confirm kiosk timing, sound and duplicate-scan defaults through usability testing; confirm stale-request threshold, conflict detection and review workflow. Online-only recovery and single active kiosk with registered standby devices are agreed.
+- Confirm kiosk timing, sound and duplicate-scan defaults through usability testing; confirm stale-request threshold, conflict detection and review workflow. Recovery remains online-only. Pre-enable backups to avoid Admin intervention during failover.
 
 - Confirm whether the 1–8 hour approval selector uses whole hours only or allows fractional hours.
 
@@ -523,9 +523,9 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Verify deactivation and role changes affect existing sessions, last-admin protection is atomic, and role/policy changes are audited.
 
-- Verify pairing expires after 10 minutes, is single-use and requires system administrator authorization. Test token persistence across reboot/deployment, cookie renewal, immediate revocation, explicit failover confirmation, one active device and denied access to human-only APIs. Verify pending requests survive authentication failures.
+- Verify pairing expires after 10 minutes, is single-use and requires system administrator authorization. Test token persistence across reboot/deployment, cookie renewal, immediate revocation, independent activation, disabling one active kiosk without disabling another, and denied access to human-only APIs. Verify pending requests survive authentication failures.
 
-- Test the same kiosk URL and interface on Pi and iPhone, including mobile portrait/landscape, accessible numeric entry and submission, readable confirmations/presence, no horizontal overflow, registration over cellular/Wi-Fi and switching to standby and back without re-pairing; verify one active activation and denied standby new scans/live-list access. Test handheld USB scanner compatibility on iPhone; if unsupported, document manual entry fallback. Verify Pi 3B+ operation for a full meeting without browser restarts, rapid scanning and typical confirmation under one second. Verify no camera permission requests or decoding dependencies.
+- Test the same kiosk URL and interface on Pi and iPhone, including mobile portrait/landscape, accessible numeric entry and submission, readable confirmations/presence, no horizontal overflow, registration over cellular/Wi-Fi and using a pre-enabled backup without an Admin switch; verify one open activation per kiosk and denied standby new scans/live-list access. Test handheld USB scanner compatibility on iPhone; if unsupported, document manual entry fallback. Verify Pi 3B+ operation for a full meeting without browser restarts, rapid scanning and typical confirmation under one second. Verify no camera permission requests or decoding dependencies.
 
 - Test failover racing with a scan commit, replay of committed requests from old activations, unseen delayed requests routed to mentor review, mismatched kiosk/activation identity, repeat review requests and revoked credentials. Verify audited mentor resolution and no duplicate hours.
 

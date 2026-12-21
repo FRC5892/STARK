@@ -407,7 +407,7 @@ test('tab actions align above the summaries on narrow and wide screens',async ({
     await page.goto('/admin/');
     for(const tab of [
       {name:'Users',summary:/Mentors manage team operations/,actions:'User actions'},
-      {name:'Kiosks',summary:/Only one device can be active/,actions:'Kiosk actions'},
+      {name:'Kiosks',summary:/Enable each kiosk you want ready to scan/,actions:'Kiosk actions'},
     ]){
       const link=page.getByRole('navigation',{name:'Settings navigation'}).getByRole('link',{name:tab.name,exact:true});
       await expect(link).toBeVisible();

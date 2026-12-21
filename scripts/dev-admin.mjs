@@ -129,9 +129,7 @@ async function installFixtures(context, origin, role) {
       }
     }
     if(resource==='kiosks'){
-      const active=devices.find(device=>device.status==='active');
-      const activeActivationId=active?.activation.id??null;
-      if(!id&&method==='GET')return reply({devices,activeActivationId});
+      if(!id&&method==='GET')return reply({devices});
       if(id==='audit'&&method==='GET')return reply({logs:kioskLogs});
       if(id==='pair'&&method==='POST'){
         if(body.code!=='DEADBEEF01')return fail('pairing_invalid',409);
@@ -151,13 +149,13 @@ async function installFixtures(context, origin, role) {
         return reply({test:device.test});
       }
       if(['activate','deactivate','revoke'].includes(action)&&method==='POST'){
-        if(body.expectedActivationId!==activeActivationId)return fail('activation_changed',409);
+        if(body.expectedActivationId!==(device.activation?.id??null))return fail('activation_changed',409);
         if(action==='activate'){
-          if(active&&active!==device)Object.assign(active,{status:'standby',activation:null});
+          if(device.activation)return reply({ok:true});
           Object.assign(device,{status:'active',activation:{id:randomUUID(),openedAt:now()}});
         }else{
-          Object.assign(device,{status:action==='revoke'?'revoked':'standby',activation:null,test:null});
-          if(action==='revoke')device.revokedAt=now();
+          Object.assign(device,{status:action==='revoke'?'revoked':'standby',activation:null});
+          if(action==='revoke')Object.assign(device,{revokedAt:now(),test:null});
         }
         kioskLogs.unshift({id:randomUUID(),actorId:actor.id,deviceId:device.id,action,detail:null,occurredAt:now()});
         return reply({ok:true});
