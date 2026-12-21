@@ -288,7 +288,12 @@ test.describe('touch kiosk with a short roster',()=>{
       expect(m!.y).toBeGreaterThanOrEqual(h!.y+h!.height);
       expect(m!.x+m!.width/2).toBeCloseTo(card!.x+card!.width/2,0);
       expect(card!.width).toBeCloseTo(firstStudent!.width,0);
-      if(width>=580)expect(card!.y).toBeCloseTo(firstStudent!.y,0);
+      if(width>=580){
+        expect(card!.y).toBeCloseTo(firstStudent!.y,0);
+        expect(firstStudent!.height).toBeLessThanOrEqual(40);
+        expect(card!.height).toBeGreaterThan(firstStudent!.height*2);
+        await expect(tile).toHaveCSS('grid-row-start','span 4');
+      }
       if(preview&&width===390)await page.screenshot({path:preview+'/STARK kiosk after first check-in.png',animations:'disabled'});
     }
     entries=[];
