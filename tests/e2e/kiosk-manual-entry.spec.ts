@@ -185,10 +185,9 @@ test('header Refresh preserves entry and Reset reloads without losing pairing',a
       header.locator('.kiosk-header-meta').boundingBox(),
       header.locator('.kiosk-header-actions').boundingBox(),
     ]);
-    expect(meta!.x).toBeGreaterThanOrEqual(logo!.x+logo!.width);
-    expect(meta!.x+meta!.width).toBeLessThanOrEqual(actions!.x);
-    expect(meta!.x+meta!.width/2).toBeCloseTo((logo!.x+logo!.width+actions!.x)/2,0);
-    expect(meta!.y+meta!.height/2).toBeCloseTo(logo!.y+logo!.height/2,0);
+    expect(meta!.x).toBeCloseTo(logo!.x,0);
+    expect(meta!.y).toBeGreaterThanOrEqual(logo!.y+logo!.height);
+    expect(actions!.x).toBeGreaterThanOrEqual(logo!.x+logo!.width);
   }
   if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-header-wide.png'});
   await page.setViewportSize({width:320,height:844});

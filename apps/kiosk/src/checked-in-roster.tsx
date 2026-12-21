@@ -69,19 +69,19 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,children}:
   const entries=current?.entries??[];
   const checkedIn=entries.filter(entry=>entry.state==='in').length;
   return <>
-    <div className="kiosk-content-header" data-has-roster={entries.length>0}>
-      {children}
-      {entries.length>0&&<div className="kiosk-roster-header">
-        <div className="kiosk-roster-title">
-        <h2 id="kiosk-roster-heading">Checked in now</h2>
-        <span className="stark-header-pill kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>
-      </div>
-        <p className="stark-muted"><strong>{entries.length}</strong> checked in today</p>
-      </div>}
-    </div>
+    <div className="kiosk-content-header">{children}</div>
     {current?.problem&&<p className="kiosk-roster-unavailable stark-muted" role="status">Roster unavailable · Retrying</p>}
     {entries.length>0&&<aside className="kiosk-roster" aria-labelledby="kiosk-roster-heading">
     <ul className="kiosk-roster-list" role="list">
+      <li className="kiosk-roster-summary">
+        <div>
+          <div className="kiosk-roster-title">
+            <h2 id="kiosk-roster-heading">Checked in now</h2>
+            <span className="stark-header-pill kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>
+          </div>
+          <p className="stark-muted"><strong>{entries.length}</strong> checked in today</p>
+        </div>
+      </li>
       {entries.map((entry,index)=><li key={entry.changedAt+'-'+index} data-state={entry.state}>
         <span className={entry.name?'kiosk-roster-entry':'kiosk-roster-entry stark-muted'}>{kioskStudentLabel(entry.name,entry.maskedId)}</span>
         <span className="kiosk-roster-entry-meta">
