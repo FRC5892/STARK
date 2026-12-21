@@ -371,7 +371,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   const manualLabel=review?.action==='checked_out'?'Check out':'Check in';
   const confirmed=!!result&&['checked_in','checked_out'].includes(result.outcome);
   if(!destination&&!local.length&&!foreign&&!unconfirmed&&!writes&&!sending)return null;
-  return <div className="barcode-pilot" data-reload-busy={writes>0||sending||looking} data-reload-dirty={manual&&!!digits}>
+  return <div className="barcode-pilot" data-scan-ready={ready} data-reload-busy={writes>0||sending||looking} data-reload-dirty={manual&&!!digits}>
     {destination&&(manual?<form onSubmit={capture} className="barcode-pilot-form">
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
           inputMode={review||liveReview?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}

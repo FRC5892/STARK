@@ -34,17 +34,18 @@ for(const width of [320,951]) {
     await expect(badge).toHaveText('Active');
     await expect(badge).toHaveCSS('background-color','rgb(149, 229, 177)');
     await expect(badge).toHaveCSS('color','rgb(17, 25, 35)');
-    const activeTitle=await page.getByRole('heading',{name:'STARK Kiosk',level:1}).boundingBox();
+    const activeName=await page.locator('header').getByText('Synthetic Pi',{exact:true}).boundingBox();
     const activeBadge=await badge.boundingBox();
-    expect(activeBadge && activeTitle).toBeTruthy();
-    if(width>320) {
-      expect(activeBadge!.x).toBeGreaterThanOrEqual(activeTitle!.x+activeTitle!.width);
-      expect(Math.abs(activeBadge!.y+activeBadge!.height/2-activeTitle!.y-activeTitle!.height/2)).toBeLessThanOrEqual(1);
-    }
-    expect(activeBadge!.x+activeBadge!.width).toBeLessThanOrEqual(reloadBox!.x);
+    expect(activeBadge && activeName).toBeTruthy();
+    expect(activeBadge!.x).toBeGreaterThanOrEqual(activeName!.x+activeName!.width);
+    expect(Math.abs(activeBadge!.y+activeBadge!.height/2-activeName!.y-activeName!.height/2)).toBeLessThanOrEqual(1);
+    expect(activeBadge!.height).toBeCloseTo(20,0);
     const kioskSecondary=page.getByRole('button',{name:'Refresh kiosk status and roster'});
-    await expect(kioskSecondary).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-    await expect(page.getByRole('button',{name:'Reset screen'})).toBeVisible();
+    const reset=page.getByRole('button',{name:'Reset screen'});
+    await expect(reset).toBeVisible();
+    for(const control of [kioskSecondary,reset]){
+      expect(await control.evaluate(el=>getComputedStyle(el,'::before').backgroundColor)).toBe('rgba(221, 234, 248, 0.08)');
+    }
     const title=await page.getByRole('heading',{name:'STARK Kiosk',level:1}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     const prompt=await page.getByRole('heading',{name:'Attendance kiosk',level:2}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
     expect(prompt).toBeGreaterThan(title);
