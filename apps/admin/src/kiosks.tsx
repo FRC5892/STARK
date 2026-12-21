@@ -77,7 +77,7 @@ function KioskTestControl({device,test,busy,compact,setTestMode}:{device:Device;
   return <Flex align="center" justify={compact?'between':'start'} gap="2">
     {compact&&<Text size="2">Test mode</Text>}
     <Flex className="kiosk-test-tools" align="center" gap="2">
-      <AdminBinaryControl label="Test mode" checked={!!test} disabled={busy}
+      <AdminBinaryControl label="Test mode" onColor="amber" checked={!!test} disabled={busy}
         onCheckedChange={()=>setTestMode(device,test)}/>
       {test&&<IconButton size="2" variant="ghost" color="gray" aria-label="Show test barcodes" title="Show test barcodes" aria-haspopup="dialog"
         aria-controls={barcodeOpen?barcodeDialogId:undefined} disabled={busy} onClick={()=>setBarcodeTestId(test.id)}>

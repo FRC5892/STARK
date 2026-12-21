@@ -1,5 +1,5 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
-import { Button, Checkbox, Flex, IconButton, SegmentedControl, Select, Table, Text, TextField } from '@radix-ui/themes';
+import { Button, Checkbox, Flex, IconButton, Switch, Select, Table, Text, TextField } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 
@@ -43,14 +43,15 @@ export function AdminCheckbox({label,checked,disabled,onCheckedChange}:CheckProp
   </label></Flex>;
 }
 
-export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLabel='Off',onLabel='On'}:{
+export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLabel='Off',onLabel='On',onColor='jade'}:{
   label:string;checked:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void;offLabel?:string;onLabel?:string;
+  onColor?:'jade'|'amber';
 }) {
-  return <SegmentedControl.Root size="2" aria-label={label} value={checked?'on':'off'} disabled={disabled}
-    onValueChange={value=>onCheckedChange(value==='on')}>
-    <SegmentedControl.Item value="off">{offLabel}</SegmentedControl.Item>
-    <SegmentedControl.Item value="on">{onLabel}</SegmentedControl.Item>
-  </SegmentedControl.Root>;
+  return <Flex align="center" gap="2">
+    <Text size="2" color={checked?onColor:'gray'}>{checked?onLabel:offLabel}</Text>
+    <Switch aria-label={label} size="3" variant="surface" color={onColor} checked={checked}
+      disabled={disabled} onCheckedChange={onCheckedChange}/>
+  </Flex>;
 }
 
 export function AdminButton({type='button',variant,color,highContrast,...props}:ComponentProps<typeof Button>) {
