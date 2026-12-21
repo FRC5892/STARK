@@ -12,6 +12,12 @@
   gap:var(--stark-space-2);
 }
 .admin-heading .stark-page-title { margin:0; }
+@media (max-width:359px) {
+  .admin-heading:not(.admin-heading-auth) .stark-page-title { font-size:1.25rem; }
+}
+@media (max-width:329px) {
+  .admin-heading:not(.admin-heading-auth) .stark-page-title { font-size:1.125rem; }
+}
 .admin-shell.admin-shell-auth {
   /* Reserve room for Reload on both ends so the group stays centered and
      can scroll on short screens without overlapping the top-right control. */

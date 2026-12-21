@@ -56,9 +56,17 @@ for(const colorScheme of ['light','dark'] as const) {
         ]);
         return !!add&&!!toolbar&&Math.abs(add.x-toolbar.x)<=1;
       }).toBe(true);
-      const titleBox=await page.getByRole('heading',{name:'STARK Admin',level:1}).boundingBox();
+      const title=page.getByRole('heading',{name:'STARK Admin',level:1});
+      const titleBox=await title.boundingBox();
+      if(width===320) expect(await title.evaluate(el=>el.getBoundingClientRect().height
+        <= parseFloat(getComputedStyle(el).lineHeight)+1)).toBe(true);
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
-      const logoutBox=await page.getByRole('button',{name:'Sign out'}).boundingBox();
+      const logout=page.getByRole('button',{name:'Logout',exact:true});
+      const logoutBox=await logout.boundingBox();
+      await expect(logout).toHaveClass(/rt-variant-soft/);
+      await expect(page.getByRole('button',{name:'Reload app'})).toHaveClass(/rt-variant-soft/);
+      expect(logoutBox!.height).toBeCloseTo(reloadBox!.height,0);
+      expect(reloadBox!.width).toBeCloseTo(reloadBox!.height,0);
       const headerBox=await page.locator('.admin-heading').boundingBox();
       const identity=page.locator('.admin-identity');
       const name=identity.getByText(admin.displayName,{exact:true});
@@ -386,7 +394,7 @@ test('admin sign-out icon retains the authenticated logout flow',async({page})=>
     return route.fulfill({status:++attempts===1?503:204});
   });
   await page.goto('/admin/');
-  const signOut=page.getByRole('button',{name:'Sign out',exact:true});
+  const signOut=page.getByRole('button',{name:'Logout',exact:true});
   await expect(signOut).toBeEnabled();
   await signOut.click();
   await expect(page.locator('.admin-heading').getByRole('alert')).toHaveText('Could not sign out. Please retry.');
