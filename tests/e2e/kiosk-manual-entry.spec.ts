@@ -51,8 +51,8 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
     await expect(toast).toHaveAttribute('data-outcome',outcome);
     await expect(toast.getByText('Casey Sample',{exact:true})).toBeVisible();
     await expect(toast).toHaveCSS('background-color',color);
-    await expect(toast).toHaveCSS('padding-top','48px');
-    await expect(toast).toHaveCSS('padding-bottom','48px');
+    await expect(toast).toHaveCSS('padding-top',edge==='top'?'36px':'48px');
+    await expect(toast).toHaveCSS('padding-bottom',edge==='bottom'?'36px':'48px');
     await expect(toast).toHaveCSS('padding-left',width===390?'8px':'28px');
     await expect(toast).toHaveCSS('padding-right',width===390?'8px':'28px');
     await expect(toast.locator('svg')).toHaveCSS('order',edge==='bottom'?'1':'0');
@@ -94,10 +94,12 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
       expect(positions[1].bottom).toBeCloseTo(viewport.height);
       for(const i of [0,2])expect(positions[i].top).toBeGreaterThanOrEqual(viewport.height);
     }
-    const [arrow,copy]=await Promise.all([toast.locator('svg').boundingBox(),toast.locator('.kiosk-attendance-toast-copy').boundingBox()]);
+    const [arrow,copy,frame]=await Promise.all([toast.locator('svg').boundingBox(),toast.locator('.kiosk-attendance-toast-copy').boundingBox(),toast.boundingBox()]);
     expect(arrow!.x+arrow!.width/2).toBeCloseTo(copy!.x+copy!.width/2,0);
     const gap=edge==='top'?copy!.y-arrow!.y-arrow!.height:arrow!.y-copy!.y-copy!.height;
-    expect(gap).toBeGreaterThanOrEqual(17);
+    const edgeGap=edge==='top'?arrow!.y-frame!.y:frame!.y+frame!.height-arrow!.y-arrow!.height;
+    expect(gap).toBeCloseTo(36,0);
+    expect(gap).toBeCloseTo(edgeGap,0);
     if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-'+outcome+'-'+width+'.png'});
     await toast.click();
     await expect(toast).toHaveCount(0);
