@@ -19,7 +19,10 @@
 .kiosk-title-row { display:flex; align-items:center; min-height:var(--stark-control-height); }
 .kiosk-header-meta { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; }
 .kiosk-header-meta .kiosk-header-name { max-width:100%; overflow-wrap:break-word; margin-right:var(--stark-space-2); }
-.kiosk-header-meta .kiosk-status-badge { margin:0; }
+.kiosk-header-meta .kiosk-status-badge {
+  margin:0; padding:.125rem .375rem; font-size:.75rem; line-height:1rem;
+  font-weight:500; letter-spacing:normal; text-transform:none;
+}
 .kiosk-status-badge {
   margin:var(--stark-space-1) 0 var(--stark-space-1) var(--stark-space-2);
   font-size:clamp(.75rem, 2vw, 1rem);
@@ -31,11 +34,6 @@
   .kiosk-shell .stark-heading { grid-column-gap:var(--stark-space-1); }
   .kiosk-shell .stark-page-title { font-size:1.25rem; }
   .kiosk-header-meta .kiosk-header-name { margin-right:var(--stark-space-1); }
-  .kiosk-header-meta .kiosk-status-badge {
-    font-size:.6875rem;
-    letter-spacing:normal;
-    text-transform:none;
-  }
 }
 .kiosk-status-badge[data-state="active"] { background:var(--stark-success); color:var(--stark-bg); }
 .kiosk-status-badge[data-state="test"], .kiosk-status-badge[data-state="standby"], .kiosk-status-badge[data-state="pairing"] { background:var(--stark-warning); color:var(--stark-bg); }
