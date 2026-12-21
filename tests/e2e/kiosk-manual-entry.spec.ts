@@ -50,6 +50,9 @@ test(`attendance receipts enter and exit at opposite edges at ${width}px`,async(
     const toast=page.getByRole('button',{name:label,exact:true});
     await expect(toast).toHaveAttribute('data-outcome',outcome);
     await expect(toast).toHaveCSS('background-color',color);
+    await expect(toast).toHaveCSS('padding-top','24px');
+    await expect(toast).toHaveCSS('padding-bottom','24px');
+    await expect(toast.locator('svg')).toHaveCSS('order',edge==='bottom'?'1':'0');
     const positions=await toast.evaluate(element=>{
       const animation=element.getAnimations()[0];
       animation.pause();

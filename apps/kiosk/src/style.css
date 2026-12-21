@@ -107,7 +107,7 @@
 .stark-ui button.kiosk-attendance-toast {
   position:fixed; z-index:10; left:0; right:0; width:100%;
   display:flex; align-items:center; justify-content:center; text-align:center;
-  padding:1rem; padding-left:max(1rem,env(safe-area-inset-left,0px)); padding-right:max(1rem,env(safe-area-inset-right,0px));
+  padding:1.5rem 1rem; padding-left:max(1rem,env(safe-area-inset-left,0px)); padding-right:max(1rem,env(safe-area-inset-right,0px));
   border:0; border-radius:0; line-height:1.1; box-shadow:0 0 .75rem rgba(0,0,0,.45);
   font-size:2rem; font-size:clamp(2rem,6vw,4.5rem);
   /* Match the existing five-second receipt lifetime. */
@@ -115,15 +115,16 @@
 }
 .stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] {
   top:0; --kiosk-toast-travel:calc(-100% - 1rem);
-  padding-top:calc(1rem + env(safe-area-inset-top,0px));
+  padding-top:calc(1.5rem + env(safe-area-inset-top,0px));
   background:#95e5b1; color:#101820;
 }
 .stark-ui button.kiosk-attendance-toast[data-outcome="checked_out"] {
   bottom:0; --kiosk-toast-travel:calc(100% + 1rem);
-  padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px));
+  padding-bottom:calc(1.5rem + env(safe-area-inset-bottom,0px));
   background:#b42337; color:#fff;
 }
 .kiosk-attendance-toast svg { flex:none; width:1em; height:1em; margin-right:.35em; }
+.kiosk-attendance-toast[data-outcome="checked_out"] svg { order:1; margin-right:0; margin-left:.35em; }
 .kiosk-attendance-toast strong,.kiosk-attendance-toast small { display:block; }
 .kiosk-attendance-toast small { margin-top:.3em; font-size:1rem; }
 /* On wider screens, round only the corners that face into the page. */
