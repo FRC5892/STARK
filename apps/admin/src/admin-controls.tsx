@@ -47,18 +47,21 @@ export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLa
   label:string;checked:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void;offLabel?:string;onLabel?:string;
   onColor?:'jade'|'amber';
 }) {
-  function segment(text:string,selected:boolean,color?:'jade'|'amber') {
+  function segment(text:string,selected:boolean,showCheck=false) {
     return <Flex as="span" align="center" gap="1">
       <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        {selected&&color&&<path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>}
+        {showCheck&&<path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>}
       </svg>
-      <Text as="span" color={selected?color:undefined} weight={selected?'bold':undefined}>{text}</Text>
+      <Text as="span" weight={selected?'bold':undefined}>{text}</Text>
     </Flex>;
   }
   return <SegmentedControl.Root size="2" aria-label={label} value={checked?'on':'off'} disabled={disabled}
     onValueChange={value=>onCheckedChange(value==='on')}>
     <SegmentedControl.Item value="off">{segment(offLabel,!checked)}</SegmentedControl.Item>
-    <SegmentedControl.Item value="on">{segment(onLabel,checked,onColor)}</SegmentedControl.Item>
+    <Button asChild size="2" variant={checked?'solid':'soft'} color={checked?onColor:'gray'}
+      highContrast={checked&&onColor==='jade'}>
+      <SegmentedControl.Item value="on">{segment(onLabel,checked,checked)}</SegmentedControl.Item>
+    </Button>
   </SegmentedControl.Root>;
 }
 

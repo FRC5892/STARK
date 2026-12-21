@@ -74,6 +74,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await phoneOn.press('Space');
   await expect(phoneOn).toBeChecked();
   await expect(phoneOn.locator('svg path').first()).toBeAttached();
+  await expect(phoneOn).toHaveClass(/rt-variant-solid/);
+  await expect(phoneOn).toHaveAttribute('data-accent-color','amber');
   await expect(phoneOff.locator('svg path')).toHaveCount(0);
   await expect(phone.locator('.rt-Badge')).toHaveText('Test mode');
   await expect(phone.getByText(/^Ends at /)).toHaveCount(0);
