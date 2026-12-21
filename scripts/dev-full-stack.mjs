@@ -183,9 +183,10 @@ try {
       return data;
     }
     assert.equal((await scanFromBrowser(knownId, 'checked_in', 'Checked In')).detailsPending, false);
-    await expect(kioskPage.getByText('Synthetic Student', { exact: true })).toBeVisible();
+    const rosterEntry = kioskPage.locator('.kiosk-roster').getByText('Synthetic Student', { exact: true });
+    await expect(rosterEntry).toBeVisible();
     await kioskPage.reload();
-    await expect(kioskPage.getByText('Synthetic Student', { exact: true })).toBeVisible();
+    await expect(rosterEntry).toBeVisible();
     // The scanner intentionally rejects a repeated scan inside this window.
     await new Promise(resolve => setTimeout(resolve, duplicateScanMs + 100));
     await scanFromBrowser(knownId, 'checked_out', 'Checked Out');
