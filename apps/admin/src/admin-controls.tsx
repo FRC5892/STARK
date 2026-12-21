@@ -50,7 +50,7 @@ export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLa
   function segment(text:string,selected:boolean,color?:'jade'|'amber') {
     return <Flex as="span" align="center" gap="1">
       <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-        {selected&&<path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>}
+        {selected&&color&&<path d="m3 8 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>}
       </svg>
       <Text as="span" color={selected?color:undefined} weight={selected?'bold':undefined}>{text}</Text>
     </Flex>;

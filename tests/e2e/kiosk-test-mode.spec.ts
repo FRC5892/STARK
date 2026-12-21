@@ -52,7 +52,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   const mainOn=main.getByRole('radiogroup',{name:'Test mode'}).getByRole('radio',{name:'On',exact:true});
   const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
   await expect(phoneOff).toBeChecked();
-  await expect(phoneOff.locator('svg path').first()).toBeAttached();
+  await expect(phoneOff.locator('svg path')).toHaveCount(0);
   await expect(phoneOn.locator('svg path')).toHaveCount(0);
   await expect(phone.locator('.rt-Badge')).toHaveText('Standby');
   await expect(retired.getByRole('radiogroup',{name:'Test mode'})).toHaveCount(0);
@@ -232,6 +232,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await page.emulateMedia({reducedMotion:'reduce'});
   await phoneOff.click();
   await expect(phoneOff).toBeChecked();
+  await expect(phoneOn.locator('svg path')).toHaveCount(0);
   await expect(phone.locator('.rt-Badge')).toHaveText('Standby');
   const ended=page.getByRole('group',{name:'Test mode ended',exact:true});
   await expect(ended).toContainText('Refresh iPhone from the kiosk screen to see the change');
