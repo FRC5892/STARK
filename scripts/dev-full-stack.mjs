@@ -119,15 +119,15 @@ try {
   await command(process.execPath, [process.env.npm_execpath, 'run', 'db:migrate'], { env: appEnv });
   ensureRunning();
 
-  const [{ createApp }, { createDatabase }, { createHumanAuth }] = await Promise.all([
-    import('../apps/server/dist/app.js'), import('../apps/server/dist/database.js'), import('../apps/server/dist/human-auth.js'),
+  const [{ createApp }, { createDatabase }, { createHumanAuth }, { meetingDay, duplicateScanMs }] = await Promise.all([
+    import('../apps/server/dist/app.js'), import('../apps/server/dist/database.js'), import('../apps/server/dist/human-auth.js'), import('../apps/server/dist/attendance.js'),
   ]);
   db = createDatabase(databaseUrl);
   nock.disableNetConnect();
   nock.enableNetConnect('localhost:3000');
   auth = createHumanAuth(db, databaseUrl, {
     origin, clientId, clientSecret: 'unused-sandbox-client-secret', sessionSecret: randomBytes(32).toString('base64url'),
-    bootstrapEmail: accounts.system.email,
+    bootstrapEmail: accounts.system.email, liveKioskAttendance: true,
   });
   server = createApp({
     checkDatabase: async () => { await db.orm.public.Student.select('id').first(); },
@@ -151,13 +151,75 @@ try {
     assert.equal(start.status(), 200);
     const { code } = await start.json();
     const label = 'Sandbox smoke kiosk';
-    assert.equal((await post(system, '/admin/kiosks/pair', { code, label })).status(), 201);
+    const pair = await post(system, '/admin/kiosks/pair', { code, label });
+    assert.equal(pair.status(), 201);
+    const { device } = await pair.json();
     assert.equal((await post(kiosk, '/kiosk/pair/claim')).status(), 200);
     await adminPage.reload();
     await expect(adminPage.getByText(label, { exact: true })).toBeVisible();
     await kioskPage.reload();
     assert.equal((await (await get(kiosk, '/kiosk/status')).json()).status, 'standby');
-    console.log('Full-stack sandbox passed: real sessions, role checks, kiosk pairing and persistence after reload.');
+    const knownId = '00765432101', unknownId = '00765432102';
+    const rosterStudent = await post(mentor, '/admin/students', {
+      externalId: knownId, firstName: 'Synthetic', lastName: 'Student', preferredName: null, graduationYear: null, active: true,
+    });
+    assert.equal(rosterStudent.status(), 201);
+    assert.equal((await post(system, '/admin/kiosks/' + device.id + '/activate', { expectedActivationId: null })).status(), 200);
+    await kioskPage.reload();
+    await expect(kioskPage.getByRole('button', { name: 'Scan or enter manually' })).toBeEnabled();
+    const { Student, AttendanceSession, KioskTestScan } = db.orm.public;
+    const known = await Student.where({ externalId: knownId }).first();
+    assert.ok(known);
+    async function scanFromBrowser(id, outcome, receiptText) {
+      const submitted = kioskPage.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/kiosk/attendance/barcode'
+        && r.request().method() === 'POST' && r.request().postDataJSON()?.externalId === id);
+      await kioskPage.keyboard.type(id);
+      await kioskPage.keyboard.press('Enter');
+      const response = await submitted;
+      assert.equal(response.status(), 200);
+      const data = await response.json();
+      assert.equal(data.outcome, outcome);
+      await expect(kioskPage.getByText(receiptText, { exact: true })).toBeVisible();
+      return data;
+    }
+    assert.equal((await scanFromBrowser(knownId, 'checked_in', 'Checked in')).detailsPending, false);
+    await expect(kioskPage.getByText('Synthetic Student', { exact: true })).toBeVisible();
+    await kioskPage.reload();
+    await expect(kioskPage.getByText('Synthetic Student', { exact: true })).toBeVisible();
+    // The scanner intentionally rejects a repeated scan inside this window.
+    await new Promise(resolve => setTimeout(resolve, duplicateScanMs + 100));
+    await scanFromBrowser(knownId, 'checked_out', 'Checked out');
+    const completed = await AttendanceSession.where({ studentId: known.id }).first();
+    assert.ok(completed?.checkOutAt && completed.creditedMs > 0n);
+
+    for (const digit of unknownId) await kioskPage.keyboard.press('Numpad' + digit);
+    await expect(kioskPage.getByRole('textbox', { name: 'Student ID' })).toHaveValue(unknownId);
+    await kioskPage.keyboard.press('NumpadEnter');
+    await expect(kioskPage.getByText('Confirm attendance', { exact: true })).toBeVisible();
+    assert.equal(await Student.where({ externalId: unknownId }).first(), null);
+    await kioskPage.keyboard.press('NumpadEnter');
+    await expect(kioskPage.getByText('Details pending', { exact: true })).toBeVisible();
+    const provisional = await Student.where({ externalId: unknownId }).first();
+    assert.ok(provisional && provisional.firstName === null);
+    assert.equal((await AttendanceSession.where({ studentId: provisional.id }).all()).length, 1);
+    assert.equal((await KioskTestScan.where({ deviceId: device.id }).all()).length, 0);
+
+    // Seed an earlier open session to exercise the Central-day Pending rule
+    // without changing the system clock or rewriting a real kiosk event.
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const missed = await AttendanceSession.create({
+      studentId: known.id, meetingDay: meetingDay(yesterday), checkInAt: yesterday, openSlot: 'open',
+    });
+    const pending = await get(mentor, '/admin/attendance/reviews');
+    assert.equal(pending.status(), 200);
+    assert.ok((await pending.json()).reviews.some(row => row.id === missed.id));
+    await mentorPage.goto(origin + '/admin/?view=reviews');
+    await expect(mentorPage.getByText('Synthetic Student', { exact: true })).toBeVisible();
+    const hours = await get(mentor, '/admin/attendance/reports?from=' + meetingDay(yesterday) + '&to=' + meetingDay(new Date()));
+    assert.equal(hours.status(), 200);
+    const totals = (await hours.json()).students.find(row => row.id === known.id);
+    assert.ok(totals?.completedMs > 0 && totals.pendingCount === 1);
+    console.log('Full-stack sandbox passed: roles, pairing, regular check-in/checkout, keypad entry, persistence, Pending and Hours.');
   } else {
     console.log('STARK sandbox: separate Chromium windows for System, Mentor, and Kiosk. Use synthetic IDs only. Closing all windows or pressing Ctrl+C removes the sandbox database.');
     await mentorPage.bringToFront();

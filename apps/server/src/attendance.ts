@@ -32,9 +32,9 @@ type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date} |
 type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'|'test_mode_active'};
 
 /**
- * Barcode transaction only. A future HTTP adapter must supply the hash of the
- * authenticated device cookie (never a client-supplied hash) and enforce Origin
- * and rate limits. This is not a route and cannot be called from the kiosk yet.
+ * Shared attendance transaction. The HTTP adapter supplies the hash of the
+ * authenticated kiosk cookie and enforces Origin, request limits, and the
+ * deployment's attendance policy.
  */
 export async function recordBarcode(
   db: Database, credentialHash: string, input: unknown, clock = () => new Date(),

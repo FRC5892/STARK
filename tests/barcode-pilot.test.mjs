@@ -7,7 +7,7 @@ import test from 'node:test';
 import { createDatabase } from '../apps/server/dist/database.js';
 import { createKioskAuth } from '../apps/server/dist/kiosk-auth.js';
 
-test('barcode HTTP pilot is opt-in and accepts only reserved IDs from a paired kiosk',async()=>{
+test('regular attendance and the legacy pilot are opt-in, paired, and separate',async()=>{
   assert.ok(process.env.DATABASE_URL,'Set DATABASE_URL to a disposable test database');
   const db=createDatabase(process.env.DATABASE_URL);
   const cleanup=new Pool({connectionString:process.env.DATABASE_URL});
@@ -22,6 +22,7 @@ test('barcode HTTP pilot is opt-in and accepts only reserved IDs from a paired k
   const origin='http://127.0.0.1:'+server.address().port;
   app.use('/off',createKioskAuth(db,origin));
   app.use('/on',createKioskAuth(db,origin,true));
+  app.use('/regular',createKioskAuth(db,origin,false,false,undefined,true));
   let administrator,device;
   const scan=(body,headers={},prefix='/on')=>fetch(origin+prefix+'/attendance/barcode',{
     method:'POST',headers:{origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body),
@@ -46,13 +47,26 @@ test('barcode HTTP pilot is opt-in and accepts only reserved IDs from a paired k
     assert.deepEqual(await committed.json(),{outcome:'checked_in',detailsPending:true});
     assert.deepEqual(await (await scan(payload,{cookie})).json(),{outcome:'checked_in',detailsPending:true});
     assert.equal((await Student.where({externalId:id}).all()).length,1);
+
+    const normalStatus=await (await fetch(origin+'/regular/status',{headers:{cookie}})).json();
+    assert.equal(normalStatus.attendanceAvailable,true);
+    assert.equal(normalStatus.rosterAvailable,true);
+    assert.equal(normalStatus.barcodePilot,undefined);
+    const normal={...payload,requestId:randomUUID(),externalId:notReserved,capturedAt:new Date().toISOString()};
+    assert.equal((await scan(normal,{},'/regular')).status,401);
+    assert.equal((await scan(normal,{cookie},'/off')).status,404);
+    assert.deepEqual(await (await scan(normal,{cookie},'/regular')).json(),{outcome:'checked_in',detailsPending:true});
+    const roster=await (await fetch(origin+'/regular/attendance/roster',{headers:{cookie}})).json();
+    assert.equal(roster.scope,'live');
+    assert.ok(roster.entries.some(row=>row.maskedId==='••••9876'));
+    assert.ok(!JSON.stringify(roster).includes(notReserved));
   } finally {
     try{
       if(device){
         await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT id FROM attendance_requests WHERE device_id=$1)',[device.id]);
         await cleanup.query('DELETE FROM attendance_requests WHERE device_id=$1',[device.id]);
-        await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id=$1)',[id]);
-        await cleanup.query('DELETE FROM students WHERE external_id=$1',[id]);
+        await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id IN ($1,$2))',[id,notReserved]);
+        await cleanup.query('DELETE FROM students WHERE external_id IN ($1,$2)',[id,notReserved]);
         await cleanup.query('DELETE FROM kiosk_activations WHERE device_id=$1',[device.id]);
         await cleanup.query('DELETE FROM kiosk_devices WHERE id=$1',[device.id]);
       }

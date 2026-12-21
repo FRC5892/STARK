@@ -160,10 +160,11 @@ export function createKioskAdmin(db:DB, origin:string) {
   return router;
 }
 
-export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRoster=false, manualSigningKey?:string) {
+export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRoster=false, manualSigningKey?:string, liveAttendance=false) {
   const router=express.Router(), secure=origin.startsWith('https:');
   const deviceName=secure?'__Host-stark-kiosk':'stark-kiosk-local';
   const pairName=secure?'__Host-stark-pair':'stark-pair-local';
+  const showLiveRoster=liveAttendance||liveRoster;
   const cookie={httpOnly:true,secure,sameSite:'strict' as const,path:'/'};
   router.use((req,res,next)=>{
     res.set('Cache-Control','no-store');
@@ -188,8 +189,8 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     });
     if(!data){res.clearCookie(deviceName,cookie);res.json({status:'unpaired'});return;}
     res.cookie(deviceName,secret,{...cookie,maxAge:cookieLifetime});
-    res.json({status:data.status,device:data,...(barcodePilot?{barcodePilot:true}:{}),
-      ...(data.test||liveRoster&&data.status==='active'?{rosterAvailable:true}:{})});
+    res.json({status:data.status,device:data,...(liveAttendance?{attendanceAvailable:true}:barcodePilot?{barcodePilot:true}:{}),
+      ...(data.test||showLiveRoster&&data.status==='active'?{rosterAvailable:true}:{})});
   });
   const requireDeviceCookie:express.RequestHandler=(req,res,next)=>{
     // Unpaired traffic never reaches the parser or database.
@@ -197,7 +198,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     next();
   };
   router.get('/attendance/roster',requireDeviceCookie,limiter('kiosk-roster',300),async(req,res)=>{
-    const result=await readKioskRoster(db,credentialHash(cookieValue(req,deviceName)!),liveRoster);
+    const result=await readKioskRoster(db,credentialHash(cookieValue(req,deviceName)!),showLiveRoster);
     if('status' in result){
       res.status(result.status).json({error:result.status===401?'not_authenticated':'forbidden'});
       return;
@@ -228,12 +229,12 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     }
     res.json(result);
   });
-  if(barcodePilot) router.post('/attendance/barcode',
+  if(liveAttendance||barcodePilot) router.post('/attendance/barcode',
     requireDeviceCookie,
     limiter('barcode-pilot',300),
     express.json({limit:'1kb'}),
     async(req,res)=>{
-      if(!isPilotId(req.body?.externalId)){res.status(400).json({error:'not_pilot_id'});return;}
+      if(!liveAttendance&&!isPilotId(req.body?.externalId)){res.status(400).json({error:'not_pilot_id'});return;}
       const result=await recordBarcode(db,credentialHash(cookieValue(req,deviceName)!),req.body);
       switch(result.outcome){
         case 'not_authenticated': res.status(401).json({error:result.outcome});return;
