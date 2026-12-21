@@ -103,9 +103,35 @@
 .barcode-pilot-feedback { min-height:6.25rem; padding-top:var(--stark-space-4); }
 .barcode-pilot-feedback .barcode-pilot-result { display:block; padding:var(--stark-space-3); }
 .barcode-pilot-result strong { display:block; font-size:1.35rem; }
-.barcode-pilot-result small { display:block; font-size:1rem; }
-.barcode-pilot-result[data-outcome="success"] {
-  background:var(--stark-success-surface); border-color:var(--stark-success-border); color:var(--stark-success);
+/* Successful receipts use the screen edge, not space in the scanner layout. */
+.stark-ui button.kiosk-attendance-toast {
+  position:fixed; z-index:10; left:0; right:0; width:100%;
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  padding:1rem; padding-left:max(1rem,env(safe-area-inset-left,0px)); padding-right:max(1rem,env(safe-area-inset-right,0px));
+  border:0; border-radius:0; line-height:1.1; box-shadow:0 0 .75rem rgba(0,0,0,.45);
+  font-size:2rem; font-size:clamp(2rem,6vw,4.5rem);
+  /* Match the existing five-second receipt lifetime. */
+  animation:kiosk-attendance-slide 5s ease-in-out both;
+}
+.stark-ui button.kiosk-attendance-toast[data-outcome="checked_in"] {
+  top:0; --kiosk-toast-travel:calc(-100% - 1rem);
+  padding-top:calc(1rem + env(safe-area-inset-top,0px));
+  background:#95e5b1; color:#101820;
+}
+.stark-ui button.kiosk-attendance-toast[data-outcome="checked_out"] {
+  bottom:0; --kiosk-toast-travel:calc(100% + 1rem);
+  padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px));
+  background:#b42337; color:#fff;
+}
+.kiosk-attendance-toast svg { flex:none; width:1em; height:1em; margin-right:.35em; }
+.kiosk-attendance-toast strong,.kiosk-attendance-toast small { display:block; }
+.kiosk-attendance-toast small { margin-top:.3em; font-size:1rem; }
+@keyframes kiosk-attendance-slide {
+  0%,100% { transform:translateY(var(--kiosk-toast-travel)); }
+  6%,92% { transform:translateY(0); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .stark-ui button.kiosk-attendance-toast { animation:none; }
 }
 
 .kiosk-workspace { display:grid; min-width:0; align-items:center; }

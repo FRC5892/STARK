@@ -411,9 +411,13 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
         </>:<p className="barcode-pilot-title barcode-scan-instruction">Scan a badge</p>}
       </div>)}
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
-      {result&&destination?<div className="stark-panel barcode-pilot-result" data-outcome={confirmed?'success':'notice'}>
-        <strong>{copy[result.outcome]}</strong>{result.detailsPending&&<small>Details pending</small>}
-      </div>:!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
+      {result&&destination?(confirmed?<button type="button" className="kiosk-attendance-toast"
+        data-outcome={result.outcome} onClick={()=>setResult(null)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 4v15m-7-7 7 7 7-7"/>
+        </svg>
+        <span><strong>{copy[result.outcome]}</strong>{result.detailsPending&&<small>Details pending</small>}</span>
+      </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
         <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p className="stark-warning">{message}</p>}
       {storageError&&<p className="stark-error">Scanner storage unavailable · No new scans accepted</p>}

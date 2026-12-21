@@ -34,6 +34,49 @@ async function setup(page:Page){
   return {previewBodies,confirmations,scans};
 }
 
+test('attendance receipts enter and exit at opposite edges and can be dismissed',async({page})=>{
+  await setup(page);
+  const viewport=page.viewportSize()!;
+  for(const [outcome,label,edge,color] of [
+    ['checked_in','Checked in','top','rgb(149, 229, 177)'],
+    ['checked_out','Checked out','bottom','rgb(180, 35, 55)'],
+  ] as const){
+    await page.unroute('**/api/v1/kiosk/attendance/test');
+    await page.route('**/api/v1/kiosk/attendance/test',r=>r.fulfill({json:{outcome}}));
+    await page.keyboard.type('STARK:'+badgeId);
+    await page.keyboard.press('Enter');
+    const toast=page.getByRole('button',{name:label,exact:true});
+    await expect(toast).toHaveAttribute('data-outcome',outcome);
+    await expect(toast).toHaveCSS('background-color',color);
+    const positions=await toast.evaluate(element=>{
+      const animation=element.getAnimations()[0];
+      animation.pause();
+      return [0,500,5000,500].map(ms=>{
+        animation.currentTime=ms;
+        const box=element.getBoundingClientRect();
+        return {top:box.top,bottom:box.bottom,width:box.width};
+      });
+    });
+    expect(positions[1].width).toBe(viewport.width);
+    if(edge==='top'){
+      expect(positions[1].top).toBeCloseTo(0);
+      for(const i of [0,2])expect(positions[i].bottom).toBeLessThanOrEqual(0);
+    }else{
+      expect(positions[1].bottom).toBeCloseTo(viewport.height);
+      for(const i of [0,2])expect(positions[i].top).toBeGreaterThanOrEqual(viewport.height);
+    }
+    if(previewDir)await page.screenshot({path:previewDir+'/stark-kiosk-'+outcome+'.png'});
+    await toast.click();
+    await expect(toast).toHaveCount(0);
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.keyboard.type('STARK:'+badgeId);
+  await page.keyboard.press('Enter');
+  const toast=page.getByRole('button',{name:'Checked out',exact:true});
+  await expect(toast).toHaveCSS('animation-name','none');
+  await expect(toast).toBeInViewport();
+});
+
 test('header Refresh preserves entry and Reset reloads without losing pairing',async({page})=>{
   await setup(page);
   await page.setViewportSize({width:320,height:844});
