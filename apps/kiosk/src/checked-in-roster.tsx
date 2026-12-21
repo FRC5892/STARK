@@ -1,5 +1,5 @@
 import { kioskStudentLabel } from './student-label.js';
-import { useEffect,useState,type ReactNode } from 'react';
+import { useEffect,useLayoutEffect,useRef,useState,type ReactNode } from 'react';
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 
 export type RosterScope={kind:'test'|'live';id:string};
@@ -69,9 +69,36 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,children}:
   const entries=current?.entries??[];
   const checkedIn=entries.filter(entry=>entry.state==='in').length;
   const hasEntries=entries.length>0;
+  const listRef=useRef<HTMLUListElement>(null);
+  useLayoutEffect(()=>{
+    const list=listRef.current;
+    const card=list?.querySelector<HTMLElement>('.kiosk-scan-tile');
+    if(!list||!card)return;
+    function align(){
+      const first=list?.querySelector<HTMLElement>('li[data-state]');
+      if(!card||!first)return;
+      const previous=parseFloat(card.style.getPropertyValue('--kiosk-roster-row-adjustment'))||0;
+      const gap=parseFloat(getComputedStyle(card).marginBottom)-previous;
+      const row=parseFloat(getComputedStyle(first).minHeight);
+      // Keep at least the standard gap, then advance to the next shared row.
+      const height=card.getBoundingClientRect().height+gap;
+      const adjustment=row>0&&Number.isFinite(height)?Math.max(0,Math.ceil((height-.01)/row)*row-height):0;
+      card.style.setProperty('--kiosk-roster-row-adjustment',adjustment+'px');
+    }
+    align();
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(align);
+    observer?.observe(card);
+    observer?.observe(list);
+    window.addEventListener('resize',align);
+    return()=>{
+      observer?.disconnect();
+      window.removeEventListener('resize',align);
+      card.style.removeProperty('--kiosk-roster-row-adjustment');
+    };
+  },[hasEntries]);
   return <div className="kiosk-roster" data-has-entries={hasEntries}
     role={hasEntries?'complementary':undefined} aria-labelledby={hasEntries?'kiosk-roster-heading':undefined}>
-    <ul className="kiosk-roster-list" role="list">
+    <ul ref={listRef} className="kiosk-roster-list" role="list">
       <li className="kiosk-scan-tile">
         {hasEntries&&<div className="kiosk-roster-summary">
           <div className="kiosk-roster-title">

@@ -72,6 +72,22 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-out-monitor.png'});
 });
 
+test('attendance confirmation clears within three seconds of showing',async({page})=>{
+  await page.clock.install();
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
+  await page.route('**/api/v1/kiosk/attendance/barcode',route=>route.fulfill({json:{
+    outcome:'checked_in',detailsPending:true,
+  }}));
+  await page.goto('/kiosk/');
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
+  const toast=page.getByRole('button',{name:/Checked In/});
+  await expect(toast).toBeVisible();
+  await page.clock.runFor(3000);
+  await expect(toast).toHaveCount(0,{timeout:500});
+});
+
 test('a failed response keeps its original payload across reload; standby reconciles the saved scan',async({page})=>{
   let documents=0,reloadedIntoStandby=false;
   // Count committed documents, not network requests. An installed kiosk

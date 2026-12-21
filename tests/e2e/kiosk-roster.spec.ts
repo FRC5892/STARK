@@ -61,11 +61,26 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
     {width:320,height:690,columns:1,key:'narrow-phone'},
   ]){
     await page.setViewportSize({width,height});
-    await expect(roster.getByRole('listitem').first()).toHaveClass('kiosk-scan-tile');
-    expect(await roster.getByRole('list').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(columns);
+    const tile=roster.getByRole('listitem').first();
+    await expect(tile).toHaveClass('kiosk-scan-tile');
+    const [card,firstRow]=await Promise.all([tile.boundingBox(),rows.first().boundingBox()]);
+    expect(firstRow!.x).toBeCloseTo(card!.x,0);
+    expect(firstRow!.width).toBeCloseTo(card!.width,0);
+    expect(firstRow!.y-card!.y-card!.height).toBeGreaterThanOrEqual(12);
+    if(columns>1)await expect(roster.getByRole('list')).toHaveCSS('column-count',String(columns));
+    else await expect(roster.getByRole('list')).toHaveCSS('grid-template-columns',/^\d+(?:\.\d+)?px$/);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(columns>1)await expect(roster.getByRole('list')).toHaveCSS('column-gap','16px');
-    if(key==='monitor')expect((await rows.last().boundingBox())!.y+(await rows.last().boundingBox())!.height).toBeLessThan(height);
+    if(key==='monitor'){
+      const studentTiles=await rows.evaluateAll(elements=>elements.map(el=>{
+        const box=el.getBoundingClientRect();
+        return {left:box.left,top:box.top,bottom:box.bottom,right:box.right};
+      }));
+      expect(studentTiles.every(box=>box.bottom<=height&&box.right<=width)).toBe(true);
+      const nextColumn=studentTiles.find(box=>box.left>firstRow!.x+1);
+      expect(nextColumn).toBeDefined();
+      expect(nextColumn!.top).toBeCloseTo(card!.y,0);
+    }
     for(const [row,label] of [[inRow,'In'],[outRow,'Out']] as const){
       const [time,status]=await Promise.all([row.locator('time').boundingBox(),row.getByText(label,{exact:true}).boundingBox()]);
       expect(status!.x-time!.x-time!.width).toBeGreaterThan(0);
@@ -293,15 +308,34 @@ test.describe('touch kiosk with a short roster',()=>{
       ]);
       expect(m!.y).toBeGreaterThanOrEqual(h!.y+h!.height);
       expect(m!.x+m!.width/2).toBeCloseTo(card!.x+card!.width/2,0);
-      expect(card!.width).toBeCloseTo(firstStudent!.width,0);
-      if(width>=580){
-        expect(card!.y).toBeCloseTo(firstStudent!.y,0);
-        expect(firstStudent!.height).toBeLessThanOrEqual(40);
-        expect(card!.height).toBeGreaterThan(firstStudent!.height*2);
-        await expect(tile).toHaveCSS('grid-row-start','span 4');
-      }
+      expect(firstStudent!.x).toBeCloseTo(card!.x,0);
+      expect(firstStudent!.width).toBeCloseTo(card!.width,0);
+      expect(firstStudent!.y-card!.y-card!.height).toBeGreaterThanOrEqual(12);
+      const secondStudent=(await roster.locator('li[data-state]').nth(1).boundingBox())!;
+      expect(secondStudent.x).toBeCloseTo(firstStudent!.x,0);
+      expect(secondStudent.y).toBeGreaterThan(firstStudent!.y);
       if(preview&&width===390)await page.screenshot({path:preview+'/STARK kiosk after first check-in.png',animations:'disabled'});
     }
+    // A full first column wraps to the top of the second column, even with the controls tile.
+    await page.setViewportSize({width:744,height:524});
+    entries=Array.from({length:18},(_,n)=>({name:'Sample Student '+(n+1),state:'in',changedAt:isoTime(n)}));
+    await Promise.all([rosterLoaded(),refresh.click()]);
+    const rows=roster.locator('li[data-state]');
+    await expect(rows).toHaveCount(entries.length);
+    const card=(await roster.locator('.kiosk-scan-tile').boundingBox())!;
+    const coords=await rows.evaluateAll(elements=>elements.map(el=>{
+      const box=el.getBoundingClientRect();
+      return {x:box.x,y:box.y};
+    }));
+    const firstWrap=coords.findIndex(box=>box.x>card.x+1);
+    expect(firstWrap).toBeGreaterThan(1);
+    expect(coords[firstWrap].y).toBeCloseTo(card.y,0);
+    const rowHeight=coords[firstWrap+1].y-coords[firstWrap].y;
+    for(const spot of coords){
+      const row=(spot.y-card.y)/rowHeight;
+      expect(row).toBeCloseTo(Math.round(row),2);
+    }
+    if(preview)await page.screenshot({path:preview+'/STARK kiosk column overflow.png',animations:'disabled'});
     entries=[];
     await Promise.all([rosterLoaded(),refresh.click()]);
     await expect(roster).toHaveCount(0);
