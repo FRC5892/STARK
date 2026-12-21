@@ -177,11 +177,8 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>
             <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
           </AdminSelectField>
-          <Flex align="center" justify="between" gap="3" wrap="wrap">
-            <Text size="2" weight="medium">Account status</Text>
-            <AdminBinaryControl label="Account status" offLabel="Disabled" onLabel="Active" checked={draft.active}
-              disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
-          </Flex>
+          <AdminBinaryControl layout="field" label="Account status" offLabel="Disabled" onLabel="Active" checked={draft.active}
+            disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
           <Flex gap="3" justify="end"><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
             <AdminPrimaryButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminPrimaryButton></Flex>
           {feedback('edit')}

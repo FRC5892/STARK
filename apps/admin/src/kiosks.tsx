@@ -272,11 +272,8 @@ export function KioskManagement(){
               <TextField.Root value={draft.value} data-reload-value={draft.original}
                 onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'}/>
             </label></Flex>
-            <Flex align="center" justify="between" gap="3" wrap="wrap">
-              <Text size="2" weight="medium">Kiosk status</Text>
-              <AdminBinaryControl label="Kiosk status" offLabel="Standby" onLabel="Active" checked={draft.active}
-                disabled={busy||editedDevice?.status==='revoked'} onCheckedChange={active=>setDraft({...draft,active})}/>
-            </Flex>
+            <AdminBinaryControl layout="field" label="Kiosk status" offLabel="Standby" onLabel="Active" checked={draft.active}
+              disabled={busy||editedDevice?.status==='revoked'} onCheckedChange={active=>setDraft({...draft,active})}/>
             <Flex justify="end" gap="3">
               <Button type="button" variant="soft" color="gray" disabled={actionBusy} onClick={closeEdit}>Cancel</Button>
               <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton>

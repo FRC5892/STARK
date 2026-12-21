@@ -43,14 +43,23 @@ export function AdminCheckbox({label,checked,disabled,onCheckedChange}:CheckProp
   </label></Flex>;
 }
 
-export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLabel='Off',onLabel='On',onColor='jade'}:{
+export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLabel='Off',onLabel='On',onColor='jade',layout='inline'}:{
   label:string;checked:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void;offLabel?:string;onLabel?:string;
-  onColor?:'jade'|'amber';
+  onColor?:'jade'|'amber';layout?:'inline'|'field';
 }) {
-  return <Flex align="center" gap="2">
-    <Text size="2" color={checked?onColor:'gray'}>{checked?onLabel:offLabel}</Text>
-    <Switch aria-label={label} size="3" variant="surface" color={onColor} checked={checked}
+  const id=useId();
+  const isField=layout==='field';
+  const state=<Text size="2" color={checked?onColor:'gray'}>{checked?onLabel:offLabel}</Text>;
+  const control=<Flex align="center" gap="2">
+    {!isField&&state}
+    <Switch id={id} aria-label={isField?undefined:label} size="3" variant="surface" color={onColor} checked={checked}
       disabled={disabled} onCheckedChange={onCheckedChange}/>
+    {isField&&state}
+  </Flex>;
+  if(!isField)return control;
+  return <Flex direction="column" gap="1">
+    <Text as="label" size="2" weight="medium" htmlFor={id}>{label}</Text>
+    {control}
   </Flex>;
 }
 

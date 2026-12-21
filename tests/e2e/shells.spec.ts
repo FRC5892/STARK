@@ -202,6 +202,12 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(kioskCard.getByRole('switch',{name:'Kiosk status'})).toHaveCount(0);
   await editButton.click();
   await expect(status).not.toBeChecked();
+  const fieldLabel=kioskEdit.locator('label').filter({hasText:'Kiosk status'});
+  await expect(fieldLabel).toBeVisible();
+  await expect(kioskEdit.getByLabel('Kiosk status',{exact:true})).toHaveRole('switch');
+  const [labelBox,switchBox]=await Promise.all([fieldLabel.boundingBox(),status.boundingBox()]);
+  expect(switchBox!.y).toBeGreaterThanOrEqual(labelBox!.y+labelBox!.height);
+  expect(Math.abs(switchBox!.x-labelBox!.x)).toBeLessThanOrEqual(1);
   await status.click();
   await expect(status).toBeChecked();
   if(process.env.STARK_PREVIEW_DIR)await kioskEdit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Kiosk status switch.png',animations:'disabled'});

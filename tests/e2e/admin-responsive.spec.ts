@@ -147,6 +147,12 @@ for(const colorScheme of ['light','dark'] as const) {
       const access=edit.getByRole('switch',{name:'Account status'});
       const saveAccess=edit.getByRole('button',{name:'Save'});
       await expect(access).toBeChecked();
+      const fieldLabel=edit.locator('label').filter({hasText:'Account status'});
+      await expect(fieldLabel).toBeVisible();
+      await expect(edit.getByLabel('Account status',{exact:true})).toHaveRole('switch');
+      const [labelBox,switchBox]=await Promise.all([fieldLabel.boundingBox(),access.boundingBox()]);
+      expect(switchBox!.y).toBeGreaterThanOrEqual(labelBox!.y+labelBox!.height);
+      expect(Math.abs(switchBox!.x-labelBox!.x)).toBeLessThanOrEqual(1);
       await expect(saveAccess).toBeDisabled();
       await access.press('Space');
       await expect(access).not.toBeChecked();
