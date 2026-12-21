@@ -63,18 +63,28 @@ function mockGoogle() {
 
 async function browserContext(browser, role) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
-  await context.route('**/*', route => {
-    const url = new URL(route.request().url());
-    if (url.origin === origin) return route.continue();
-    const state = url.searchParams.get('state');
-    if (role && url.origin === 'https://accounts.google.com' && url.pathname === '/o/oauth2/v2/auth' &&
-        route.request().isNavigationRequest() && state && url.searchParams.get('redirect_uri') === callback &&
-        url.searchParams.get('client_id') === clientId && url.searchParams.get('code_challenge_method') === 'S256') {
-      const target = new URL(callback);
-      target.search = new URLSearchParams({ code: role, state }).toString();
-      return route.fulfill({ status: 302, headers: { location: target.href } });
-    }
-    return route.abort('blockedbyclient');
+  await context.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== origin) return route.abort('blockedbyclient');
+    if (url.pathname !== '/api/v1/auth/google') return route.continue();
+    if (!role || !request.isNavigationRequest()) return route.abort('blockedbyclient');
+
+    // The real sign-in endpoint issues state and its cookie. Rewrite only its
+    // provider navigation before Chromium can follow the external redirect.
+    const response = await route.fetch({ maxRedirects: 0 });
+    const headers = response.headers();
+    if (response.status() !== 302 || !headers.location) return route.abort('failed');
+    const redirect = new URL(headers.location);
+    const state = redirect.searchParams.get('state');
+    if (redirect.origin !== 'https://accounts.google.com' || redirect.pathname !== '/o/oauth2/v2/auth' ||
+        !state || redirect.searchParams.get('redirect_uri') !== callback ||
+        redirect.searchParams.get('client_id') !== clientId ||
+        redirect.searchParams.get('code_challenge_method') !== 'S256') return route.abort('failed');
+
+    const target = new URL(callback);
+    target.search = new URLSearchParams({ code: role, state }).toString();
+    return route.fulfill({ response, headers: { ...headers, location: target.href } });
   });
   return context;
 }
