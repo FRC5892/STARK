@@ -183,7 +183,7 @@ try {
       return data;
     }
     assert.equal((await scanFromBrowser(knownId, 'checked_in', 'Checked In')).detailsPending, false);
-    const rosterEntry = kioskPage.locator('.kiosk-roster').getByText('Synthetic Student', { exact: true });
+    const rosterEntry = kioskPage.locator('.kiosk-roster-entry').filter({ hasText: /^Synthetic Student$/ });
     await expect(rosterEntry).toBeVisible();
     await kioskPage.reload();
     await expect(rosterEntry).toBeVisible();
