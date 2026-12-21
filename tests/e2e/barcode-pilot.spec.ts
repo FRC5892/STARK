@@ -35,7 +35,7 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
   });
   await page.goto('/kiosk/');
   await expect(page.getByText('Scan a badge',{exact:true})).toBeVisible();
-  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await expect(page.getByRole('textbox')).toHaveCount(0);
   const reset=page.getByRole('button',{name:'Reset screen'});
   await reset.focus();
@@ -94,7 +94,7 @@ test('a failed response keeps its original payload across reload; standby reconc
   });
   await page.goto('/kiosk/');
   await expect(page.getByText('Scan a badge',{exact:true})).toBeVisible();
-  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Scan not confirmed · Retry when connected')).toBeVisible();
@@ -124,7 +124,7 @@ test('distinct barcodes can be captured back to back while the first scan is sen
   });
   await page.goto('/kiosk/');
   await expect(page.getByText('Scan a badge',{exact:true})).toBeVisible();
-  await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
   try {

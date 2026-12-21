@@ -110,7 +110,8 @@ test('kiosk status stays beside the station name below the title',async({page})=
     expect(name!.y-(heading!.y+heading!.height)).toBeLessThanOrEqual(14);
     expect((await reset.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     expect(name!.x).toBe(heading!.x);
-    expect(icon!.x).toBeGreaterThanOrEqual(badge!.x+badge!.width);
+    expect(icon!.x).toBeGreaterThanOrEqual(heading!.x+heading!.width);
+    expect(icon!.y+icon!.height).toBeLessThanOrEqual(badge!.y+1);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(preview)await page.screenshot({path:preview+'/stark-kiosk-subheading-'+view+'.png'});
   }
@@ -147,7 +148,7 @@ test('every kiosk status fits in the header at 320 pixels',async({page})=>{
     expect(status!.y).toBeGreaterThanOrEqual(heading!.y+heading!.height-1);
     expect(icon!.y+icon!.height).toBeLessThanOrEqual(status!.y+1);
     expect(status!.x+status!.width).toBeLessThanOrEqual(320);
-    const name=await page.locator('.kiosk-header-name').boundingBox();
+    const name=await page.locator('.kiosk-header-name').evaluateAll(elements=>elements[0]?.getBoundingClientRect().toJSON()??null);
     if(name){
       expect(status!.x).toBeGreaterThanOrEqual(name.x+name.width);
       expect(Math.abs(status!.y+status!.height/2-name.y-name.height/2)).toBeLessThanOrEqual(1);
