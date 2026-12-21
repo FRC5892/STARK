@@ -232,12 +232,12 @@ test.describe('touch kiosk with a short roster',()=>{
     await page.goto('/kiosk/');
     await initial;
     const roster=page.getByRole('complementary',{name:'Checked in now'});
-    await expect(page.getByRole('button',{name:'Scan or enter manually'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Scan or use keypad'})).toBeVisible();
     await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
     await expect(page.locator('.barcode-pilot-feedback')).toBeEmpty();
     await expect(roster).toHaveCount(0);
     const header=page.locator('.kiosk-shell > header');
-    const manual=page.getByRole('button',{name:'Scan or enter manually'});
+    const manual=page.getByRole('button',{name:'Scan or use keypad'});
     const expectHeaderAtTop=async()=>{
       const position=await header.evaluate(el=>{
         const shell=el.parentElement!;
