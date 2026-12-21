@@ -330,6 +330,11 @@ test.describe('touch kiosk with a short roster',()=>{
     const firstWrap=coords.findIndex(box=>box.x>card.x+1);
     expect(firstWrap).toBeGreaterThan(1);
     expect(coords[firstWrap].y).toBeCloseTo(card.y,0);
+    const rowHeight=coords[firstWrap+1].y-coords[firstWrap].y;
+    for(const spot of coords){
+      const row=(spot.y-card.y)/rowHeight;
+      expect(row).toBeCloseTo(Math.round(row),2);
+    }
     if(preview)await page.screenshot({path:preview+'/STARK kiosk column overflow.png',animations:'disabled'});
     entries=[];
     await Promise.all([rosterLoaded(),refresh.click()]);

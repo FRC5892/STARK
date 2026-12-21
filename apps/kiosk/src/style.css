@@ -232,6 +232,13 @@
     overflow:auto;
   }
   .kiosk-roster-list li { -webkit-column-break-inside:avoid; break-inside:avoid; }
+  .kiosk-roster-list li[data-state] {
+    box-sizing:border-box; min-height:2.25rem; padding-top:0; padding-bottom:0;
+  }
+  .kiosk-roster-entry { line-height:1.1; }
+  .kiosk-roster[data-has-entries="true"] .kiosk-scan-tile {
+    margin-bottom:calc(var(--stark-space-3) + var(--kiosk-roster-row-adjustment, 0px));
+  }
 }
 @media (min-width: 860px) {
   .kiosk-roster[data-has-entries="true"] .kiosk-roster-list { column-count:3; }
