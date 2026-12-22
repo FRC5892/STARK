@@ -247,7 +247,7 @@ test('the kiosk closes its test screen when the session expires',async({page})=>
   await expect(page.locator('.barcode-scanner-ready')).toHaveCount(0);
 });
 
-test('Admin restores the standby badge and closes test barcodes when the kiosk test expires',async({page})=>{
+test('Admin keeps the Disabled badge and closes test barcodes when the kiosk test expires',async({page})=>{
   await page.clock.install();
   const now=await page.evaluate(()=>Date.now());
   const actor={id:'synthetic-admin',displayName:'Synthetic Admin',email:'admin@example.test',role:'SYSTEM_ADMIN',active:true,bound:true};
@@ -259,12 +259,13 @@ test('Admin restores the standby badge and closes test barcodes when the kiosk t
   await page.goto('/admin/?view=kiosks');
   const trigger=page.getByRole('button',{name:'Show test barcodes'});
   const badge=page.locator('[data-kiosk-record]').locator('.rt-Badge');
-  await expect(badge).toHaveText('Test mode');
+  await expect(badge).toHaveText('Disabled');
+  await expect(page.getByRole('switch',{name:'Test mode'})).toBeChecked();
   await trigger.click();
   const dialog=page.getByRole('dialog',{name:'Test barcodes'});
   await expect(dialog).toBeVisible();
   await page.clock.fastForward(61000);
-  await expect(badge).toHaveText('Standby');
+  await expect(badge).toHaveText('Disabled');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toHaveCount(0);
   await expect(page.getByRole('switch',{name:'Test mode'})).not.toBeChecked();
