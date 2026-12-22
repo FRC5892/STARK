@@ -107,7 +107,7 @@ export function AdminOperationItem({icon,children,...props}:ComponentProps<typeo
         <path d="M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM10 10h2v2h2v2h-4z"/>
       </>:<>
         <path d="M2.5 10v3.5h11V10"/>
-        {icon==='import'?<path d="M8 10V2.5m-3 3 3-3 3 3"/>:<path d="M8 2.5V10m-3-3 3 3 3-3"/>}
+        {icon==='import'?<path d="M8 2.5V10m-3-3 3 3 3-3"/>:<path d="M8 10V2.5m-3 3 3-3 3 3"/>}
       </>}
     </svg>
     {children}
