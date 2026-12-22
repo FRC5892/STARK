@@ -147,7 +147,7 @@ Future release: fixed, reusable QR URL; mobile-friendly numeric ID entry; no stu
 
 ## Independent kiosk activation
 
-Multiple registered devices are allowed, including a Raspberry Pi and an iPhone backup. Normally only one kiosk is in use. System users enable or disable paired devices individually in Edit kiosk. A pre-enabled backup needs no Admin action during failover; a standby backup must first be activated. Active kiosks share the same meeting attendance and roster. New offline scans remain out of scope.
+Multiple registered devices are allowed, including a Raspberry Pi and an iPhone backup. Normally only one kiosk is in use. System Administrators enable or disable paired devices individually in Edit kiosk. A pre-enabled backup needs no Admin action during failover; a standby backup must first be activated. Active kiosks share the same meeting attendance and roster. New offline scans remain out of scope.
 
 ## Responsive kiosk on mobile devices
 
@@ -179,7 +179,7 @@ The team intentionally makes recording check-in and checkout a student responsib
 
 ## Individual approval
 
-- Provide a dedicated Pending tab directly after Hours for Mentors and users with the System role, with a pending count in the tab and a collapsed Review audit below the queue. Include decisions and reviewer details in the audit. Show the student, meeting date, exact check-in time, and all earlier completed sessions on the same day so a mentor can distinguish a stray re-scan after checkout from a real second session. Do not open a review for the current meeting day.
+- Provide a dedicated Pending tab directly after Hours for Mentors and users with the System Administrator role, with a pending count in the tab and a collapsed Review audit below the queue. Include decisions and reviewer details in the audit. Show the student, meeting date, exact check-in time, and all earlier completed sessions on the same day so a mentor can distinguish a stray re-scan after checkout from a real second session. Do not open a review for the current meeting day.
 
 - Let mentors mark a stray check-in as a zero-hour decision; keep the original check-in and the reason, reviewer, and decision time in Resolved.
 
@@ -243,7 +243,7 @@ The team intentionally makes recording check-in and checkout a student responsib
 
 - Provide manual add-student and ID replacement workflows with uniqueness validation; audit roster changes.
 
-- First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Users and Kiosks sit under the System-only Settings tab. Users contains account management and the security audit and remains the default for the System role; Kiosks contains devices, their audit history and the pairing URL. Hours, Pending and Students are top-level tabs for both roles. Students, Users and Kiosks use the active tab as the visible section title. Add sits below the tabs. The header Reload refreshes the app and preserves the active tab. The Users and Kiosks lists retain accessible names without separate visible headings. Add opens a modal with an Add submit button; closing a dirty form requires confirmation. Student edits remain inline. Kiosk device actions share one button row, with Revoke marked as destructive. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
+- First roster increment: dedicated Students navigation within Admin for both admin roles, local search/sort/status filtering, individual add/edit/deactivation/reactivation and per-student change history. Users and Kiosks sit under the System Administrator-only Settings tab. Users contains account management and the security audit and remains the default for the System Administrator role; Kiosks contains devices, their audit history and the pairing URL. Hours, Pending and Students are top-level tabs for both roles. Students, Users and Kiosks use the active tab as the visible section title. Add sits below the tabs. The header Reload refreshes the app and preserves the active tab. The Users and Kiosks lists retain accessible names without separate visible headings. Add opens a modal with an Add submit button; closing a dirty form requires confirmation. Student edits remain inline. Kiosk device actions share one button row, with Revoke marked as destructive. CSV workflows, generated IDs and bulk changes follow separately. No school affiliation or arbitrary metadata field.
 
 ## Self-service enrollment
 
@@ -301,7 +301,7 @@ Discovery only. No Google-side scripts or add-ons. An external pull would need a
 
 - Give every API operation an explicit server-side access policy. Keep public endpoints limited to intentional entry points (such as health and pairing initiation). Admin sessions and paired kiosk credentials keep their existing permissions. A new integration credential must never inherit either principal’s access.
 - If an approved external client needs to pull data, expose a dedicated read-only endpoint for the minimum approved report. Allow a machine credential only on explicitly enabled operations, scoped to the intended feed and data. Deny missing, expired, revoked, or wrong-scope credentials; verify authorization on every request. Do not allow report credentials to list students, read audits, change attendance, or reach other Admin or kiosk endpoints.
-- Let System users issue, expire, rotate, and revoke scoped credentials without a redeploy. Show the secret only on creation, store only a verifier for opaque credentials, require HTTPS and an Authorization header, and keep secrets out of URLs, logs, audit entries, formulas, and public caches. Record scope, creator, expiry, last use, and revocation without logging response data. Rate-limit per credential and test denied paths as well as successful reads.
+- Let System Administrators issue, expire, rotate, and revoke scoped credentials without a redeploy. Show the secret only on creation, store only a verifier for opaque credentials, require HTTPS and an Authorization header, and keep secrets out of URLs, logs, audit entries, formulas, and public caches. Record scope, creator, expiry, last use, and revocation without logging response data. Rate-limit per credential and test denied paths as well as successful reads.
 - For Sheets, prefer STARK’s direct, file-scoped Sheets API publishing if the school approves. Do not require Apps Script, an add-on, or a scheduler in Google. Native [IMPORTDATA](https://support.google.com/docs/answer/3093335) accepts a URL, not an authorization header, so it is not an approved way to pull private attendance. If policy mandates pulling, first identify a school-approved client that can authenticate with a header and write the approved results to Sheets. Do not put bearer credentials in a formula or make the report public to enable it.
 
 

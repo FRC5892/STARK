@@ -121,7 +121,7 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
           <AdminButton size="2" ref={manageRef} aria-label="Manage enrollment" aria-haspopup="dialog" disabled={disabled||busy} onClick={()=>manageEnrollment(true)}>Manage</AdminButton>
         </Flex>
         {sessions.map(session=><Flex key={session.id} justify="between" align="center" gap="2">
-          <Flex direction="column" gap="1" minWidth="0">
+          <Flex direction="column" gap="0" minWidth="0">
             <Text size="2">{session.name}</Text>
             <Text size="2" color="gray">Closes {enrollmentCloses(session.expiresAt)}</Text>
           </Flex>

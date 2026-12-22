@@ -17,7 +17,7 @@ type Audit = {id:string; actorId:string; targetUserId:string; action:string; occ
 
 const messages:Record<string,string> = {
   already_exists:'An user account with this email already exists',
-  last_admin:'Keep at least one active account with the System role that has signed in',
+  last_admin:'Keep at least one active System Administrator who has signed in',
   invalid_input:'Check the email address and role',
   forbidden:'You no longer have permission to manage user accounts',
   not_authenticated:'Your session has ended. Sign in again.',
@@ -128,7 +128,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         <Flex role="group" aria-label="User actions">
           <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add user</AdminAddButton>
         </Flex>
-        <Text as="p">Mentors manage team operations; the System role also manages account access and kiosks</Text>
+        <Text as="p">Mentors manage team operations; System Administrators also manage account access and kiosks</Text>
       </header></Flex>
       <section aria-label="User accounts">
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try reloading the app.'}</AdminError>}
@@ -180,7 +180,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       {!accessDenied&&<AdminAudit kind="security" read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
         <AuditRecordDetails fields={[
           ['Time',new Date(log.occurredAt).toLocaleString()],
-          ['Action',log.action.toLowerCase().replaceAll('_',' ')],
+          ['Action',log.action.toLowerCase().replaceAll('_',' ').replaceAll('system admin',adminRoleLabels.SYSTEM_ADMIN)],
           ['Actor',name(log.actorId)],
           ['Account',name(log.targetUserId)],
         ]}/>

@@ -179,10 +179,12 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
             const status=session.closedAt?'Closed':Date.parse(session.expiresAt)<=Date.now()?'Expired':'Open';
             return <Card key={session.id} size="2" variant="surface">
               <Flex direction="column" gap="2">
-                <Flex justify="between" gap="2"><Text weight="medium">{session.name}</Text><Badge color={status==='Open'?'jade':'gray'}>{status}</Badge></Flex>
-                <Flex justify="between" align="center" gap="2" wrap="wrap">
-                  <Text size="2" color="gray">{status==='Closed'?'Closed':'Expires'} {new Date(session.closedAt??session.expiresAt).toLocaleString()}</Text>
-                  <Badge color="jade" radius="full">{session.enrolledCount} enrolled</Badge>
+                <Flex direction="column" gap="0">
+                  <Flex justify="between" gap="2"><Text weight="medium">{session.name}</Text><Badge color={status==='Open'?'jade':'gray'}>{status}</Badge></Flex>
+                  <Flex justify="between" align="center" gap="2" wrap="wrap">
+                    <Text size="2" color="gray">{status==='Closed'?'Closed':'Expires'} {new Date(session.closedAt??session.expiresAt).toLocaleString()}</Text>
+                    <Badge color="jade" radius="full">{session.enrolledCount} enrolled</Badge>
+                  </Flex>
                 </Flex>
                 {status==='Open'&&<Flex justify="end" gap="3" wrap="wrap">
                   <AdminButton size="2" disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
