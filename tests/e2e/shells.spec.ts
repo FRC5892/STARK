@@ -129,7 +129,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(900);
 });
 
-test('administrator can pair and explicitly activate from mobile device management',async({page})=>{
+test('administrator can pair and enable or disable from mobile device management',async({page})=>{
   await page.setViewportSize({width:320,height:720});
   await page.emulateMedia({colorScheme:'light'});
   const admin={id:'owner',email:'synthetic-admin@gmail.com',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
@@ -150,6 +150,11 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await page.route('**/api/v1/admin/kiosks/synthetic-pi/activate',route=>{
     expect(route.request().postDataJSON()).toEqual({expectedActivationId:null});
     devices[0]={...devices[0],status:'active',activation:{id:'synthetic-activation',openedAt:registeredAt}};
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.route('**/api/v1/admin/kiosks/synthetic-pi/deactivate',route=>{
+    expect(route.request().postDataJSON()).toEqual({expectedActivationId:'synthetic-activation'});
+    devices[0]={...devices[0],status:'standby',activation:null};
     return route.fulfill({json:{ok:true}});
   });
   await page.goto('/admin/');
@@ -186,28 +191,44 @@ test('administrator can pair and explicitly activate from mobile device manageme
   const approvalToast=page.getByRole('group',{name:'Kiosk approved',exact:true});
   await expect(approvalToast).toBeVisible();
   await approvalToast.getByRole('button',{name:'Dismiss notification'}).click();
-  await expect(page.locator('[data-kiosk-record]').filter({hasText:'Synthetic Pi'}).getByText('Standby',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(page.locator('[data-kiosk-record]').filter({hasText:'Synthetic Pi'}).getByText('Disabled',{exact:true}).filter({visible:true})).toBeVisible();
   const kioskCard=page.locator('[data-kiosk-record]').filter({hasText:'Synthetic Pi'});
   const backupCard=page.locator('[data-kiosk-record]').filter({hasText:'Synthetic iPhone'});
   const kioskEdit=page.getByRole('dialog',{name:'Edit kiosk'});
   const editButton=kioskCard.getByRole('button',{name:'Edit Synthetic Pi'});
-  const activate=kioskCard.getByRole('button',{name:'Activate Synthetic Pi'});
+  const status=kioskEdit.getByRole('switch',{name:'Kiosk status'});
+  const saveKiosk=kioskEdit.getByRole('button',{name:'Save'});
   await expect(kioskCard.getByRole('switch',{name:'Test mode'})).not.toBeChecked();
-  await expect(activate).toBeVisible();
-  await expect(backupCard.getByRole('button',{name:'Activate Synthetic iPhone'})).toHaveCount(0);
+  await expect(kioskCard.getByRole('switch',{name:'Kiosk status'})).toHaveCount(0);
+  await editButton.click();
+  await expect(status).not.toBeChecked();
+  const fieldLabel=kioskEdit.locator('label').filter({hasText:'Kiosk status'});
+  await expect(fieldLabel).toBeVisible();
+  await expect(kioskEdit.getByLabel('Kiosk status',{exact:true})).toHaveRole('switch');
+  const [labelBox,switchBox]=await Promise.all([fieldLabel.boundingBox(),status.boundingBox()]);
+  expect(switchBox!.y).toBeGreaterThanOrEqual(labelBox!.y+labelBox!.height);
+  expect(Math.abs(switchBox!.x-labelBox!.x)).toBeLessThanOrEqual(1);
+  await status.click();
+  await expect(status).toBeChecked();
+  if(process.env.STARK_PREVIEW_DIR)await kioskEdit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Kiosk status switch.png',animations:'disabled'});
+  await expect(kioskEdit.getByRole('switch',{name:'Test mode'})).toHaveCount(0);
+  await expect(kioskEdit.getByRole('button',{name:'Revoke'})).toBeVisible();
   page.once('dialog',dialog=>dialog.dismiss());
-  await activate.click();
-  await expect(kioskCard.getByText('Standby',{exact:true})).toBeVisible();
+  await saveKiosk.click();
+  await expect(kioskEdit).toBeVisible();
   page.once('dialog',dialog=>dialog.accept());
-  await activate.click();
-  await expect(activate).toHaveCount(0);
-  await expect(kioskCard.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
-  await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
+  await saveKiosk.click();
+  await expect(kioskEdit).toHaveCount(0);
+  await expect(kioskCard.getByText('Enabled',{exact:true})).toHaveClass(/rt-Badge/);
+  await expect(backupCard.getByText('Enabled',{exact:true})).toBeVisible();
   await page.emulateMedia({colorScheme:'dark'});
-  await expect(kioskCard.getByRole('button')).toHaveText(['Revoke','Edit']);
+  await expect(kioskCard.getByRole('button')).toHaveText(['Edit']);
+  await editButton.click();
   page.once('dialog',dialog=>dialog.dismiss());
-  await kioskCard.getByRole('button',{name:'Revoke'}).click();
-  await expect(kioskCard.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
+  await kioskEdit.getByRole('button',{name:'Revoke'}).click();
+  await expect(kioskEdit).toBeVisible();
+  await kioskEdit.getByRole('button',{name:'Cancel'}).click();
+  await expect(kioskCard.getByText('Enabled',{exact:true}).filter({visible:true})).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // Model both a normal viewport and a Home Screen safe area. The dock
   // should reach the viewport edge, with tab labels below the system inset.
@@ -231,11 +252,20 @@ test('administrator can pair and explicitly activate from mobile device manageme
     await page.setViewportSize({width,height:600});
     const actions=kioskCard.locator('.kiosk-table-actions');
     await expect(actions.getByRole('button',{name:'Edit Synthetic Pi'})).toBeVisible();
-    await expect(actions.getByRole('button',{name:'Revoke'})).toBeVisible();
+    await expect(actions.getByRole('button',{name:'Revoke'})).toHaveCount(0);
     await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await expect(page.getByRole('table',{name:'Registered kiosks'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/two-active-kiosks.png',animations:'disabled'});
+  await editButton.click();
+  await expect(status).toBeChecked();
+  await status.click();
+  page.once('dialog',dialog=>dialog.accept());
+  await saveKiosk.click();
+  await expect(kioskEdit).toHaveCount(0);
+  await expect(kioskCard.getByText('Disabled',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(backupCard.getByText('Enabled',{exact:true})).toBeVisible();
+  await expect(kioskCard).not.toHaveCSS('background-color','rgb(24, 46, 39)');
   await expect(kioskCard.getByRole('textbox')).toHaveCount(0);
   let renameWrites=0;
   await page.route('**/api/v1/admin/kiosks/synthetic-pi',route=>{
@@ -253,8 +283,6 @@ test('administrator can pair and explicitly activate from mobile device manageme
   const nameField=renameDialog.getByRole('textbox',{name:'Kiosk name'});
   const saveName=renameDialog.getByRole('button',{name:'Save'});
   await expect(nameField).toHaveValue('Synthetic Pi');
-  await expect(renameDialog.getByRole('switch')).toHaveCount(0);
-  await expect(renameDialog.getByRole('button',{name:'Revoke'})).toHaveCount(0);
   await expect(saveName).toBeDisabled();
   await nameField.fill('Discarded edit');
   await renameDialog.getByRole('button',{name:'Cancel'}).click();
@@ -273,17 +301,20 @@ test('administrator can pair and explicitly activate from mobile device manageme
   await expect(page.locator('[data-kiosk-record]').filter({hasText:'Workshop kiosk'})).toBeVisible();
   expect(renameWrites).toBe(2);
 
-  // Revocation must use the selected kiosk's activation, leaving the backup active.
+  // Revoking a standby kiosk must not send the active backup's activation ID.
   await page.route('**/api/v1/admin/kiosks/synthetic-pi/revoke',route=>{
-    expect(route.request().postDataJSON()).toEqual({expectedActivationId:'synthetic-activation'});
+    expect(route.request().postDataJSON()).toEqual({expectedActivationId:null});
     devices[0]={...devices[0],status:'revoked',activation:null};
     return route.fulfill({json:{ok:true}});
   });
   const renamedCard=page.locator('[data-kiosk-record]').filter({hasText:'Workshop kiosk'});
+  await renamedCard.getByRole('button',{name:'Edit Workshop kiosk'}).click();
   page.once('dialog',dialog=>dialog.accept());
-  await renamedCard.getByRole('button',{name:'Revoke'}).click();
+  await kioskEdit.getByRole('button',{name:'Revoke'}).click();
+  await expect(kioskEdit).toHaveCount(0);
   await expect(renamedCard.getByText('Revoked',{exact:true})).toBeVisible();
-  await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
+  await expect(renamedCard.getByRole('button',{name:/Edit/})).toHaveCount(0);
+  await expect(backupCard.getByText('Enabled',{exact:true})).toBeVisible();
 });
 
 test('signed-out admin centers sign-in and keeps the week-long session opt-in',async({page})=>{

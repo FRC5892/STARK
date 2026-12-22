@@ -53,11 +53,10 @@ function KioskListedTest({device,children}:{device:Device;children:(test:KioskTe
   return children(useCurrentTest(device.status==='revoked'?null:device.test));
 }
 
-function KioskStatus({device,test}:{device:Device;test:KioskTest|null}){
-  if(test)return <Badge size="1" radius="full" color="amber" variant="soft">Test mode</Badge>;
+function KioskStatus({device}:{device:Device}){
   return <Badge size="1" radius="full" color={device.status==='active'?'jade':device.status==='revoked'?'red':'gray'}
     variant={device.status==='active'?'soft':'outline'}>
-    {device.status==='active'?'Active':device.status==='standby'?'Standby':'Revoked'}
+    {device.status==='active'?'Enabled':device.status==='standby'?'Disabled':'Revoked'}
   </Badge>;
 }
 
@@ -90,11 +89,9 @@ function KioskTestControl({device,test,busy,compact,setTestMode}:{device:Device;
   </Flex>;
 }
 
-function KioskActions({device,compact,busy,edit,editing,revoke,activate}:{device:Device;compact:boolean;busy:boolean;edit:(device:Device)=>void;editing:boolean;revoke:(device:Device)=>void;activate:(device:Device)=>void}){
+function KioskActions({device,busy,edit,editing}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean}){
   if(device.status==='revoked')return null;
-  return <Flex className="kiosk-table-actions" gap="3" wrap="wrap" align="center" justify={compact?"between":"end"}>
-    <Button size="2" variant="soft" color="red" disabled={busy} onClick={()=>revoke(device)}>Revoke</Button>
-    {device.status==='standby'&&<AdminPrimaryButton size="2" aria-label={'Activate '+device.label} disabled={busy} onClick={()=>activate(device)}>Activate</AdminPrimaryButton>}
+  return <Flex className="kiosk-table-actions" justify="end">
     <Button size="2" variant="soft" color="gray" aria-label={'Edit '+device.label} aria-haspopup="dialog"
       aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</Button>
   </Flex>;
@@ -121,9 +118,9 @@ export function KioskManagement(){
   const {records:devices,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
-  const [draft,setDraft]=useState<{id:string;original:string;value:string}|null>(null);
+  const [draft,setDraft]=useState<{id:string;original:string;value:string;wasEnabled:boolean;enabled:boolean;expectedActivationId:string|null}|null>(null);
   const editedDevice=devices?.find(device=>device.id===draft?.id);
-  const editDirty=!!draft&&draft.original!==draft.value.trim();
+  const editDirty=!!draft&&(draft.original!==draft.value.trim()||draft.wasEnabled!==draft.enabled);
   const kioskUrl=new URL('/kiosk/',location.origin).href;
   const [code,setCode]=useState(''),[label,setLabel]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
@@ -143,10 +140,12 @@ export function KioskManagement(){
     setCode('');setLabel('');setShowAdd(false);
     if(feedbackArea==='pair'){setError('');}
   }
-  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refresh();setShowAdd(false);showInfo('Kiosk approved','Activate it when ready; the kiosk updates automatically');},'pair');}
+  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refresh();setShowAdd(false);showInfo('Kiosk approved','Open Edit to enable it when ready');},'pair');}
   function openEdit(device:Device){
     setError('');
-    setDraft({id:device.id,original:device.label,value:device.label});
+    const enabled=device.status==='active';
+    setDraft({id:device.id,original:device.label,value:device.label,wasEnabled:enabled,enabled,
+      expectedActivationId:device.activation?.id??null});
   }
   function closeEdit(){
     if(actionBusy)return;
@@ -158,24 +157,33 @@ export function KioskManagement(){
     if(!draft||!editedDevice||editedDevice.status==='revoked'||busy||!editDirty)return;
     const name=draft.value.trim();
     if(!name)return;
+    const action=draft.enabled===draft.wasEnabled?null:draft.enabled?'activate':'deactivate';
+    if(action&&!window.confirm(action==='activate'?'Enable '+name+'? Other kiosks will stay as they are.':'Disable '+name+'? This kiosk will stop accepting scans.'))return;
     void run(async()=>{
-      await api('/'+draft.id,'PATCH',{label:name});
-      await refresh();setDraft(null);showInfo('Kiosk renamed');
+      const renaming=name!==draft.original;
+      if(renaming){
+        await api('/'+draft.id,'PATCH',{label:name});
+        setDraft({...draft,original:name});
+      }
+      if(action){
+        try{await api('/'+draft.id+'/'+action,'POST',{expectedActivationId:draft.expectedActivationId});}
+        catch(e){
+          if(renaming){
+            await refresh();
+            throw new Error('Name saved, but the status didn’t change. '+(e instanceof Error?e.message:'Try again.'));
+          }
+          throw e;
+        }
+      }
+      await refresh();setDraft(null);showInfo(action?(draft.enabled?'Kiosk enabled':'Kiosk disabled'):'Kiosk renamed');
     },'edit');
   }
-  function activate(device:Device){
-    if(busy||device.status!=='standby'||!window.confirm('Activate '+device.label+'? Other kiosks will stay as they are.'))return;
-    void run(async()=>{
-      await api('/'+device.id+'/activate','POST',{expectedActivationId:device.activation?.id??null});
-      await refresh();showInfo('Kiosk activated');
-    });
-  }
   function revoke(device:Device){
-    if(busy||!window.confirm('Revoke '+device.label+'? This device will need to be paired again.'))return;
+    if(busy||device.status==='revoked'||!window.confirm('Revoke '+device.label+'? This device will need to be paired again.'))return;
     void run(async()=>{
       await api('/'+device.id+'/revoke','POST',{expectedActivationId:device.activation?.id??null});
-      await refresh();showInfo('Kiosk updated');
-    });
+      await refresh();setDraft(null);showInfo('Kiosk revoked');
+    },'edit');
   }
   function setTestMode(device:Device,test:KioskTest|null){
     if(busy)return;
@@ -194,7 +202,7 @@ export function KioskManagement(){
     return <KioskTestControl device={device} test={test} busy={busy} compact={compact} setTestMode={setTestMode}/>;
   }
   function actions(device:Device){
-    return <KioskActions device={device} compact={compact} busy={busy} edit={openEdit} editing={draft?.id===device.id} revoke={revoke} activate={activate}/>;
+    return <KioskActions device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id}/>;
   }
   return <Flex asChild direction="column" gap="4">
     <section className="kiosk-management" aria-label="Kiosk management" data-stark-radix
@@ -216,7 +224,7 @@ export function KioskManagement(){
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
             {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Card size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
               <Flex direction="column" gap="3">
-                <Flex align="center" justify="between" gap="3"><Heading className="kiosk-device-name" as="h3" size="3">{device.label}</Heading><KioskStatus device={device} test={test}/></Flex>
+                <Flex align="center" justify="between" gap="3"><Heading className="kiosk-device-name" as="h3" size="3">{device.label}</Heading><KioskStatus device={device}/></Flex>
                 <Separator size="4"/>
                 <KioskActivity device={device}/>
                 {testControl(device,test)}
@@ -235,7 +243,7 @@ export function KioskManagement(){
             </Table.Row></Table.Header>
             <Table.Body>{devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><AdminTableRow align="start" data-kiosk-record={device.id}>
               <Table.RowHeaderCell className="kiosk-device-name">{device.label}</Table.RowHeaderCell>
-              <Table.Cell><KioskStatus device={device} test={test}/></Table.Cell>
+              <Table.Cell><KioskStatus device={device}/></Table.Cell>
               <Table.Cell><KioskActivity device={device}/></Table.Cell>
               <Table.Cell>{testControl(device,test)}</Table.Cell>
               <Table.Cell>{actions(device)}</Table.Cell>
@@ -263,9 +271,15 @@ export function KioskManagement(){
               <TextField.Root value={draft.value} data-reload-value={draft.original}
                 onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'}/>
             </label></Flex>
-            <Flex justify="end" gap="3">
-              <Button type="button" variant="soft" color="gray" disabled={actionBusy} onClick={closeEdit}>Cancel</Button>
-              <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton>
+            <AdminBinaryControl layout="field" label="Kiosk status" offLabel="Disabled" onLabel="Enabled" checked={draft.enabled}
+              disabled={busy||!editedDevice||editedDevice.status==='revoked'} onCheckedChange={enabled=>setDraft({...draft,enabled})}/>
+            <Flex justify="between" gap="2" wrap="wrap">
+              <Button type="button" variant="soft" color="red" disabled={busy||!editedDevice||editedDevice.status==='revoked'}
+                onClick={()=>{if(editedDevice)revoke(editedDevice);}}>Revoke</Button>
+              <Flex gap="2">
+                <Button type="button" variant="soft" color="gray" disabled={actionBusy} onClick={closeEdit}>Cancel</Button>
+                <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton>
+              </Flex>
             </Flex>
             {feedback('edit')}
           </form>
