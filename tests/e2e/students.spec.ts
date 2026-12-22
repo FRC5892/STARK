@@ -43,6 +43,10 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
   const activeStudent=page.getByRole('checkbox',{name:'Active student'});
   await expect(activeStudent).toBeChecked();
+  await expect.poll(async()=>{
+    const [field,button]=await Promise.all([activeStudent.boundingBox(),page.getByRole('button',{name:'Save student'}).boundingBox()]);
+    return field&&button?button.y-field.y-field.height:0;
+  }).toBeGreaterThanOrEqual(23);
   await activeStudent.click();
   await expect(activeStudent).not.toBeChecked();
   await expect(page.getByRole('region',{name:'Student roster'})).toHaveAttribute('data-reload-dirty','true');

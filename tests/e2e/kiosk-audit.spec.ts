@@ -101,6 +101,10 @@ test('the open kiosk audit refreshes after an edit',async({page})=>{
   await page.getByRole('button',{name:'Edit Workshop kiosk'}).click();
   const edit=page.getByRole('dialog',{name:'Edit kiosk'});
   await expect(edit.getByText('Active',{exact:true})).toBeVisible();
+  await expect.poll(async()=>{
+    const [field,button]=await Promise.all([edit.getByRole('switch',{name:'Kiosk status'}).boundingBox(),edit.getByRole('button',{name:'Save'}).boundingBox()]);
+    return field&&button?button.y-field.y-field.height:0;
+  }).toBeGreaterThanOrEqual(23);
   await edit.getByRole('textbox',{name:'Kiosk name'}).fill('Lab kiosk');
   await edit.getByRole('button',{name:'Save'}).click();
   await expect(edit).toHaveCount(0);
