@@ -79,11 +79,11 @@ function Enrollment(){
     <header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Enrollment</h1></header>
     <section className="enrollment-content">
       {screen==='loading'?<p role="status">Checking enrollment link…</p>:
-      screen==='closed'?<><h2>Enrollment unavailable</h2><p>Ask a mentor for a current enrollment link</p></>:
-      screen==='unavailable'?<><h2>Could not open enrollment</h2><p>Check your connection and try again</p>
+      screen==='closed'?<><h2>You need an enrollment link</h2><p>Ask a mentor for a new link</p></>:
+      screen==='unavailable'?<><h2>Can’t open enrollment</h2><p>Check your connection and try again</p>
         <Button variant="soft" color="gray" onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</Button></>:
       screen==='sent'?<><h2 tabIndex={-1} ref={node=>node?.focus()}>Enrollment received</h2>
-        <p>A mentor may review what you submitted. This does not check you in</p></>:
+        <p>A mentor may check your details. This doesn’t check you in for attendance.</p></>:
       <><h2>{session?.name}</h2><p>Enter your details for the team roster</p>
         <Flex asChild direction="column" gap="3"><form onSubmit={send}>
           <FormTextField label="Student ID" required inputMode="numeric" pattern="[0-9]+" autoComplete="off" maxLength={64}

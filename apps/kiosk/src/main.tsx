@@ -229,19 +229,19 @@ function Kiosk(){
     </div>
     </header>
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}>
-    <CheckedInRoster scope={rosterScope} revision={rosterRevision} onAuthorizationChange={refresh}>
+    <CheckedInRoster scope={rosterScope} revision={rosterRevision} onAuthorizationChange={refresh} viewOnly={displayOnly}>
     <section>{connection==='online'&&!displayOnly&&!destination&&!showPrelaunchMessage&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
-      {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
-        {connection==='unavailable'&&<p className="stark-error">STARK is temporarily unavailable</p>}
-        <p className="stark-pending stark-muted" role="status"><span className="stark-spinner" aria-hidden="true"/>Reconnecting automatically</p>
+      {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk status…</p>:connection!=='online'?<>
+        {connection==='unavailable'&&<p className="stark-error">STARK isn’t available right now</p>}
+        <p className="stark-pending stark-muted" role="status"><span className="stark-spinner" aria-hidden="true"/>Trying to reconnect</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
-        {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
-        {!displayOnly&&!destination&&(status.status==='active'?<p>Check-in isn’t open yet</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
+        {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Waiting for this kiosk to be enabled</p>}
+        {!displayOnly&&!destination&&(status.status==='active'?<p>Check-in isn’t open yet</p>:<p>Ask an administrator to enable this kiosk. This screen updates automatically.</p>)}
       </>:<>
         {status?.status==='unpaired'&&<>
-          <p>Ask someone with the System role to pair this browser. No staff sign-in is needed on the kiosk.</p>
-          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Waiting to retry approval':'Waiting for administrator approval'}</p><small>Once approved, the kiosk will wait for activation automatically</small></div>}
+          <p>Ask an administrator to set up this kiosk. You don’t need to sign in here.</p>
+          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Trying to check approval again':'Waiting for approval'}</p><small>An administrator will enable this kiosk after approval</small></div>}
           <div className="pair-actions">{pair?<button ref={keypadAction} disabled={busy} onClick={()=>void refresh()}>Check approval</button>:<button ref={keypadAction} className="stark-primary" disabled={busy} onClick={()=>void run(async(signal)=>rememberPair(await api('pair/start',signal,isPair,'POST')))}>Generate pairing code</button>}</div>
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}

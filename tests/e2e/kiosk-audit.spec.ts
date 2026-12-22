@@ -69,7 +69,7 @@ test('the kiosk audit stays open on failure and retries only on request',async({
   expect(reads).toBe(1);
   await expect(trigger).toHaveAttribute('aria-expanded','true');
   await activity.getByRole('button',{name:'Retry',exact:true}).click();
-  await expect(activity.getByText('No recorded kiosk activity',{exact:true})).toBeVisible();
+  await expect(activity.getByText('No kiosk activity yet',{exact:true})).toBeVisible();
   await expect(activity.getByRole('alert')).toHaveCount(0);
   expect(reads).toBe(2);
 });

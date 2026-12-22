@@ -88,7 +88,7 @@ test('Admin ignores invalid stored filters and works when saving filter settings
   const search=page.getByRole('searchbox',{name:'Search students'});
   await search.fill('Synthetic');
   await expect(search).toHaveValue('Synthetic');
-  await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
+  await expect(page.getByText('No students yet',{exact:true})).toBeVisible();
 });
 
 for(const width of [320,390,951]) {
@@ -120,3 +120,23 @@ for(const width of [320,390,951]) {
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/student-filters-${width}.png`});
   });
 }
+
+
+test('Students distinguishes an empty roster from an empty search or status filter',async({page})=>{
+  await mockAdmin(page);
+  let records:unknown[]=[];
+  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:records}}));
+  await page.goto('/admin/?view=students');
+  await expect(page.getByText('No students yet',{exact:true})).toBeVisible();
+  records=[{id:'sample',externalId:'001',firstName:'Sample',lastName:'Student',preferredName:null,
+    graduationYear:2028,active:true,updatedAt:'2026-12-20T18:00:00Z'}];
+  await page.reload();
+  await expect(page.getByText('Sample Student',{exact:true})).toBeVisible();
+  await page.getByRole('searchbox',{name:'Search students'}).fill('Nobody');
+  await expect(page.getByText('No students match your filters',{exact:true})).toBeVisible();
+  await page.getByRole('searchbox',{name:'Search students'}).clear();
+  await page.getByRole('combobox',{name:'Status',exact:true}).click();
+  await page.getByRole('option',{name:'Inactive',exact:true}).click();
+  await expect(page.getByText('No inactive students',{exact:true})).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/students-empty-filter.png'});
+});

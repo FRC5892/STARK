@@ -34,7 +34,7 @@ test('a previously opened kiosk relaunches offline and reconnects before accepti
   const navigation=await reopened.goto('/kiosk/');
   expect(navigation?.fromServiceWorker()).toBe(true);
   await expect(badge(reopened)).toHaveText('Offline');
-  const reconnecting=reopened.getByText('Reconnecting automatically');
+  const reconnecting=reopened.getByText('Trying to reconnect');
   const spinner=reconnecting.locator('.stark-spinner');
   await expect(reconnecting).toBeVisible();
   await expect(spinner).toHaveAttribute('aria-hidden','true');

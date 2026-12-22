@@ -84,14 +84,14 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await to.fill('2026-12-19');
     expect(requests).toHaveLength(2);
     await report.getByRole('button',{name:'Apply',exact:true}).click();
-    await expect(report.getByText('No students for this date range')).toBeVisible();
+    await expect(report.getByText('No students to show for these dates')).toBeVisible();
     expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
     // Header Reload must keep the Hours route and restore the last applied filter.
     if(width===390) {
       await page.getByRole('button',{name:'Reload app',exact:true}).click();
       await expect(page).toHaveURL(/view=reports/);
       await expect(to).toHaveValue('2026-12-19');
-      await expect(report.getByText('No students for this date range')).toBeVisible();
+      await expect(report.getByText('No students to show for these dates')).toBeVisible();
       expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
     }
   });

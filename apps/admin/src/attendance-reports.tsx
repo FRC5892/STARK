@@ -153,7 +153,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
     {list.isPending&&!list.error?<Flex gap="2" align="center" role="status"><Spinner/><Text>Loading attendance hours</Text></Flex>:
       list.error?<AdminError>Could not load attendance hours. Try reloading the app.</AdminError>:
-        rows.length===0?<AdminEmptyState>No students for this date range</AdminEmptyState>:
+        rows.length===0?<AdminEmptyState>No students to show for these dates</AdminEmptyState>:
           wide?<ReportsTable rows={rows}/>:<ReportCards rows={rows}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
       <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>

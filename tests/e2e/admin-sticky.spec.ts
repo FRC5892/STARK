@@ -10,7 +10,7 @@ async function sparseAdmin(page:Page){
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
   await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
   await page.goto('/admin/?view=kiosks');
-  await expect(page.getByText('No registered kiosks')).toBeVisible();
+  await expect(page.getByText('No kiosks yet')).toBeVisible();
 }
 
 for(const {width,height,inset} of [
@@ -48,7 +48,7 @@ for(const {width,height,inset} of [
     await expect(students).toHaveAttribute('href','/admin/?view=students');
     await students.press('Enter');
     await expect(students).toHaveAttribute('aria-current','page');
-    await expect(page.getByText('No matching students',{exact:true})).toBeVisible();
+    await expect(page.getByText('No students yet',{exact:true})).toBeVisible();
     await expectDocked();
     await expect(management).toHaveCount(0);
     await manage.click();
@@ -101,7 +101,7 @@ test('Admin reserves its viewport before sign-in and docks with a delayed empty 
     await expectFullHeight(669,720);
     await expectDocked();
     releaseList();
-    await expect(page.getByText('No registered kiosks')).toBeVisible();
+    await expect(page.getByText('No kiosks yet')).toBeVisible();
     await expectFullHeight(390,844);
     await expectDocked();
     if(preview)await page.screenshot({path:preview+'/admin-sticky-after-viewport-change.png'});

@@ -1,0 +1,63 @@
+import { expect,test } from '@playwright/test';
+
+test('empty Admin lists and histories give distinct, plain-English messages',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  const user={id:'empty-state-owner',email:'owner@example.test',displayName:'Sample System',role:'SYSTEM_ADMIN'};
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user}}));
+  await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
+  await page.route('**/api/v1/admin/attendance/reviews?*',r=>r.fulfill({json:{reviews:[],hasMore:false}}));
+  await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[],hasMore:false}}));
+  await page.route('**/api/v1/admin/users',r=>r.fulfill({json:{users:[]}}));
+  await page.route('**/api/v1/admin/security-logs',r=>r.fulfill({json:{logs:[]}}));
+  await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({json:{devices:[]}}));
+  await page.route('**/api/v1/admin/kiosks/audit',r=>r.fulfill({json:{logs:[]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[],pending:[],activity:[]}}));
+  const preview=process.env.STARK_PREVIEW_DIR;
+  async function show(view:string,copy:string,filename:string){
+    await page.goto('/admin/?view='+view);
+    await expect(page.getByText(copy,{exact:true})).toBeVisible();
+    if(preview)await page.screenshot({path:preview+'/'+filename+'.png'});
+  }
+  await show('reports','No students to show for these dates','empty-hours');
+  await show('reviews','No missed checkouts to review','empty-pending');
+  await page.getByRole('button',{name:'Review audit',exact:true}).click();
+  await expect(page.getByText('No reviews yet',{exact:true})).toBeVisible();
+  if(preview)await page.screenshot({path:preview+'/empty-review-audit.png'});
+  await show('admins','No users yet','empty-users');
+  await page.getByRole('button',{name:'Security audit',exact:true}).click();
+  await expect(page.getByText('No account activity yet',{exact:true})).toBeVisible();
+  if(preview)await page.screenshot({path:preview+'/empty-account-audit.png'});
+  await show('kiosks','No kiosks yet','empty-kiosks');
+  await page.getByRole('button',{name:'Kiosk audit',exact:true}).click();
+  await expect(page.getByText('No kiosk activity yet',{exact:true})).toBeVisible();
+  if(preview)await page.screenshot({path:preview+'/empty-kiosk-audit.png'});
+  await show('students','No students yet','empty-students');
+  await page.getByRole('button',{name:'Student roster operations'}).click();
+  await page.getByRole('menuitem',{name:'Enrollment',exact:true}).click();
+  await expect(page.getByText('No enrollment links yet',{exact:true})).toBeVisible();
+  await expect(page.getByText('Nothing to review',{exact:true})).toBeVisible();
+  if(preview)await page.screenshot({path:preview+'/empty-enrollment-management.png'});
+  await page.goto('/enrollment/');
+  await expect(page.getByRole('heading',{name:'You need an enrollment link'})).toBeVisible();
+  if(preview)await page.screenshot({path:preview+'/empty-enrollment-public.png'});
+});
+
+test('failed loads never claim a roster is empty',async({page})=>{
+  const user={id:'empty-state-owner',email:'owner@example.test',displayName:'Sample System',role:'SYSTEM_ADMIN'};
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user}}));
+  await page.route('**/api/v1/admin/students',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
+  await page.route('**/api/v1/admin/users',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
+  await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
+  for(const [view,error,empty,duplicate] of [
+    ['students','Could not load students. Try reloading the app.','No students yet','No students match your filters'],
+    ['admins','Could not load user accounts. Try reloading the app.','No users yet','Could not load users'],
+    ['kiosks','Could not load kiosks. Try reloading the app.','No kiosks yet','Could not load kiosks'],
+  ]){
+    await page.goto('/admin/?view='+view);
+    await expect(page.getByRole('alert').filter({hasText:error})).toBeVisible();
+    await expect(page.getByText(empty,{exact:true})).toHaveCount(0);
+    await expect(page.getByText(duplicate,{exact:true})).toHaveCount(0);
+  }
+});

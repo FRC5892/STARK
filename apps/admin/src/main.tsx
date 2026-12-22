@@ -163,7 +163,7 @@ function AuthHome() {
           <Text size="4" weight="bold">Checking sign-in…</Text>
         </Flex>
       </Card></Flex> :
-      state.status === 'unavailable' ? <><h2>Administration unavailable</h2><p>Sign-in is not configured or is temporarily unavailable</p></> :
+      state.status === 'unavailable' ? <><h2>Can’t open Admin</h2><p>Sign-in isn’t available right now</p></> :
       state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
       state.status === 'signed-out' ? <SignInForm /> :
       state.status === 'signed-in' ? <>
