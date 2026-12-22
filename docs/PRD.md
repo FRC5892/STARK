@@ -6,7 +6,7 @@ Product Requirements Document (PRD)
 
 Version 2.2 \| December 14, 2026
 
-Revision 2.2: Preferred Prisma hosting, merge-to-production deployment and efficiency through simplicity. Implementation-status notes refreshed December 20, 2026; roadmap items remain requirements, not claims of availability.
+Revision 2.2: Preferred Prisma hosting, merge-to-production deployment and efficiency through simplicity. Implementation-status notes refreshed December 20, 2026; attendance correction scope revised December 21, 2026 (see §7). Roadmap items remain requirements, not claims of availability.
 
 **Naming conventions:** STARK is the application brand; FRC5892/STARK is the GitHub repository; @stark is the npm workspace namespace. User-facing interfaces are STARK Kiosk, STARK Admin and STARK Enrollment.
 
@@ -14,9 +14,9 @@ Revision 2.2: Preferred Prisma hosting, merge-to-production deployment and effic
 
 Build a low-maintenance, cloud-hosted attendance and participation-hours system for an FRC team serving up to approximately 100 students, with room to grow. Students use existing school-issued ID barcodes where available; students from other schools receive team-generated numeric IDs and may use custom barcode cards.
 
-The Raspberry Pi acts only as a browser-based kiosk. The centrally hosted application supports rapid scanning, automatic check-in/check-out, a live checked-in list, administrator review of forgotten checkouts, auditable adjustments and season/date-range reporting. The same responsive kiosk interface can run on an authorized iPhone or another compatible mobile browser in an emergency. Public QR/mobile attendance is deferred.
+The Raspberry Pi acts only as a browser-based kiosk. The centrally hosted application supports rapid scanning, automatic check-in/check-out, a live checked-in list, administrator review of forgotten checkouts, auditable approvals and season/date-range reporting. The same responsive kiosk interface can run on an authorized iPhone or another compatible mobile browser in an emergency. Public QR/mobile attendance is deferred.
 
-The system's most important integrity rule is that properly checked-out sessions can count automatically, while sessions missing a checkout remain pending and contribute zero approved hours until a mentor reviews them.
+The system's most important integrity rule is that students must record their own check-ins. No check-in means no credited hours. Properly checked-out sessions count automatically, while sessions missing a checkout remain pending and contribute zero approved hours until a mentor approves them.
 
 # 2. Goals and success criteria
 
@@ -32,7 +32,7 @@ The system's most important integrity rule is that properly checked-out sessions
 
 - Protect competition-eligibility calculations from inflated hours caused by forgotten check-outs.
 
-- Preserve original scan history and a complete audit trail for manual approvals and corrections.
+- Preserve original scan history and a complete audit trail for missing-checkout approvals and dismissals.
 
 - Support independently activated paired kiosks. Normally use one; a pre-enabled backup can take over without Admin.
 
@@ -43,7 +43,7 @@ Success measures: a student can scan and move on without navigating forms; the n
 | **User / role**          | **Needs and permissions**                                                                                                                                                                                             |
 |--------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Student                  | Uses barcode or numeric ID at a registered physical kiosk. No student account.                                                                                                                                        |
-| Mentor                   | Full team operations: roster, attendance, corrections/reversals, individual and bulk approvals, reports/exports, attendance audit, reporting periods, thresholds and period display selection. No secondary approval. |
+| Mentor                   | Full team operations: roster, attendance, individual and bulk missing-checkout approvals and dismissals, reports/exports, attendance audit, reporting periods, thresholds and period display selection. No secondary approval. |
 | System administrator     | All mentor permissions plus user/role management, kiosk registration/revocation and behavior settings, system configuration and security audit logs.                                                                  |
 | Kiosk device             | Registered device; active kiosk submits scans and reads live list, standby reconciles its own requests; no administration.                                                                                            |
 | Future QR/mobile visitor | Deferred; no login, limited confirmation only, no live list or reports.                                                                                                                                               |
@@ -72,6 +72,8 @@ Success measures: a student can scan and move on without navigating forms; the n
 
 ## Out of scope / later enhancements
 
+- Manual creation of attendance for forgotten check-ins and general-purpose attendance corrections, reassignment, direct hour adjustments, voids or reversals (see §7).
+
 - Direct integration with a school student information system unless a supported interface is identified.
 
 - Student self-service accounts or student-facing attendance dashboards.
@@ -96,7 +98,8 @@ A meeting is a calendar day in the team's configured local timezone. The team ty
 | **Prior-day unresolved session**                                       | Do not silently close it at midnight or use the new day's scan as its checkout. Keep it pending for mentor review.                        |
 | **Properly checked-out session**                                       | Count its elapsed time as normal approved participation time, subject to any future team policy.                                          |
 | **Missing checkout**                                                   | Keep the session unresolved/pending. Credit zero approved hours until a mentor approves hours.                                            |
-| **Manual correction or approval**                                      | Preserve original events and record who changed/approved the hours, when, the original value, the approved value, and any reason or note. |
+| **Missing check-in** | No session and no credited hours. No retroactive manual attendance entry. |
+| **Missing-checkout approval or dismissal** | Preserve original events and record the reviewer, decision time, approved hours and decision type. |
 
 # 6. Kiosk experience and throughput
 
@@ -172,7 +175,7 @@ Configurable confirmation duration: 5 seconds; duplicate cooldown: 5 seconds per
 
 # 7. Missing-checkout approval and hour policy
 
-The team intentionally uses mentor approval as an incentive for students to check out. Students who check out correctly receive accurate elapsed-time credit. A forgotten checkout is not automatically estimated from the next scan or from midnight; it remains pending until reviewed.
+The team intentionally makes recording check-in and checkout a student responsibility. Mentor approval is available only for an existing unresolved check-in, not as a substitute for checking in. Students who check out correctly receive accurate elapsed-time credit. A forgotten checkout is not automatically estimated from the next scan or from midnight; it remains pending until reviewed.
 
 ## Individual approval
 
@@ -198,23 +201,27 @@ The team intentionally uses mentor approval as an incentive for students to chec
 
 ## Counting rules
 
+- A student who did not check in receives no credited hours for the missed interval. Enrollment or appearing on the roster does not establish attendance.
+
 - Pending sessions contribute zero approved hours.
 
 - Correctly checked-out sessions contribute exact elapsed time automatically; sum unrounded durations and display hours to two decimal places. Use unrounded totals for threshold comparisons.
 
 - Mentor-approved missing-checkout sessions contribute the approved number of hours, not an inferred elapsed duration.
 
-- Reports distinguish normal elapsed hours, mentor-approved/manual hours, unresolved session counts (not estimated hours), and total approved hours.
+- Reports distinguish normal elapsed hours, mentor-approved missing-checkout hours, unresolved session counts (not estimated hours), and total approved hours.
 
-- Approval must not erase or rewrite original scan events. Reversal or later correction must create another auditable adjustment.
+- Approval or dismissal must not erase or rewrite original scan events. The review decision is recorded separately and cannot be edited or reversed in v1.
 
 ## Attendance corrections
 
-- Support missed check-ins, missed checkouts, missing sessions, accidental scans, incorrect timestamps, wrong student IDs, revised approved hours, direct hour adjustments and voiding invalid records. Reassignment and edits preserve the original event and source; effective values are represented by auditable adjustments.
+**V1 scope decision — December 21, 2026.**
 
-- Routine individual and bulk approvals automatically record their reason and type. Manual corrections require a predefined reason; notes are optional except for Other. Reasons include missed check-in/out, accidental scan, incorrect ID or timestamp, revised hours, invalid attendance and Other.
+- **Decision:** No check-in means no credited hours. Mentors can approve hours for a genuine prior-day open session with a missing checkout, individually or in bulk, or dismiss a stray check-in for zero hours. Do not add an admin form or API for creating missed check-ins or sessions, changing completed sessions, reassigning scans, directly adjusting totals, voiding records, or revising/reversing decisions in v1.
 
-- Record administrator identity, timestamp, affected student/session, original and corrected values, reason and optional notes. Reversal creates a new adjustment; voided records remain in history but contribute no hours. Prevent double credit and inconsistent effective sessions.
+- **Justification:** Checking in is a minimal student responsibility and forgetting to do it should have a consequence. Missing-checkout review already handles the routine attendance exception. Other cases (wrong ID, accidental completed checkout, or mistaken approval) are expected to be infrequent; a general correction workflow would add complexity, administrative effort and opportunities to inflate eligibility hours without demonstrated need.
+
+- **Future reconsideration:** Revisit narrowly scoped corrections only if real operational exceptions justify them. Preserve original scans and review decisions; any future correction must be separate, append-only, reasoned and auditable, with checks against double credit. Never silently fabricate a check-in or checkout. Roster identity/detail fixes, pending-review dismissals and safe replay of recorded scan requests are not general attendance corrections.
 
 # 8. Administration and reporting
 
@@ -258,11 +265,11 @@ Public responses disclose no existing roster details; rate-limit submissions, va
 
 - Pending missing-checkout count and direct access to review.
 
-- Student directory and individual attendance history.
+- Student directory; individual completed-session drill-down is a later enhancement.
 
 - Named reporting-period totals, arbitrary date-range reports and threshold progress.
 
-- Manual adjustment and approval audit history.
+- Missing-checkout approval and dismissal audit history; general adjustment history is deferred.
 
 - Import/export tools; system configuration is restricted to system administrators.
 
@@ -279,7 +286,7 @@ Discovery only. No Google-side scripts or add-ons. An external pull would need a
 **User story:** As a school administrator, I want up-to-date attendance in a shared Google Sheet so I can see who attended without signing in to another system.
 
 - An authorized STARK administrator configures a one-way publishing connection to a designated worksheet in a school-approved shared spreadsheet. School administrators view it using their existing Google access, with no STARK account or separate sign-in. STARK does not grant access, publish the Sheet publicly, or change its sharing settings.
-- Refresh the configured attendance view automatically to an agreed freshness target. Include check-ins, checkouts and subsequent approved corrections within the configured scope. Exclude kiosk test scans and publish only the fields the school needs; omit student IDs, audit details and unrelated reporting data by default.
+- Refresh the configured attendance view automatically to an agreed freshness target. Include check-ins, checkouts and subsequent missing-checkout approvals/dismissals within the configured scope. Exclude kiosk test scans and publish only the fields the school needs; omit student IDs, audit details and unrelated reporting data by default.
 - Show the last successful refresh time and its timezone in the worksheet. On failure, preserve the last successful data, do not advance the timestamp, and surface the failure in STARK. Retrying must not duplicate rows or overwrite other worksheets.
 - STARK remains the source of truth. Edits in the shared reporting Sheet never change official attendance. Manual Google Sheets import/export remains available separately.
 
@@ -300,7 +307,7 @@ Discovery only. No Google-side scripts or add-ons. An external pull would need a
 
 ## Required reports
 
-- Student participation report: normal approved hours, mentor-approved/manual hours, unresolved session count, total approved hours, and meeting/session counts.
+- Student participation report: normal approved hours, mentor-approved missing-checkout hours, unresolved session count, total approved hours, and meeting/session counts.
 
 - Reporting-period report: student totals, optional target, remaining hours and requirement-met status; sortable and filterable by administrators. Preserve access to historical periods.
 
@@ -308,7 +315,7 @@ Discovery only. No Google-side scripts or add-ons. An external pull would need a
 
 - Exception report: unresolved sessions and students with repeated missed check-outs.
 
-- Audit report: original check-in and checkout sources independently, kiosk ID, approvals and adjustments, actor, timestamp, affected student/session, previous/new values and reason/type. Filter by source and include source fields in CSV exports.
+- Audit report: original check-in and checkout sources independently, kiosk ID, missing-checkout approvals and dismissals, actor, timestamp, affected student/session, credited hours and decision type. Filter by source and include source fields in CSV exports.
 
 - Direct Google Sheets and CSV export for all major reports; Excel-compatible downloads are acceptable.
 
@@ -349,7 +356,7 @@ The synthetic browser pilot connects the barcode transaction to the kiosk when e
 
 A barcode request expresses a toggle; manual requests bind the confirmed identity and proposed action. The server determines the action from authoritative attendance state. Commit the request outcome and attendance event/session transition atomically in one database transaction. Enforce a unique request UUID, bind it to its original payload and authenticated kiosk, and reject mismatched reuse. Concurrent retries must wait for or retrieve the same committed outcome.
 
-On retry, look up the original request before evaluating current attendance state or duplicate cooldown. If already committed, return the original action, timestamp and outcome without toggling again. If no outcome exists and the transaction failed or never arrived, process only if still eligible. If from a previous activation, stale, crossing a meeting-day boundary, or potentially conflicting with intervening administrative changes, record a review-required outcome without changing attendance. Administrators resolve it through audited corrections. The exact staleness threshold and conflict detection policy remain implementation decisions.
+On retry, look up the original request before evaluating current attendance state or duplicate cooldown. If already committed, return the original action, timestamp and outcome without toggling again. If no outcome exists and the transaction failed or never arrived, process only if still eligible. If from a previous activation, stale, crossing a meeting-day boundary, or potentially conflicting with intervening administrative changes, record a review-required outcome without changing attendance. A future, separately designed stale-request review workflow may use recorded evidence and audit decisions; general manual corrections and backfilling a forgotten check-in are out of v1. The exact staleness threshold and conflict detection policy remain implementation decisions.
 
 ## Kiosk failover and transaction reconciliation
 
@@ -361,7 +368,7 @@ On retry, look up the original request before evaluating current attendance stat
 
 - Standby kiosks may reconcile outstanding requests from their own previous activations but cannot create new attendance transitions. A client cannot prove an unseen request was actually scanned before failover; treat its reported timestamp as untrusted evidence and rate-limit reconciliation. Never reissue a pending request under another kiosk or activation.
 
-- Mentor review shows student, originating kiosk, activation, device-reported scan time, server receipt time, reason and relevant attendance history. Intended action remains undetermined until reviewed. Mentors may record an effective check-in or checkout, correct attendance or dismiss the request with an audited reason; preserve the original request and prevent duplicate credit.
+- Mentor review shows student, originating kiosk, activation, device-reported scan time, server receipt time, reason and relevant attendance history. Intended action remains undetermined until reviewed. A future stale-request review workflow must preserve the original request and prevent duplicate credit; it is not authorization to create attendance for a forgotten check-in.
 
 - The server cannot discover requests that never reached it while the original device remains offline. Preserve local pending requests across standby transitions and authentication failures; authorized recovery for revoked devices remains an implementation decision.
 
@@ -374,9 +381,9 @@ Keep kiosk UI, request persistence, transport and attendance domain logic separa
 | **Entity**                      | **Key fields / purpose**                                                                                                                                                                                                                                            |
 |---------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | **Student**                     | Permanent internal ID, unique numeric student ID, official first/last name, optional preferred name, optional graduation year, active status, timestamps.                                                                                                           |
-| **AttendanceEvent**             | Immutable ID, student, event type, server timestamp, meeting-day key, source (kiosk barcode/manual, future QR/mobile, admin), kiosk ID if applicable, admin actor if applicable, idempotency key. Device occurrence and server receipt timestamps where applicable. |
+| **AttendanceEvent**             | Immutable ID, student, event type, server timestamp, meeting-day key, source (kiosk barcode/manual, future QR/mobile; admin-entered events deferred), kiosk ID if applicable, admin actor if applicable, idempotency key. Device occurrence and server receipt timestamps where applicable. |
 | **AttendanceSession**           | ID, student, meeting date, check-in event, optional checkout event, status (open/closed/pending/approved), calculated elapsed duration where applicable.                                                                                                            |
-| **HourApproval / Adjustment**   | ID, session, claimed hours if recorded, approved hours, approval type (individual/bulk/correction), mentor identity, timestamp, reason/note, superseded adjustment reference if applicable.                                                                         |
+| **HourApproval / AttendanceReview** | ID, existing session, approved hours, individual/bulk approval or zero-hour dismissal, mentor identity, timestamp and decision type; general adjustment/reversal model is deferred. |
 | **AdminUser**                   | Stable Google identity, approved email, name, active status, role (MENTOR or SYSTEM_ADMIN); retain identity for audit.                                                                                                                                              |
 | **KioskDevice**                 | ID, label, credential hash, active status, registration/revocation actor and time, last seen. Multiple registered devices; separate activation history and revocation.                                                                                              |
 | ReportingPeriod / Configuration | Named reporting periods with inclusive dates, optional common target, kiosk visibility and display order; separate team timezone, duplicate-scan interval and display configuration.                                                                                |
@@ -399,7 +406,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Use database backups and document a restore procedure.
 
-- Keep an audit trail for manual approvals, corrections, roster edits, imports and administrative changes. Preserve immutable original events; record corrections as separate adjustments. Store source independently for check-in and checkout: kiosk barcode, kiosk manual, future QR/mobile, or administrator-entered event. Record originating kiosk ID when applicable and administrator identity for manual actions.
+- Keep an audit trail for missing-checkout approvals, dismissals, roster edits, imports and administrative changes. Preserve immutable original events; any separately approved future correction must be an append-only adjustment. Store source independently for check-in and checkout: kiosk barcode, kiosk manual or future QR/mobile. Record the originating kiosk ID and reviewing mentor identity where applicable.
 
 - Use transaction-safe updates and idempotency protection to handle repeated or simultaneous scans.
 
@@ -409,7 +416,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - System administrators add, deactivate and assign roles to authorized Google accounts without deployment. Deactivation or role changes take effect on subsequent authenticated requests, including existing sessions. Preserve historical actor identities and audit every access/role change.
 
-- Allow multiple system administrators; prevent demotion or deactivation of the last active system administrator, including concurrent changes. Mentors may independently perform retroactive corrections, reversals and bulk approvals; no system administrator approval is required.
+- Allow multiple system administrators; prevent demotion or deactivation of the last active system administrator, including concurrent changes. Mentors may independently approve or dismiss prior-day open sessions, including bulk approvals; no system administrator approval is required. General corrections and retroactive attendance creation are out of v1 scope.
 
 - Mentors manage reporting periods, thresholds, display selection and order. Only system administrators configure kiosk behavior (timing, sound, duplicate protection and technical settings), register/revoke devices, manage users and view security logs.
 
@@ -453,7 +460,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Confirm whether claimed hours are entered by the mentor as the approval amount or captured separately before the mentor selects the approved amount.
 
-- Confirm detailed correction UI and validation (including overlapping sessions and void/reversal behavior); correction reasons and audit policy are agreed.
+- Defer general correction UI and validation until actual operational exceptions justify reopening the decision in §7.
 
 - Confirm initial approved Google accounts, initial system administrator bootstrap and account recovery process.
 
@@ -477,7 +484,7 @@ The exact schema may change during implementation. The key design constraint is 
 | 4\. Attendance engine         | Atomic transactions, duplicate suppression, manual confirmation, retries and integration tests.                                                                                                                                       |
 | 5\. Kiosk                     | Scanner, live presence, checkout progress, network recovery and iPhone failover.                                                                                                                                                      |
 | 6\. Enrollment                | Temporary QR sessions, automatic enrollment, exception review.                                                                                                                                                                        |
-| 7\. Attendance administration | Approvals, bulk operations, corrections, reversals and audit.                                                                                                                                                                         |
+| 7\. Attendance administration | Missing-checkout approvals, bulk operations, stray-check-in dismissals and audit; general corrections and reversals deferred.                                                                                                                                                                         |
 | 8\. Reporting                 | Overlapping periods, thresholds, dashboards, direct Google Sheets or CSV exports, and an automatically refreshed shared attendance Sheet for school administrators.                                                                                                                                                                          |
 | 9\. Production readiness      | Hardware tests, security review, backups, recovery and documentation.                                                                                                                                                                 |
 
@@ -501,9 +508,9 @@ The exact schema may change during implementation. The key design constraint is 
 
 - A mentor can apply a common one-hour approval to multiple selected pending sessions in one confirmed bulk action.
 
-- All approvals and corrections retain an audit record and do not delete original scan events.
+- All approvals and dismissals retain an audit record and do not delete original scan events.
 
-- Reports distinguish elapsed approved hours, mentor-approved/manual hours, unresolved session counts and total approved hours.
+- Reports distinguish elapsed approved hours, mentor-approved missing-checkout hours, unresolved session counts and total approved hours.
 
 - Roster import detects duplicate numeric IDs and provides actionable validation feedback.
 
@@ -519,7 +526,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Verify checkout-only individual progress, active-period selection, configurable display, immediate next-scan replacement and absence of rankings or public progress lookup.
 
-- Verify manual corrections require a reason, routine approvals generate one automatically, Other requires notes, and reversal/void preserves original records.
+- Verify that no check-in means no credited hours; mentors cannot manually create attendance or edit/reverse completed sessions or review decisions in v1. Confirm missing-checkout approval and dismissal retain the original check-in and actor/decision/time.
 
 - Test lost response after commit: same UUID returns original check-in/out even after attendance state changes; no second event. Test simultaneous identical requests, mismatched UUID reuse, failure before commit and request never received.
 
@@ -527,7 +534,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Test delayed requests crossing midnight or conflicting with intervening changes: committed outcomes replay; uncommitted ambiguous requests enter audited review without toggling. Verify stale live-list indication and no late confirmation overwrites a newer scan.
 
-- Verify mentors can manage roster, approvals, corrections/reversals, reporting periods, thresholds and display selection without secondary approval; deny user, device and technical configuration APIs. Verify system administrators inherit mentor permissions.
+- Verify mentors can manage roster, missing-checkout approvals/dismissals, reporting periods, thresholds and display selection without secondary approval; deny user, device and technical configuration APIs. Verify system administrators inherit mentor permissions.
 
 - Verify deactivation and role changes affect existing sessions, last-admin protection is atomic, and role/policy changes are audited.
 
@@ -535,7 +542,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Test the same kiosk URL and interface on Pi and iPhone, including mobile portrait/landscape, accessible numeric entry and submission, readable confirmations/presence, no horizontal overflow, registration over cellular/Wi-Fi and using a pre-enabled backup without an Admin switch; verify one open activation per kiosk and denied standby new scans/live-list access. Test handheld USB scanner compatibility on iPhone; if unsupported, document manual entry fallback. Verify Pi 3B+ operation for a full meeting without browser restarts, rapid scanning and typical confirmation under one second. Verify no camera permission requests or decoding dependencies.
 
-- Test failover racing with a scan commit, replay of committed requests from old activations, unseen delayed requests routed to mentor review, mismatched kiosk/activation identity, repeat review requests and revoked credentials. Verify audited mentor resolution and no duplicate hours.
+- Test failover racing with a scan commit, replay of committed requests from old activations, unseen delayed requests routed to mentor review, mismatched kiosk/activation identity, repeat review requests and revoked credentials. Verify no duplicate hours; stale-request resolution is deferred pending separate design.
 
 Test manual confirmation cancellation, expiry and changed attendance state; ambiguous scanner input must require confirmation.
 
