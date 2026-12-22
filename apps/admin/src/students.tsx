@@ -1,3 +1,4 @@
+import { StudentRosterCsv } from './student-roster-csv.js';
 import { EnrollmentManagement } from './enrollment.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/themes';
@@ -23,7 +24,7 @@ function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {ret
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',provisional_id_locked:'Complete the roster details without changing the captured ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement({accountId}:{accountId:string}) {
-  const {records:roster,isFetching,error:listError,accessDenied,loading}=useAdminList<Student>(studentsResource);
+  const {records:roster,isFetching,error:listError,accessDenied,loading,refetch}=useAdminList<Student>(studentsResource);
   const students=roster??[];
   const [createStudent,createState]=useCreate<StudentFields,Error,Student>(studentsResource,{}, {mutationMode:'pessimistic'});
   const [updateStudent,updateState]=useUpdate<Student>(studentsResource,{}, {mutationMode:'pessimistic'});
@@ -107,6 +108,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
     <Flex role="group" aria-label="Student actions" align="center" gap="3" wrap="wrap">
       <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
       <EnrollmentManagement/>
+      <StudentRosterCsv disabled={saving||auditBusy||accessDenied} onImported={()=>void refetch()}/>
     </Flex>
     <div className="student-workspace">
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">

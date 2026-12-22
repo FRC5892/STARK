@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { parseRosterCsv, rosterCsv } from './student-roster-csv.js';
 import express from 'express';
 import { z } from 'zod';
 import type { createDatabase } from './database.js';
@@ -5,6 +7,7 @@ import { rosterLock } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
 
 type Database = ReturnType<typeof createDatabase>;
+type RosterStudent = Awaited<ReturnType<Database['orm']['public']['Student']['all']>>[number];
 const fields = z.strictObject({
   externalId: z.string().trim().min(1).max(64).regex(/^[0-9]+$/),
   firstName: z.string().trim().min(1).max(100),
@@ -20,13 +23,83 @@ function snapshot(student: Omit<Fields,'firstName'|'lastName'> & {firstName:stri
   return {externalId,firstName,lastName,preferredName,graduationYear,active};
 }
 
+type ImportAction = 'add'|'complete'|'unchanged'|'conflict'|'invalid';
+function rosterPlan(csv:string, students:RosterStudent[]) {
+  const inputs=parseRosterCsv(csv);
+  const byId=new Map(students.map(s=>[s.externalId,s]));
+  const counts=new Map<string,number>();
+  for(const {data:{externalId}} of inputs)counts.set(externalId,(counts.get(externalId)??0)+1);
+  const entries=inputs.map(({row,data,malformed})=>{
+    const previous=byId.get(data.externalId);
+    const blankProvisional=previous&&previous.firstName===null&&previous.lastName===null&&!data.firstName&&!data.lastName&&
+      previous.active===data.active&&previous.preferredName===data.preferredName&&previous.graduationYear===data.graduationYear;
+    const parsed=fields.safeParse(data);
+    let action:ImportAction, detail:string;
+    if(malformed){action='invalid';detail='Check the number of cells and remove control characters';}
+    else if((counts.get(data.externalId)??0)>1){action='invalid';detail='Duplicate student ID in this file';}
+    else if(blankProvisional){action='unchanged';detail='Existing ID-only record';}
+    else if(!parsed.success){action='invalid';detail='Check the numeric ID, names, graduation year (1900–2200) and Active (true or false)';}
+    else if(!previous){action='add';detail='Add new student';}
+    else if(JSON.stringify(snapshot(previous))===JSON.stringify(snapshot(parsed.data))){action='unchanged';detail='Matches existing student';}
+    else if(previous.active&&parsed.data.active&&previous.firstName===null&&previous.lastName===null&&previous.preferredName===null&&previous.graduationYear===null){action='complete';detail='Complete existing ID-only record; keep its attendance';}
+    else{action='conflict';detail='Existing roster differs. Edit the student separately if needed.';}
+    return {view:{row,externalId:data.externalId,firstName:data.firstName,lastName:data.lastName,
+      preferredName:data.preferredName,graduationYear:data.graduationYear,active:data.active,action,detail},
+      data:parsed.data,previous};
+  });
+  const revision=createHash('sha256').update(JSON.stringify([csv,entries.map(({view,previous})=>
+    [view,previous?.id,previous?.updatedAt.toISOString()])])).digest('hex');
+  return {entries,revision};
+}
+
+const csvBody=z.strictObject({csv:z.string().min(1).max(65_536).refine(value=>Buffer.byteLength(value,'utf8')<=65_536)});
+const csvCommit=csvBody.extend({revision:z.string().regex(/^[0-9a-f]{64}$/),completeProvisional:z.boolean()});
 export function createStudentAdmin(db: Database, origin: string) {
   const router = express.Router();
   router.use((req,res,next)=>{
     if (!req.user) { res.status(401).json({error:'not_authenticated'}); return; }
     if (!hasPermission(req.user as HumanPrincipal,'roster.manage')) { res.status(403).json({error:'forbidden'}); return; }
-    if (req.method !== 'GET' && req.get('origin') !== origin) { res.status(403).json({error:'invalid_origin'}); return; }
+    if (!['GET','HEAD'].includes(req.method) && req.get('origin') !== origin) { res.status(403).json({error:'invalid_origin'}); return; }
     next();
+  });
+  router.get('/export.csv',async (_req,res)=>{
+    const students=await db.orm.public.Student.select('externalId','firstName','lastName','preferredName','graduationYear','active').orderBy(s=>s.externalId.asc()).all();
+    res.set('Cache-Control','no-store').attachment('stark-student-roster.csv').type('text/csv; charset=utf-8').send(rosterCsv(students));
+  });
+  router.post('/import/preview',express.json({limit:'256kb'}),async(req,res)=>{
+    const input=csvBody.safeParse(req.body);
+    if(!input.success){res.status(400).json({error:'invalid_input'});return;}
+    try{parseRosterCsv(input.data.csv);}catch(error){
+      res.status(400).json({error:'invalid_csv',message:(error as Error).message}); return;
+    }
+    const {entries,revision}=rosterPlan(input.data.csv,await db.orm.public.Student.all());
+    res.json({rows:entries.map(e=>e.view),revision});
+  });
+  router.post('/import/confirm',express.json({limit:'256kb'}),async(req,res)=>{
+    const input=csvCommit.safeParse(req.body);
+    if(!input.success){res.status(400).json({error:'invalid_input'});return;}
+    try{parseRosterCsv(input.data.csv);}catch{res.status(400).json({error:'invalid_csv'});return;}
+    const actorId=(req.user as HumanPrincipal).id;
+    const result=await db.transaction(async tx=>{
+      await rosterLock(tx);
+      const actor=await tx.orm.public.User.where({id:actorId}).first();
+      if(!actor?.active||!actor.googleSubject||!['MENTOR','SYSTEM_ADMIN'].includes(actor.role))return {status:403,error:'forbidden'};
+      const students=tx.orm.public.Student;
+      const {entries,revision}=rosterPlan(input.data.csv,await students.all());
+      if(revision!==input.data.revision)return {status:409,error:'stale_preview'};
+      if(entries.some(e=>e.view.action==='invalid'))return {status:400,error:'invalid_csv_rows'};
+      let added=0,completed=0,skipped=0;
+      for(const {view,data,previous} of entries){
+        if(!data||(view.action!=='add'&&!(view.action==='complete'&&input.data.completeProvisional&&previous))){skipped++;continue;}
+        const student=previous?await students.where({id:previous.id}).updateFirst(data):await students.create(data);
+        if(!student)throw new Error('Roster changed unexpectedly');
+        await tx.orm.public.StudentAudit.create({studentId:student.id,actorId,action:previous?'UPDATED':'CREATED',
+          before:previous?snapshot(previous):null,after:snapshot(student)});
+        if(previous)completed++;else added++;
+      }
+      return {status:200,added,completed,skipped};
+    });
+    res.status(result.status).json(result.error?{error:result.error}:{added:result.added,completed:result.completed,skipped:result.skipped});
   });
   router.use(express.json({limit:'8kb'}));
   router.get('/',async (_req,res)=>{

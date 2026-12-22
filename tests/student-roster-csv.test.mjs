@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {once} from 'node:events';
+import {request} from 'node:http';
+import express from 'express';
+import {createApp} from '../apps/server/dist/app.js';
+import {createDatabase} from '../apps/server/dist/database.js';
+import {createStudentAdmin} from '../apps/server/dist/student-admin.js';
+
+const origin='http://localhost:3000';
+
+test('student roster CSV requires confirmation, preserves IDs, and audits additive changes', async()=>{
+  assert.ok(process.env.DATABASE_URL,'Use a disposable test database');
+  const db=createDatabase(process.env.DATABASE_URL);
+  const who=await db.orm.public.User.create({email:'roster-import-mentor@example.test',role:'MENTOR',
+    googleSubject:'synthetic-roster-import-mentor',displayName:'Sample Mentor',active:true});
+  const ids=['000000074101','000000074102','000000074103'];
+  const principal={id:who.id,email:who.email,displayName:who.displayName,role:who.role};
+  const router=express.Router();
+  router.use('/admin',(req,_res,next)=>{if(req.get('x-test-mentor')==='yes')req.user=principal;next();});
+  router.use('/admin/students',createStudentAdmin(db,origin));
+  const server=createApp({checkDatabase:async()=>{},version:'test',assetsRoot:'/not-used',humanAuth:router}).listen(0,'127.0.0.1');
+  await once(server,'listening');
+  function call(path,{mentor=false,body,requestOrigin=origin}={}){
+    return new Promise((resolve,reject)=>{
+      const headers={host:'localhost:3000',...(mentor?{'x-test-mentor':'yes'}:{}),
+        ...(body===undefined?{}:{'Content-Type':'application/json',Origin:requestOrigin})};
+      const req=request({host:'127.0.0.1',port:server.address().port,path:'/api/v1'+path,
+        headers,method:body===undefined?'GET':'POST'},r=>{
+        let received='';r.setEncoding('utf8');r.on('data',chunk=>{received+=chunk;});
+        r.on('end',()=>{
+          try{assert.equal(r.headers['cache-control'],'no-store');resolve({status:r.statusCode,value:r.headers['content-type']?.startsWith('text/csv')?received:JSON.parse(received)});}
+          catch(error){reject(error);}
+        });
+      });
+      req.on('error',reject);req.end(body===undefined?undefined:JSON.stringify(body));
+    });
+  }
+  const root='/admin/students';
+  const admin=(path,body)=>call(root+path,{mentor:true,body});
+  const header='Student ID,First name,Last name,Preferred name,Graduation year,Active\r\n';
+  const fresh=ids[0]+',"Casey, Junior",Sample,\'=Synthetic,2030,true\r\n';
+  const csv=header+fresh+ids[1]+',Provisional,Fixture,,2031,true\r\n'+ids[2]+',Don’t,Overwrite,,2032,true\r\n';
+  try{
+    assert.equal((await call(root+'/export.csv')).status,401);
+    assert.equal((await call(root+'/import/preview',{mentor:true,body:{csv},requestOrigin:'https://wrong.test'})).status,403);
+    const provisional=await db.orm.public.Student.create({externalId:ids[1],firstName:null,lastName:null,preferredName:null,graduationYear:null,active:true});
+    const existing=await db.orm.public.Student.create({externalId:ids[2],firstName:'Existing',lastName:'Student',preferredName:null,graduationYear:null,active:false});
+    const preview=(await admin('/import/preview',{csv})).value;
+    assert.deepEqual(preview.rows.map(r=>r.action),['add','complete','conflict']);
+    assert.equal(await db.orm.public.Student.where({externalId:ids[0]}).first(),null);
+    const duplicates=await admin('/import/preview',{csv:header+fresh+fresh});
+    assert.deepEqual(duplicates.value.rows.map(r=>r.action),['invalid','invalid']);
+    assert.equal((await admin('/import/confirm',{csv:header+fresh+fresh,revision:duplicates.value.revision,completeProvisional:false})).status,400);
+    assert.equal((await admin('/import/preview',{csv:header+ids[0]+',"unterminated'})).status,400);
+    const payload={csv,revision:preview.revision,completeProvisional:true};
+    assert.equal((await admin('/import/confirm',{...payload,csv:csv.replace('Fixture','Changed')})).status,409);
+    const concurrent=await Promise.all([admin('/import/confirm',payload),admin('/import/confirm',payload)]);
+    assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+    assert.deepEqual(concurrent.find(r=>r.status===200).value,{added:1,completed:1,skipped:1});
+    const added=await db.orm.public.Student.where({externalId:ids[0]}).first();
+    const updated=await db.orm.public.Student.where({externalId:ids[1]}).first();
+    assert.equal(added.firstName,'Casey, Junior');
+    assert.equal(added.preferredName,'=Synthetic');
+    assert.equal(updated.id,provisional.id);
+    assert.equal(updated.firstName,'Provisional');
+    assert.equal((await db.orm.public.Student.where({id:existing.id}).first()).firstName,'Existing');
+    assert.equal((await db.orm.public.StudentAudit.where({actorId:who.id}).all()).length,2);
+    const exported=await admin('/export.csv');
+    assert.equal(exported.status,200);
+    assert.ok(exported.value.includes('"'+ids[0]+'","Casey, Junior","Sample","\'=Synthetic","2030","true"'));
+    const roundTrip=await admin('/import/preview',{csv:exported.value});
+    assert.deepEqual(roundTrip.value.rows.filter(row=>ids.includes(row.externalId)).map(row=>row.action),['unchanged','unchanged','unchanged']);
+  }finally{
+    await new Promise(resolve=>server.close(resolve));
+    try{
+      for(const externalId of ids){
+        const student=await db.orm.public.Student.where({externalId}).first();
+        if(student){await db.orm.public.StudentAudit.where({studentId:student.id}).deleteAll();await db.orm.public.Student.where({id:student.id}).deleteFirst();}
+      }
+      await db.orm.public.User.where({id:who.id}).deleteFirst();
+    }finally{await db.close();}
+  }
+});
