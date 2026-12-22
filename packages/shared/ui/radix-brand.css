@@ -1,0 +1,6 @@
+/* Apply the existing STARK primary fill where Radix is used. */
+.radix-themes button[data-brand-primary] {
+  --accent-9:var(--stark-primary-fill);
+  --accent-10:var(--stark-primary-fill);
+  --accent-contrast:var(--stark-primary-text);
+}

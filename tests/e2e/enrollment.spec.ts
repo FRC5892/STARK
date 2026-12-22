@@ -49,16 +49,20 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(page.getByRole('checkbox',{name:/team-issued ID/i})).toHaveCount(0);
   const studentId=page.getByLabel('Student ID');
   await expect(studentId).toHaveAttribute('required','');
+  await expect(studentId.locator('..')).toHaveClass(/rt-TextFieldRoot/);
   await studentId.fill('00007401');
   await page.getByLabel('First name').fill('Ada');
   await page.getByLabel('Last name').fill('Sample');
   const graduationYear=page.getByRole('combobox',{name:'Graduation year'});
-  await expect(graduationYear).toHaveValue('');
-  await expect(graduationYear.getByRole('option')).toHaveText([
-    'Select graduation year','2026','2027','2028','2029','2030','2031',
-  ]);
-  await graduationYear.selectOption('2030');
-  await page.getByRole('button',{name:'Submit enrollment'}).click();
+  await expect(graduationYear).toHaveText('Select graduation year');
+  await expect(graduationYear).toHaveClass(/rt-SelectTrigger/);
+  await graduationYear.click();
+  const years=page.getByRole('listbox');
+  await expect(years.getByRole('option')).toHaveText(['2026','2027','2028','2029','2030','2031']);
+  await years.getByRole('option',{name:'2030',exact:true}).click();
+  const submit=page.getByRole('button',{name:'Submit enrollment'});
+  await expect(submit).toHaveClass(/rt-Button/);
+  await submit.click();
   await expect(page.getByRole('heading',{name:'Enrollment received'})).toBeVisible();
   expect(submitted).toBe(true);
   await expect(page.getByLabel('Student ID')).toHaveCount(0);

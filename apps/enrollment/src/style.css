@@ -1,7 +1,5 @@
 @import "../../../packages/shared/src/brand.css";
+@import "../../../packages/shared/ui/radix-brand.css";
 
 .enrollment-shell { max-width: 38rem; margin-inline:auto; }
 .enrollment-content { margin-block-start:var(--stark-space-6); }
-.enrollment-content form { display:grid; gap:var(--stark-space-3); }
-.enrollment-content label { display:grid; gap:var(--stark-space-1); }
-.enrollment-content form button { margin-block-start:var(--stark-space-2); }

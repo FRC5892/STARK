@@ -213,7 +213,7 @@ GET /api/v1/admin/users returns {users}; POST accepts {email, role}; PATCH /api/
 
 ## Mobile-first administration UI
 
-The [STARK UI style guide](UI_STYLE_GUIDE.md) is the source of truth for visual and interaction conventions. Shared values live in `packages/shared/src/brand.css`. The entries share CSS but not the Admin runtime; Kiosk and Enrollment do not import Radix or the Admin data layer.
+The [STARK UI style guide](UI_STYLE_GUIDE.md) is the source of truth for visual and interaction conventions. Shared values live in `packages/shared/src/brand.css`. The entries share CSS but not the Admin runtime. Kiosk keeps native controls; Enrollment shares Radix form controls with Admin without importing the Admin data layer.
 
 Home Screen builds declare their palette in theme-color metadata and use safe-area environment values. The outer Admin tab dock reaches the viewport's top edge; only the inner strip scrolls horizontally. iOS or foldable system chrome can be outside the drawable viewport, so validate it on physical devices. Admin does not use a service worker or a proprietary viewport-reset workaround.
 

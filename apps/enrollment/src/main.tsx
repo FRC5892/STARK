@@ -1,5 +1,9 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
+import {Button,Flex,Text,Theme} from '@radix-ui/themes';
+import '@radix-ui/themes/styles.css';
+import {FormPrimaryButton,FormSelectField,FormTextField} from '../../../packages/shared/ui/radix-form.js';
+import {useMediaQuery} from '../../../packages/shared/ui/use-media-query.js';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
 import './style.css';
 
@@ -19,6 +23,7 @@ async function enrollment(action:'session'|'submit',data:Record<string,unknown>,
   });
 }
 function Enrollment(){
+  const dark=useMediaQuery('(prefers-color-scheme: dark)');
   const [screen,setScreen]=useState<Screen>(()=>/^[A-Za-z0-9_-]{43}$/.test(token)?'loading':'closed');
   const [session,setSession]=useState<{name:string;expiresAt:string}|null>(null);
   const [draft,setDraft]=useState(empty);
@@ -70,35 +75,36 @@ function Enrollment(){
     }catch{setError('Could not confirm your enrollment. Try again');}
     finally{setSaving(false);}
   }
-  return <main className="stark-ui enrollment-shell" data-reload-busy={saving} data-reload-dirty={Object.values(draft).some(Boolean)}>
+  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className="stark-ui enrollment-shell" data-reload-busy={saving} data-reload-dirty={Object.values(draft).some(Boolean)}>
     <header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Enrollment</h1></header>
     <section className="enrollment-content">
       {screen==='loading'?<p role="status">Checking enrollment link…</p>:
       screen==='closed'?<><h2>Enrollment unavailable</h2><p>Ask a mentor for a current enrollment link</p></>:
       screen==='unavailable'?<><h2>Could not open enrollment</h2><p>Check your connection and try again</p>
-        <button onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</button></>:
+        <Button variant="soft" color="gray" onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</Button></>:
       screen==='sent'?<><h2 tabIndex={-1} ref={node=>node?.focus()}>Enrollment received</h2>
         <p>A mentor may review what you submitted. This does not check you in</p></>:
       <><h2>{session?.name}</h2><p>Enter your details for the team roster</p>
-        <form onSubmit={send}>
-          <label>Student ID<input required inputMode="numeric" pattern="[0-9]+" autoComplete="off" maxLength={64}
-            value={draft.externalId} disabled={saving} onChange={e=>update('externalId',e.target.value)}/></label>
-          <label>First name<input required autoComplete="given-name" maxLength={100}
-            value={draft.firstName} disabled={saving} onChange={e=>update('firstName',e.target.value)}/></label>
-          <label>Last name<input required autoComplete="family-name" maxLength={100}
-            value={draft.lastName} disabled={saving} onChange={e=>update('lastName',e.target.value)}/></label>
-          <label>Preferred name (optional)<input autoComplete="nickname" maxLength={100}
-            value={draft.preferredName} disabled={saving} onChange={e=>update('preferredName',e.target.value)}/></label>
-          <label>Graduation year<select required value={draft.graduationYear} disabled={saving}
-            onChange={e=>update('graduationYear',e.target.value)}>
-            <option value="" disabled>Select graduation year</option>
-            {graduationYears.map(year=><option key={year} value={year}>{year}</option>)}
-          </select></label>
-          {error&&<p className="stark-error" role="alert">{error}</p>}
-          <button type="submit" className="stark-primary" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</button>
-        </form>
+        <Flex asChild direction="column" gap="3"><form onSubmit={send}>
+          <FormTextField label="Student ID" required inputMode="numeric" pattern="[0-9]+" autoComplete="off" maxLength={64}
+            value={draft.externalId} disabled={saving} onChange={e=>update('externalId',e.target.value)}/>
+          <FormTextField label="First name" required autoComplete="given-name" maxLength={100}
+            value={draft.firstName} disabled={saving} onChange={e=>update('firstName',e.target.value)}/>
+          <FormTextField label="Last name" required autoComplete="family-name" maxLength={100}
+            value={draft.lastName} disabled={saving} onChange={e=>update('lastName',e.target.value)}/>
+          <FormTextField label="Preferred name (optional)" autoComplete="nickname" maxLength={100}
+            value={draft.preferredName} disabled={saving} onChange={e=>update('preferredName',e.target.value)}/>
+          <FormSelectField label="Graduation year" placeholder="Select graduation year" required
+            value={draft.graduationYear} disabled={saving} onValueChange={value=>update('graduationYear',value)}>
+            {graduationYears.map(year=><option key={year} value={String(year)}>{year}</option>)}
+          </FormSelectField>
+          {error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}
+          <Flex justify="end">
+            <FormPrimaryButton type="submit" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</FormPrimaryButton>
+          </Flex>
+        </form></Flex>
       </>}
     </section>
-  </main>;
+  </main></Theme>;
 }
 createRoot(document.getElementById('root')!).render(<Enrollment/>);
