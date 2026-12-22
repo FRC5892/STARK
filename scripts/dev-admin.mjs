@@ -82,6 +82,8 @@ async function installFixtures(context, origin, role) {
           meetingCount:new Set(counted.map(row=>row.meetingDay)).size,sessionCount:counted.length,totalMs:approvedMs};
       }),hasMore:false});
     }
+    if(path==='admin/enrollment/sessions/open'&&method==='GET')return reply({sessions:[],pendingReviewCount:0});
+    if(path==='admin/enrollment/sessions'&&method==='GET')return reply({sessions:[],pending:[],activity:[]});
     if(resource!=='students'&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     const body=request.postDataJSON()??{};
     if(resource==='students'){

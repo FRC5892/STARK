@@ -2,7 +2,7 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import {Button,Flex,Text,Theme} from '@radix-ui/themes';
 import '@radix-ui/themes/styles.css';
-import {FormPrimaryButton,FormSelectField,FormTextField} from '../../../packages/shared/ui/radix-form.js';
+import {FormPrimaryButton,FormGraduationYearField,FormTextField} from '../../../packages/shared/ui/radix-form.js';
 import {useMediaQuery} from '../../../packages/shared/ui/use-media-query.js';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
 import './style.css';
@@ -27,8 +27,6 @@ function Enrollment(){
   const [screen,setScreen]=useState<Screen>(()=>/^[A-Za-z0-9_-]{43}$/.test(token)?'loading':'closed');
   const [session,setSession]=useState<{name:string;expiresAt:string}|null>(null);
   const [draft,setDraft]=useState(empty);
-  const currentYear=new Date().getFullYear();
-  const graduationYears=Array.from({length:6},(_,offset)=>currentYear+offset);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [recheck,setRecheck]=useState(0);
@@ -94,10 +92,7 @@ function Enrollment(){
             value={draft.lastName} disabled={saving} onChange={e=>update('lastName',e.target.value)}/>
           <FormTextField label="Preferred name (optional)" autoComplete="nickname" maxLength={100}
             value={draft.preferredName} disabled={saving} onChange={e=>update('preferredName',e.target.value)}/>
-          <FormSelectField label="Graduation year" placeholder="Select graduation year" required
-            value={draft.graduationYear} disabled={saving} onValueChange={value=>update('graduationYear',value)}>
-            {graduationYears.map(year=><option key={year} value={String(year)}>{year}</option>)}
-          </FormSelectField>
+          <FormGraduationYearField required value={draft.graduationYear} disabled={saving} onValueChange={value=>update('graduationYear',value)}/>
           {error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}
           <FormPrimaryButton type="submit" size="4" mt="5" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</FormPrimaryButton>
         </form></Flex>

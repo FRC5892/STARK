@@ -37,10 +37,13 @@ async function postCsv<T>(action:string,data:unknown):Promise<T>{
 export function StudentOperations({disabled,accessDenied,onImported,children}:{disabled:boolean;accessDenied:boolean;onImported:()=>void;children:ReactNode}){
   const menuRef=useRef<HTMLDivElement>(null);
   const manageRef=useRef<HTMLButtonElement>(null);
-  const fromSummary=useRef(false);
+  const reviewRef=useRef<HTMLButtonElement>(null);
+  const fromSummary=useRef<'menu'|'manage'|'review'>('menu');
   const openEnrollments=useOpenEnrollments(!accessDenied);
   const sessions=accessDenied||openEnrollments.isError?[]:(openEnrollments.data?.sessions??[]).filter(s=>Date.parse(s.expiresAt)>Date.now());
+  const pendingReviews=accessDenied||openEnrollments.isError?0:openEnrollments.data?.pendingReviewCount??0;
   const [enrollmentOpen,setEnrollmentOpen]=useState(false);
+  const [reviewFirst,setReviewFirst]=useState(false);
   const [open,setOpen]=useState(false);
   const [csv,setCsv]=useState('');
   const [preview,setPreview]=useState<Preview|null>(null);
@@ -97,28 +100,37 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
   }
 
   const menuTrigger=()=>menuRef.current?.querySelector('button');
-  function manageEnrollment(summary:boolean){
+  function manageEnrollment(source:'menu'|'manage'|'review'){
     if(!canLeaveDraft())return;
-    fromSummary.current=summary;
+    fromSummary.current=source;
+    setReviewFirst(source==='review');
     setEnrollmentOpen(true);
   }
   function enrollmentTrigger(){
-    return fromSummary.current&&manageRef.current?.isConnected?manageRef.current:menuTrigger();
+    const trigger=fromSummary.current==='review'?reviewRef.current:fromSummary.current==='manage'?manageRef.current:null;
+    return trigger?.isConnected?trigger:menuTrigger();
   }
   return <Flex direction="column" gap="3">
     <Flex role="group" aria-label="Student actions" align="center" justify="between" gap="3" wrap="wrap">
     {children}
     <div ref={menuRef}><AdminOperationsMenu label="Student roster operations">
-      <AdminOperationItem icon="enrollment" disabled={disabled||busy} onSelect={()=>manageEnrollment(false)}>Enrollment</AdminOperationItem>
+      <AdminOperationItem icon="enrollment" disabled={disabled||busy} onSelect={()=>manageEnrollment('menu')}>Enrollment</AdminOperationItem>
       <AdminOperationItem icon="import" disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</AdminOperationItem>
       <AdminOperationItem icon="export" disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</AdminOperationItem>
     </AdminOperationsMenu></div>
     </Flex>
+    {pendingReviews>0&&<Card size="2" variant="surface" aria-label="Enrollment reviews">
+      <Flex justify="between" align="center" gap="2">
+        <Flex align="center" gap="2" wrap="wrap"><Text weight="medium">Enrollment reviews</Text><Badge color="amber" radius="full">{pendingReviews} pending</Badge></Flex>
+        <AdminButton size="2" ref={reviewRef} aria-label="Review enrollment submissions" aria-haspopup="dialog" disabled={disabled||busy}
+          onClick={()=>manageEnrollment('review')}>Review</AdminButton>
+      </Flex>
+    </Card>}
     {sessions.length>0&&<Card size="2" variant="surface" aria-label="Open enrollments">
       <Flex direction="column" gap="2">
         <Flex justify="between" align="center" gap="2" wrap="wrap">
           <Text weight="medium">Open enrollments</Text>
-          <AdminButton size="2" ref={manageRef} aria-label="Manage enrollment" aria-haspopup="dialog" disabled={disabled||busy} onClick={()=>manageEnrollment(true)}>Manage</AdminButton>
+          <AdminButton size="2" ref={manageRef} aria-label="Manage enrollment" aria-haspopup="dialog" disabled={disabled||busy} onClick={()=>manageEnrollment('manage')}>Manage</AdminButton>
         </Flex>
         {sessions.map(session=><Flex key={session.id} justify="between" align="center" gap="2">
           <Flex direction="column" gap="0" minWidth="0">
@@ -129,8 +141,8 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
         </Flex>)}
       </Flex>
     </Card>}
-    {!accessDenied&&openEnrollments.isError&&<Text size="2" color="gray">Can’t check open enrollments</Text>}
-    <EnrollmentManagement open={enrollmentOpen} onDismiss={()=>setEnrollmentOpen(false)} restoreFocus={enrollmentTrigger}/>
+    {!accessDenied&&openEnrollments.isError&&<Text size="2" color="gray">Can’t check enrollment status</Text>}
+    <EnrollmentManagement open={enrollmentOpen} reviewFirst={reviewFirst} onDismiss={()=>setEnrollmentOpen(false)} restoreFocus={enrollmentTrigger}/>
     {downloadError&&<AdminError>{downloadError}</AdminError>}
     {open&&<AdminDialog id="student-import-dialog" title="Import student roster"
       description="Choose a UTF-8 CSV with Student ID, First name, and Last name. Preferred name, Graduation year, and Active are optional."

@@ -46,6 +46,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
   try{
     assert.equal((await call('/admin/enrollment/sessions')).status,401);
     assert.equal((await call('/admin/enrollment/sessions/open')).status,401);
+    const pendingBaseline=(await admin('/sessions/open')).value.pendingReviewCount;
     assert.equal((await call('/admin/enrollment/sessions',{mentor:true,body:{name:'Wrong origin',expiresInHours:24},requestOrigin:'https://wrong.test'})).status,403);
     const create=await admin('/sessions',{name:'Synthetic January',expiresInHours:24});
     assert.equal(create.status,201,JSON.stringify(create.value));
@@ -59,7 +60,8 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     assert.equal(open.status,200);
     assert.deepEqual(open.value.sessions.find(s=>s.id===sessionId),{id:sessionId,name:create.value.session.name,expiresAt:create.value.session.expiresAt,enrolledCount:0});
     assert.ok(!JSON.stringify(open.value).includes(token));
-    assert.deepEqual(Object.keys(open.value),['sessions']);
+    assert.deepEqual(Object.keys(open.value),['sessions','pendingReviewCount']);
+    assert.equal(open.value.pendingReviewCount,pendingBaseline);
     await db.orm.public.EnrollmentSession.where({id:sessionId}).updateFirst({expiresAt:new Date(Date.now()-60_000)});
     assert.ok(!(await admin('/sessions/open')).value.sessions.some(s=>s.id===sessionId));
     await db.orm.public.EnrollmentSession.where({id:sessionId}).updateFirst({expiresAt:new Date(create.value.session.expiresAt)});
@@ -86,6 +88,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     assert.equal((await publicCall('/session',{token:replace.value.token})).status,200);
     assert.equal((await admin('/sessions/'+sessionId+'/close',{})).status,200);
     assert.ok(!(await admin('/sessions/open')).value.sessions.some(s=>s.id===sessionId));
+    assert.equal((await admin('/sessions/open')).value.pendingReviewCount,pendingBaseline+2,'Reviews remain visible after closure');
     assert.equal((await publicCall('/submit',{...drafts[0],token:replace.value.token,requestId:randomUUID()})).status,404);
     const decision={decision:'approve',...drafts[1],expectedStudentId:provisional.id,expectedUpdatedAt:item.current.updatedAt};
     const stale=await admin('/submissions/'+item.id+'/review',{...decision,expectedUpdatedAt:'2025-01-01T00:00:00.000Z'});
@@ -99,6 +102,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     const duplicate=pending.find(s=>s.reason==='possible_duplicate');
     assert.equal((await admin('/submissions/'+duplicate.id+'/review',{decision:'reject'})).status,200);
     assert.equal((await admin('/sessions')).value.sessions.find(s=>s.id===sessionId).enrolledCount,2,'Approved distinct students count; rejected submissions do not');
+    assert.equal((await admin('/sessions/open')).value.pendingReviewCount,pendingBaseline);
     assert.equal((await db.orm.public.Student.where({externalId:ids[0]}).all()).length,1);
     assert.equal(await db.orm.public.Student.where({externalId:ids[2]}).first(),null);
   }finally{

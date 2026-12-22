@@ -8,6 +8,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { studentsResource, useAdminList } from './data-provider.js';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { FormGraduationYearField } from '../../../packages/shared/ui/radix-form.js';
 import './students.css';
 
 type StudentFields = {externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;active:boolean};
@@ -76,11 +77,11 @@ export function StudentManagement({accountId}:{accountId:string}) {
     }catch{setAuditError('Could not load student history. Please retry.');}
     finally{setAuditBusy(false);}
   }
-  function field(key:'externalId'|'firstName'|'lastName'|'preferredName'|'graduationYear',label:string,required=false) {
-    const numeric=key==='externalId'||key==='graduationYear';
+  function field(key:'externalId'|'firstName'|'lastName'|'preferredName',label:string,required=false) {
+    const numeric=key==='externalId';
     return <AdminTextField label={label} value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
-        required={required} disabled={saving||(key==='externalId'&&editing?.firstName===null)} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':key==='graduationYear'?'[0-9]{4}':undefined}
-        maxLength={key==='externalId'?64:key==='graduationYear'?4:100} autoComplete="off" />;
+        required={required} disabled={saving||(key==='externalId'&&editing?.firstName===null)} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':undefined}
+        maxLength={key==='externalId'?64:100} autoComplete="off" />;
   }
   const submitLabel=editing?(saving?'Saving…':'Save student'):(saving?'Adding…':'Add');
   const rosterForm = <Grid asChild columns="minmax(0, 1fr)" gap="4"><form onSubmit={save}>
@@ -91,7 +92,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
             {field('preferredName','Preferred first name (optional)')}
             {draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}
           </Grid>
-          {field('graduationYear','Graduation year (optional)')}
+          <FormGraduationYearField allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
           <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
           {error&&<AdminError>{error}</AdminError>}
           <AdminFormActions leading={<AdminButton disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton>}>
