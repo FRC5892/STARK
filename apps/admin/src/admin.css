@@ -19,15 +19,19 @@
   .admin-heading:not(.admin-heading-auth) .stark-page-title { font-size:1.125rem; }
 }
 .admin-shell.admin-shell-auth {
-  /* Reserve room for Reload on both ends so the group stays centered and
-     can scroll on short screens without overlapping the top-right control. */
+  /* Center the auth group at the upper golden-section point (38.2%).
+     Twice the 11.8% offset goes into bottom padding. Reduce the bias
+     on short screens to leave room for the form and the Reload button. */
   --admin-sign-in-inset: max(var(--stark-gutter), env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
   position:relative;
   display:flex;
   flex-direction:column;
   justify-content:center;
   gap:var(--stark-space-4);
-  padding-block:calc(var(--admin-sign-in-inset) + var(--stark-control-height) + var(--stark-space-2));
+  --admin-auth-padding:calc(var(--admin-sign-in-inset) + var(--stark-control-height) + var(--stark-space-2));
+  padding-block:var(--admin-auth-padding);
+  padding-block-end:calc(var(--admin-auth-padding) + clamp(0px, 100vh - 290px, 23.6068vh));
+  padding-block-end:calc(var(--admin-auth-padding) + clamp(0px, 100dvh - 290px, 23.6068dvh));
 }
 .admin-shell .admin-heading-auth { grid-template-columns:minmax(0,1fr); }
 .admin-heading-auth .stark-page-title { text-align:center; }
