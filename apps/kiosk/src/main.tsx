@@ -201,6 +201,7 @@ function Kiosk(){
     test?{kind:'test',id:test.id}:
       !paired.device.test&&paired.status==='active'&&paired.device.activation?{kind:'live',id:paired.device.activation.id}:null:null;
   const displayOnly=rosterScope?.kind==='live'&&!destination;
+  const showPrelaunchMessage=connection==='online'&&status?.status==='active'&&!displayOnly&&!destination;
   const badgeState=connection!=='online'?connection:pair?'pairing':test?'test':displayOnly?'view-only':deviceStatus??'unavailable';
   const badgeLabel={test:'Test mode','view-only':'View only',active:'Active',standby:'Standby',unpaired:'Needs setup',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
   const canRefresh=connection==='online'&&!!paired;
@@ -229,7 +230,7 @@ function Kiosk(){
     </header>
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}>
     <CheckedInRoster scope={rosterScope} revision={rosterRevision} onAuthorizationChange={refresh}>
-    <section>{connection==='online'&&!displayOnly&&!destination&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
+    <section>{connection==='online'&&!displayOnly&&!destination&&!showPrelaunchMessage&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk authorization…</p>:connection!=='online'?<>
         {connection==='unavailable'&&<p className="stark-error">STARK is temporarily unavailable</p>}
         <p className="stark-pending stark-muted" role="status"><span className="stark-spinner" aria-hidden="true"/>Reconnecting automatically</p>
@@ -247,7 +248,7 @@ function Kiosk(){
       </>}
       {lastRegisteredDevice&&<BarcodePilot deviceId={lastRegisteredDevice} destination={destination}
         online={connection==='online'&&paired?.device.id===lastRegisteredDevice} refreshStatus={refresh} onAttendanceChanged={invalidateRoster} retryRef={scanRetry}/>}
-      {!displayOnly&&connection!=='checking'&&!destination&&!(connection==='online'&&status?.status==='active')&&
+      {!displayOnly&&connection!=='checking'&&!destination&&!showPrelaunchMessage&&
         <small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
       {error&&<p role="alert">{error}</p>}
     </section>
