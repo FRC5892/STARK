@@ -1,5 +1,5 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
-import { Button, Checkbox, Flex, IconButton, Switch, Select, Table, Text, TextField } from '@radix-ui/themes';
+import { Badge, Button, Checkbox, Flex, IconButton, Switch, Select, Table, Text, TextField } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 
@@ -60,6 +60,34 @@ export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLa
   return <Flex direction="column" gap="1">
     <Text as="label" size="2" weight="medium" htmlFor={id}>{label}</Text>
     {control}
+  </Flex>;
+}
+
+const availabilityLabels={active:'Active',disabled:'Disabled'} as const;
+const statusBadgeProps={
+  active:{label:availabilityLabels.active,color:'jade',variant:'soft'},
+  disabled:{label:availabilityLabels.disabled,color:'gray',variant:'outline'},
+  pending:{label:'Pending',color:'amber',variant:'soft',title:'Awaiting first sign-in'},
+  revoked:{label:'Revoked',color:'red',variant:'outline'},
+} as const;
+
+export function AdminStatusBadge({state}:{state:keyof typeof statusBadgeProps}) {
+  const {label,...props}=statusBadgeProps[state];
+  return <Badge {...props} size="1" radius="full">{label}</Badge>;
+}
+
+export function AdminAvailabilityField(props:Pick<ComponentProps<typeof AdminBinaryControl>,'label'|'checked'|'disabled'|'onCheckedChange'>) {
+  return <AdminBinaryControl {...props} layout="field" onLabel={availabilityLabels.active} offLabel={availabilityLabels.disabled}/>;
+}
+
+export function AdminEditButton({target,...props}:{target:string}&Pick<ComponentProps<typeof Button>,'aria-controls'|'disabled'|'onClick'>) {
+  return <AdminButton {...props} size="2" aria-label={'Edit '+target} aria-haspopup="dialog"><Text wrap="nowrap">Edit</Text></AdminButton>;
+}
+
+export function AdminFormActions({leading,children}:{leading?:ReactNode;children:ReactNode}) {
+  return <Flex gap="3" wrap="wrap" align="center" justify={leading?'between':'end'}>
+    {leading}
+    <Flex gap="3" justify="end">{children}</Flex>
   </Flex>;
 }
 

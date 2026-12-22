@@ -73,3 +73,38 @@ test('the kiosk audit stays open on failure and retries only on request',async({
   await expect(activity.getByRole('alert')).toHaveCount(0);
   expect(reads).toBe(2);
 });
+
+test('the open kiosk audit refreshes after an edit',async({page})=>{
+  await setup(page);
+  let reads=0;
+  let renamed=false;
+  await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{
+    devices:[renamed?{...sampleDevice,label:'Lab kiosk'}:sampleDevice],
+  }}));
+  await page.route('**/api/v1/admin/kiosks/'+sampleDevice.id,route=>{
+    expect(route.request().method()).toBe('PATCH');
+    expect(route.request().postDataJSON()).toEqual({label:'Lab kiosk'});
+    renamed=true;
+    return route.fulfill({json:{device:{...sampleDevice,label:'Lab kiosk'}}});
+  });
+  await page.route('**/api/v1/admin/kiosks/audit',route=>{
+    reads++;
+    return route.fulfill({json:{logs:renamed?[{
+      ...logs[0],id:'log-3',action:'Kiosk_renamed',occurredAt:'2026-12-20T04:32:00Z',
+    },...logs]:logs}});
+  });
+  await page.goto('/admin/?view=kiosks');
+  const trigger=page.getByRole('button',{name:'Kiosk audit',exact:true});
+  const activity=page.getByRole('region',{name:'Recent kiosk activity'});
+  await trigger.click();
+  await expect(activity.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('button',{name:'Edit Workshop kiosk'}).click();
+  const edit=page.getByRole('dialog',{name:'Edit kiosk'});
+  await expect(edit.getByText('Active',{exact:true})).toBeVisible();
+  await edit.getByRole('textbox',{name:'Kiosk name'}).fill('Lab kiosk');
+  await edit.getByRole('button',{name:'Save'}).click();
+  await expect(edit).toHaveCount(0);
+  await expect(trigger).toHaveAttribute('aria-expanded','true');
+  await expect(activity.getByText('Kiosk renamed',{exact:true})).toBeVisible();
+  expect(reads).toBe(2);
+});

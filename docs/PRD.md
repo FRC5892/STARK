@@ -144,7 +144,7 @@ Future release: fixed, reusable QR URL; mobile-friendly numeric ID entry; no stu
 
 ## Independent kiosk activation
 
-Multiple registered devices are allowed, including a Raspberry Pi and an iPhone backup. Normally only one kiosk is in use. System users activate or deactivate each paired device independently. A pre-enabled backup needs no Admin action during failover; a standby backup must first be activated. Active kiosks share the same meeting attendance and roster. New offline scans remain out of scope.
+Multiple registered devices are allowed, including a Raspberry Pi and an iPhone backup. Normally only one kiosk is in use. System users enable or disable paired devices individually in Edit kiosk. A pre-enabled backup needs no Admin action during failover; a standby backup must first be activated. Active kiosks share the same meeting attendance and roster. New offline scans remain out of scope.
 
 ## Responsive kiosk on mobile devices
 
@@ -152,7 +152,7 @@ Multiple registered devices are allowed, including a Raspberry Pi and an iPhone 
 
 - Support a handheld USB HID keyboard scanner on the iPhone if compatibility testing succeeds, using a suitable data adapter if needed. Manual numeric entry is the required fallback. Camera and webcam barcode scanning are excluded from project scope, including planned future enhancements; no camera permissions, decoding libraries or camera settings. Guided Access is optional. Keep human administration and kiosk credentials isolated; separate web origins remain a proposed approach.
 
-- The administration portal shows registered devices, active/standby/revoked state, current activation, last seen and per-device status controls. Re-enabling a device creates a new activation ID.
+- The administration portal shows registered devices, Active/Disabled/Revoked state, current activation, last seen and per-device actions. Activation creates a new activation ID.
 
 ## Network connectivity and request recovery
 
@@ -423,7 +423,7 @@ The exact schema may change during implementation. The key design constraint is 
 
 - Registration and activation are independent. Registering a backup does not revoke or deactivate the current kiosk. System administrators change only the selected kiosk’s status; every activation receives a new server-generated ID. Revocation is effective on subsequent requests; return revoked kiosks to setup. Retain original kiosk IDs and audit registration, activation, deactivation and revocation.
 
-- Show device name, active/standby/revoked status, registration and last-seen time in system administration; allow rename, activate, deactivate and revoke. Show Active on each enabled device. Do not silently discard unconfirmed scan requests on authentication failure or revocation. Preserve them for authorized recovery or audited mentor review; never blindly resubmit under a replacement identity.
+- Show device name, Active/Disabled/Revoked status, registration and last-seen time in system administration. Edit kiosk allows renaming, enabling, disabling, and revoking. Test mode stays on the list and does not replace the status badge. Do not silently discard unconfirmed scan requests on authentication failure or revocation. Preserve them for authorized recovery or audited mentor review; never blindly resubmit under a replacement identity.
 
 - Device credentials establish possession, not physical location or hardware identity. Hardware certificates, IP restrictions, GPS and mutual TLS are not required. Future offline authorization and revocation policy are deferred.
 

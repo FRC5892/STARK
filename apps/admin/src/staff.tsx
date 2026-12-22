@@ -1,8 +1,8 @@
-import { Badge, Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
+import { Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminButton, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useState, type FormEvent } from 'react';
@@ -37,15 +37,8 @@ async function readSecurityAudit(signal:AbortSignal):Promise<Audit[]> {
   return ((await response.json()) as {logs:Audit[]}).logs;
 }
 
-function accountStatus(active:boolean,bound:boolean){
-  return !active?{state:'disabled',label:'Disabled',tone:'neutral'} as const:
-    bound?{state:'active',label:'Active',tone:'success'} as const:
-    {state:'pending',label:'Pending',tone:'warning'} as const;
-}
-
 function AdminAccountStatus({user}:{user:AdminAccount}) {
-  const {state,label}=accountStatus(user.active,user.bound);
-  return <Badge radius="full" title={state==='pending'?'Awaiting first sign-in':undefined} color={state==='active'?'jade':state==='pending'?'amber':'gray'} variant={state==='disabled'?'outline':'soft'}>{label}</Badge>;
+  return <AdminStatusBadge state={!user.active?'disabled':user.bound?'active':'pending'}/>;
 }
 
 function AdminAccountIdentity({user,showRole=false}:{user:AdminAccount;showRole?:boolean}) {
@@ -125,8 +118,8 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const feedback=(area:typeof feedbackArea)=>feedbackArea===area && error && <AdminError>{error}</AdminError>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   function editButton(user:AdminAccount){
-    return <AdminButton size="2" aria-label={'Edit '+user.email} aria-haspopup="dialog" aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
-      disabled={busy} onClick={()=>edit(user)}><Text wrap="nowrap">Edit</Text></AdminButton>;
+    return <AdminEditButton target={user.email} aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
+      disabled={busy} onClick={()=>edit(user)}/>;
   }
   return <Flex asChild direction="column" gap="4">
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
@@ -168,7 +161,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         <Flex asChild direction="column" gap="3"><form onSubmit={add} aria-labelledby="admin-add-dialog-title">
           <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
           <AdminSelectField label="Role" value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
-          <Flex gap="3" justify="end"><AdminButton type="button" disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></Flex>
+          <AdminFormActions><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></AdminFormActions>
           {feedback('approve')}
         </form></Flex>
       </AdminDialog>}
@@ -177,10 +170,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>
             <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
           </AdminSelectField>
-          <AdminBinaryControl layout="field" label="Account status" offLabel="Disabled" onLabel="Active" checked={draft.active}
+          <AdminAvailabilityField label="Account status" checked={draft.active}
             disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
-          <Flex gap="3" justify="end"><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
-            <AdminPrimaryButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminPrimaryButton></Flex>
+          <AdminFormActions><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
+            <AdminPrimaryButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminPrimaryButton></AdminFormActions>
           {feedback('edit')}
         </form></Flex>
       </AdminDialog>}
