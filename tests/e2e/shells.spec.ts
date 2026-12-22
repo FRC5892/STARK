@@ -317,7 +317,7 @@ test('administrator can pair and enable or disable from mobile device management
   await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
 });
 
-test('signed-out admin centers sign-in and keeps the week-long session opt-in',async({page})=>{
+test('signed-out admin aligns sign-in and keeps the week-long session opt-in',async({page})=>{
   await page.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
   await page.route(url=>url.pathname==='/api/v1/auth/google',route=>route.fulfill({contentType:'text/html',body:'<p>Simulated sign-in request</p>'}));
   const signIn=page.getByRole('button',{name:'Sign in with Google'});
@@ -349,7 +349,8 @@ test('signed-out admin centers sign-in and keeps the week-long session opt-in',a
     expect(shellBounds).not.toBeNull();
     expect(reloadBounds).not.toBeNull();
     const groupMiddle=(titleBounds!.y+noteBounds!.y+noteBounds!.height)/2;
-    expect(Math.abs(groupMiddle-(shellBounds!.y+shellBounds!.height/2))).toBeLessThanOrEqual(2);
+    const goldenSection=(3-Math.sqrt(5))/2;
+    expect(Math.abs(groupMiddle-(shellBounds!.y+shellBounds!.height*goldenSection))).toBeLessThanOrEqual(2);
     expect(reloadBounds!.y+reloadBounds!.height).toBeLessThanOrEqual(titleBounds!.y);
     const request=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/auth/google');
     if(width===951)await remember.check();
