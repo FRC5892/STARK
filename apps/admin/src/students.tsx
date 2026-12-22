@@ -1,5 +1,4 @@
-import { StudentRosterCsv } from './student-roster-csv.js';
-import { EnrollmentManagement } from './enrollment.js';
+import { StudentOperations } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
@@ -107,8 +106,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
     <h2 className="admin-section-heading">Students</h2>
     <Flex role="group" aria-label="Student actions" align="center" gap="3" wrap="wrap">
       <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
-      <EnrollmentManagement/>
-      <StudentRosterCsv disabled={saving||auditBusy||accessDenied} onImported={()=>void refetch()}/>
+      <StudentOperations disabled={saving||auditBusy||accessDenied} onImported={()=>void refetch()}/>
     </Flex>
     <div className="student-workspace">
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">

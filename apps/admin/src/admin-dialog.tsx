@@ -1,7 +1,7 @@
 import { Dialog, Flex, Theme } from '@radix-ui/themes';
 import { useRef, type ReactNode } from 'react';
 
-export function AdminDialog({id,title,description,onDismiss,children,light=false}:{id:string;title:string;description?:string;onDismiss:()=>void;children:ReactNode;light?:boolean}){
+export function AdminDialog({id,title,description,onDismiss,children,light=false,restoreFocus}:{id:string;title:string;description?:string;onDismiss:()=>void;children:ReactNode;light?:boolean;restoreFocus?:()=>HTMLElement|null|undefined}){
   const trigger=useRef(document.activeElement);
   const content=<Dialog.Root open onOpenChange={open=>{if(!open)onDismiss();}}>
     <Dialog.Content id={id} data-stark-radix maxWidth="520px" aria-labelledby={id+'-title'}
@@ -9,7 +9,8 @@ export function AdminDialog({id,title,description,onDismiss,children,light=false
       onInteractOutside={event=>event.preventDefault()}
       onCloseAutoFocus={event=>{
         event.preventDefault();
-        if(trigger.current instanceof HTMLElement&&trigger.current.isConnected)trigger.current.focus({preventScroll:true});
+        const previous=restoreFocus?.()??trigger.current;
+        if(previous instanceof HTMLElement&&previous.isConnected)previous.focus({preventScroll:true});
       }}>
       <Dialog.Title id={id+'-title'}>{title}</Dialog.Title>
       {description&&<Dialog.Description id={id+'-description'} size="2" mb="4">{description}</Dialog.Description>}

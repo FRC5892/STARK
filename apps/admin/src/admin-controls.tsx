@@ -108,7 +108,9 @@ export function AdminOperationsMenu({label,children}:{label:string;children:Reac
         </svg>
       </AdminIconButton>
     </DropdownMenu.Trigger>
-    <DropdownMenu.Content align="end">{children}</DropdownMenu.Content>
+    <DropdownMenu.Content align="end" size="2" variant="soft" color="gray">
+      <Flex direction="column" gap="2">{children}</Flex>
+    </DropdownMenu.Content>
   </DropdownMenu.Root>;
 }
 

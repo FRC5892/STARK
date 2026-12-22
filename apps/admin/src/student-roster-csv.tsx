@@ -1,9 +1,10 @@
 import { Badge, Card, DropdownMenu, Flex, ScrollArea, Text } from '@radix-ui/themes';
-import { useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
+import { EnrollmentManagement } from './enrollment.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminAccessEndedEvent } from './data-provider.js';
 
@@ -27,7 +28,9 @@ async function postCsv<T>(action:string,data:unknown):Promise<T>{
   return body as T;
 }
 
-export function StudentRosterCsv({disabled,onImported}:{disabled:boolean;onImported:()=>void}){
+export function StudentOperations({disabled,onImported}:{disabled:boolean;onImported:()=>void}){
+  const menuRef=useRef<HTMLDivElement>(null);
+  const [enrollmentOpen,setEnrollmentOpen]=useState(false);
   const [open,setOpen]=useState(false);
   const [csv,setCsv]=useState('');
   const [preview,setPreview]=useState<Preview|null>(null);
@@ -83,15 +86,18 @@ export function StudentRosterCsv({disabled,onImported}:{disabled:boolean;onImpor
     }finally{setBusy(false);}
   }
 
+  const menuTrigger=()=>menuRef.current?.querySelector('button');
   return <>
-    <AdminOperationsMenu label="Student roster operations">
+    <div ref={menuRef}><AdminOperationsMenu label="Student roster operations">
+      <DropdownMenu.Item disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft())setEnrollmentOpen(true);}}>Enrollment</DropdownMenu.Item>
       <DropdownMenu.Item disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</DropdownMenu.Item>
       <DropdownMenu.Item disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</DropdownMenu.Item>
-    </AdminOperationsMenu>
+    </AdminOperationsMenu></div>
+    <EnrollmentManagement open={enrollmentOpen} onDismiss={()=>setEnrollmentOpen(false)} restoreFocus={menuTrigger}/>
     {downloadError&&<AdminError>{downloadError}</AdminError>}
     {open&&<AdminDialog id="student-import-dialog" title="Import student roster"
       description="Choose a UTF-8 CSV with Student ID, First name, and Last name. Preferred name, Graduation year, and Active are optional."
-      onDismiss={close}>
+      onDismiss={close} restoreFocus={menuTrigger}>
       <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={Boolean(csv)}>
         <Flex asChild direction="column" gap="2"><label><Text size="2" weight="medium">CSV file</Text>
           <input type="file" accept=".csv,text/csv" disabled={busy} onChange={event=>void chooseFile(event)}/>

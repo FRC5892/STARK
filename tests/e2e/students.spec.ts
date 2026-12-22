@@ -68,9 +68,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByLabel('Search students').clear();
   const studentActions=page.getByRole('group',{name:'Student actions'});
   const studentActionsButtons=studentActions.getByRole('button');
-  await expect(studentActionsButtons).toHaveCount(3);
-  await expect(studentActionsButtons.nth(2)).toHaveAccessibleName('Student roster operations');
-  await expect(studentActionsButtons.nth(1)).toHaveAccessibleName('Enrollment');
+  await expect(studentActionsButtons).toHaveCount(2);
+  await expect(studentActionsButtons.nth(1)).toHaveAccessibleName('Student roster operations');
   await expect(studentActionsButtons.nth(0)).toHaveAccessibleName('Add student');
   await expect(studentActionsButtons.nth(0).locator('svg[aria-hidden="true"]')).toBeVisible();
   await expect(studentActionsButtons.nth(1).locator('svg[aria-hidden="true"]')).toBeVisible();
@@ -79,7 +78,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
     await page.setViewportSize({width,height:800});
     await expect.poll(()=>studentActionsButtons.evaluateAll(buttons=>
       buttons.map(button=>button.getBoundingClientRect().height)
-    )).toEqual(width<360?[32,32,32]:[40,40,40]);
+    )).toEqual(width<360?[32,32]:[40,40]);
   }
   if(originalViewport) await page.setViewportSize(originalViewport);
   await expect(studentActions.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
@@ -155,9 +154,25 @@ test('student operations offer CSV preview, explicit confirmation and export on 
   await page.route('**/api/v1/admin/students/export.csv',route=>route.fulfill({body:csv,contentType:'text/csv'}));
   await page.goto('/admin/');
   const menu=page.getByRole('button',{name:'Student roster operations'});
-  await menu.click();
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student CSV menu.png',animations:'disabled'});
-  await page.getByRole('menuitem',{name:'Import CSV'}).click();
+  await menu.focus();
+  await menu.press('ArrowDown');
+  const enrollmentItem=page.getByRole('menuitem',{name:'Enrollment'});
+  await expect(enrollmentItem).toBeFocused();
+  await enrollmentItem.press('ArrowDown');
+  const importItem=page.getByRole('menuitem',{name:'Import CSV'});
+  const exportItem=page.getByRole('menuitem',{name:'Export CSV'});
+  await expect(importItem).toBeFocused();
+  await importItem.press('ArrowDown');
+  await expect(exportItem).toBeFocused();
+  await importItem.hover();
+  await expect(importItem).toHaveAttribute('data-highlighted','');
+  const gap=await page.getByRole('menu').evaluate(el=>{
+    const items=[...el.querySelectorAll('[role=menuitem]')].map(item=>item.getBoundingClientRect());
+    return Math.min(...items.slice(1).map((item,i)=>item.top-items[i].bottom));
+  });
+  expect(gap).toBeGreaterThanOrEqual(8);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students operations menu hover.png',animations:'disabled'});
+  await importItem.click();
   const dialog=page.getByRole('dialog',{name:'Import student roster'});
   await expect(dialog.getByRole('button',{name:'Import',exact:true})).toBeDisabled();
   await dialog.getByLabel('CSV file').setInputFiles({name:'synthetic-roster.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
@@ -166,6 +181,7 @@ test('student operations offer CSV preview, explicit confirmation and export on 
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student CSV preview.png',animations:'disabled'});
   await dialog.getByRole('button',{name:'Import 1 student'}).click();
   await expect(dialog).toHaveCount(0);
+  await expect(menu).toBeFocused();
   await expect(page.getByRole('button',{name:'Edit Casey Sample (000456)'})).toBeVisible();
   await menu.click();
   const download=page.waitForEvent('download');
