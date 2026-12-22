@@ -150,9 +150,14 @@ for(const colorScheme of ['light','dark'] as const) {
       const fieldLabel=edit.locator('label').filter({hasText:'Account status'});
       await expect(fieldLabel).toBeVisible();
       await expect(edit.getByLabel('Account status',{exact:true})).toHaveRole('switch');
-      const [labelBox,switchBox]=await Promise.all([fieldLabel.boundingBox(),access.boundingBox()]);
-      expect(switchBox!.y).toBeGreaterThanOrEqual(labelBox!.y+labelBox!.height);
-      expect(Math.abs(switchBox!.x-labelBox!.x)).toBeLessThanOrEqual(1);
+      // Measure both elements in the same frame while the dialog animates.
+      await expect.poll(()=>fieldLabel.evaluate(label=>{
+        const control=(label as HTMLLabelElement).control;
+        if(!control)return false;
+        const labelBox=label.getBoundingClientRect();
+        const switchBox=control.getBoundingClientRect();
+        return switchBox.top>=labelBox.bottom&&Math.abs(switchBox.x-labelBox.x)<=1;
+      })).toBe(true);
       await expect(saveAccess).toBeDisabled();
       await access.press('Space');
       await expect(access).not.toBeChecked();
