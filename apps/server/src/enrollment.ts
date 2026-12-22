@@ -131,8 +131,13 @@ export function createEnrollmentAdmin(db:DB,origin:string){
     return new Map(rows.map(row=>[row.id,Number(row.count)]));
   }
   router.get('/sessions/open',async(_req,res)=>{
-    const [sessions,counts]=await Promise.all([openSessions(),enrollmentCounts(true)]);
-    res.json({sessions:sessions.map(({id,name,expiresAt})=>({id,name,expiresAt,enrolledCount:counts.get(id)??0}))});
+    const [sessions,counts,pending]=await Promise.all([
+      openSessions(),enrollmentCounts(true),
+      db.query(db.raw.sql`SELECT count(*)::text AS count FROM enrollment_submissions WHERE status='pending'`
+        .returnsRow({count:'pg/text@1'}).build()),
+    ]);
+    res.json({sessions:sessions.map(({id,name,expiresAt})=>({id,name,expiresAt,enrolledCount:counts.get(id)??0})),
+      pendingReviewCount:Number(pending[0]?.count??0)});
   });
   router.get('/sessions',async(_req,res)=>{
     const [open,recent,counts]=await Promise.all([openSessions(),db.orm.public.EnrollmentSession.orderBy(s=>s.createdAt.desc()).limit(100).all(),enrollmentCounts(false)]);

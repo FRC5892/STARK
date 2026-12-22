@@ -24,6 +24,23 @@ export function FormSelectField({label,id,value,onValueChange,disabled,children,
   </Flex>;
 }
 
+// Public enrollment offers the current class through five years ahead. Staff can
+// also select recent alumni or any historical class already captured on the roster.
+export function FormGraduationYearField({value,onValueChange,disabled,required=false,allowPast=false,existingYears=[]}:{
+  value:string;onValueChange:(value:string)=>void;disabled?:boolean;required?:boolean;allowPast?:boolean;
+  existingYears?:ReadonlyArray<number|null|undefined>;
+}){
+  const current=new Date().getFullYear();
+  const first=allowPast?current-5:current;
+  const years=new Set(Array.from({length:current+6-first},(_,offset)=>first+offset));
+  for(const year of [...existingYears,Number(value)])if(typeof year==='number'&&Number.isInteger(year)&&year>=1900&&year<=2200)years.add(year);
+  return <FormSelectField label={required?'Graduation year':'Graduation year (optional)'} placeholder="Select graduation year"
+    value={required?value:value||'none'} disabled={disabled} required={required} onValueChange={next=>onValueChange(next==='none'?'':next)}>
+    {!required&&<option value="none">Not set</option>}
+    {[...years].sort((a,b)=>a-b).map(year=><option key={year} value={String(year)}>{year}</option>)}
+  </FormSelectField>;
+}
+
 export function FormPrimaryButton({type='button',...props}:ComponentProps<typeof Button>) {
   return <Button {...props} type={type} variant="solid" color="orange" highContrast={false} data-brand-primary />;
 }

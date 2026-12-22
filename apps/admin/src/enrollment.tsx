@@ -1,10 +1,12 @@
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
-import {Badge,Card,Flex,Heading,Text} from '@radix-ui/themes';
+import {Badge,Card,Flex,Heading,Separator,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
 import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
 import {AdminDialog} from './admin-dialog.js';
+import {AdminAuditDisclosure,AuditRecordDetails} from './admin-audit.js';
+import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
 
 const base='/api/v1/admin/enrollment';
@@ -39,7 +41,7 @@ async function request<T>(path:string,body?:unknown):Promise<T>{
 export function useOpenEnrollments(enabled:boolean){
   return useQuery({
     queryKey:openSessionsKey,
-    queryFn:()=>request<{sessions:OpenSession[]}>('/sessions/open'),
+    queryFn:()=>request<{sessions:OpenSession[];pendingReviewCount:number}>('/sessions/open'),
     enabled,refetchInterval:30_000,refetchOnWindowFocus:true,retry:1,
   });
 }
@@ -96,11 +98,12 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
       {item.current&&<Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance</Text>}
       {keys.map(([key,label])=><Flex key={key} direction="column" gap="1">
         {item.current&&<Text size="1" color="gray">Current {label.toLowerCase()}: {item.current[key]??'Not set'}</Text>}
-        <AdminTextField label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
-          inputMode={key==='externalId'||key==='graduationYear'?'numeric':undefined}
-          pattern={key==='externalId'?'[0-9]+':key==='graduationYear'?'[0-9]{4}':undefined}
-          maxLength={key==='externalId'?64:key==='graduationYear'?4:100} required={key!=='preferredName'}
-          readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>
+        {key==='graduationYear'?<FormGraduationYearField required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
+          value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>:
+          <AdminTextField label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
+          inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':undefined}
+          maxLength={key==='externalId'?64:100} required={key!=='preferredName'}
+          readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>} 
       </Flex>)}
       <AdminFormActions leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}>
         <AdminButton disabled={busy} onClick={onBack}>Back</AdminButton>
@@ -110,7 +113,7 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
   </form>;
 }
 
-export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean;onDismiss:()=>void;restoreFocus:()=>HTMLElement|null|undefined}){
+export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=false}:{open:boolean;onDismiss:()=>void;restoreFocus:()=>HTMLElement|null|undefined;reviewFirst?:boolean}){
   const queryClient=useQueryClient();
   const [busy,setBusy]=useState(false);
   const [data,setData]=useState<EnrollmentData|null>(null),[error,setError]=useState('');
@@ -157,6 +160,16 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
     });
   }
   const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
+  const reviews=<Flex direction="column" gap="3">
+        <Heading size="3">Needs review</Heading>
+        {data&&data.pending.length===0?<AdminEmptyState>Nothing to review</AdminEmptyState>:data?.pending.map(item=>
+          <Card key={item.id} size="2" variant="surface"><Flex direction="column" gap="2">
+            <Text weight="medium">{item.firstName} {item.lastName}</Text>
+            <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>
+            <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
+            <Flex justify="end"><AdminButton size="2" disabled={busy} onClick={()=>setSelected(item)}>Review</AdminButton></Flex>
+          </Flex></Card>)}
+  </Flex>;
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
   return open?<AdminDialog id="enrollment-dialog" title={sharing?'Share enrollment':selected?'Review enrollment':'Enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
       <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={!!name||hours!=='24'||Boolean(sharing)}>
@@ -164,6 +177,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
       selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
         onReject={()=>decide(selected,null)} onBack={()=>{setSelected(null);setError('');}}/>:
       <>
+        {reviewFirst&&reviews}
         <form onSubmit={openSession}>
           <Flex direction="column" gap="3">
             <Heading size="3">Open a session</Heading>
@@ -193,18 +207,25 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
               </Flex>
             </Card>;
           })}
-        <Heading size="3">Needs review</Heading>
-        {data&&data.pending.length===0?<AdminEmptyState>Nothing to review</AdminEmptyState>:data?.pending.map(item=>
-          <Card key={item.id} size="2" variant="surface"><Flex direction="column" gap="2">
-            <Text weight="medium">{item.firstName} {item.lastName}</Text>
-            <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>
-            <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
-            <Flex justify="end"><AdminButton size="2" disabled={busy} onClick={()=>setSelected(item)}>Review</AdminButton></Flex>
-          </Flex></Card>)}
-        {data&&data.activity.length>0&&<details>
-          <summary>Recent submissions</summary>
-          <ul>{data.activity.map(item=><li key={item.id}>{item.firstName} {item.lastName} · {statuses[item.status]??item.status} · {sessionNames.get(item.sessionId)??'Enrollment session'}</li>)}</ul>
-        </details>}
+        {!reviewFirst&&reviews}
+        {data&&<AdminAuditDisclosure title="Enrollment audit">
+          <Flex direction="column" gap="3" role="region" aria-label="Recent enrollment activity">
+            <Separator size="4"/>
+            {data.activity.length===0?<AdminEmptyState>No enrollment activity yet</AdminEmptyState>:
+              <Flex direction="column" gap="3" role="list" aria-label="Enrollment audit">
+                {data.activity.map((item,index)=><Flex key={item.id} direction="column" gap="3" role="listitem">
+                  {index>0&&<Separator size="4"/>}
+                  <AuditRecordDetails fields={[
+                    ['Student',item.firstName+' '+item.lastName],
+                    ['Session',sessionNames.get(item.sessionId)??'Enrollment session'],
+                    ['Status',statuses[item.status]??item.status],
+                    ['Submitted',new Date(item.submittedAt).toLocaleString()],
+                    ...(item.reviewedAt?[['Reviewed',new Date(item.reviewedAt).toLocaleString()] as const]:[]),
+                  ]}/>
+                </Flex>)}
+              </Flex>}
+          </Flex>
+        </AdminAuditDisclosure>}
         <AdminFormActions><AdminButton disabled={busy} onClick={()=>run(read)}>Refresh</AdminButton>
           <AdminButton disabled={busy} onClick={dismiss}>Done</AdminButton></AdminFormActions>
       </>}

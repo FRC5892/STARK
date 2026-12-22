@@ -18,7 +18,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
     }
     return r.fulfill({json:{sessions:opened?[{...session,enrolledCount:0}]:[],pending:[],activity:[]}});
   });
-  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:opened?[{id:session.id,name:session.name,expiresAt:session.expiresAt,enrolledCount:0}]:[]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:opened?[{id:session.id,name:session.name,expiresAt:session.expiresAt,enrolledCount:0}]:[],pendingReviewCount:0}}));
   await page.goto('/admin/?view=students');
   const menu=page.getByRole('button',{name:'Student roster operations'});
   const enrollmentItem=page.getByRole('menuitem',{name:'Enrollment',exact:true});
@@ -97,4 +97,52 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(page.getByRole('heading',{name:'Enrollment received'})).toBeVisible();
   expect(submitted).toBe(true);
   await expect(page.getByLabel('Student ID')).toHaveCount(0);
+});
+
+
+test('closed enrollment with pending review stays visible and audit matches the other disclosures',async({page})=>{
+  const now=new Date('2026-12-22T18:00:00Z');await page.clock.setFixedTime(now);
+  await page.setViewportSize({width:390,height:844});
+  const session={id:'closed-demo',name:'Earlier roster',createdAt:now.toISOString(),expiresAt:now.toISOString(),closedAt:now.toISOString(),enrolledCount:0};
+  const item={id:'review-demo',sessionId:session.id,externalId:'00007401',firstName:'Casey',lastName:'Fixture',preferredName:null,graduationYear:2017,
+    reason:'possible_duplicate',submittedAt:now.toISOString(),possibleMatches:[],current:null};
+  let reviewed=false;
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
+  await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:[],pendingReviewCount:reviewed?0:1}}));
+  await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[{...session,enrolledCount:reviewed?1:0}],pending:reviewed?[]:[item],
+    activity:[{id:item.id,sessionId:item.sessionId,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}]}}));
+  await page.route('**/api/v1/admin/enrollment/submissions/review-demo/review',r=>{
+    expect(r.request().postDataJSON()).toMatchObject({decision:'approve',graduationYear:2017,externalId:'00007401'});reviewed=true;return r.fulfill({json:{reviewed:true}});
+  });
+  await page.goto('/admin/?view=students');
+  const summary=page.getByLabel('Enrollment reviews',{exact:true});
+  await expect(summary).toContainText('1 pending');
+  await expect(page.getByLabel('Open enrollments',{exact:true})).toHaveCount(0);
+  await summary.getByRole('button',{name:'Review enrollment submissions'}).click();
+  const dialog=page.getByRole('dialog',{name:'Enrollment',exact:true});
+  await expect(dialog.getByRole('heading',{name:'Needs review',exact:true})).toBeVisible();
+  const headings=await dialog.getByRole('heading').allTextContents();
+  expect(headings.indexOf('Needs review')).toBeLessThan(headings.indexOf('Open a session'));
+  await dialog.getByRole('button',{name:'Review',exact:true}).click();
+  const review=page.getByRole('dialog',{name:'Review enrollment'});
+  const year=review.getByRole('combobox',{name:'Graduation year',exact:true});
+  await expect(year).toHaveText('2017');
+  await year.click();await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();
+  await page.getByRole('option',{name:'2017',exact:true}).click();
+  await review.getByRole('button',{name:'Approve',exact:true}).click();
+  await expect(dialog.getByText('Nothing to review')).toBeVisible();
+  await expect(summary).toHaveCount(0);
+  const audit=dialog.getByRole('button',{name:'Enrollment audit',exact:true});
+  await expect(audit).toHaveAttribute('aria-expanded','false');
+  await audit.click();
+  const history=dialog.getByRole('region',{name:'Recent enrollment activity'});
+  await expect(history.getByRole('listitem')).toHaveCount(1);
+  await expect(history).toContainText('Casey Fixture');
+  await expect(history).toContainText('Approved');
+  await expect(history.getByRole('term').first()).toHaveText('Student');
+  await audit.click();
+  await expect(history).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Student roster operations'})).toBeFocused();
 });

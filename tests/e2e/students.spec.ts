@@ -4,7 +4,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.setViewportSize({width:320,height:680});
   await page.emulateMedia({colorScheme:'dark'});
   const updatedAt='2026-12-17T16:00:00.000Z';
-  const student={id:'synthetic-student',externalId:'000123',firstName:'Synthetic',lastName:'Student',preferredName:'Test',graduationYear:2028,active:true,updatedAt};
+  const nextYear=new Date().getFullYear()+1;
+  const student={id:'synthetic-student',externalId:'000123',firstName:'Synthetic',lastName:'Student',preferredName:'Test',graduationYear:2017,active:true,updatedAt};
   let students=[student];
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'mentor',email:'mentor@example.test',displayName:'Synthetic Mentor',role:'MENTOR'}}}));
   await page.route('**/api/v1/admin/students',async route=>{
@@ -20,11 +21,13 @@ test('mentor can manage student roster on phone and wider display',async({page})
     const data=route.request().postDataJSON();
     expect(data.expectedUpdatedAt).toBe(updatedAt);
     expect(data.firstName).toBe('Corrected');
+    expect(data.graduationYear).toBe(nextYear);
     const changed={...student,...data,updatedAt:'2026-12-17T16:01:00.000Z'};
     students=[changed,...students.filter(s=>s.id!==student.id)];
     await route.fulfill({json:{student:changed}});
   });
   await page.route('**/api/v1/admin/students/synthetic-student/audit',route=>route.fulfill({json:{logs:[{id:'audit',action:'UPDATED',actor:'Synthetic Mentor',occurredAt:updatedAt,before:student,after:students[0]}]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.goto('/admin/');
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Users'})).toHaveCount(0);
@@ -41,6 +44,14 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await search.fill('000123');
   await page.getByRole('button',{name:'Edit Test Student (000123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
+  const yearField=page.getByRole('combobox',{name:'Graduation year (optional)',exact:true});
+  await expect(yearField).toHaveText('2017');
+  await yearField.click();
+  await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();
+  await page.getByRole('option',{name:'Not set',exact:true}).click();
+  await expect(yearField).toHaveText('Not set');
+  await yearField.click();
+  await page.getByRole('option',{name:String(nextYear),exact:true}).click();
   const activeStudent=page.getByRole('checkbox',{name:'Active student'});
   await expect(activeStudent).toBeChecked();
   await expect.poll(async()=>{
