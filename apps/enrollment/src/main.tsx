@@ -22,6 +22,8 @@ function Enrollment(){
   const [screen,setScreen]=useState<Screen>(()=>/^[A-Za-z0-9_-]{43}$/.test(token)?'loading':'closed');
   const [session,setSession]=useState<{name:string;expiresAt:string}|null>(null);
   const [draft,setDraft]=useState(empty);
+  const currentYear=new Date().getFullYear();
+  const graduationYears=Array.from({length:6},(_,offset)=>currentYear+offset);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [recheck,setRecheck]=useState(0);
@@ -87,8 +89,11 @@ function Enrollment(){
             value={draft.lastName} disabled={saving} onChange={e=>update('lastName',e.target.value)}/></label>
           <label>Preferred name (optional)<input autoComplete="nickname" maxLength={100}
             value={draft.preferredName} disabled={saving} onChange={e=>update('preferredName',e.target.value)}/></label>
-          <label>Graduation year<input required type="number" inputMode="numeric" min={1900} max={2200} step={1}
-            value={draft.graduationYear} disabled={saving} onChange={e=>update('graduationYear',e.target.value)}/></label>
+          <label>Graduation year<select required value={draft.graduationYear} disabled={saving}
+            onChange={e=>update('graduationYear',e.target.value)}>
+            <option value="" disabled>Select graduation year</option>
+            {graduationYears.map(year=><option key={year} value={year}>{year}</option>)}
+          </select></label>
           {error&&<p className="stark-error" role="alert">{error}</p>}
           <button type="submit" className="stark-primary" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</button>
         </form>

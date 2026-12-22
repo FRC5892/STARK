@@ -1,6 +1,7 @@
 import {expect,test} from '@playwright/test';
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
+  await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
   const token='A'.repeat(43);
   const mentor={id:'synthetic-mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'};
   const session={id:'demo-session',name:'January synthetic roster',createdAt:new Date().toISOString(),
@@ -51,7 +52,12 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await studentId.fill('00007401');
   await page.getByLabel('First name').fill('Ada');
   await page.getByLabel('Last name').fill('Sample');
-  await page.getByLabel('Graduation year').fill('2030');
+  const graduationYear=page.getByRole('combobox',{name:'Graduation year'});
+  await expect(graduationYear).toHaveValue('');
+  await expect(graduationYear.getByRole('option')).toHaveText([
+    'Select graduation year','2026','2027','2028','2029','2030','2031',
+  ]);
+  await graduationYear.selectOption('2030');
   await page.getByRole('button',{name:'Submit enrollment'}).click();
   await expect(page.getByRole('heading',{name:'Enrollment received'})).toBeVisible();
   expect(submitted).toBe(true);
