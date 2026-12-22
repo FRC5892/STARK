@@ -117,11 +117,15 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
     {sessions.length>0&&<Card size="2" variant="surface" aria-label="Open enrollments">
       <Flex direction="column" gap="2">
         <Flex justify="between" align="center" gap="2" wrap="wrap">
-          <Flex align="center" gap="2"><Text weight="medium">Open enrollments</Text><Badge color="jade" radius="full">{sessions.length}</Badge></Flex>
+          <Text weight="medium">Open enrollments</Text>
           <AdminButton size="2" ref={manageRef} aria-label="Manage enrollment" aria-haspopup="dialog" disabled={disabled||busy} onClick={()=>manageEnrollment(true)}>Manage</AdminButton>
         </Flex>
-        {sessions.map(session=><Flex key={session.id} justify="between" align="baseline" gap="2" wrap="wrap">
-          <Text size="2">{session.name}</Text><Text size="2" color="gray">Closes {enrollmentCloses(session.expiresAt)}</Text>
+        {sessions.map(session=><Flex key={session.id} justify="between" align="center" gap="2">
+          <Flex direction="column" gap="1" minWidth="0">
+            <Text size="2">{session.name}</Text>
+            <Text size="2" color="gray">Closes {enrollmentCloses(session.expiresAt)}</Text>
+          </Flex>
+          <Badge color="jade" radius="full"><Text wrap="nowrap">{session.enrolledCount} enrolled</Text></Badge>
         </Flex>)}
       </Flex>
     </Card>}

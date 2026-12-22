@@ -249,7 +249,7 @@ The team intentionally makes recording check-in and checkout a student responsib
 
 Enrollment can fill in roster details earlier, but it is not required for first check-in and unknown-ID capture does not enroll anyone.
 
-Mentors create named temporary enrollment sessions with unique random QR URLs, expiry from 1 to 168 hours (24 by default), early closure, and concurrent sessions. The Students tab lists currently open sessions and closing times, with direct access to enrollment management. In Students → Enrollment, mentors can copy the link, download the QR as PNG, or use native Share where available. A replacement link invalidates the previous link. Students use their own phones without accounts. QR enrollment is independent of attendance kiosk activation.
+Mentors create named temporary enrollment sessions with unique random QR URLs, expiry from 1 to 168 hours (24 by default), early closure, and concurrent sessions. The Students tab lists currently open sessions, each session’s closing time and the number of distinct students who completed enrollment, with direct access to enrollment management. Counts include accepted unchanged submissions and approved reviews, but not pending, rejected or duplicate submissions. In Students → Enrollment, mentors can copy the link, download the QR as PNG, or use native Share where available. A replacement link invalidates the previous link. Students use their own phones without accounts. QR enrollment is independent of attendance kiosk activation.
 
 Collect numeric student ID, first and last name, optional preferred name and graduation year; team-issued ID requests are deferred. Do not collect school affiliation anywhere, including CSVs.
 

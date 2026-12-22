@@ -16,9 +16,9 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
       opened=true;
       return r.fulfill({status:201,json:{session,token}});
     }
-    return r.fulfill({json:{sessions:opened?[session]:[],pending:[],activity:[]}});
+    return r.fulfill({json:{sessions:opened?[{...session,enrolledCount:0}]:[],pending:[],activity:[]}});
   });
-  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:opened?[{id:session.id,name:session.name,expiresAt:session.expiresAt}]:[]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:opened?[{id:session.id,name:session.name,expiresAt:session.expiresAt,enrolledCount:0}]:[]}}));
   await page.goto('/admin/?view=students');
   const menu=page.getByRole('button',{name:'Student roster operations'});
   const enrollmentItem=page.getByRole('menuitem',{name:'Enrollment',exact:true});
@@ -60,6 +60,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   const summary=page.getByLabel('Open enrollments',{exact:true});
   await expect(summary).toContainText(session.name);
   await expect(summary).toContainText('Closes');
+  await expect(summary).toContainText('0 enrolled');
   await summary.getByRole('button',{name:'Manage enrollment'}).click();
   await expect(page.getByRole('dialog',{name:'Enrollment',exact:true})).toContainText(session.name);
   await page.getByRole('button',{name:'Done',exact:true}).click();

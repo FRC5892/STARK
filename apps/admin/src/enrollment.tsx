@@ -9,14 +9,15 @@ import {studentsResource} from './data-provider.js';
 
 const base='/api/v1/admin/enrollment';
 type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:string|null};
-type OpenSession=Pick<Session,'id'|'name'|'expiresAt'>;
+type SessionWithCount=Session&{enrolledCount:number};
+type OpenSession=Pick<SessionWithCount,'id'|'name'|'expiresAt'|'enrolledCount'>;
 const openSessionsKey=['openEnrollmentSessions'] as const;
 type Draft={externalId:string;firstName:string;lastName:string;preferredName:string;graduationYear:string};
 type Submission={id:string;sessionId:string;externalId:string|null;firstName:string;lastName:string;preferredName:string|null;
   graduationYear:number|null;reason:string;submittedAt:string;possibleMatches:{firstName:string|null;lastName:string|null;externalId:string}[];
   current:null|{id:string;externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;updatedAt:string;active:boolean}};
 type History={id:string;sessionId:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
-type EnrollmentData={sessions:Session[];pending:Submission[];activity:History[]};
+type EnrollmentData={sessions:SessionWithCount[];pending:Submission[];activity:History[]};
 const reasons:Record<string,string>={provisional:'ID already has attendance, but no roster details',existing:'Changes to an existing student',
   inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
 const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
@@ -152,7 +153,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
         preferredName:draft.preferredName.trim()||null,graduationYear:Number(draft.graduationYear),
       }:{decision:'reject'});
       setSelected(null);
-      await Promise.all([read(),queryClient.invalidateQueries({queryKey:[studentsResource]})]);
+      await Promise.all([read(),queryClient.invalidateQueries({queryKey:[studentsResource]}),queryClient.invalidateQueries({queryKey:openSessionsKey})]);
     });
   }
   const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
@@ -179,7 +180,10 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
             return <Card key={session.id} size="2" variant="surface">
               <Flex direction="column" gap="2">
                 <Flex justify="between" gap="2"><Text weight="medium">{session.name}</Text><Badge color={status==='Open'?'jade':'gray'}>{status}</Badge></Flex>
-                <Text size="2" color="gray">{status==='Closed'?'Closed':'Expires'} {new Date(session.closedAt??session.expiresAt).toLocaleString()}</Text>
+                <Flex justify="between" align="center" gap="2" wrap="wrap">
+                  <Text size="2" color="gray">{status==='Closed'?'Closed':'Expires'} {new Date(session.closedAt??session.expiresAt).toLocaleString()}</Text>
+                  <Badge color="jade" radius="full">{session.enrolledCount} enrolled</Badge>
+                </Flex>
                 {status==='Open'&&<Flex justify="end" gap="3" wrap="wrap">
                   <AdminButton size="2" disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
                   <AdminButton size="2" disabled={busy} onClick={()=>showShare(session)}>{tokens[session.id]?'Share enrollment':'Replace link'}</AdminButton>
