@@ -166,6 +166,9 @@ test('student operations offer CSV preview, explicit confirmation and export on 
   await expect(exportItem).toBeFocused();
   await importItem.hover();
   await expect(importItem).toHaveAttribute('data-highlighted','');
+  for(const item of [enrollmentItem,importItem,exportItem]) {
+    await expect(item.locator('svg[aria-hidden="true"]')).toBeVisible();
+  }
   const gap=await page.getByRole('menu').evaluate(el=>{
     const items=[...el.querySelectorAll('[role=menuitem]')].map(item=>item.getBoundingClientRect());
     return Math.min(...items.slice(1).map((item,i)=>item.top-items[i].bottom));

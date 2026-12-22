@@ -119,6 +119,7 @@ test('Hours CSV uses the full applied date range through the operations menu',as
   await actions.click();
   const item=page.getByRole('menuitem',{name:'Export CSV'});
   await expect(item).toBeVisible();
+  await expect(item.locator('svg[aria-hidden="true"]')).toBeVisible();
   const downloaded=page.waitForEvent('download');
   await item.click();
   const download=await downloaded;

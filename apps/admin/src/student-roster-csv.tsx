@@ -1,7 +1,7 @@
-import { Badge, Card, DropdownMenu, Flex, ScrollArea, Text } from '@radix-ui/themes';
+import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useRef, useState, type ChangeEvent } from 'react';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
+import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
 import { EnrollmentManagement } from './enrollment.js';
@@ -89,9 +89,9 @@ export function StudentOperations({disabled,onImported}:{disabled:boolean;onImpo
   const menuTrigger=()=>menuRef.current?.querySelector('button');
   return <>
     <div ref={menuRef}><AdminOperationsMenu label="Student roster operations">
-      <DropdownMenu.Item disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft())setEnrollmentOpen(true);}}>Enrollment</DropdownMenu.Item>
-      <DropdownMenu.Item disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</DropdownMenu.Item>
-      <DropdownMenu.Item disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</DropdownMenu.Item>
+      <AdminOperationItem icon="enrollment" disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft())setEnrollmentOpen(true);}}>Enrollment</AdminOperationItem>
+      <AdminOperationItem icon="import" disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</AdminOperationItem>
+      <AdminOperationItem icon="export" disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</AdminOperationItem>
     </AdminOperationsMenu></div>
     <EnrollmentManagement open={enrollmentOpen} onDismiss={()=>setEnrollmentOpen(false)} restoreFocus={menuTrigger}/>
     {downloadError&&<AdminError>{downloadError}</AdminError>}

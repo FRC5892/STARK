@@ -98,6 +98,22 @@ export function AdminIconButton({variant='soft',color='gray',size='3',...props}:
   return <IconButton {...props} type="button" variant={variant} color={color} size={size}/>;
 }
 
+// Icons accompany visible labels; the stock Radix item handles spacing, focus and hover.
+export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'enrollment'|'import'|'export'}) {
+  return <DropdownMenu.Item {...props}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {icon==='enrollment'?<>
+        <path d="M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM10 10h2v2h2v2h-4z"/>
+      </>:<>
+        <path d="M2.5 10v3.5h11V10"/>
+        {icon==='import'?<path d="M8 10V2.5m-3 3 3-3 3 3"/>:<path d="M8 2.5V10m-3-3 3 3 3-3"/>}
+      </>}
+    </svg>
+    {children}
+  </DropdownMenu.Item>;
+}
+
 export function AdminOperationsMenu({label,children}:{label:string;children:ReactNode}) {
   const size=useTabActionSize();
   return <DropdownMenu.Root>
