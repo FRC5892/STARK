@@ -96,6 +96,30 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.ok(!lastRows.some(row=>row.id===robin.id));
     assert.equal(lastRows.find(row=>row.id===sage.id).totalMs,0);
     assert.equal(lastRows.find(row=>row.id===sage.id).pendingCount,0);
+
+    // Export is authorized, requires a range, and includes more than a single page.
+    assert.equal((await fetch(base+'/export'+query)).status,401);
+    assert.equal((await get('/export'+query,'OTHER')).status,403);
+    for(const bad of ['', '?from=2026-02-30&to=2026-03-02', '?from=2026-12-20&to=2026-12-19',query+'&page=1']){
+      assert.equal((await get('/export'+bad)).status,400,bad);
+    }
+    for(let i=0;i<27;i++)await student('Export '+String(i).padStart(2,'0'));
+    await student('=1+1');
+    await student('Comma, "Quote"');
+    const csv=await get('/export'+query);
+    assert.equal(csv.status,200,await csv.clone().text());
+    assert.equal(csv.headers.get('cache-control'),'no-store');
+    assert.match(csv.headers.get('content-type'),/^text\/csv/);
+    assert.equal(csv.headers.get('content-disposition'),'attachment; filename="stark-hours-2026-12-16-to-2026-12-19.csv"');
+    const body=await csv.text();
+    assert.ok(body.startsWith('Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n'));
+    assert.ok(body.includes('"Sage Report Fixture",0.01,2.00,2.01,1,4,5'));
+    assert.ok(body.includes('"Avery Report Fixture",0.00,0.00,0.00,0,0,0'));
+    assert.ok(body.includes('"\'=1+1 Report Fixture",0.00,0.00,0.00,0,0,0'));
+    assert.ok(body.includes('"Comma, ""Quote"" Report Fixture",0.00,0.00,0.00,0,0,0'));
+    for(let i=0;i<27;i++)assert.ok(body.includes('"Export '+String(i).padStart(2,'0')+' Report Fixture"'));
+    assert.ok(!body.includes(sage.id));
+    assert.ok(!body.includes(sage.externalId));
   } finally {
     if(server)await new Promise(resolve=>server.close(resolve));
     if(actor)await cleanup.query('DELETE FROM attendance_reviews WHERE actor_id=$1',[actor.id]);

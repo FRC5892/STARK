@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { meetingDay } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
+import { csvTextCell } from './csv.js';
 
 type Database = ReturnType<typeof createDatabase>;
 const pageSize = 25;
@@ -12,7 +13,7 @@ const reportQuery = z.strictObject({
   page:z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).optional(),
 }).refine(({from,to})=>from<=to);
 
-async function loadAttendanceHours(db:Database,from:string,to:string,page:number,clock:()=>Date) {
+async function loadAttendanceHours(db:Database,from:string,to:string,page:number|null,clock:()=>Date) {
   const today=meetingDay(clock());
   const rows=await db.query(db.raw.sql`
     WITH totals AS (
@@ -43,17 +44,17 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
     WHERE u.active OR t.student_id IS NOT NULL
     ORDER BY lower(u.last_name) NULLS LAST,
       lower(coalesce(u.preferred_name,u.first_name)) NULLS LAST, u.external_id, u.id
-    LIMIT ${pageSize+1} OFFSET ${(page-1)*pageSize}
+    LIMIT NULLIF(${page===null?0:pageSize+1},0) OFFSET ${page===null?0:(page-1)*pageSize}
   `.returnsRow({id:'pg/text@1',studentName:'pg/text@1',
     completedMs:'pg/text@1',approvedMs:'pg/text@1',pendingCount:'pg/text@1',
     meetingCount:'pg/text@1',sessionCount:'pg/text@1'}).build());
-  const students=rows.slice(0,pageSize).map(row=>{
+  const students=(page===null?rows:rows.slice(0,pageSize)).map(row=>{
     const completedMs=Number(row.completedMs),approvedMs=Number(row.approvedMs);
     return {id:row.id,studentName:row.studentName,completedMs,approvedMs,
       pendingCount:Number(row.pendingCount),meetingCount:Number(row.meetingCount),
       sessionCount:Number(row.sessionCount),totalMs:completedMs+approvedMs};
   });
-  return {students,hasMore:rows.length>pageSize};
+  return {students,hasMore:page!==null&&rows.length>pageSize};
 }
 
 export function attendanceHoursHandler(db:Database, view:'admin'|'integration', clock=()=>new Date()):express.RequestHandler {
@@ -82,5 +83,19 @@ export function createAttendanceReports(db:Database,clock=()=>new Date()) {
     next();
   });
   router.get('/',attendanceHoursHandler(db,'admin',clock));
+  router.get('/export',async(req,res)=>{
+    const query=reportQuery.safeParse(req.query);
+    if(!query.success||query.data.page!==undefined){res.status(400).json({error:'invalid_input'});return;}
+    const {from,to}=query.data;
+    // One database snapshot of the entire applied range, not a loop over mutable pages.
+    const {students}=await loadAttendanceHours(db,from,to,null,clock);
+    const decimalHours=new Intl.NumberFormat('en-US',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2});
+    const hours=(ms:number)=>decimalHours.format(ms/3_600_000);
+    const lines=['Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions',
+      ...students.map(row=>[csvTextCell(row.studentName),hours(row.completedMs),hours(row.approvedMs),
+        hours(row.totalMs),row.pendingCount,row.meetingCount,row.sessionCount].join(','))];
+    res.set('Content-Disposition',`attachment; filename="stark-hours-${from}-to-${to}.csv"`);
+    res.type('text/csv; charset=utf-8').send('\uFEFF'+lines.join('\r\n')+'\r\n');
+  });
   return router;
 }

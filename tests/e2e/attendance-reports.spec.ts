@@ -96,3 +96,46 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     }
   });
 }
+
+test('Hours CSV uses the full applied date range through the operations menu',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'export-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
+  await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:0}}));
+  await page.route('**/api/v1/admin/attendance/reports?*',route=>route.fulfill({json:{students:[avery],hasMore:true}}));
+  let exports=0,fail=false;
+  await page.route('**/api/v1/admin/attendance/reports/export?*',route=>{
+    exports++;
+    const p=new URL(route.request().url()).searchParams;
+    expect([...p.entries()]).toEqual([['from','2026-12-01'],['to','2026-12-21']]);
+    if(fail)return route.fulfill({status:500,json:{error:'unavailable'}});
+    return route.fulfill({contentType:'text/csv; charset=utf-8',body:'Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n"Avery Example",1.42,1.00,2.42,1,2,3\r\n"Sage Example",0.00,0.00,0.00,0,0,0\r\n'});
+  });
+  await page.goto('/admin/?view=reports');
+  const actions=page.getByRole('button',{name:'Hours actions'});
+  await expect(page.getByText('Avery Example',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Next'}).click();
+  await expect(page.getByText('Page 2',{exact:true})).toBeVisible();
+  await actions.click();
+  const item=page.getByRole('menuitem',{name:'Export CSV'});
+  await expect(item).toBeVisible();
+  const downloaded=page.waitForEvent('download');
+  await item.click();
+  const download=await downloaded;
+  expect(download.suggestedFilename()).toBe('stark-hours-2026-12-01-to-2026-12-21.csv');
+  const stream=await download.createReadStream();
+  const chunks:Buffer[]=[];
+  for await(const chunk of stream!)chunks.push(Buffer.from(chunk));
+  expect(Buffer.concat(chunks).toString('utf8')).toContain('"Sage Example",0.00,0.00,0.00,0,0,0');
+  expect(exports).toBe(1);
+  await page.getByLabel('From',{exact:true}).fill('2026-12-02');
+  await actions.click();
+  await expect(item).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('From',{exact:true}).fill('2026-12-01');
+  fail=true;
+  await actions.click();
+  await item.click();
+  await expect(page.getByRole('alert')).toContainText('Could not export attendance hours');
+  expect(exports).toBe(2);
+});

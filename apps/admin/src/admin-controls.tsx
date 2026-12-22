@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Button, Checkbox, Flex, IconButton, Switch, Table, Text } from '@radix-ui/themes';
+import { Badge, Button, Checkbox, DropdownMenu, Flex, IconButton, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 import { FormPrimaryButton } from '../../../packages/shared/ui/radix-form.js';
@@ -96,6 +96,20 @@ export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Bu
 
 export function AdminIconButton({variant='soft',color='gray',size='3',...props}:ComponentProps<typeof IconButton>) {
   return <IconButton {...props} type="button" variant={variant} color={color} size={size}/>;
+}
+
+export function AdminOperationsMenu({label,children}:{label:string;children:ReactNode}) {
+  const size=useTabActionSize();
+  return <DropdownMenu.Root>
+    <DropdownMenu.Trigger>
+      <AdminIconButton aria-label={label} size={size}>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/>
+        </svg>
+      </AdminIconButton>
+    </DropdownMenu.Trigger>
+    <DropdownMenu.Content align="end">{children}</DropdownMenu.Content>
+  </DropdownMenu.Root>;
 }
 
 export function AdminEmptyState({children}:{children:ReactNode}) {
