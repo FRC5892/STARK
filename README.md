@@ -7,9 +7,14 @@ STARK tracks student attendance and participation hours for two FIRST Robotics C
 - Team 5892 — Energy Heroes
 - Team 6243 — Energy Nerds
 
-## Development status
+## Features
 
-The hosted app at [app.energy-stark.com](https://app.energy-stark.com) is for synthetic validation. Admin supports approved Google sign-in, student roster management, Hours, Pending checkout review and audit, plus System-only user and kiosk settings. Paired kiosks support isolated Test mode. Official kiosk check-ins and the classroom roster are not enabled in the standard hosted configuration. Public enrollment and Google Sheets integration are planned, not available.
+- Student roster management, self-enrollment and CSV import/export
+- Kiosk check-in and checkout, including scanner and keypad support
+- Attendance hours reporting and missed-checkout review
+- Google sign-in, role-based access and audit history
+
+Google Sheets integration is planned.
 
 ## Project documentation
 
@@ -20,7 +25,7 @@ The hosted app at [app.energy-stark.com](https://app.energy-stark.com) is for sy
 - [UI style guide](docs/UI_STYLE_GUIDE.md)
 - [Contributor and coding agent instructions](AGENTS.md)
 
-Hosting and release checks have passed. Use the [synthetic pilot checklist](docs/PILOT_CHECKLIST.md) to record physical kiosk failover, an independent restore rehearsal, and the remaining checks before using real data.
+Use the [synthetic pilot checklist](docs/PILOT_CHECKLIST.md) to record physical kiosk failover, an independent restore rehearsal, and the remaining checks before using real data.
 
 ## Local development
 
