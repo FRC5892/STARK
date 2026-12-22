@@ -19,7 +19,17 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
     return r.fulfill({json:{sessions:opened?[session]:[],pending:[],activity:[]}});
   });
   await page.goto('/admin/?view=students');
-  await page.getByRole('button',{name:'Enrollment',exact:true}).click();
+  const menu=page.getByRole('button',{name:'Student roster operations'});
+  const enrollmentItem=page.getByRole('menuitem',{name:'Enrollment',exact:true});
+  await menu.click();
+  await enrollmentItem.click();
+  await expect(page.getByText('No enrollment sessions')).toBeVisible();
+  await page.getByRole('button',{name:'Done',exact:true}).click();
+  await expect(menu).toBeFocused();
+  await menu.focus();
+  await menu.press('ArrowDown');
+  await expect(enrollmentItem).toBeFocused();
+  await enrollmentItem.press('Enter');
   await expect(page.getByText('No enrollment sessions')).toBeVisible();
   await page.getByLabel('Session name').fill(session.name);
   await page.getByRole('button',{name:'Open session'}).click();
