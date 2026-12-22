@@ -3,7 +3,7 @@ import {Badge,Card,Flex,Heading,Text} from '@radix-ui/themes';
 import {useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
-import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
+import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTabDialogButton,AdminTextField} from './admin-controls.js';
 import {AdminDialog} from './admin-dialog.js';
 import {studentsResource} from './data-provider.js';
 
@@ -149,7 +149,12 @@ export function EnrollmentManagement(){
   const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
   return <>
-    <AdminButton size="2" aria-haspopup="dialog" onClick={()=>setOpen(true)}>Enrollment</AdminButton>
+    <AdminTabDialogButton aria-controls={open?'enrollment-dialog':undefined} onClick={()=>setOpen(true)}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d="M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM10 10h1.5v1.5H14V14M10 14h1"/>
+      </svg>
+      Enrollment
+    </AdminTabDialogButton>
     {open&&<AdminDialog id="enrollment-dialog" title={sharing?'Share enrollment':selected?'Review enrollment':'Enrollment'} onDismiss={dismiss}>
       <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={!!name||hours!=='24'||Boolean(sharing)}>
       {shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={()=>setSharing(null)}/>:
