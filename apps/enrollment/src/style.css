@@ -1,4 +1,5 @@
 @import "../../../packages/shared/src/brand.css";
+@import "../../../packages/shared/ui/radix-brand.css";
 
-.enrollment-shell { max-width:36rem; margin:0 auto; }
-.enrollment-shell section { margin-top:var(--stark-space-6); }
+.enrollment-shell { max-width: 38rem; margin-inline:auto; }
+.enrollment-content { margin-block-start:var(--stark-space-6); }

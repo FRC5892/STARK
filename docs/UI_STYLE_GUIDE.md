@@ -1,6 +1,6 @@
 # STARK UI style guide
 
-This is the reference for **patterns**. [Shared CSS](../packages/shared/src/brand.css) is the source for the **values**. Change a token there, not in two entry stylesheets. Admin and Kiosk share design tokens and UI primitives, not a runtime: Admin uses Radix Themes and Primitives through shared [`admin-controls.tsx`](../apps/admin/src/admin-controls.tsx) and the `ra-core` data layer. Kiosk and Enrollment use native controls and shared CSS. Keep the Admin runtime and component libraries out of those bundles.
+This is the reference for **patterns**. [Shared CSS](../packages/shared/src/brand.css) is the source for the **values**. Change a token there, not in two entry stylesheets. Admin and Kiosk share design tokens and UI primitives, not a runtime: Admin uses Radix Themes and Primitives through shared [`admin-controls.tsx`](../apps/admin/src/admin-controls.tsx) and the `ra-core` data layer. Enrollment shares the labeled Radix form fields and primary button with Admin. Kiosk keeps native controls and shared CSS. Neither Enrollment nor Kiosk imports the Admin data layer.
 
 ## Units and vertical rhythm
 

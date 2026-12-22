@@ -1,0 +1,202 @@
+import {useEffect,useMemo,useState,type FormEvent} from 'react';
+import {Badge,Card,Flex,Heading,Text} from '@radix-ui/themes';
+import {useQueryClient} from '@tanstack/react-query';
+import qrcode from 'qrcode-generator';
+import {appFetch} from '../../../packages/shared/src/browser-update.js';
+import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
+import {AdminDialog} from './admin-dialog.js';
+import {studentsResource} from './data-provider.js';
+
+const base='/api/v1/admin/enrollment';
+type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:string|null};
+type Draft={externalId:string;firstName:string;lastName:string;preferredName:string;graduationYear:string};
+type Submission={id:string;sessionId:string;externalId:string|null;firstName:string;lastName:string;preferredName:string|null;
+  graduationYear:number|null;reason:string;submittedAt:string;possibleMatches:{firstName:string|null;lastName:string|null;externalId:string}[];
+  current:null|{id:string;externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;updatedAt:string;active:boolean}};
+type History={id:string;sessionId:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
+type EnrollmentData={sessions:Session[];pending:Submission[];activity:History[]};
+const reasons:Record<string,string>={provisional:'ID already has attendance, but no roster details',existing:'Changes to an existing student',
+  inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
+const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
+const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this submission. Refresh to see the decision',
+  duplicate_id:'That ID belongs to another student. Use an unused ID or refresh to review a new match',
+  stale_student:'The roster record changed. Refresh and review the latest details before approving',
+  matched_id_locked:'This submission is linked to an existing student ID. Review that record without changing its ID',
+  invalid_input:'Check the name, numeric student ID, and graduation year',
+  not_found:'That session or submission is no longer available',
+  forbidden:'You no longer have permission to manage enrollment'};
+
+async function request<T>(path:string,body?:unknown):Promise<T>{
+  const r=await appFetch(base+path,{cache:'no-store',method:body===undefined?'GET':'POST',
+    ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
+  const value=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(errors[value.error]||'Could not complete the enrollment request. Try again');
+  return value as T;
+}
+function draftFor(item:Submission):Draft{
+  return {externalId:item.externalId??'',firstName:item.firstName,lastName:item.lastName,
+    preferredName:item.preferredName??'',graduationYear:item.graduationYear?.toString()??''};
+}
+function qrImage(url:string){
+  const qr=qrcode(0,'M');
+  qr.addData(url);qr.make();
+  const size=qr.getModuleCount(),scale=10;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=(size+8)*scale;
+  const ctx=canvas.getContext('2d')!;
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#000';
+  for(let row=0;row<size;row++)for(let col=0;col<size;col++)if(qr.isDark(row,col))
+    ctx.fillRect((col+4)*scale,(row+4)*scale,scale,scale);
+  return canvas.toDataURL('image/png');
+}
+function ShareEnrollment({url,name,onBack}:{url:string;name:string;onBack:()=>void}){
+  const png=useMemo(()=>qrImage(url),[url]);
+  const [notice,setNotice]=useState('');
+  async function copy(){
+    try{await navigator.clipboard.writeText(url);setNotice('Link copied');}
+    catch{setNotice('Select and copy the enrollment link below');}
+  }
+  async function share(){
+    try{await navigator.share({title:'STARK Enrollment',url});}
+    catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setNotice('Could not open Share. Copy the link instead');}
+  }
+  return <Flex direction="column" gap="3">
+    <Heading size="3">{name}</Heading>
+    <Text size="2">Share this link only with students who should enroll. Creating a replacement later invalidates this QR</Text>
+    <Flex justify="center"><img src={png} alt="Enrollment QR code" width="256" height="256" className="enrollment-qr"/></Flex>
+    <AdminTextField label="Enrollment link" readOnly value={url} onFocus={e=>e.target.select()}/>
+    <Flex gap="3" wrap="wrap">
+      <AdminButton onClick={()=>void copy()}>Copy link</AdminButton>
+      <AdminButton asChild><a href={png} download="stark-enrollment.png">Download PNG</a></AdminButton>
+      {typeof navigator.share==='function'&&<AdminButton onClick={()=>void share()}>Share</AdminButton>}
+    </Flex>
+    {notice&&<Text role="status" size="2">{notice}</Text>}
+    <AdminFormActions><AdminButton onClick={onBack}>Back to sessions</AdminButton></AdminFormActions>
+  </Flex>;
+}
+function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;busy:boolean;
+  onApprove:(draft:Draft)=>void;onReject:()=>void;onBack:()=>void}){
+  const [draft,setDraft]=useState(()=>draftFor(item));
+  const keys=[['externalId','Student ID'],['firstName','First name'],['lastName','Last name'],
+    ['preferredName','Preferred name'],['graduationYear','Graduation year']] as const;
+  return <form onSubmit={e=>{e.preventDefault();onApprove(draft);}}>
+    <Flex direction="column" gap="3" data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}>
+      <Text>{reasons[item.reason]??'Mentor review required'}</Text>
+      {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>[s.firstName,s.lastName].filter(Boolean).join(' ')+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record</Text>}
+      {item.current&&<Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance</Text>}
+      {keys.map(([key,label])=><Flex key={key} direction="column" gap="1">
+        {item.current&&<Text size="1" color="gray">Current {label.toLowerCase()}: {item.current[key]??'Not set'}</Text>}
+        <AdminTextField label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
+          inputMode={key==='externalId'||key==='graduationYear'?'numeric':undefined}
+          pattern={key==='externalId'?'[0-9]+':key==='graduationYear'?'[0-9]{4}':undefined}
+          maxLength={key==='externalId'?64:key==='graduationYear'?4:100} required={key!=='preferredName'}
+          readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>
+      </Flex>)}
+      <AdminFormActions leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}>
+        <AdminButton disabled={busy} onClick={onBack}>Back</AdminButton>
+        <AdminPrimaryButton type="submit" disabled={busy}>{busy?'Saving…':'Approve'}</AdminPrimaryButton>
+      </AdminFormActions>
+    </Flex>
+  </form>;
+}
+
+export function EnrollmentManagement(){
+  const queryClient=useQueryClient();
+  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false);
+  const [data,setData]=useState<EnrollmentData|null>(null),[error,setError]=useState('');
+  const [name,setName]=useState(''),[hours,setHours]=useState('24');
+  const [sharing,setSharing]=useState<Session|null>(null),[tokens,setTokens]=useState<Record<string,string>>({});
+  const [selected,setSelected]=useState<Submission|null>(null);
+  async function read(){setData(await request('/sessions'));}
+  function run(action:()=>Promise<void>){
+    setBusy(true);setError('');
+    void action().catch(e=>setError(e instanceof Error?e.message:'Enrollment request failed')).finally(()=>setBusy(false));
+  }
+  useEffect(()=>{if(open)run(read);},[open]);
+  function dismiss(){if(!busy){setOpen(false);setSelected(null);setSharing(null);}}
+  function openSession(e:FormEvent){
+    e.preventDefault();
+    run(async()=>{
+      const result=await request<{session:Session;token:string}>('/sessions',{name:name.trim(),expiresInHours:Number(hours)});
+      setTokens(t=>({...t,[result.session.id]:result.token}));setName('');setSharing(result.session);
+      await read();
+    });
+  }
+  function showShare(session:Session){
+    if(tokens[session.id]){setSharing(session);return;}
+    if(!window.confirm('Create a replacement link? The old link and QR will stop accepting submissions'))return;
+    run(async()=>{
+      const result=await request<{token:string}>('/sessions/'+session.id+'/replace-link',{});
+      setTokens(t=>({...t,[session.id]:result.token}));setSharing(session);
+    });
+  }
+  function closeSession(session:Session){
+    if(!window.confirm('Close '+session.name+'? Its link stops accepting submissions, but pending reviews remain'))return;
+    run(async()=>{await request('/sessions/'+session.id+'/close',{});await read();});
+  }
+  function decide(item:Submission,draft:Draft|null){
+    if(!draft&&!window.confirm('Reject this enrollment request? No roster details will be changed'))return;
+    run(async()=>{
+      await request('/submissions/'+item.id+'/review',draft?{decision:'approve',
+        expectedStudentId:item.current?.id??null,expectedUpdatedAt:item.current?.updatedAt??null,
+        externalId:draft.externalId.trim(),firstName:draft.firstName.trim(),lastName:draft.lastName.trim(),
+        preferredName:draft.preferredName.trim()||null,graduationYear:Number(draft.graduationYear),
+      }:{decision:'reject'});
+      setSelected(null);
+      await Promise.all([read(),queryClient.invalidateQueries({queryKey:[studentsResource]})]);
+    });
+  }
+  const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
+  const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
+  return <>
+    <AdminButton size="2" aria-haspopup="dialog" onClick={()=>setOpen(true)}>Enrollment</AdminButton>
+    {open&&<AdminDialog id="enrollment-dialog" title={sharing?'Share enrollment':selected?'Review enrollment':'Enrollment'} onDismiss={dismiss}>
+      <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={!!name||hours!=='24'||Boolean(sharing)}>
+      {shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={()=>setSharing(null)}/>:
+      selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
+        onReject={()=>decide(selected,null)} onBack={()=>{setSelected(null);setError('');}}/>:
+      <>
+        <form onSubmit={openSession}>
+          <Flex direction="column" gap="3">
+            <Heading size="3">Open a session</Heading>
+            <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
+            <AdminTextField label="Expires in hours" type="number" min={1} max={168} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
+            <AdminFormActions><AdminPrimaryButton type="submit" disabled={busy}>Open session</AdminPrimaryButton></AdminFormActions>
+          </Flex>
+        </form>
+        <Heading size="3">Sessions</Heading>
+        {!data?<Text role="status">{busy?'Loading enrollment…':'Enrollment is unavailable'}</Text>:
+          data.sessions.length===0?<AdminEmptyState>No enrollment sessions</AdminEmptyState>:
+          data.sessions.map(session=>{
+            const status=session.closedAt?'Closed':Date.parse(session.expiresAt)<=Date.now()?'Expired':'Open';
+            return <Card key={session.id} size="2" variant="surface">
+              <Flex direction="column" gap="2">
+                <Flex justify="between" gap="2"><Text weight="medium">{session.name}</Text><Badge color={status==='Open'?'jade':'gray'}>{status}</Badge></Flex>
+                <Text size="2" color="gray">{status==='Closed'?'Closed':'Expires'} {new Date(session.closedAt??session.expiresAt).toLocaleString()}</Text>
+                {status==='Open'&&<Flex justify="end" gap="3" wrap="wrap">
+                  <AdminButton size="2" disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
+                  <AdminButton size="2" disabled={busy} onClick={()=>showShare(session)}>{tokens[session.id]?'Share enrollment':'Replace link'}</AdminButton>
+                </Flex>}
+              </Flex>
+            </Card>;
+          })}
+        <Heading size="3">Needs review</Heading>
+        {data&&data.pending.length===0?<AdminEmptyState>No enrollment requests need review</AdminEmptyState>:data?.pending.map(item=>
+          <Card key={item.id} size="2" variant="surface"><Flex direction="column" gap="2">
+            <Text weight="medium">{item.firstName} {item.lastName}</Text>
+            <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>
+            <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
+            <Flex justify="end"><AdminButton size="2" disabled={busy} onClick={()=>setSelected(item)}>Review</AdminButton></Flex>
+          </Flex></Card>)}
+        {data&&data.activity.length>0&&<details>
+          <summary>Recent submissions</summary>
+          <ul>{data.activity.map(item=><li key={item.id}>{item.firstName} {item.lastName} · {statuses[item.status]??item.status} · {sessionNames.get(item.sessionId)??'Enrollment session'}</li>)}</ul>
+        </details>}
+        <AdminFormActions><AdminButton disabled={busy} onClick={()=>run(read)}>Refresh</AdminButton>
+          <AdminButton disabled={busy} onClick={dismiss}>Done</AdminButton></AdminFormActions>
+      </>}
+      {error&&<AdminError>{error}</AdminError>}
+      </Flex>
+    </AdminDialog>}
+  </>;
+}

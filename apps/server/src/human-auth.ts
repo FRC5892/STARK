@@ -1,3 +1,4 @@
+import {createEnrollmentAdmin,createPublicEnrollment} from './enrollment.js';
 import { createAttendanceReports } from './attendance-reports.js';
 import { createIntegrationReports } from './integration-reports.js';
 import { createAttendanceReviews } from './attendance-reviews.js';
@@ -185,6 +186,8 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
     }
     next();
   }));
+  router.use('/admin/enrollment',createEnrollmentAdmin(db,config.origin));
+  router.use('/enrollment',createPublicEnrollment(db,config.origin));
   router.use('/admin/students', createStudentAdmin(db, config.origin));
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
   router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot, config.liveKioskRoster, config.sessionSecret, config.liveKioskAttendance));

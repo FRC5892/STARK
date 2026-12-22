@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'ad8182f0607fc187983d4b9b34bca0fb69783bdff0101783dbc9f5844eafcbde'>;
+  StorageHashBase<'84132fe36efbe123cae0dac541260e7a0b0b968a58182eead8a08272646eea3a'>;
 export type ExecutionHash =
-  ExecutionHashBase<'2dda1365bf70ccdb8910d860608c4b3e1bd94dfa93c08ca94e17e316d948cc2d'>;
+  ExecutionHashBase<'539f8b0e19e9c203ea95a2b9c087449c1232d9cf2208b5aa4224e1c01ae34e1d'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -379,6 +379,40 @@ export namespace Models {
     id: FieldOutputTypes['public']['AuthBootstrap']['id'];
     readonly [RelationKeys]?: never;
   };
+  export type public_EnrollmentSession = {
+    closedAt: FieldOutputTypes['public']['EnrollmentSession']['closedAt'];
+    closedById: FieldOutputTypes['public']['EnrollmentSession']['closedById'];
+    createdAt: FieldOutputTypes['public']['EnrollmentSession']['createdAt'];
+    createdById: FieldOutputTypes['public']['EnrollmentSession']['createdById'];
+    expiresAt: FieldOutputTypes['public']['EnrollmentSession']['expiresAt'];
+    id: FieldOutputTypes['public']['EnrollmentSession']['id'];
+    name: FieldOutputTypes['public']['EnrollmentSession']['name'];
+    tokenHash: FieldOutputTypes['public']['EnrollmentSession']['tokenHash'];
+    closedBy: public_User | null;
+    createdBy: public_User;
+    submissions: public_EnrollmentSubmission[];
+    readonly [RelationKeys]?: 'closedBy' | 'createdBy' | 'submissions';
+  };
+  export type public_EnrollmentSubmission = {
+    externalId: FieldOutputTypes['public']['EnrollmentSubmission']['externalId'];
+    firstName: FieldOutputTypes['public']['EnrollmentSubmission']['firstName'];
+    graduationYear: FieldOutputTypes['public']['EnrollmentSubmission']['graduationYear'];
+    id: FieldOutputTypes['public']['EnrollmentSubmission']['id'];
+    lastName: FieldOutputTypes['public']['EnrollmentSubmission']['lastName'];
+    preferredName: FieldOutputTypes['public']['EnrollmentSubmission']['preferredName'];
+    reason: FieldOutputTypes['public']['EnrollmentSubmission']['reason'];
+    requestId: FieldOutputTypes['public']['EnrollmentSubmission']['requestId'];
+    reviewedAt: FieldOutputTypes['public']['EnrollmentSubmission']['reviewedAt'];
+    reviewedById: FieldOutputTypes['public']['EnrollmentSubmission']['reviewedById'];
+    sessionId: FieldOutputTypes['public']['EnrollmentSubmission']['sessionId'];
+    status: FieldOutputTypes['public']['EnrollmentSubmission']['status'];
+    studentId: FieldOutputTypes['public']['EnrollmentSubmission']['studentId'];
+    submittedAt: FieldOutputTypes['public']['EnrollmentSubmission']['submittedAt'];
+    reviewedBy: public_User | null;
+    session: public_EnrollmentSession;
+    student: public_Student | null;
+    readonly [RelationKeys]?: 'reviewedBy' | 'session' | 'student';
+  };
   export type public_KioskActivation = {
     closeReason: FieldOutputTypes['public']['KioskActivation']['closeReason'];
     closedAt: FieldOutputTypes['public']['KioskActivation']['closedAt'];
@@ -474,7 +508,8 @@ export namespace Models {
     updatedAt: FieldOutputTypes['public']['Student']['updatedAt'];
     attendanceSessions: public_AttendanceSession[];
     audit: public_StudentAudit[];
-    readonly [RelationKeys]?: 'attendanceSessions' | 'audit';
+    enrollmentSubmissions: public_EnrollmentSubmission[];
+    readonly [RelationKeys]?: 'attendanceSessions' | 'audit' | 'enrollmentSubmissions';
   };
   export type public_StudentAudit = {
     action: FieldOutputTypes['public']['StudentAudit']['action'];
@@ -500,6 +535,9 @@ export namespace Models {
     attendanceReviews: public_AttendanceReview[];
     auditActions: public_SecurityAudit[];
     auditTargets: public_SecurityAudit[];
+    enrollmentSessionsClosed: public_EnrollmentSession[];
+    enrollmentSessionsCreated: public_EnrollmentSession[];
+    enrollmentSubmissionsReviewed: public_EnrollmentSubmission[];
     kioskActivationsClosed: public_KioskActivation[];
     kioskActivationsOpened: public_KioskActivation[];
     kioskAudit: public_KioskAudit[];
@@ -510,6 +548,9 @@ export namespace Models {
       | 'attendanceReviews'
       | 'auditActions'
       | 'auditTargets'
+      | 'enrollmentSessionsClosed'
+      | 'enrollmentSessionsCreated'
+      | 'enrollmentSubmissionsReviewed'
       | 'kioskActivationsClosed'
       | 'kioskActivationsOpened'
       | 'kioskAudit'
@@ -532,6 +573,8 @@ export declare const models: {
     AttendanceReview: Models.public_AttendanceReview;
     AttendanceSession: Models.public_AttendanceSession;
     AuthBootstrap: Models.public_AuthBootstrap;
+    EnrollmentSession: Models.public_EnrollmentSession;
+    EnrollmentSubmission: Models.public_EnrollmentSubmission;
     KioskActivation: Models.public_KioskActivation;
     KioskAudit: Models.public_KioskAudit;
     KioskDevice: Models.public_KioskDevice;
@@ -928,6 +971,267 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [];
               foreignKeys: readonly [];
+            };
+            readonly enrollment_sessions: {
+              columns: {
+                readonly closed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly closed_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly created_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly expires_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly token_hash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['token_hash'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'enrollment_sessions_closed_by_id_idx_faa103f9';
+                  readonly prefix: 'enrollment_sessions_closed_by_id_idx';
+                  readonly columns: readonly ['closed_by_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'enrollment_sessions_created_by_id_idx_2b1d9a03';
+                  readonly prefix: 'enrollment_sessions_created_by_id_idx';
+                  readonly columns: readonly ['created_by_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'enrollment_sessions_expires_at_idx_35365ada';
+                  readonly prefix: 'enrollment_sessions_expires_at_idx';
+                  readonly columns: readonly ['expires_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'enrollment_sessions';
+                    readonly columns: readonly ['closed_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'enrollment_sessions';
+                    readonly columns: readonly ['created_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly enrollment_submissions: {
+              columns: {
+                readonly external_id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly first_name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly graduation_year: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly last_name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly preferred_name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly reason: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly request_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly reviewed_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly reviewed_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly session_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly student_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly submitted_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['session_id', 'request_id'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'enrollment_submissions_reviewed_by_id_idx_660e1779';
+                  readonly prefix: 'enrollment_submissions_reviewed_by_id_idx';
+                  readonly columns: readonly ['reviewed_by_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'enrollment_submissions_session_id_idx_00ba47bf';
+                  readonly prefix: 'enrollment_submissions_session_id_idx';
+                  readonly columns: readonly ['session_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'enrollment_submissions_status_submitted_at_idx_653d2607';
+                  readonly prefix: 'enrollment_submissions_status_submitted_at_idx';
+                  readonly columns: readonly ['status', 'submitted_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'enrollment_submissions_student_id_idx_dcf4f5c9';
+                  readonly prefix: 'enrollment_submissions_student_id_idx';
+                  readonly columns: readonly ['student_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'enrollment_submissions';
+                    readonly columns: readonly ['reviewed_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'enrollment_submissions';
+                    readonly columns: readonly ['session_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'enrollment_sessions';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'enrollment_submissions';
+                    readonly columns: readonly ['student_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'students';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly human_sessions: {
               columns: {
@@ -1760,6 +2064,14 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AuthBootstrap';
     };
+    readonly enrollment_sessions: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'EnrollmentSession';
+    };
+    readonly enrollment_submissions: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'EnrollmentSubmission';
+    };
     readonly human_sessions: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'UserSession';
@@ -2149,6 +2461,222 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly id: { readonly column: 'id' };
+              };
+            };
+          };
+          readonly EnrollmentSession: {
+            readonly fields: {
+              readonly closedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly closedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly expiresAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly tokenHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly closedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['closedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly createdBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['createdById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly submissions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EnrollmentSubmission';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['sessionId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'enrollment_sessions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly closedAt: { readonly column: 'closed_at' };
+                readonly closedById: { readonly column: 'closed_by_id' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly createdById: { readonly column: 'created_by_id' };
+                readonly expiresAt: { readonly column: 'expires_at' };
+                readonly id: { readonly column: 'id' };
+                readonly name: { readonly column: 'name' };
+                readonly tokenHash: { readonly column: 'token_hash' };
+              };
+            };
+          };
+          readonly EnrollmentSubmission: {
+            readonly fields: {
+              readonly externalId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly firstName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly graduationYear: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly lastName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly preferredName: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reason: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly requestId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly reviewedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly reviewedById: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly sessionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly studentId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly submittedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly reviewedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['reviewedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly session: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EnrollmentSession';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['sessionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly student: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Student';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['studentId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'enrollment_submissions';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly externalId: { readonly column: 'external_id' };
+                readonly firstName: { readonly column: 'first_name' };
+                readonly graduationYear: { readonly column: 'graduation_year' };
+                readonly id: { readonly column: 'id' };
+                readonly lastName: { readonly column: 'last_name' };
+                readonly preferredName: { readonly column: 'preferred_name' };
+                readonly reason: { readonly column: 'reason' };
+                readonly requestId: { readonly column: 'request_id' };
+                readonly reviewedAt: { readonly column: 'reviewed_at' };
+                readonly reviewedById: { readonly column: 'reviewed_by_id' };
+                readonly sessionId: { readonly column: 'session_id' };
+                readonly status: { readonly column: 'status' };
+                readonly studentId: { readonly column: 'student_id' };
+                readonly submittedAt: { readonly column: 'submitted_at' };
               };
             };
           };
@@ -2721,6 +3249,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['studentId'];
                 };
               };
+              readonly enrollmentSubmissions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EnrollmentSubmission';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['studentId'];
+                };
+              };
             };
             readonly storage: {
               readonly table: 'students';
@@ -2887,6 +3426,39 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['targetUserId'];
                 };
               };
+              readonly enrollmentSessionsClosed: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EnrollmentSession';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['closedById'];
+                };
+              };
+              readonly enrollmentSessionsCreated: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EnrollmentSession';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['createdById'];
+                };
+              };
+              readonly enrollmentSubmissionsReviewed: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'EnrollmentSubmission';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['reviewedById'];
+                };
+              };
               readonly kioskActivationsClosed: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3042,6 +3614,22 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'attendance_sessions';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'enrollment_sessions';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'enrollment_submissions';
             readonly field: 'id';
             readonly namespace: 'public';
           };

@@ -25,3 +25,9 @@ Run this with a Raspberry Pi 3B+ running Chromium, an iPhone backup, an approved
 ## 3. Record the go/no-go
 
 For each item record date/time (Central), reviewer, version, pass/fail, and sanitized evidence. Leave unrun items unchecked. Before real data, obtain school/team approval, confirm retention and backup ownership, and complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback). Start the January attendance period at zero hours. A roster import is optional; do not import historical HeroHours attendance or hours.
+
+## Self-service enrollment
+
+- [ ] With a synthetic roster only, open Students → Enrollment as a mentor. Open a named session and open the downloaded QR or copied link on a signed-out phone.
+- [ ] Submit a new ID, then an ID with existing provisional attendance and a team-issued ID request. Check that all public receipts are identical and that review completes the same provisional student record.
+- [ ] Close the session and verify the old link stops taking submissions. Still review pending requests in Admin. Confirm the kiosk and Hours are unchanged.

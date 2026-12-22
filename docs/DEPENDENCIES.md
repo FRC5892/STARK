@@ -6,8 +6,9 @@ Keep STARK small enough for the team to maintain. Reuse a dependency we already 
 
 | Area | Keep | Why |
 | --- | --- | --- |
-| Admin only | React Admin `ra-core`, Radix Themes and Primitives, TanStack Query | `ra-core` handles list/mutation wiring, Radix supplies consistent controls, and TanStack Query owns the in-memory cache. Use the existing stack for standard admin work instead of layering on a second library. |
-| Kiosk and Enrollment | React and React DOM; native controls and shared CSS | No Admin UI stack, new widget kit, or client-side helper for something native controls already do. Keep the existing kiosk bundle check. |
+| Admin | React Admin `ra-core`, Radix Themes and Primitives, TanStack Query | `ra-core` handles list/mutation wiring, Radix supplies consistent controls, and TanStack Query owns the in-memory cache. Use the existing stack for standard admin work instead of layering on a second library. |
+| Kiosk | React and React DOM; native controls and shared CSS | Keep Admin dependencies out of the kiosk and enforce its existing bundle check. |
+| Enrollment | React and React DOM; Radix Themes | Reuse Admin's form controls without pulling in the Admin app, data layer, or QR generator. |
 | Server and shared contracts | Express, Zod, Helmet, Express Rate Limit | Keep HTTP routing, boundary validation, security headers, and throttling on established, reviewed packages. |
 | Sign-in and session storage | Passport and its Google strategy, Express Session, connect-pg-simple, pg | Keep the tested Google flow and PostgreSQL-backed sessions. These packages cover separate responsibilities. |
 | Persistence and deploy | Prisma ORM and migration tools, Prisma Composer and cloud integration, required peer dependencies | Keep the owner-approved matched Prisma release-candidate stack. The root pins for Effect and Temporal support the Prisma toolchain; don't remove them just because app files don't import them. |
@@ -25,3 +26,7 @@ The manifests and lockfile are the exact inventory. The December 18 audit found 
 ## Temporary overrides
 
 Prisma's packaging toolchain currently resolves `tar` through `@mapbox/node-pre-gyp`. The root override is scoped to that parent to use a patched version. Remove it once the supported upstream dependency chain resolves a patched `tar` on its own and the clean-install and Composer artifact checks pass.
+
+### Enrollment QR
+
+Admin uses `qrcode-generator` 2.0.4 (MIT, no runtime dependencies) to encode temporary enrollment links locally. The browser renders the code to PNG using Canvas; no third-party request receives the link. Neither the kiosk nor the student enrollment entry imports the QR library.

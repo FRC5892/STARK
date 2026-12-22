@@ -1,7 +1,10 @@
-import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Button, Checkbox, Flex, IconButton, Switch, Select, Table, Text, TextField } from '@radix-ui/themes';
+import { useId, type ComponentProps, type ReactNode } from 'react';
+import { Badge, Button, Checkbox, Flex, IconButton, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
+import { FormPrimaryButton } from '../../../packages/shared/ui/radix-form.js';
+
+export { FormTextField as AdminTextField, FormSelectField as AdminSelectField } from '../../../packages/shared/ui/radix-form.js';
 
 export function useTabActionSize() {
   return useMediaQuery('(max-width: 359px)')?'2':'3';
@@ -12,29 +15,7 @@ export const adminFilterFieldProps = {size:'3',variant:'surface'} as const;
 export const adminFilterLayoutProps = {gap:'3',align:'end'} as const;
 
 type DraftBaseline = {'data-reload-value'?: string};
-type TextFieldProps = {label:string; className?:string} & DraftBaseline & ComponentProps<typeof TextField.Root>;
 type CheckProps = {label:string;checked?:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void} & DraftBaseline;
-
-export function AdminTextField({label,className,id,...props}:TextFieldProps) {
-  const generated=useId();
-  const inputId=id??generated;
-  return <Flex direction="column" gap="1" className={className}>
-    <Text as="label" size="2" weight="medium" htmlFor={inputId}>{label}</Text>
-    <TextField.Root id={inputId} {...props}/>
-  </Flex>;
-}
-
-export function AdminSelectField({label,id,value,onValueChange,disabled,children,required,size,variant}:{label:string;id?:string;value:string;onValueChange:(value:string)=>void;disabled?:boolean;children:ReactNode;required?:boolean;size?:ComponentProps<typeof Select.Root>['size'];variant?:ComponentProps<typeof Select.Trigger>['variant']}) {
-  const generated=useId();
-  const selectId=id??generated;
-  return <Flex direction="column" gap="1">
-    <Text as="label" size="2" weight="medium" htmlFor={selectId}>{label}</Text>
-    <Select.Root value={value} onValueChange={onValueChange} disabled={disabled} required={required} size={size}>
-      <Select.Trigger id={selectId} variant={variant}/>
-      <Select.Content>{Children.map(children,child=>isValidElement<{value:string;children:ReactNode}>(child)?<Select.Item value={child.props.value}>{child.props.children}</Select.Item>:null)}</Select.Content>
-    </Select.Root>
-  </Flex>;
-}
 
 export function AdminCheckbox({label,checked,disabled,onCheckedChange}:CheckProps) {
   return <Flex asChild align="center" gap="2"><label>
@@ -97,7 +78,7 @@ export function AdminButton({type='button',variant,color,highContrast,...props}:
 }
 
 export function AdminPrimaryButton(props:ComponentProps<typeof Button>) {
-  return <AdminButton {...props} variant="solid" color="orange" highContrast={false} data-brand-primary />;
+  return <FormPrimaryButton {...props}/>;
 }
 
 export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Button>,'children'|'aria-controls'|'disabled'|'onClick'>) {

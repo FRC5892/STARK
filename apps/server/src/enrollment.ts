@@ -1,0 +1,211 @@
+import express from 'express';
+import {createHash,randomBytes} from 'node:crypto';
+import {rateLimit} from 'express-rate-limit';
+import {z} from 'zod';
+import type {createDatabase} from './database.js';
+import {hasPermission,loadHumanPrincipal,type HumanPrincipal} from './human-identity.js';
+import {rosterLock,type Transaction} from './transaction-locks.js';
+
+type DB=ReturnType<typeof createDatabase>;
+const token=z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const id=z.uuid();
+const name=z.string().trim().min(1).max(100);
+const externalId=z.string().trim().min(1).max(64).regex(/^[0-9]+$/);
+const details=z.strictObject({
+  externalId,firstName:name,lastName:name,preferredName:name.nullable(),
+  graduationYear:z.number().int().min(1900).max(2200),
+});
+const submit=details.extend({token,requestId:id});
+const sessionInput=z.strictObject({name,expiresInHours:z.number().int().min(1).max(168)});
+const approve=details.extend({externalId,decision:z.literal('approve'),
+  expectedStudentId:id.nullable(),expectedUpdatedAt:z.iso.datetime().nullable()});
+const review=z.discriminatedUnion('decision',[approve,z.strictObject({decision:z.literal('reject')})]);
+type Fields=z.infer<typeof details>;
+type Identity=Omit<Fields,'externalId'|'firstName'|'lastName'|'graduationYear'>&{graduationYear:number|null;
+  id:string;externalId:string;firstName:string|null;lastName:string|null;active:boolean;updatedAt:Date;
+};
+function hash(value:string){return createHash('sha256').update(value).digest('hex');}
+function visible(t:{id:string;name:string;createdAt:Date;expiresAt:Date;closedAt:Date|null}){
+  const {id,name,createdAt,expiresAt,closedAt}=t;return {id,name,createdAt,expiresAt,closedAt};
+}
+function snapshot(s:Identity){
+  const {externalId,firstName,lastName,preferredName,graduationYear,active}=s;
+  return {externalId,firstName,lastName,preferredName,graduationYear,active};
+}
+function verifiedActor(tx:Transaction,actor:HumanPrincipal){
+  return loadHumanPrincipal(tx,actor.id).then(current=>hasPermission(current,'enrollment.manage'));
+}
+function normalize(value:string){return value.trim().normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g,' ');}
+function similar(a:Pick<Fields,'firstName'|'lastName'|'preferredName'>,b:Identity){
+  if(!b.lastName||normalize(a.lastName)!==normalize(b.lastName))return false;
+  const names=[a.firstName,a.preferredName].filter((v):v is string=>v!==null).map(normalize);
+  return [b.firstName,b.preferredName].some(v=>v!==null&&names.includes(normalize(v)));
+}
+function same(a:Fields,b:Identity) {
+  return b.active&&(Object.keys(a) as (keyof Fields)[]).every(k=>a[k]===b[k]);
+}
+const receipt={message:'Enrollment received'};
+function throttle(key:string,limit:number){
+  return rateLimit({windowMs:60_000,limit,keyGenerator:()=>key,standardHeaders:'draft-8',legacyHeaders:false,
+    message:{error:'rate_limited'}});
+}
+
+export function createPublicEnrollment(db:DB,origin:string){
+  const router=express.Router();
+  router.use((req,res,next)=>{
+    res.set('Referrer-Policy','no-referrer');
+    if(req.get('host')!==new URL(origin).host){res.status(421).json({error:'wrong_origin'});return;}
+    if(req.method==='POST'&&req.get('origin')!==origin){res.status(403).json({error:'invalid_origin'});return;}
+    next();
+  });
+  const json=express.json({limit:'4kb'});
+  router.post('/session',throttle('enrollment-session',240),json,async(req,res)=>{
+    const checked=z.strictObject({token}).safeParse(req.body);
+    if(!checked.success){res.status(404).json({error:'enrollment_unavailable'});return;}
+    const session=await db.orm.public.EnrollmentSession.where({tokenHash:hash(checked.data.token)}).first();
+    if(!session||session.closedAt||session.expiresAt.getTime()<=Date.now()){
+      res.status(404).json({error:'enrollment_unavailable'});return;
+    }
+    res.json({name:session.name,expiresAt:session.expiresAt});
+  });
+  router.post('/submit',throttle('enrollment-submit',120),json,async(req,res)=>{
+    const checked=submit.safeParse(req.body);
+    if(!checked.success){res.status(400).json({error:'invalid_input'});return;}
+    const {token:secret,requestId,...data}=checked.data;
+    const accepted=await db.transaction(async tx=>{
+      await rosterLock(tx);
+      const session=await tx.orm.public.EnrollmentSession.where({tokenHash:hash(secret)}).first();
+      if(!session)return false;
+      const submissions=tx.orm.public.EnrollmentSubmission;
+      if(await submissions.where({sessionId:session.id,requestId}).first())return true;
+      if(session.closedAt||session.expiresAt.getTime()<=Date.now())return false;
+      const students=tx.orm.public.Student;
+      const match=await students.where({externalId:data.externalId}).first();
+      let studentId=match?.id??null;
+      let status='pending',reason='new';
+      if(match){
+        if(same(data,match)){status='unchanged';reason='unchanged';}
+        else if(!match.firstName||!match.lastName)reason='provisional';
+        else reason=match.active?'existing':'inactive';
+      }else if((await students.all()).some(student=>similar(data,student))){reason='possible_duplicate';}
+      else{
+        const student=await students.create({...data,externalId:data.externalId,active:true});
+        studentId=student.id;status='enrolled';
+        await tx.orm.public.StudentAudit.create({studentId,actorId:session.createdById,
+          action:'SELF_ENROLLED',before:null,after:snapshot(student)});
+      }
+      await submissions.create({...data,sessionId:session.id,requestId,studentId,status,reason});
+      return true;
+    });
+    if(!accepted){res.status(404).json({error:'enrollment_unavailable'});return;}
+    res.status(202).json(receipt);
+  });
+  router.use((_req,res)=>{res.status(404).json({error:'not_found'});});
+  return router;
+}
+
+export function createEnrollmentAdmin(db:DB,origin:string){
+  const router=express.Router();
+  router.use((req,res,next)=>{
+    if(!req.user){res.status(401).json({error:'not_authenticated'});return;}
+    if(!hasPermission(req.user as HumanPrincipal,'enrollment.manage')){res.status(403).json({error:'forbidden'});return;}
+    if(req.method!=='GET'&&req.get('origin')!==origin){res.status(403).json({error:'invalid_origin'});return;}
+    next();
+  });
+  router.use(express.json({limit:'8kb'}));
+  router.get('/sessions',async(_req,res)=>{
+    const sessions=await db.orm.public.EnrollmentSession.orderBy(s=>s.createdAt.desc()).limit(100).all();
+    const pending=await db.orm.public.EnrollmentSubmission.where({status:'pending'}).orderBy(s=>s.submittedAt.asc()).limit(300).all();
+    const students=await db.orm.public.Student.all();
+    const historic=await db.orm.public.EnrollmentSubmission.orderBy(s=>s.submittedAt.desc()).limit(150).all();
+    res.json({sessions:sessions.map(visible),activity:historic.map(({id,sessionId,firstName,lastName,status,reason,submittedAt,reviewedAt})=>({
+      id,sessionId,firstName,lastName,status,reason,submittedAt,reviewedAt,
+    })),pending:pending.map(({id,sessionId,externalId,firstName,lastName,preferredName,graduationYear,reason,submittedAt,studentId})=>{
+      const input={firstName,lastName,preferredName};
+      const current=students.find(s=>s.id===studentId)??students.find(s=>s.externalId===externalId);
+      const possibleMatches=current?[]:students.filter(s=>similar(input,s)).slice(0,5).map(s=>({firstName:s.firstName,lastName:s.lastName,externalId:s.externalId}));
+      return {id,sessionId,...input,externalId,graduationYear,reason,submittedAt,possibleMatches,
+        current:current?{id:current.id,...snapshot(current),updatedAt:current.updatedAt}:null};
+    })});
+  });
+  router.post('/sessions',async(req,res)=>{
+    const parsed=sessionInput.safeParse(req.body);
+    if(!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const actor=req.user as HumanPrincipal;
+    const secret=randomBytes(32).toString('base64url');
+    const session=await db.transaction(async tx=>{
+      await rosterLock(tx);
+      if(!await verifiedActor(tx,actor))return null;
+      return tx.orm.public.EnrollmentSession.create({name:parsed.data.name,tokenHash:hash(secret),createdById:actor.id,
+        expiresAt:new Date(Date.now()+parsed.data.expiresInHours*3600000)});
+    });
+    if(!session){res.status(403).json({error:'forbidden'});return;}
+    res.status(201).json({session:visible(session),token:secret});
+  });
+  router.post('/sessions/:id/replace-link',async(req,res)=>{
+    const parsed=id.safeParse(req.params.id);
+    if(!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const actor=req.user as HumanPrincipal;
+    const secret=randomBytes(32).toString('base64url');
+    const result=await db.transaction(async tx=>{
+      await rosterLock(tx);
+      if(!await verifiedActor(tx,actor))return {status:403,error:'forbidden'};
+      const sessions=tx.orm.public.EnrollmentSession;
+      const session=await sessions.where({id:parsed.data}).first();
+      if(!session||session.closedAt||session.expiresAt.getTime()<=Date.now())return {status:404,error:'not_found'};
+      await sessions.where({id:session.id}).updateFirst({tokenHash:hash(secret)});
+      return {status:200};
+    });
+    res.status(result.status).json(result.error?{error:result.error}:{token:secret});
+  });
+  router.post('/sessions/:id/close',async(req,res)=>{
+    const parsed=id.safeParse(req.params.id);
+    if(!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const actor=req.user as HumanPrincipal;
+    const result=await db.transaction(async tx=>{
+      await rosterLock(tx);
+      if(!await verifiedActor(tx,actor))return {status:403,error:'forbidden'};
+      const sessions=tx.orm.public.EnrollmentSession;
+      const session=await sessions.where({id:parsed.data}).first();
+      if(!session)return {status:404,error:'not_found'};
+      if(!session.closedAt)await sessions.where({id:session.id}).updateFirst({closedAt:new Date(),closedById:actor.id});
+      return {status:200};
+    });
+    res.status(result.status).json(result.error?{error:result.error}:{closed:true});
+  });
+  router.post('/submissions/:id/review',async(req,res)=>{
+    const parsedId=id.safeParse(req.params.id),parsed=review.safeParse(req.body);
+    if(!parsedId.success||!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const actor=req.user as HumanPrincipal,data=parsed.data;
+    const result=await db.transaction(async tx=>{
+      await rosterLock(tx);
+      if(!await verifiedActor(tx,actor))return {status:403,error:'forbidden'};
+      const submissions=tx.orm.public.EnrollmentSubmission;
+      const item=await submissions.where({id:parsedId.data}).first();
+      if(!item)return {status:404,error:'not_found'};
+      if(item.status!=='pending')return {status:409,error:'already_reviewed'};
+      const audit={reviewedById:actor.id,reviewedAt:new Date()};
+      if(data.decision==='reject'){
+        await submissions.where({id:item.id}).updateFirst({...audit,status:'rejected'});
+        return {status:200};
+      }
+      const {expectedStudentId,expectedUpdatedAt,externalId,firstName,lastName,preferredName,graduationYear}=data;
+      const fields={externalId,firstName,lastName,preferredName,graduationYear};
+      const students=tx.orm.public.Student;
+      const previous=await students.where({externalId:fields.externalId}).first();
+      if(item.studentId&&item.studentId!==previous?.id)return {status:409,error:'matched_id_locked'};
+      if(expectedStudentId!==(previous?.id??null))return {status:409,error:previous?'duplicate_id':'stale_student'};
+      if(expectedUpdatedAt!==(previous?.updatedAt.toISOString()??null))return {status:409,error:'stale_student'};
+      const values={...fields,active:true};
+      const student=previous?await students.where({id:previous.id}).updateFirst(values):await students.create(values);
+      if(!student)throw new Error('Roster changed unexpectedly');
+      await tx.orm.public.StudentAudit.create({studentId:student.id,actorId:actor.id,
+        action:previous?'ENROLLMENT_UPDATED':'ENROLLMENT_APPROVED',before:previous?snapshot(previous):null,after:snapshot(student)});
+      await submissions.where({id:item.id}).updateFirst({...audit,status:'approved',studentId:student.id});
+      return {status:200};
+    });
+    res.status(result.status).json(result.error?{error:result.error}:{reviewed:true});
+  });
+  router.use((_req,res)=>{res.status(404).json({error:'not_found'});});
+  return router;
+}

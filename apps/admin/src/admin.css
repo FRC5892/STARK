@@ -1,4 +1,5 @@
 @import "../../../packages/shared/src/brand.css";
+@import "../../../packages/shared/ui/radix-brand.css";
 
 .admin-shell {
   max-width: 1120px;
@@ -43,7 +44,6 @@
 }
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 /* Keep primary actions and the update indicator on the shared brand fill. */
-.radix-themes button[data-brand-primary],
 .admin-heading button[data-update-ready] {
   --accent-9:var(--stark-primary-fill);
   --accent-10:var(--stark-primary-fill);
