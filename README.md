@@ -13,6 +13,22 @@ STARK helps FIRST Robotics Competition teams track student attendance and partic
 
 Automated Google Sheets integration is planned.
 
+## Screenshots
+
+All screenshots use synthetic sample data.
+
+**Admin · Attendance hours**
+
+![STARK Admin showing date-range attendance totals and pending checkouts](docs/screenshots/readme/admin-hours.png)
+
+**Kiosk · Daily attendance**
+
+![STARK Kiosk showing check-in counts, scan controls and student attendance status](docs/screenshots/readme/kiosk.png)
+
+**Admin · Mobile roster**
+
+<img src="docs/screenshots/readme/admin-students-mobile.png" width="320" alt="STARK Admin on a phone showing student search, filters and roster cards">
+
 ## Try it locally
 
 You'll need Node 24 LTS, npm and Docker Compose.
