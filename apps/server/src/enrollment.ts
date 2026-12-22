@@ -113,8 +113,18 @@ export function createEnrollmentAdmin(db:DB,origin:string){
     next();
   });
   router.use(express.json({limit:'8kb'}));
+  async function openSessions(){
+    const sessions=await db.orm.public.EnrollmentSession.where({closedAt:null}).orderBy(s=>s.createdAt.desc()).all();
+    return sessions.filter(s=>s.expiresAt.getTime()>Date.now());
+  }
+  router.get('/sessions/open',async(_req,res)=>{
+    const sessions=await openSessions();
+    res.json({sessions:sessions.map(({id,name,expiresAt})=>({id,name,expiresAt}))});
+  });
   router.get('/sessions',async(_req,res)=>{
-    const sessions=await db.orm.public.EnrollmentSession.orderBy(s=>s.createdAt.desc()).limit(100).all();
+    const [open,recent]=await Promise.all([openSessions(),db.orm.public.EnrollmentSession.orderBy(s=>s.createdAt.desc()).limit(100).all()]);
+    const openIds=new Set(open.map(s=>s.id));
+    const sessions=[...open,...recent.filter(s=>!openIds.has(s.id))];
     const pending=await db.orm.public.EnrollmentSubmission.where({status:'pending'}).orderBy(s=>s.submittedAt.asc()).limit(300).all();
     const students=await db.orm.public.Student.all();
     const historic=await db.orm.public.EnrollmentSubmission.orderBy(s=>s.submittedAt.desc()).limit(150).all();

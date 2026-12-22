@@ -1,10 +1,10 @@
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
+import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton, AdminTabDialogButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
-import { EnrollmentManagement } from './enrollment.js';
+import { EnrollmentManagement, useOpenEnrollments } from './enrollment.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminAccessEndedEvent } from './data-provider.js';
 
@@ -28,8 +28,12 @@ async function postCsv<T>(action:string,data:unknown):Promise<T>{
   return body as T;
 }
 
-export function StudentOperations({disabled,onImported}:{disabled:boolean;onImported:()=>void}){
+export function StudentOperations({disabled,accessDenied,onImported,children}:{disabled:boolean;accessDenied:boolean;onImported:()=>void;children:ReactNode}){
   const menuRef=useRef<HTMLDivElement>(null);
+  const manageRef=useRef<HTMLButtonElement>(null);
+  const fromSummary=useRef(false);
+  const openEnrollments=useOpenEnrollments(!accessDenied);
+  const sessions=accessDenied||openEnrollments.isError?[]:(openEnrollments.data?.sessions??[]).filter(s=>Date.parse(s.expiresAt)>Date.now());
   const [enrollmentOpen,setEnrollmentOpen]=useState(false);
   const [open,setOpen]=useState(false);
   const [csv,setCsv]=useState('');
@@ -87,13 +91,36 @@ export function StudentOperations({disabled,onImported}:{disabled:boolean;onImpo
   }
 
   const menuTrigger=()=>menuRef.current?.querySelector('button');
-  return <>
+  function manageEnrollment(summary:boolean){
+    if(!canLeaveDraft())return;
+    fromSummary.current=summary;
+    setEnrollmentOpen(true);
+  }
+  function enrollmentTrigger(){
+    return fromSummary.current&&manageRef.current?.isConnected?manageRef.current:menuTrigger();
+  }
+  return <Flex direction="column" gap="3">
+    <Flex role="group" aria-label="Student actions" align="center" justify="between" gap="3" wrap="wrap">
+    {children}
     <div ref={menuRef}><AdminOperationsMenu label="Student roster operations">
-      <AdminOperationItem icon="enrollment" disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft())setEnrollmentOpen(true);}}>Enrollment</AdminOperationItem>
+      <AdminOperationItem icon="enrollment" disabled={disabled||busy} onSelect={()=>manageEnrollment(false)}>Enrollment</AdminOperationItem>
       <AdminOperationItem icon="import" disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</AdminOperationItem>
       <AdminOperationItem icon="export" disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</AdminOperationItem>
     </AdminOperationsMenu></div>
-    <EnrollmentManagement open={enrollmentOpen} onDismiss={()=>setEnrollmentOpen(false)} restoreFocus={menuTrigger}/>
+    </Flex>
+    {sessions.length>0&&<Card size="2" variant="surface" aria-label="Open enrollments">
+      <Flex direction="column" gap="2">
+        <Flex justify="between" align="center" gap="2" wrap="wrap">
+          <Flex align="center" gap="2"><Text weight="medium">Open enrollments</Text><Badge color="jade" radius="full">{sessions.length}</Badge></Flex>
+          <AdminTabDialogButton ref={manageRef} disabled={disabled||busy} onClick={()=>manageEnrollment(true)}>Manage enrollment</AdminTabDialogButton>
+        </Flex>
+        {sessions.map(session=><Flex key={session.id} justify="between" align="baseline" gap="2" wrap="wrap">
+          <Text size="2">{session.name}</Text><Text size="2" color="gray">Closes {new Date(session.expiresAt).toLocaleString()}</Text>
+        </Flex>)}
+      </Flex>
+    </Card>}
+    {!accessDenied&&openEnrollments.isError&&<Text size="2" color="gray">Can’t check open enrollments</Text>}
+    <EnrollmentManagement open={enrollmentOpen} onDismiss={()=>setEnrollmentOpen(false)} restoreFocus={enrollmentTrigger}/>
     {downloadError&&<AdminError>{downloadError}</AdminError>}
     {open&&<AdminDialog id="student-import-dialog" title="Import student roster"
       description="Choose a UTF-8 CSV with Student ID, First name, and Last name. Preferred name, Graduation year, and Active are optional."
@@ -133,5 +160,5 @@ export function StudentOperations({disabled,onImported}:{disabled:boolean;onImpo
         </AdminFormActions>
       </Flex>
     </AdminDialog>}
-  </>;
+  </Flex>;
 }

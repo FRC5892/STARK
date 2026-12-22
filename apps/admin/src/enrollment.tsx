@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Badge,Card,Flex,Heading,Text} from '@radix-ui/themes';
-import {useQueryClient} from '@tanstack/react-query';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
 import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
@@ -9,6 +9,8 @@ import {studentsResource} from './data-provider.js';
 
 const base='/api/v1/admin/enrollment';
 type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:string|null};
+type OpenSession=Pick<Session,'id'|'name'|'expiresAt'>;
+const openSessionsKey=['openEnrollmentSessions'] as const;
 type Draft={externalId:string;firstName:string;lastName:string;preferredName:string;graduationYear:string};
 type Submission={id:string;sessionId:string;externalId:string|null;firstName:string;lastName:string;preferredName:string|null;
   graduationYear:number|null;reason:string;submittedAt:string;possibleMatches:{firstName:string|null;lastName:string|null;externalId:string}[];
@@ -32,6 +34,13 @@ async function request<T>(path:string,body?:unknown):Promise<T>{
   const value=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(errors[value.error]||'Could not complete the enrollment request. Try again');
   return value as T;
+}
+export function useOpenEnrollments(enabled:boolean){
+  return useQuery({
+    queryKey:openSessionsKey,
+    queryFn:()=>request<{sessions:OpenSession[]}>('/sessions/open'),
+    enabled,refetchInterval:30_000,refetchOnWindowFocus:true,retry:1,
+  });
 }
 function draftFor(item:Submission):Draft{
   return {externalId:item.externalId??'',firstName:item.firstName,lastName:item.lastName,
@@ -119,7 +128,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
     run(async()=>{
       const result=await request<{session:Session;token:string}>('/sessions',{name:name.trim(),expiresInHours:Number(hours)});
       setTokens(t=>({...t,[result.session.id]:result.token}));setName('');setSharing(result.session);
-      await read();
+      await Promise.all([read(),queryClient.invalidateQueries({queryKey:openSessionsKey})]);
     });
   }
   function showShare(session:Session){
@@ -132,7 +141,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
   }
   function closeSession(session:Session){
     if(!window.confirm('Close '+session.name+'? Its link stops accepting submissions, but pending reviews remain'))return;
-    run(async()=>{await request('/sessions/'+session.id+'/close',{});await read();});
+    run(async()=>{await request('/sessions/'+session.id+'/close',{});await Promise.all([read(),queryClient.invalidateQueries({queryKey:openSessionsKey})]);});
   }
   function decide(item:Submission,draft:Draft|null){
     if(!draft&&!window.confirm('Reject this enrollment request? No roster details will be changed'))return;

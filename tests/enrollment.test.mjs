@@ -45,6 +45,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
   let sessionId;
   try{
     assert.equal((await call('/admin/enrollment/sessions')).status,401);
+    assert.equal((await call('/admin/enrollment/sessions/open')).status,401);
     assert.equal((await call('/admin/enrollment/sessions',{mentor:true,body:{name:'Wrong origin',expiresInHours:24},requestOrigin:'https://wrong.test'})).status,403);
     const create=await admin('/sessions',{name:'Synthetic January',expiresInHours:24});
     assert.equal(create.status,201,JSON.stringify(create.value));
@@ -54,6 +55,14 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     const list=await admin('/sessions');
     assert.ok(list.value.sessions.some(s=>s.id===sessionId));
     assert.ok(!JSON.stringify(list.value).includes(token));
+    const open=await admin('/sessions/open');
+    assert.equal(open.status,200);
+    assert.deepEqual(open.value.sessions.find(s=>s.id===sessionId),{id:sessionId,name:create.value.session.name,expiresAt:create.value.session.expiresAt});
+    assert.ok(!JSON.stringify(open.value).includes(token));
+    assert.deepEqual(Object.keys(open.value),['sessions']);
+    await db.orm.public.EnrollmentSession.where({id:sessionId}).updateFirst({expiresAt:new Date(Date.now()-60_000)});
+    assert.ok(!(await admin('/sessions/open')).value.sessions.some(s=>s.id===sessionId));
+    await db.orm.public.EnrollmentSession.where({id:sessionId}).updateFirst({expiresAt:new Date(create.value.session.expiresAt)});
     assert.deepEqual((await publicCall('/session',{token})).value,{name:'Synthetic January',expiresAt:create.value.session.expiresAt});
     assert.equal((await publicCall('/session',{token:'z'.repeat(43)})).status,404);
     const provisional=await db.orm.public.Student.create({externalId:ids[1],firstName:null,lastName:null,preferredName:null,graduationYear:null,active:true});
@@ -75,6 +84,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     assert.equal((await publicCall('/session',{token})).status,404);
     assert.equal((await publicCall('/session',{token:replace.value.token})).status,200);
     assert.equal((await admin('/sessions/'+sessionId+'/close',{})).status,200);
+    assert.ok(!(await admin('/sessions/open')).value.sessions.some(s=>s.id===sessionId));
     assert.equal((await publicCall('/submit',{...drafts[0],token:replace.value.token,requestId:randomUUID()})).status,404);
     const decision={decision:'approve',...drafts[1],expectedStudentId:provisional.id,expectedUpdatedAt:item.current.updatedAt};
     const stale=await admin('/submissions/'+item.id+'/review',{...decision,expectedUpdatedAt:'2025-01-01T00:00:00.000Z'});
