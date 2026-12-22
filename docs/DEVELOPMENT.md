@@ -1,55 +1,93 @@
-# Development setup — foundation
+# Development setup
 
-Requires Node 24 LTS, npm and Docker Compose. Google sign-in, roster and account management, kiosk pairing, isolated Test mode, Pending checkout review and Hours reports are implemented. The standard hosted build does not enable official kiosk scans or classroom roster display. Self-service enrollment uses mentor-opened sessions; test with synthetic student data only. Google Sheets integration is not enabled. The owner approved Prisma 8 as the ORM and migration system for the entire application, including while it is in release candidate. We pin CLI 8.0.0-rc.45 and PostgreSQL ORM 8.0.0-rc.29; use only synthetic data. The node-postgres package is the underlying driver and remains useful for independent transaction tests. The hosted environment is synthetic-only.
+Use Node 24 LTS (24.11 or newer, below 25), npm and Docker Compose. STARK uses Prisma 8 RC for persistence and migrations; the approved pins are CLI 8.0.0-rc.45 and PostgreSQL ORM 8.0.0-rc.29. Use synthetic records only.
 
-Local full stack: `docker compose up --build`; open http://localhost:3000/kiosk/, /enrollment/ or /admin/. The health endpoint is /api/v1/health and returns 503 if the database cannot be reached. The kiosk and enrollment shells do not submit attendance or enrollment. Local Admin requires auth configuration; do not import student data.
+Choose the setup that suits your task:
+
+| Setup | Best for |
+| --- | --- |
+| Admin fixture preview | UI changes with no database or Google sign-in |
+| Full-stack sandbox | Real database writes and local end-to-end testing |
+| Host-run app | Testing real Google OAuth with a separate development client |
+
+`docker compose up --build` starts PostgreSQL 17, migrations and an unauthenticated app on localhost. Open [Kiosk](http://localhost:3000/kiosk/), [Enrollment](http://localhost:3000/enrollment/) or [Admin](http://localhost:3000/admin/). Without auth configuration, the shells cannot submit attendance or enrollment. [Health](http://localhost:3000/api/v1/health) returns 503 if the database is unavailable.
 
 ### Admin UI fixture preview
 
-For layout and workflow development without Google credentials, Docker, or a database:
+```sh
+npm ci
+npx playwright install chromium
+npm run dev:admin
+# Or exercise Mentor access:
+npm run dev:admin -- --role mentor
+```
 
-1. Run `npm ci` and `npx playwright install chromium` once.
-2. Run `npm run dev:admin` for the System role, or `npm run dev:admin -- --role mentor` for Mentor.
+This opens the real Admin UI with synthetic API responses and live source updates in isolated Chromium. Changes reset on close; the browser cannot reach the live API or Google. Use pairing code `DEADBEEF01` in this preview only. Close the window or press Ctrl+C to stop.
 
-The command opens the actual Admin UI with live source updates in an isolated Chromium window. All API responses are synthetic, edits reset when the browser closes, and the preview cannot reach the real API or Google. Use pairing code `DEADBEEF01` in the preview. Close the window or press Ctrl+C to stop. Use `npm run dev:admin -- --check` for a headless smoke check of both roles. Use the real auth/integration tests and a separate development OAuth client when checking sign-in, permissions, or persistence. The preview is not a substitute for those checks.
+Run `npm run dev:admin -- --check` for a headless smoke check of both roles. Use the full-stack sandbox or integration tests for permissions and persistence.
 
 ### Full-stack sandbox without Google credentials
 
-Run `npm ci`, `npx playwright install chromium`, then `npm run dev:full-stack`. Use a local Docker Compose installation and keep port 3000 free. The command starts the real Admin and Kiosk UI, server, and a freshly migrated PostgreSQL 17 database. Separate Chromium windows are opened for synthetic System, Mentor, and an unpaired kiosk. You can pair the kiosk and try workflows with actual database writes. Edits survive page reloads but are lost when the sandbox stops.
+```sh
+npm ci
+npx playwright install chromium
+npm run dev:full-stack
+```
 
-Only the Google provider exchange is simulated, using the local test harness. Session creation, role checks, pairing and persistence go through the real app. The sandbox binds to loopback, blocks external browser requests, and uses its own disposable Docker database instead of reading your .env or database settings. Activate the paired sandbox kiosk to exercise the normal attendance path (scanner or manual entry) against the sandbox database. Use synthetic student details and never connect it to production; no sandbox record contributes to production attendance. Close all sandbox windows or press Ctrl+C to clean up. Run `npm run dev:full-stack -- --check` for a headless smoke check including real attendance writes, roster persistence, provisional keypad entry, Pending and Hours. Use the approved dev OAuth client to test against Google itself.
+Keep port 3000 free. The sandbox opens independent System Administrator, Mentor and unpaired kiosk browser windows. It starts the real app and a freshly migrated, disposable PostgreSQL 17 database. Pair and enable the kiosk to test regular check-in, checkout, keypad entry, enrollment review, Pending and Hours with synthetic data. Edits persist across reloads and are discarded when the sandbox stops.
+
+The local harness simulates only Google's provider exchange; sessions, authorization, pairing and persistence use the real app. It binds to loopback, blocks external browser requests and doesn't use your production database or .env. Close the windows or press Ctrl+C to stop and clean up.
+
+Run `npm run dev:full-stack -- --check` for the headless attendance, roster, Pending and Hours smoke test.
 
 ### Host-run app with a dev OAuth client
 
-For development with the app running on the host:
+1. Start PostgreSQL: `docker compose up -d db`.
+2. Run `npm ci` and `npm run build`.
+3. Copy `.env.example` to `.env`. Use the approved local Google OAuth client from [Google sign-in setup](GOOGLE_AUTH_SETUP.md). Export `DATABASE_URL` (and the optional `DIRECT_URL`) in the shell for migration commands.
+4. Run `npm run db:migrate`, then `npm run db:validate`.
+5. Start the app: `node --env-file=.env apps/server/dist/index.js`. The normal production start command is `npm start` with environment variables supplied separately.
 
-1. `docker compose up -d db`
-2. `npm ci`
-3. `npm run build`
-4. Copy .env.example to .env. Export DATABASE_URL (and optionally DIRECT_URL) in the shell for migration commands; run `npm run db:migrate` and `npm run db:validate`, then run `node --env-file=.env apps/server/dist/index.js`. The production start command is `npm start`, with variables supplied by the environment.
-5. `npm run lint`, `npm run typecheck`, `npm test`, `npm run check:bundle`.
-6. With DATABASE_URL exported and pointing to a disposable test database, run `npm run test:integration`, then `npx playwright install chromium` and `npm run test:e2e` (stop any existing app on port 3000 first).
+Do not point local development at shared or production databases.
 
-Edit `apps/server/src/prisma/contract.prisma`, run `npm run db:generate`, then `npx prisma migration plan --from <latest committed migration target hash> --name descriptive_name` (substitute the actual hash). Review the generated migration operations and DDL before applying. Commit the contract JSON/types, migration and snapshot. Never use automatic schema synchronization against production. When creating follow-up migrations, verify the database reference and migration chain on a disposable migrated database.
+## Checks and migrations
 
-CI runs the same checks using a disposable Postgres 17 service. CI also assembles the actual Composer service artifact offline. The guarded main-only deployment job is enabled for synthetic releases; see [deployment instructions](DEPLOYMENT.md). Do not use a production database for integration tests. API routes share one `/api` boundary. Admin routes enforce sessions, server-side roles and exact-origin writes; the HTTP integration suite covers the protected route matrix.
+Run the affected checks before opening a PR:
 
-On a pull request, a new commit cancels the older CI run for that same PR. Check the newest commit's result. Pushes to `main` and manually dispatched runs remain independent; production deploys continue to use their own queue.
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run check:bundle
+```
 
-See the [dependency policy](DEPENDENCIES.md) before adding, replacing, or removing a package.
+With `DATABASE_URL` set to a fresh, migrated disposable database, run `npm run test:integration`. Install Playwright Chromium and run `npm run test:e2e` with port 3000 free.
+
+For schema changes, edit `apps/server/src/prisma/contract.prisma`, run `npm run db:generate`, then `npx prisma migration plan --from <latest committed migration target hash> --name descriptive_name` using the actual target hash. Review generated operations and SQL before applying. Commit generated contract JSON/types, migration and snapshot. Verify the full chain on a fresh database. Never use automatic schema synchronization on production.
+
+CI uses PostgreSQL 17, checks migration replay, builds the Composer service artifact, and exercises the headless preview, browser tests and full-stack sandbox. New commits cancel older CI runs on the same PR. Pushes to `main` and manually dispatched runs are independent. See [deployment operations](DEPLOYMENT.md) and [dependency policy](DEPENDENCIES.md).
 
 ## Human identity foundation
 
-The additive migration introduces approved User accounts, a durable singleton bootstrap marker and security audit entries with restricted foreign keys. The server-side identity service accepts only verified Google identity claims supplied by the server-side OAuth adapter, normalizes the approved email, binds a unique stable Google subject under an advisory transaction lock, and resolves current active roles from the database. Bootstrap requires a privately configured exact approved email, no existing users and no prior bootstrap marker. Google OAuth establishes a server-side session for approved accounts. Configure Google credentials only for approved environments. All future account mutations must share the identity lock, protect the last active SYSTEM_ADMIN and audit changes.
+Approved User accounts bind a trusted Google subject to a verified email. Initial bootstrap requires the configured email, no existing users and no prior bootstrap marker. The identity service protects concurrent writes with a transaction lock, resolves the current role from the database, protects the last active System Administrator and audits changes.
 
-The integration test must run on a fresh disposable PostgreSQL database with no human accounts. It tests concurrent bootstrap, duplicate identity rejection, role changes and revocation, and cleans up only its synthetic fixtures.
+The integration suite requires a fresh disposable PostgreSQL database without existing user accounts or sessions. It checks bootstrap, duplicate identity rejection, role changes and revocation with synthetic fixtures.
 
 ## Human OAuth and session testing
 
-A plain `docker compose up --build` starts unauthenticated shells: Compose supplies the database and port, not the OAuth settings. Use the host Node process with `--env-file=.env` for a disposable local sign-in configuration. The Admin page loads without authentication configuration but cannot sign users in without all five local auth settings in .env.example. A configured local origin must be http://localhost:3000; do not use real student records. Authentication is restricted to Google-authoritative verified Gmail or Workspace email addresses (external-email Google accounts are rejected). Sessions use signed HttpOnly, SameSite=Lax cookies and a Prisma-migrated PostgreSQL store. A new sign-in lasts a fixed 24 hours by default or seven days with “Keep me signed in”; ordinary use does not extend the deadline. The connect-pg-simple adapter uses the existing Prisma Postgres database with a bounded separate pool; application data uses Prisma, including parameterized SQL for some attendance and reporting operations. There is no production authentication bypass, no token storage, and no automatic schema creation.
+Compose alone supplies the database and port, not OAuth variables. The host Node app uses all five settings in .env.example or none. Local sign-in must use `http://localhost:3000`. Use verified Gmail or Google Workspace identities; external-email Google accounts are rejected.
 
-The integration suite runs sequentially against a disposable Postgres 17 database with no pre-existing human accounts/sessions. It intercepts synthetic Google token/userinfo requests to exercise state, PKCE, identity binding, session rotation, process restart, revocation and logout CSRF; it does not send OAuth requests to Google. Test real Google authentication separately using the approved test client after CI and deployment.
+Sessions use signed HttpOnly, SameSite=Lax cookies and a migrated PostgreSQL store. They last 24 hours by default or seven days with **Keep me signed in**; activity doesn't extend the deadline. Production cookies are Secure. The app does not persist provider tokens or create session tables automatically.
+
+Integration tests simulate Google token and userinfo responses to verify PKCE, state, identity binding, session rotation, restart, revocation and logout. Test real sign-in separately with the approved dev OAuth client.
 
 ## Kiosk pairing and activation (synthetic only)
 
-On the deployed canonical URL or configured local localhost origin, open /kiosk/ on the target browser and generate a code. Sign into /admin/ on a separate browser with the System role, open Settings → Kiosks, select Add kiosk, enter the ten-character code and device name, then select Add. The original browser should claim the approval and show Standby; use Check approval if needed. Open Edit, set Kiosk status to Active, and save; refresh kiosk status (or wait for the visible-page status check). Register a second device the same way without deactivating the first. Multiple already-enabled kiosks can record attendance without an Admin switch. Edit kiosk also allows renaming, disabling without unpairing, or revoking to return the device to setup. Use isolated Test mode with synthetic IDs to exercise check-in and checkout without altering official records. For disposable local barcode and roster pilots, follow the separate flags and boundaries in [deployment operations](DEPLOYMENT.md#classroom-kiosk-roster). The integration test uses synthetic Google profiles and a disposable migrated PostgreSQL database; it verifies origin/role checks, pairing expiry and reuse, browser binding, concurrent activation and DB uniqueness, switch-back identity, persistence across server restart, revocation and audit. Hardware and actual browser-cookie persistence testing remain owner acceptance steps.
+1. Open `/kiosk/` on the target browser and generate its pairing code.
+2. In Admin as System Administrator, open Settings → Kiosks → Add kiosk. Enter the code and device name.
+3. The original browser claims approval and shows Standby; use **Check approval** if needed.
+4. Open Edit, enable Kiosk status and save. The kiosk becomes Active. Use Refresh status and roster or wait for its automatic status check.
+5. Register another device the same way. Enabled kiosks can coexist without switching in Admin. Edit also allows renaming, disabling or revoking a device; revocation requires pairing again.
+
+Test mode is isolated from official attendance. See [local attendance flags](DEPLOYMENT.md#classroom-kiosk-roster) for a disposable regular-attendance rehearsal. Physical scanner, keypad, reconnect and browser credential persistence checks remain [pilot acceptance steps](PILOT_CHECKLIST.md).
