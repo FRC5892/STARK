@@ -2,31 +2,37 @@
 
 **Student Time and Attendance Record Keeping**
 
-STARK tracks student attendance and participation hours for two FIRST Robotics Competition (FRC) teams.
-
-- Team 5892 — Energy Heroes
-- Team 6243 — Energy Nerds
+STARK helps FIRST Robotics Competition teams track student attendance and participation hours. It was built for Team 5892 (Energy Heroes) and Team 6243 (Energy Nerds).
 
 ## Features
 
-- Student roster management, self-enrollment and CSV import/export
-- Kiosk check-in and checkout, including scanner and keypad support
-- Attendance hours reporting and missed-checkout review
+- Student roster, self-enrollment and CSV import/export
+- Kiosk check-in and checkout using a barcode scanner or keypad
+- Hours reporting and missed-checkout review
 - Google sign-in, role-based access and audit history
 
-Google Sheets integration is planned.
+Automated Google Sheets integration is planned.
 
-## Project documentation
+## Try it locally
 
-- [Product requirements](docs/PRD.md)
-- [Architecture and API routes](docs/ARCHITECTURE.md)
-- [Attendance integration API preview](docs/attendance-integration-api.md)
-- [Phase 1 foundation plan (historical)](docs/FOUNDATION.md)
-- [UI style guide](docs/UI_STYLE_GUIDE.md)
-- [Contributor and coding agent instructions](AGENTS.md)
+You'll need Node 24 LTS, npm and Docker Compose.
 
-Use the [synthetic pilot checklist](docs/PILOT_CHECKLIST.md) to record physical kiosk failover, an independent restore rehearsal, and the remaining checks before using real data.
+```sh
+npm ci
+npx playwright install chromium
+npm run dev:full-stack
+```
 
-## Local development
+This opens Admin and Kiosk with a disposable database and synthetic accounts. No Google credentials are needed. See the [development guide](docs/DEVELOPMENT.md) for other ways to run and test STARK.
 
-See [development setup](docs/DEVELOPMENT.md), [dependency policy](docs/DEPENDENCIES.md), [deployment operations](docs/DEPLOYMENT.md), and [Google sign-in setup](docs/GOOGLE_AUTH_SETUP.md). The [hosting feasibility study](docs/HOSTING_FEASIBILITY.md) records the original evaluation.
+## Documentation
+
+- [Product requirements](docs/PRD.md) — what STARK should do
+- [Architecture and API](docs/ARCHITECTURE.md) — how it works
+- [Attendance integration API](docs/attendance-integration-api.md) — read-only hours contract
+- [UI style guide](docs/UI_STYLE_GUIDE.md) — shared design patterns
+- [Deployment](docs/DEPLOYMENT.md) and [Google sign-in](docs/GOOGLE_AUTH_SETUP.md) — setup and operations
+- [Pilot checklist](docs/PILOT_CHECKLIST.md) — checks before using real data
+- [Dependency policy](docs/DEPENDENCIES.md) and [contributor guidance](AGENTS.md)
+
+For background, see the [foundation plan](docs/FOUNDATION.md) and [hosting evaluation](docs/HOSTING_FEASIBILITY.md).
