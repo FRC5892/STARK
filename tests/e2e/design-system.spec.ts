@@ -46,9 +46,11 @@ for(const width of [320,951]) {
     for(const control of [kioskSecondary,reset]){
       expect(await control.evaluate(el=>getComputedStyle(el,'::before').backgroundColor)).toBe('rgba(221, 234, 248, 0.08)');
     }
-    const title=await page.getByRole('heading',{name:'STARK Kiosk',level:1}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
-    const prompt=await page.getByRole('heading',{name:'Attendance kiosk',level:2}).evaluate(el=>parseFloat(getComputedStyle(el).fontSize));
-    expect(prompt).toBeGreaterThan(title);
+    const prelaunchMessage=page.getByText('Check-in isn’t open yet',{exact:true});
+    await expect(prelaunchMessage).toBeVisible();
+    expect(await prelaunchMessage.evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+    await expect(page.getByRole('heading',{name:'Attendance kiosk',level:2})).toHaveCount(0);
+    await expect(page.getByText(/^Keypad:/)).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.goto('/enrollment/');
     await expect(page.locator('.stark-ui')).toHaveCSS('background-color','rgb(17, 25, 35)');
