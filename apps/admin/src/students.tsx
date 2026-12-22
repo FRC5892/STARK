@@ -117,7 +117,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
         </Grid>
         <Text color="gray">{loading?'Loading students…':visible.length+' of '+students.length+' students'}</Text>
         {listError&&(!roster||accessDenied)&&<AdminError>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
-        {!loading&&visible.length===0&&(!listError||(roster&&!accessDenied))&&<AdminEmptyState>No matching students</AdminEmptyState>}
+        {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState>{students.length===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
         <Flex asChild direction="column" gap="3"><ul className="student-list" aria-label="Students">
           {visible.map(s=><li key={s.id}><Card size="2" variant="surface"><Flex align="start" justify="between" gap="3">
             <Flex direction="column" gap="1"><Text weight="medium">{name(s)||'Details pending'}</Text>{s.preferredName&&s.preferredName!==s.firstName&&<Text size="2" color="gray">Official name: {s.firstName} {s.lastName}</Text>}
@@ -134,7 +134,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
           {auditError&&<AdminError>{auditError}</AdminError>}
           {audit!==null&&<Grid asChild columns="minmax(0, 1fr)" gap="4" pt="2"><section aria-label="Student change history">
             <h3>Recent changes</h3>
-            {!audit.length&&<AdminEmptyState>No recorded changes</AdminEmptyState>}
+            {!audit.length&&<AdminEmptyState>No changes yet</AdminEmptyState>}
             <Flex asChild direction="column" gap="3"><ul className="student-list">{audit.map(a=><li key={a.id}><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</DataList.Value></DataList.Item>)}</DataList.Root></li>)}</ul></Flex>
           </section></Grid>}
         </Grid>

@@ -132,8 +132,8 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       </header></Flex>
       <section aria-label="User accounts">
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try reloading the app.'}</AdminError>}
-        {!loaded?<p>{isFetching?'Loading user accounts…':'User accounts unavailable'}</p>:
-          users.length===0?<AdminEmptyState>No user accounts</AdminEmptyState>:
+        {!loaded?(!listError&&<Text as="p" role="status">{isFetching?'Loading users…':'Could not load users'}</Text>):
+          users.length===0?<AdminEmptyState>No users yet</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
               <Grid columns="minmax(0, 1fr) auto" gap="3">

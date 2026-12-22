@@ -56,7 +56,7 @@ function ReviewTime({value}:{value:string}) {
 }
 
 function EarlierSessions({row,compact=false}:{row:ReviewRow;compact?:boolean}) {
-  if(!row.earlier.length) return <Text color="gray">{compact?'None':'No earlier completed sessions'}</Text>;
+  if(!row.earlier.length) return <Text color="gray">{compact?'None':'No earlier checkouts'}</Text>;
   return <Flex direction="column" gap="1">{row.earlier.map(session=><Text key={session.checkInAt}>
     In <ReviewTime value={session.checkInAt}/> · Out <ReviewTime value={session.checkOutAt}/>
   </Text>)}</Flex>;
@@ -153,7 +153,7 @@ function ReviewHistory() {
         <AdminError>Could not load review decisions</AdminError>
         <AdminButton size="2" onClick={()=>void list.refetch()}>Retry</AdminButton>
       </Flex>:
-      rows.length===0?<AdminEmptyState>No review decisions yet</AdminEmptyState>:
+      rows.length===0?<AdminEmptyState>No reviews yet</AdminEmptyState>:
       rows.map((row,index)=>row.decision&&<Flex key={row.id} direction="column" gap="3">
         {index>0&&<Separator size="4"/>}
         <Flex asChild direction="column" gap="2"><article aria-label={row.studentName+' on '+row.meetingDay}>

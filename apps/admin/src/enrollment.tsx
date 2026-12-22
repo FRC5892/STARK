@@ -163,8 +163,8 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
           </Flex>
         </form>
         <Heading size="3">Sessions</Heading>
-        {!data?<Text role="status">{busy?'Loading enrollment…':'Enrollment is unavailable'}</Text>:
-          data.sessions.length===0?<AdminEmptyState>No enrollment sessions</AdminEmptyState>:
+        {!data?(busy?<Text role="status">Loading enrollment…</Text>:error?null:<AdminEmptyState>Could not load enrollment</AdminEmptyState>):
+          data.sessions.length===0?<AdminEmptyState>No enrollment links yet</AdminEmptyState>:
           data.sessions.map(session=>{
             const status=session.closedAt?'Closed':Date.parse(session.expiresAt)<=Date.now()?'Expired':'Open';
             return <Card key={session.id} size="2" variant="surface">
@@ -179,7 +179,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
             </Card>;
           })}
         <Heading size="3">Needs review</Heading>
-        {data&&data.pending.length===0?<AdminEmptyState>No enrollment requests need review</AdminEmptyState>:data?.pending.map(item=>
+        {data&&data.pending.length===0?<AdminEmptyState>Nothing to review</AdminEmptyState>:data?.pending.map(item=>
           <Card key={item.id} size="2" variant="surface"><Flex direction="column" gap="2">
             <Text weight="medium">{item.firstName} {item.lastName}</Text>
             <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>

@@ -40,12 +40,12 @@ test('resuming kiosk completes an approved pairing and refreshes activation with
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   await expect(page.getByRole('button',{name:'Reload app'})).toBeDisabled();
   await page.getByRole('button',{name:'Check approval'}).click();
-  await expect(page.getByText('Waiting for administrator approval')).toBeVisible();
+  await expect(page.getByText('Waiting for approval')).toBeVisible();
   await expect(page.getByRole('button',{name:'Check approval'})).toBeEnabled();
   approved=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
   active=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -122,10 +122,10 @@ test('kiosk waits for pairing before accepting an automatic update',async({page}
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   approved=true;
   await page.getByRole('button',{name:'Check approval'}).click();
-  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);
-  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
 });
 
 test('automatic updates retain the loaded kiosk if the server cannot be reached',async({page})=>{
@@ -160,7 +160,7 @@ test('kiosk automatically polls through approval and activation with accessible 
   });
   await page.goto('/kiosk/');
   await page.getByRole('button',{name:'Generate pairing code'}).click();
-  const pending=page.getByRole('status').filter({hasText:'Waiting for administrator approval'});
+  const pending=page.getByRole('status').filter({hasText:'Waiting for approval'});
   await expect(pending.locator('.stark-spinner')).toBeVisible();
   await expect(pending.locator('.stark-spinner')).toHaveCSS('animation-name','none');
   await page.clock.fastForward(6000);
@@ -168,7 +168,7 @@ test('kiosk automatically polls through approval and activation with accessible 
   await expect(page.getByRole('button',{name:'Check approval'})).toBeEnabled();
   approved=true;
   await page.clock.fastForward(6000);
-  const standby=page.getByRole('status').filter({hasText:'Standby · waiting for activation'});
+  const standby=page.getByRole('status').filter({hasText:'Waiting for this kiosk to be enabled'});
   await expect(standby.locator('.stark-spinner')).toBeVisible();
   active=true;
   await page.clock.fastForward(6000);

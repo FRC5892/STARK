@@ -365,3 +365,21 @@ test('shows a masked ID only for a student without a name',async({page})=>{
   await expect(roster.getByText('Name pending',{exact:true})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/STARK masked student ID.png',animations:'disabled'});
 });
+
+
+test('view-only kiosk explains an empty roster without misreporting a loading failure',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{status:'active',rosterAvailable:true,
+    device:{id:kioskId,label:'Sample kiosk',activation:{id:activationId}}}}));
+  let available=false;
+  await page.route('**/api/v1/kiosk/attendance/roster',r=>available?
+    r.fulfill({json:{scope:'live',scopeId:activationId,entries:[]}}):r.fulfill({status:503,json:{error:'unavailable'}}));
+  await page.goto('/kiosk/');
+  await expect(page.getByText('Can’t load today’s check-ins. Trying again.',{exact:true})).toBeVisible();
+  await expect(page.getByText('No one has checked in today',{exact:true})).toHaveCount(0);
+  available=true;
+  await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
+  await expect(page.getByText('No one has checked in today',{exact:true})).toBeVisible();
+  await expect(page.getByRole('complementary',{name:'Checked in now'})).toHaveCount(0);
+  if(preview)await page.screenshot({path:preview+'/view-only-empty-roster.png'});
+});

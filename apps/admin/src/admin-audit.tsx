@@ -33,7 +33,7 @@ function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntr
         <AdminError>Could not load {kind} activity</AdminError>
         <Button type="button" size="2" variant="soft" color="gray" onClick={()=>void audit.refetch()}>Retry</Button>
       </Flex>:
-      !audit.data.length?<AdminEmptyState>No recorded {kind} activity</AdminEmptyState>:
+      !audit.data.length?<AdminEmptyState>{kind==='kiosk'?'No kiosk activity yet':'No account activity yet'}</AdminEmptyState>:
       <Flex asChild direction="column" gap="3"><ul className={listClassName} aria-label={title}>
         {audit.data.map((entry,index)=><Flex asChild key={entry.id} direction="column" gap="3"><li>
           {index>0&&<Separator size="4"/>}

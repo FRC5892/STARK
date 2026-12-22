@@ -9,7 +9,7 @@ test('kiosk, enrollment and admin shells load independently', async ({ page }) =
   await expect(page.getByRole('heading', { name: 'STARK Kiosk',level:1 })).toBeVisible();
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Unavailable');
   await page.goto('/enrollment/');
-  await expect(page.getByRole('heading', { name: 'Enrollment unavailable' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'You need an enrollment link' })).toBeVisible();
   let releaseSessionCheck!: () => void;
   const sessionCheck = new Promise<void>(resolve => { releaseSessionCheck = resolve; });
   await page.route('**/api/v1/auth/me', async route => {
@@ -30,7 +30,7 @@ test('kiosk, enrollment and admin shells load independently', async ({ page }) =
   } finally {
     releaseSessionCheck();
   }
-  await expect(page.getByRole('heading', { name: 'Administration unavailable' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Can’t open Admin' })).toBeVisible();
   await expect(signInStatus).toHaveCount(0);
 });
 
@@ -120,7 +120,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole('button',{name:'Check approval'}).click();
-  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
   state='active';
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
   await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
@@ -177,7 +177,7 @@ test('administrator can pair and enable or disable from mobile device management
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Registered kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Users'})).toHaveCount(0);
-  await expect(page.getByText('No registered kiosks')).toBeVisible();
+  await expect(page.getByText('No kiosks yet')).toBeVisible();
   const initialKioskReads=kioskListReads;
   await page.getByRole('button',{name:'Reload app',exact:true}).click();
   await expect.poll(()=>kioskListReads).toBe(initialKioskReads+1);

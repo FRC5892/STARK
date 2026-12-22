@@ -121,7 +121,7 @@ test('a failed response keeps its original payload across reload; standby reconc
   const attemptsBeforeReload=posts.length;
   const reloaded=await page.reload();
   expect(reloaded?.fromServiceWorker()).toBe(true);
-  await expect(page.getByText('Standby · waiting for activation')).toBeVisible();
+  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
   await expect(page.getByText('Scan a badge',{exact:true})).toHaveCount(0);
   await expect.poll(()=>posts.length).toBeGreaterThan(attemptsBeforeReload);
   await expect.poll(()=>pending(page)).toBe(0);

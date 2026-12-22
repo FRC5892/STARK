@@ -220,8 +220,8 @@ export function KioskManagement(){
       <section aria-label="Registered kiosk devices">
         {feedback('list')}
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app.'}</AdminError>}
-        {!devices?<p>{isFetching?'Loading devices…':'Device list unavailable'}</p>:
-          devices.length===0?<AdminEmptyState>No registered kiosks</AdminEmptyState>:
+        {!devices?(!listError&&<Text as="p" role="status">{isFetching?'Loading kiosks…':'Could not load kiosks'}</Text>):
+          devices.length===0?<AdminEmptyState>No kiosks yet</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
             {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Card size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
               <Flex direction="column" gap="3">

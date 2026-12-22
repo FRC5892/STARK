@@ -18,7 +18,7 @@ function entriesFrom(value:unknown,scope:RosterScope):Entry[]{
   return data.entries as Entry[];
 }
 
-export function CheckedInRoster({scope,revision,onAuthorizationChange,children}:{scope:RosterScope|null;revision:number;onAuthorizationChange:()=>void;children:ReactNode}){
+export function CheckedInRoster({scope,revision,onAuthorizationChange,viewOnly=false,children}:{scope:RosterScope|null;revision:number;onAuthorizationChange:()=>void;viewOnly?:boolean;children:ReactNode}){
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const kind=scope?.kind,id=scope?.id;
   useEffect(()=>{setSnapshot(null);},[kind,id]);
@@ -107,6 +107,8 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,children}:
           </div>
           <p className="stark-muted"><strong>{entries.length}</strong> checked in today</p>
         </div>}
+        {viewOnly&&!current&&<p role="status">Loading today’s check-ins…</p>}
+        {viewOnly&&current?.entries?.length===0&&<p role="status">No one has checked in today</p>}
         {children}
       </li>
       {entries.map((entry,index)=><li key={entry.changedAt+'-'+index} data-state={entry.state}>
@@ -117,6 +119,6 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,children}:
         </span>
       </li>)}
     </ul>
-    {current?.problem&&<p className="kiosk-roster-unavailable stark-muted" role="status">Roster unavailable · Retrying</p>}
+    {current?.problem&&<p className="kiosk-roster-unavailable stark-muted" role="status">Can’t load today’s check-ins. Trying again.</p>}
   </div>;
 }
