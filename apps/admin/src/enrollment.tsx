@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Badge,Card,Flex,Heading,Text} from '@radix-ui/themes';
-import {useQueryClient} from '@tanstack/react-query';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
 import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
@@ -9,12 +9,15 @@ import {studentsResource} from './data-provider.js';
 
 const base='/api/v1/admin/enrollment';
 type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:string|null};
+type SessionWithCount=Session&{enrolledCount:number};
+type OpenSession=Pick<SessionWithCount,'id'|'name'|'expiresAt'|'enrolledCount'>;
+const openSessionsKey=['openEnrollmentSessions'] as const;
 type Draft={externalId:string;firstName:string;lastName:string;preferredName:string;graduationYear:string};
 type Submission={id:string;sessionId:string;externalId:string|null;firstName:string;lastName:string;preferredName:string|null;
   graduationYear:number|null;reason:string;submittedAt:string;possibleMatches:{firstName:string|null;lastName:string|null;externalId:string}[];
   current:null|{id:string;externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;updatedAt:string;active:boolean}};
 type History={id:string;sessionId:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
-type EnrollmentData={sessions:Session[];pending:Submission[];activity:History[]};
+type EnrollmentData={sessions:SessionWithCount[];pending:Submission[];activity:History[]};
 const reasons:Record<string,string>={provisional:'ID already has attendance, but no roster details',existing:'Changes to an existing student',
   inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
 const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
@@ -32,6 +35,13 @@ async function request<T>(path:string,body?:unknown):Promise<T>{
   const value=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(errors[value.error]||'Could not complete the enrollment request. Try again');
   return value as T;
+}
+export function useOpenEnrollments(enabled:boolean){
+  return useQuery({
+    queryKey:openSessionsKey,
+    queryFn:()=>request<{sessions:OpenSession[]}>('/sessions/open'),
+    enabled,refetchInterval:30_000,refetchOnWindowFocus:true,retry:1,
+  });
 }
 function draftFor(item:Submission):Draft{
   return {externalId:item.externalId??'',firstName:item.firstName,lastName:item.lastName,
@@ -119,7 +129,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
     run(async()=>{
       const result=await request<{session:Session;token:string}>('/sessions',{name:name.trim(),expiresInHours:Number(hours)});
       setTokens(t=>({...t,[result.session.id]:result.token}));setName('');setSharing(result.session);
-      await read();
+      await Promise.all([read(),queryClient.invalidateQueries({queryKey:openSessionsKey})]);
     });
   }
   function showShare(session:Session){
@@ -132,7 +142,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
   }
   function closeSession(session:Session){
     if(!window.confirm('Close '+session.name+'? Its link stops accepting submissions, but pending reviews remain'))return;
-    run(async()=>{await request('/sessions/'+session.id+'/close',{});await read();});
+    run(async()=>{await request('/sessions/'+session.id+'/close',{});await Promise.all([read(),queryClient.invalidateQueries({queryKey:openSessionsKey})]);});
   }
   function decide(item:Submission,draft:Draft|null){
     if(!draft&&!window.confirm('Reject this enrollment request? No roster details will be changed'))return;
@@ -143,7 +153,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
         preferredName:draft.preferredName.trim()||null,graduationYear:Number(draft.graduationYear),
       }:{decision:'reject'});
       setSelected(null);
-      await Promise.all([read(),queryClient.invalidateQueries({queryKey:[studentsResource]})]);
+      await Promise.all([read(),queryClient.invalidateQueries({queryKey:[studentsResource]}),queryClient.invalidateQueries({queryKey:openSessionsKey})]);
     });
   }
   const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
@@ -169,8 +179,13 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus}:{open:boolean
             const status=session.closedAt?'Closed':Date.parse(session.expiresAt)<=Date.now()?'Expired':'Open';
             return <Card key={session.id} size="2" variant="surface">
               <Flex direction="column" gap="2">
-                <Flex justify="between" gap="2"><Text weight="medium">{session.name}</Text><Badge color={status==='Open'?'jade':'gray'}>{status}</Badge></Flex>
-                <Text size="2" color="gray">{status==='Closed'?'Closed':'Expires'} {new Date(session.closedAt??session.expiresAt).toLocaleString()}</Text>
+                <Flex direction="column" gap="0">
+                  <Flex justify="between" gap="2"><Text weight="medium">{session.name}</Text><Badge color={status==='Open'?'jade':'gray'}>{status}</Badge></Flex>
+                  <Flex justify="between" align="center" gap="2" wrap="wrap">
+                    <Text size="2" color="gray">{status==='Closed'?'Closed':'Expires'} {new Date(session.closedAt??session.expiresAt).toLocaleString()}</Text>
+                    <Badge color="jade" radius="full">{session.enrolledCount} enrolled</Badge>
+                  </Flex>
+                </Flex>
                 {status==='Open'&&<Flex justify="end" gap="3" wrap="wrap">
                   <AdminButton size="2" disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
                   <AdminButton size="2" disabled={busy} onClick={()=>showShare(session)}>{tokens[session.id]?'Share enrollment':'Replace link'}</AdminButton>

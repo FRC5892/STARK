@@ -113,12 +113,35 @@ export function createEnrollmentAdmin(db:DB,origin:string){
     next();
   });
   router.use(express.json({limit:'8kb'}));
+  async function openSessions(){
+    const sessions=await db.orm.public.EnrollmentSession.where({closedAt:null}).orderBy(s=>s.createdAt.desc()).all();
+    return sessions.filter(s=>s.expiresAt.getTime()>Date.now());
+  }
+  // Count unique students whose enrollment was accepted, not submissions or retries.
+  // Keep the aggregation in the database so only counts (not student IDs) leave it.
+  async function enrollmentCounts(openOnly:boolean){
+    const rows=await db.query(db.raw.sql`
+      SELECT sub.session_id::text AS id, count(DISTINCT sub.student_id)::text AS count
+      FROM enrollment_submissions sub
+      JOIN enrollment_sessions sess ON sess.id=sub.session_id
+      WHERE sub.status IN ('enrolled','approved','unchanged')
+        AND (NOT ${openOnly}::boolean OR (sess.closed_at IS NULL AND sess.expires_at>now()))
+      GROUP BY sub.session_id
+    `.returnsRow({id:'pg/text@1',count:'pg/text@1'}).build());
+    return new Map(rows.map(row=>[row.id,Number(row.count)]));
+  }
+  router.get('/sessions/open',async(_req,res)=>{
+    const [sessions,counts]=await Promise.all([openSessions(),enrollmentCounts(true)]);
+    res.json({sessions:sessions.map(({id,name,expiresAt})=>({id,name,expiresAt,enrolledCount:counts.get(id)??0}))});
+  });
   router.get('/sessions',async(_req,res)=>{
-    const sessions=await db.orm.public.EnrollmentSession.orderBy(s=>s.createdAt.desc()).limit(100).all();
+    const [open,recent,counts]=await Promise.all([openSessions(),db.orm.public.EnrollmentSession.orderBy(s=>s.createdAt.desc()).limit(100).all(),enrollmentCounts(false)]);
+    const openIds=new Set(open.map(s=>s.id));
+    const sessions=[...open,...recent.filter(s=>!openIds.has(s.id))];
     const pending=await db.orm.public.EnrollmentSubmission.where({status:'pending'}).orderBy(s=>s.submittedAt.asc()).limit(300).all();
     const students=await db.orm.public.Student.all();
     const historic=await db.orm.public.EnrollmentSubmission.orderBy(s=>s.submittedAt.desc()).limit(150).all();
-    res.json({sessions:sessions.map(visible),activity:historic.map(({id,sessionId,firstName,lastName,status,reason,submittedAt,reviewedAt})=>({
+    res.json({sessions:sessions.map(s=>({...visible(s),enrolledCount:counts.get(s.id)??0})),activity:historic.map(({id,sessionId,firstName,lastName,status,reason,submittedAt,reviewedAt})=>({
       id,sessionId,firstName,lastName,status,reason,submittedAt,reviewedAt,
     })),pending:pending.map(({id,sessionId,externalId,firstName,lastName,preferredName,graduationYear,reason,submittedAt,studentId})=>{
       const input={firstName,lastName,preferredName};
