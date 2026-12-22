@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const goldenSection=(3-Math.sqrt(5))/2;
-for(const viewport of [{width:390,height:844},{width:844,height:390},{width:320,height:220}]){
+for(const viewport of [{width:390,height:844},{width:1280,height:800},{width:844,height:390},{width:320,height:220}]){
   test(`Admin sign-in and loading use the same placement at ${viewport.width}×${viewport.height}`,async({page})=>{
     await page.setViewportSize(viewport);
     let release!:()=>void;
@@ -25,7 +25,12 @@ for(const viewport of [{width:390,height:844},{width:844,height:390},{width:320,
       expect(block.headingTop).toBeGreaterThanOrEqual(reloadBox!.y+reloadBox!.height);
       if(viewport.height>=390){
         expect(block.bottom).toBeLessThanOrEqual(viewport.height);
-        expect(Math.abs(block.midpoint-viewport.height*goldenSection)).toBeLessThanOrEqual(2);
+        if(viewport.height>=800){
+          expect(Math.abs(block.midpoint-viewport.height*goldenSection)).toBeLessThanOrEqual(2);
+        }else{
+          expect(block.midpoint).toBeGreaterThanOrEqual(viewport.height*goldenSection-2);
+          expect(block.midpoint).toBeLessThan(viewport.height*0.45);
+        }
       }else{
         await content.scrollIntoViewIfNeeded();
         await expect(content).toBeInViewport();

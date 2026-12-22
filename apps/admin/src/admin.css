@@ -29,9 +29,10 @@
   justify-content:center;
   gap:var(--stark-space-4);
   --admin-auth-padding:calc(var(--admin-sign-in-inset) + var(--stark-control-height) + var(--stark-space-2));
+  --admin-auth-room:calc(2 * var(--admin-auth-padding) + 10rem);
   padding-block:var(--admin-auth-padding);
-  padding-block-end:calc(var(--admin-auth-padding) + clamp(0px, 100vh - 290px, 23.6068vh));
-  padding-block-end:calc(var(--admin-auth-padding) + clamp(0px, 100dvh - 290px, 23.6068dvh));
+  padding-block-end:calc(var(--admin-auth-padding) + clamp(0px, 100vh - var(--admin-auth-room), 23.6068vh));
+  padding-block-end:calc(var(--admin-auth-padding) + clamp(0px, 100dvh - var(--admin-auth-room), 23.6068dvh));
 }
 .admin-shell .admin-heading-auth { grid-template-columns:minmax(0,1fr); }
 .admin-heading-auth .stark-page-title { text-align:center; }
