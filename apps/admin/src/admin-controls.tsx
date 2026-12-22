@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Button, Checkbox, Flex, IconButton, Switch, Table, Text } from '@radix-ui/themes';
+import { Badge, Button, Checkbox, DropdownMenu, Flex, IconButton, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 import { FormPrimaryButton } from '../../../packages/shared/ui/radix-form.js';
@@ -96,6 +96,38 @@ export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Bu
 
 export function AdminIconButton({variant='soft',color='gray',size='3',...props}:ComponentProps<typeof IconButton>) {
   return <IconButton {...props} type="button" variant={variant} color={color} size={size}/>;
+}
+
+// Icons accompany visible labels; the stock Radix item handles spacing, focus and hover.
+export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'enrollment'|'import'|'export'}) {
+  return <DropdownMenu.Item {...props}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {icon==='enrollment'?<>
+        <path d="M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM10 10h2v2h2v2h-4z"/>
+      </>:<>
+        <path d="M2.5 10v3.5h11V10"/>
+        {icon==='import'?<path d="M8 2.5V10m-3-3 3 3 3-3"/>:<path d="M8 10V2.5m-3 3 3-3 3 3"/>}
+      </>}
+    </svg>
+    {children}
+  </DropdownMenu.Item>;
+}
+
+export function AdminOperationsMenu({label,children}:{label:string;children:ReactNode}) {
+  const size=useTabActionSize();
+  return <DropdownMenu.Root>
+    <DropdownMenu.Trigger>
+      <AdminIconButton aria-label={label} size={size}>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+          <circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/>
+        </svg>
+      </AdminIconButton>
+    </DropdownMenu.Trigger>
+    <DropdownMenu.Content align="end" size="2" variant="soft" color="gray">
+      <Flex direction="column" gap="2">{children}</Flex>
+    </DropdownMenu.Content>
+  </DropdownMenu.Root>;
 }
 
 export function AdminEmptyState({children}:{children:ReactNode}) {
