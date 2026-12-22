@@ -64,7 +64,7 @@ const areas = [
 ] as const;
 
 function requestArea(req: Request) {
-  const path = req.originalUrl.split('?', 1)[0].toLowerCase();
+  const path = (req.originalUrl.split('?', 1)[0] ?? '').toLowerCase();
   return areas.find(([prefix]) => path === prefix || path.startsWith(prefix + '/'))?.[1] ?? 'web';
 }
 
