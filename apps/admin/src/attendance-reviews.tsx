@@ -1,7 +1,7 @@
 import { Badge, Card, Checkbox, DataList, Flex, Separator, Spinner, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminEmptyState, AdminButton, AdminError, AdminSelectField, AdminTableRow } from './admin-controls.js';
+import { AdminEmptyState, AdminButton, AdminError, AdminFormActions, AdminSelectField, AdminTableRow } from './admin-controls.js';
 import { AdminAuditDisclosure, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
@@ -242,12 +242,12 @@ export function AttendanceReviews() {
         {Array.from({length:8},(_,index)=><option key={index} value={String(index+1)}>{hoursLabel(index+1)}</option>)}
       </AdminSelectField>}
       {error&&<AdminError>{error}</AdminError>}
-      <Flex justify="end" gap="2">
+      <AdminFormActions>
         <AdminButton disabled={busy} onClick={()=>{setDraft(null);setError('');}}>Cancel</AdminButton>
         <AdminButton color="orange" variant="solid" highContrast loading={busy} onClick={()=>void submit()}>
           {draft.kind==='stray_scan'?'Dismiss':'Approve '+hoursLabel(Number(hours))}
         </AdminButton>
-      </Flex>
+      </AdminFormActions>
     </AdminDialog>}
   </section></Flex>;
 }
