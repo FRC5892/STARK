@@ -2,6 +2,7 @@ import { createDatabase } from './database.js';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { createApp } from './app.js';
+import { logServerError } from './server-log.js';
 import { authConfigFromEnv, createHumanAuth, type HumanAuthConfig } from './human-auth.js';
 
 export function startServer(connectionString: string, port: number, authConfig: HumanAuthConfig | undefined = authConfigFromEnv(process.env)) {
@@ -23,7 +24,7 @@ export function startServer(connectionString: string, port: number, authConfig: 
   function stop() {
     if (stopping) return;
     stopping = true;
-    server.close(() => { void Promise.all([db.close(), humanAuth?.close()]).catch(() => { process.exitCode = 1; }); });
+    server.close(() => { void Promise.all([db.close(), humanAuth?.close()]).catch(error => { logServerError('shutdown_failed', error); process.exitCode = 1; }); });
     setTimeout(() => process.exit(1), 10000).unref();
   }
   process.once('SIGINT', stop);

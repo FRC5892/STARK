@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { resolve } from 'node:path';
 import { createApiRouter } from './api.js';
+import { requestErrors } from './server-log.js';
 
 export interface AppOptions {
   checkDatabase: () => Promise<void>;
@@ -39,5 +40,6 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
   app.get(['/enroll','/enroll/'], (_req,res)=>res.redirect(302,'/enrollment/'));
   app.get('/', (_req, res) => res.redirect(302, '/kiosk/'));
   app.use((_req, res) => res.status(404).type('text').send('Not found'));
+  app.use(requestErrors(500));
   return app;
 }

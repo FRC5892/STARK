@@ -4,11 +4,13 @@ import { once } from 'node:events';
 import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import express from 'express';
+import { requestErrors } from '../apps/server/dist/server-log.js';
 import { createApp } from '../apps/server/dist/app.js';
 import { createReadinessCheck } from '../apps/server/dist/readiness.js';
 
-async function withServer(checkDatabase, run, assetsRoot = '/nonexistent') {
-  const server = createApp({ checkDatabase, version: 'test', assetsRoot }).listen(0, '127.0.0.1');
+async function withServer(checkDatabase, run, assetsRoot = '/nonexistent', humanAuth) {
+  const server = createApp({ checkDatabase, version: 'test', assetsRoot, humanAuth }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   try { await run('http://127.0.0.1:' + server.address().port); }
   finally { await new Promise((resolve, reject) => server.close(err => err ? reject(err) : resolve())); }
@@ -26,12 +28,20 @@ test('readiness checks the database without allowing HTTP caching', async () => 
   });
 });
 
-test('database failure reports unavailable without leaking error details', async () => {
-  await withServer(async () => { throw new Error('secret database detail'); }, async url => {
+test('database failure logs one sanitized cause without leaking error details', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  const dbError = Object.assign(new Error('secret database detail'), { code: 'ECONNRESET' });
+  await withServer(async () => { throw new Error('private connection string', { cause: dbError }); }, async url => {
     const res = await fetch(url + '/api/v1/health');
     assert.equal(res.status, 503);
     assert.deepEqual(await res.json(), { service: 'stark', status: 'unavailable', version: 'test' });
+    assert.equal((await fetch(url + '/api/v1/health')).status, 503);
   });
+  assert.equal(log.mock.calls.length, 1);
+  const logged = JSON.parse(log.mock.calls[0].arguments[0]);
+  assert.deepEqual(logged, { level: 'error', event: 'readiness_failed', reason: 'database_error',
+    elapsedMs: logged.elapsedMs, errorType: 'Error', code: 'ECONNRESET' });
+  assert.ok(Number.isInteger(logged.elapsedMs) && logged.elapsedMs >= 0);
 });
 
 test('attendance, enrollment mutation and presence endpoints are not enabled', async () => {
@@ -129,6 +139,8 @@ test('concurrent readiness callers share work and the snapshot expires', async (
 
 test('a timed-out readiness check will not start overlapping database work', async t => {
   t.mock.timers.enable({apis:['setTimeout']});
+  const log = t.mock.method(console, 'error', () => {});
+  const info = t.mock.method(console, 'info', () => {});
   let now=0, calls=0, finish;
   const check=createReadinessCheck(() => {
     calls++;
@@ -137,13 +149,74 @@ test('a timed-out readiness check will not start overlapping database work', asy
 
   const stuck=check();
   await Promise.resolve();
+  now=4000;
   t.mock.timers.tick(4000);
   assert.equal(await stuck,false);
-  now=5000;
+  now=9000;
   assert.equal(await check(),false);
   assert.equal(calls,1);
   finish();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(await check(),true);
   assert.equal(calls,2);
+  assert.equal(log.mock.calls.length,1);
+  assert.deepEqual(JSON.parse(log.mock.calls[0].arguments[0]),{
+    level:'error',event:'readiness_failed',reason:'timeout',elapsedMs:4000,
+  });
+  assert.equal(info.mock.calls.length,1);
+  assert.deepEqual(JSON.parse(info.mock.calls[0].arguments[0]),{
+    level:'info',event:'readiness_recovered',elapsedMs:0,
+  });
+});
+
+test('unexpected API failures are logged without credentials, record IDs, or request contents', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  const router = express.Router();
+  router.get('/admin/students/export.csv', async () => {
+    throw Object.assign(new Error('secret student name and SQL'), { code:'23505' });
+  });
+  router.post('/admin/students/import/preview', express.json(), (_req,res) => {
+    res.status(409).json({error:'stale_preview'});
+  });
+  router.get('/admin/students/:id', async () => {
+    throw Object.assign(new TypeError('secret name'), {code:'secret arbitrary code'});
+  });
+  router.use(requestErrors(503, true));
+  await withServer(async () => {}, async url => {
+    const headers = { Cookie:'session=secret', Authorization:'Bearer secret' };
+    const response = await fetch(url+'/api/v1/admin/students/export.csv?token=secret', {headers});
+    assert.equal(response.status,503);
+    assert.deepEqual(await response.json(), {error:'authentication_unavailable'});
+    const malformed = await fetch(url+'/api/v1/admin/students/import/preview', {
+      method:'POST', headers:{...headers,'Content-Type':'application/json'}, body:'{"student":"secret"',
+    });
+    assert.equal(malformed.status,400);
+    assert.deepEqual(await malformed.json(),{error:'invalid_input'});
+    const conflict = await fetch(url+'/api/v1/admin/students/import/preview', {
+      method:'POST', headers:{'Content-Type':'application/json'},body:'{"student":"secret"}',
+    });
+    assert.equal(conflict.status,409);
+    const detail = await fetch(url+'/api/v1/admin/students/private-student-id', {headers});
+    assert.equal(detail.status,503);
+  }, '/nonexistent', router);
+  const entries=log.mock.calls.map(call=>JSON.parse(call.arguments[0]));
+  assert.deepEqual(entries, [
+    {level:'error',event:'request_failed',area:'roster_export',method:'GET',status:503,errorType:'Error',code:'23505'},
+    {level:'error',event:'request_failed',area:'students',method:'GET',status:503,errorType:'TypeError'},
+  ]);
+});
+
+test('outer application catches and sanitizes unhandled router errors', async t => {
+  const log = t.mock.method(console,'error', () => {});
+  const router=express.Router();
+  router.get('/kiosk/diagnostics-test', async () => { throw new Error('private error'); });
+  await withServer(async () => {}, async url => {
+    const response=await fetch(url+'/api/v1/kiosk/diagnostics-test?token=private');
+    assert.equal(response.status,500);
+    assert.deepEqual(await response.json(),{error:'internal_error'});
+  },'/nonexistent',router);
+  assert.equal(log.mock.calls.length,1);
+  assert.deepEqual(JSON.parse(log.mock.calls[0].arguments[0]),{
+    level:'error',event:'request_failed',area:'kiosk',method:'GET',status:500,errorType:'Error',
+  });
 });
