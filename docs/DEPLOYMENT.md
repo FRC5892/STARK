@@ -32,6 +32,14 @@ The public version probe does not touch PostgreSQL. The public readiness route s
 
 Admin data and mutations require authentication and server-side authorization. OAuth and kiosk setup/status have separate existing per-instance rate limits. These controls reduce database load, but they do not provide a global request limit or stop traffic before it reaches Compute. Do not use untrusted forwarded headers as client identity. Before relying on this during an event, confirm available provider-side protections for both the custom hostname and provider hostname. Any edge or DNS change needs separate review and a sign-in and kiosk smoke test.
 
+## Runtime diagnostics
+
+STARK writes structured JSON diagnostics to standard error (and recovery events to standard output), collected in the [Prisma Compute deployment runtime logs](https://www.prisma.io/docs/compute/deployments#logs). Inspect the active or affected version in Prisma Console, or use the authenticated Prisma CLI's `service logs` command for the web service. These logs are separate from the audited business records in PostgreSQL.
+
+- `readiness_failed` distinguishes `database_error` from `timeout` and records elapsed milliseconds. One event per actual failed probe, not per cached or concurrent HTTP request. `readiness_recovered` appears after a subsequent successful probe. Readiness semantics and timeouts are unchanged.
+- `request_failed` records a fixed operation area, method, response status, and safe error classification. Session pool, session store and shutdown failures also have distinct events.
+- Known network/PostgreSQL/Prisma codes are allowlisted; unknown errors receive a generic classification. Do not log raw errors, messages, stacks, URLs, query strings, headers, SQL, student data, or credentials. Expected validation, malformed CSV/JSON, permission failures and other handled client errors remain normal responses rather than unexpected-error log entries.
+
 ## Release operation and rollback
 
 - Review migrations and backward compatibility before merge. Configure the PR `verify` job as the required status check for `main` where repository settings permit. Do not require `deploy`, which is skipped on PRs; do not deploy feature branches.

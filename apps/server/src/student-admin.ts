@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { parseRosterCsv, rosterCsv } from './student-roster-csv.js';
+import { parseRosterCsv, rosterCsv, RosterCsvValidationError } from './student-roster-csv.js';
 import express from 'express';
 import { z } from 'zod';
 import type { createDatabase } from './database.js';
@@ -70,7 +70,8 @@ export function createStudentAdmin(db: Database, origin: string) {
     const input=csvBody.safeParse(req.body);
     if(!input.success){res.status(400).json({error:'invalid_input'});return;}
     try{parseRosterCsv(input.data.csv);}catch(error){
-      res.status(400).json({error:'invalid_csv',message:(error as Error).message}); return;
+      if (!(error instanceof RosterCsvValidationError)) throw error;
+      res.status(400).json({error:'invalid_csv',message:error.message}); return;
     }
     const {entries,revision}=rosterPlan(input.data.csv,await db.orm.public.Student.all());
     res.json({rows:entries.map(e=>e.view),revision});
@@ -78,7 +79,10 @@ export function createStudentAdmin(db: Database, origin: string) {
   router.post('/import/confirm',express.json({limit:'256kb'}),async(req,res)=>{
     const input=csvCommit.safeParse(req.body);
     if(!input.success){res.status(400).json({error:'invalid_input'});return;}
-    try{parseRosterCsv(input.data.csv);}catch{res.status(400).json({error:'invalid_csv'});return;}
+    try{parseRosterCsv(input.data.csv);}catch(error){
+      if (!(error instanceof RosterCsvValidationError)) throw error;
+      res.status(400).json({error:'invalid_csv'});return;
+    }
     const actorId=(req.user as HumanPrincipal).id;
     const result=await db.transaction(async tx=>{
       await rosterLock(tx);

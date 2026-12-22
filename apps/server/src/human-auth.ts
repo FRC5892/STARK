@@ -2,7 +2,7 @@ import {createEnrollmentAdmin,createPublicEnrollment} from './enrollment.js';
 import { createAttendanceReports } from './attendance-reports.js';
 import { createIntegrationReports } from './integration-reports.js';
 import { createAttendanceReviews } from './attendance-reviews.js';
-import { Router, type ErrorRequestHandler, type RequestHandler } from 'express';
+import { Router, type RequestHandler } from 'express';
 import session from 'express-session';
 import { rateLimit } from 'express-rate-limit';
 import connectPgSimple from 'connect-pg-simple';
@@ -15,6 +15,7 @@ import { createKioskAdmin, createKioskAuth } from './kiosk-auth.js';
 import { createStaffAdmin } from './staff-admin.js';
 import { createStudentAdmin } from './student-admin.js';
 import type { createDatabase } from './database.js';
+import { logServerError, requestErrors } from './server-log.js';
 
 const sessionLifetime = 24 * 60 * 60 * 1000;
 const rememberedSessionLifetime = 7 * sessionLifetime;
@@ -74,11 +75,11 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   const name = secure ? '__Host-stark-human' : 'stark-human-local';
   const cookie = { httpOnly: true, secure, sameSite: 'lax' as const, path: '/', maxAge: sessionLifetime };
   const pool = new Pool({ connectionString, max: 2, connectionTimeoutMillis: 2000, idleTimeoutMillis: 10000 });
-  pool.on('error', () => console.error('STARK session pool error'));
+  pool.on('error', error => logServerError('session_pool_failed', error));
   const PgStore = connectPgSimple(session);
   const store = new PgStore({ pool, tableName: 'human_sessions', schemaName: 'public',
     createTableIfMissing: false, disableTouch: true, ttl: sessionLifetime / 1000,
-    errorLog: () => console.error('STARK session store error') });
+    errorLog: error => logServerError('session_store_failed', error) });
 
   const auth = new passport.Passport();
   auth.use(new GoogleStrategy({
@@ -93,13 +94,13 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
     // No provider tokens are persisted. Session serialization stores only the user ID.
     void resolveGoogleIdentity(db, identity, config.bootstrapEmail).then(
       user => done(null, user || false),
-      () => done(new Error('Identity verification unavailable')),
+      error => done(new Error('Identity verification unavailable', { cause: error })),
     );
   }));
 
   auth.serializeUser((user, done) => done(null, (user as HumanPrincipal).id));
   auth.deserializeUser((id: string, done) => {
-    void loadHumanPrincipal(db, id).then(user => done(null, user || false), () => done(new Error('Account lookup unavailable')));
+    void loadHumanPrincipal(db, id).then(user => done(null, user || false), error => done(new Error('Account lookup unavailable', { cause: error })));
   });
 
   const router = Router();
@@ -192,15 +193,6 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
   router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot, config.liveKioskRoster, config.sessionSecret, config.liveKioskAttendance));
   router.use('/admin', createStaffAdmin(db, config.origin));
-  const errors: ErrorRequestHandler = (_error, _req, res, next) => {
-    if (res.headersSent) { next(new Error('Authentication request failed')); return; }
-    if (_error?.type === 'entity.parse.failed' || _error?.type === 'entity.too.large') {
-      res.status(400).json({error:'invalid_input'}); return;
-    }
-    // Never log request URLs, OAuth codes, profile payloads or provider errors.
-    console.error('STARK authentication request failed');
-    res.set('Cache-Control', 'no-store').status(503).json({ error: 'authentication_unavailable' });
-  };
-  router.use(errors);
+  router.use(requestErrors(503, true));
   return { router, close: async () => { await store.close(); await pool.end(); } };
 }
