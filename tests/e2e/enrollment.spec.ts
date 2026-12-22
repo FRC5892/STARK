@@ -62,15 +62,16 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await years.getByRole('option',{name:'2030',exact:true}).click();
   const submit=page.getByRole('button',{name:'Submit enrollment'});
   await expect(submit).toHaveClass(/rt-Button/);
-  const [formWidth,buttonWidth,buttonHeight,spaceAbove]=await submit.evaluate(button=>{
+  const [formWidth,buttonWidth,buttonHeight,submitGap,fieldGap]=await submit.evaluate(button=>{
     const bounds=button.getBoundingClientRect();
     const form=button.closest('form')!;
     const year=form.querySelector('[role="combobox"]')!.getBoundingClientRect();
-    return [form.getBoundingClientRect().width,bounds.width,bounds.height,bounds.top-year.bottom];
+    const name=form.querySelector('input[autocomplete="nickname"]')!.getBoundingClientRect();
+    return [form.getBoundingClientRect().width,bounds.width,bounds.height,bounds.top-year.bottom,year.top-name.bottom];
   });
   expect(Math.abs(formWidth-buttonWidth)).toBeLessThanOrEqual(1);
   expect(buttonHeight).toBeGreaterThanOrEqual(44);
-  expect(spaceAbove).toBeGreaterThanOrEqual(18);
+  expect(Math.abs(submitGap-fieldGap)).toBeLessThanOrEqual(1);
   await submit.click();
   await expect(page.getByRole('heading',{name:'Enrollment received'})).toBeVisible();
   expect(submitted).toBe(true);
