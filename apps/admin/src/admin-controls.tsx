@@ -66,7 +66,7 @@ export function AdminEditButton({target,...props}:{target:string}&Pick<Component
 }
 
 export function AdminFormActions({leading,children}:{leading?:ReactNode;children:ReactNode}) {
-  return <Flex gap="3" wrap="wrap" align="center" justify={leading?'between':'end'}>
+  return <Flex mt="3" gap="3" wrap="wrap" align="center" justify={leading?'between':'end'}>
     {leading}
     <Flex gap="3" justify="end">{children}</Flex>
   </Flex>;

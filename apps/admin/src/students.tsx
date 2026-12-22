@@ -2,7 +2,7 @@ import { EnrollmentManagement } from './enrollment.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminError, AdminCheckbox, AdminSelectField, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminFormActions, AdminError, AdminCheckbox, AdminSelectField, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
@@ -94,7 +94,9 @@ export function StudentManagement({accountId}:{accountId:string}) {
           {field('graduationYear','Graduation year (optional)')}
           <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
           {error&&<AdminError>{error}</AdminError>}
-          <Flex wrap="wrap" align="center" justify="between" gap="3"><AdminButton type="button" disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={saving||auditBusy||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminPrimaryButton></Flex>
+          <AdminFormActions leading={<AdminButton disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton>}>
+            <AdminPrimaryButton type="submit" disabled={saving||auditBusy||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminPrimaryButton>
+          </AdminFormActions>
         </form></Grid>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
