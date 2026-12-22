@@ -68,6 +68,15 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(studentActionsButtons.nth(1)).toHaveAccessibleName('Enrollment');
   await expect(studentActionsButtons.nth(0)).toHaveAccessibleName('Add student');
   await expect(studentActionsButtons.nth(0).locator('svg[aria-hidden="true"]')).toBeVisible();
+  await expect(studentActionsButtons.nth(1).locator('svg[aria-hidden="true"]')).toBeVisible();
+  const originalViewport=page.viewportSize();
+  for(const width of [320, 390, 1024]){
+    await page.setViewportSize({width,height:800});
+    await expect.poll(()=>studentActionsButtons.evaluateAll(buttons=>
+      buttons.map(button=>button.getBoundingClientRect().height)
+    )).toEqual(width<360?[32,32]:[40,40]);
+  }
+  if(originalViewport) await page.setViewportSize(originalViewport);
   await expect(studentActions.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
   await studentActions.getByRole('button',{name:'Add student'}).click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});

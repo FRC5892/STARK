@@ -81,12 +81,17 @@ export function AdminPrimaryButton(props:ComponentProps<typeof Button>) {
   return <FormPrimaryButton {...props}/>;
 }
 
-export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Button>,'children'|'aria-controls'|'disabled'|'onClick'>) {
+export function AdminTabDialogButton({primary=false,...props}:ComponentProps<typeof AdminButton>&{primary?:boolean}) {
   const size=useTabActionSize();
-  return <AdminPrimaryButton {...props} size={size} aria-haspopup="dialog">
+  const ActionButton=primary?AdminPrimaryButton:AdminButton;
+  return <ActionButton {...props} size={size} aria-haspopup="dialog"/>;
+}
+
+export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Button>,'children'|'aria-controls'|'disabled'|'onClick'>) {
+  return <AdminTabDialogButton {...props} primary>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10"/></svg>
     {children}
-  </AdminPrimaryButton>;
+  </AdminTabDialogButton>;
 }
 
 export function AdminIconButton({variant='soft',color='gray',size='3',...props}:ComponentProps<typeof IconButton>) {
