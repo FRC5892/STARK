@@ -236,7 +236,7 @@ function Kiosk(){
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
         {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Standby · waiting for activation</p>}
-        {!displayOnly&&!destination&&(status.status==='active'?<p>Attendance scanning will be enabled in a later release</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
+        {!displayOnly&&!destination&&(status.status==='active'?<p>Attendance isn’t live yet</p>:<p>Activate this kiosk in STARK Admin. This screen updates automatically.</p>)}
       </>:<>
         {status?.status==='unpaired'&&<>
           <p>Ask someone with the System role to pair this browser. No staff sign-in is needed on the kiosk.</p>
