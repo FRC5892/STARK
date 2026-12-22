@@ -45,7 +45,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(retired.getByRole('textbox')).toHaveCount(0);
   await expect(main.getByText('Main check-in kiosk',{exact:true})).toBeVisible();
   await expect(main.getByRole('textbox')).toHaveCount(0);
-  await expect(main.getByText('Enabled',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(main.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   const phoneControl=phone.getByRole('switch',{name:'Test mode'});
   const mainSwitch=main.getByRole('switch',{name:'Test mode'});
   const showBarcodes=phone.getByRole('button',{name:'Show test barcodes'});
@@ -71,7 +71,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(phoneControl).toBeChecked();
   await expect(phone.locator('.rt-Badge')).toHaveText('Disabled');
   await expect(phone.getByText(/^Ends at /)).toHaveCount(0);
-  await expect(main.getByText('Enabled',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(main.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(showBarcodes).toBeVisible();
   await expect(main.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
   const started=page.getByRole('group',{name:'Test mode started',exact:true});
@@ -117,7 +117,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     await expect(phone.locator('.rt-Badge')).toHaveText('Disabled');
     await expect(phoneControl).toHaveAttribute('data-accent-color','amber');
     const actions=main.locator('.kiosk-table-actions');
-    const active=main.getByText('Enabled',{exact:true});
+    const active=main.getByText('Active',{exact:true});
     await expect(active).toHaveClass(/rt-Badge/);
     const add=page.getByRole('button',{name:'Add kiosk',exact:true});
     await expect(add.locator('svg[aria-hidden="true"]')).toBeVisible();
@@ -223,7 +223,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await ended.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(ended).toHaveCount(0);
   await expect(showBarcodes).toHaveCount(0);
-  await expect(main.getByText('Enabled',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(main.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   await page.goto('/kiosk/');
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
   await expect(page.locator('.barcode-scanner-ready')).toHaveCount(0);

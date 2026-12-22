@@ -1,11 +1,12 @@
-import { AdminAudit, AuditRecordDetails } from './admin-audit.js';
+import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
 import { useMediaQuery } from './use-media-query.js';
-import { Badge, Button, Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text, TextField } from '@radix-ui/themes';
+import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminError, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
 import { HttpError } from 'ra-core';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
 import './kiosks.css';
@@ -54,10 +55,7 @@ function KioskListedTest({device,children}:{device:Device;children:(test:KioskTe
 }
 
 function KioskStatus({device}:{device:Device}){
-  return <Badge size="1" radius="full" color={device.status==='active'?'jade':device.status==='revoked'?'red':'gray'}
-    variant={device.status==='active'?'soft':'outline'}>
-    {device.status==='active'?'Enabled':device.status==='standby'?'Disabled':'Revoked'}
-  </Badge>;
+  return <AdminStatusBadge state={device.status==='standby'?'disabled':device.status}/>;
 }
 
 function KioskActivity({device}:{device:Device}){
@@ -92,8 +90,8 @@ function KioskTestControl({device,test,busy,compact,setTestMode}:{device:Device;
 function KioskActions({device,busy,edit,editing}:{device:Device;busy:boolean;edit:(device:Device)=>void;editing:boolean}){
   if(device.status==='revoked')return null;
   return <Flex className="kiosk-table-actions" justify="end">
-    <Button size="2" variant="soft" color="gray" aria-label={'Edit '+device.label} aria-haspopup="dialog"
-      aria-controls={editing?'kiosk-edit-dialog':undefined} disabled={busy} onClick={()=>edit(device)}>Edit</Button>
+    <AdminEditButton target={device.label} aria-controls={editing?'kiosk-edit-dialog':undefined}
+      disabled={busy} onClick={()=>edit(device)}/>
   </Flex>;
 }
 
@@ -115,6 +113,7 @@ function KioskAudit({devices}:{devices:Device[]|undefined}){
 
 export function KioskManagement(){
   const compact=useMediaQuery('(max-width: 699px)');
+  const queryClient=useQueryClient();
   const {records:devices,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
@@ -128,7 +127,9 @@ export function KioskManagement(){
   const [error,setError]=useState('');
   const showInfo=useAdminInfo();
   const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'edit'>('list');
-  async function refresh(){await refetch({cancelRefetch:false});}
+  async function refreshAfterWrite(){
+    await Promise.all([refetch({cancelRefetch:false}),queryClient.invalidateQueries({queryKey:auditKeys.kiosk,exact:true})]);
+  }
   async function run(action:()=>Promise<void>,area:'pair'|'list'|'edit'='list'){
     setFeedbackArea(area);setActionBusy(true);setError('');
     try{await action();}
@@ -140,7 +141,7 @@ export function KioskManagement(){
     setCode('');setLabel('');setShowAdd(false);
     if(feedbackArea==='pair'){setError('');}
   }
-  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refresh();setShowAdd(false);showInfo('Kiosk approved','Open Edit to enable it when ready');},'pair');}
+  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refreshAfterWrite();setShowAdd(false);showInfo('Kiosk approved','Open Edit to enable it when ready');},'pair');}
   function openEdit(device:Device){
     setError('');
     const enabled=device.status==='active';
@@ -169,20 +170,20 @@ export function KioskManagement(){
         try{await api('/'+draft.id+'/'+action,'POST',{expectedActivationId:draft.expectedActivationId});}
         catch(e){
           if(renaming){
-            await refresh();
+            await refreshAfterWrite();
             throw new Error('Name saved, but the status didn’t change. '+(e instanceof Error?e.message:'Try again.'));
           }
           throw e;
         }
       }
-      await refresh();setDraft(null);showInfo(action?(draft.enabled?'Kiosk enabled':'Kiosk disabled'):'Kiosk renamed');
+      await refreshAfterWrite();setDraft(null);showInfo(action?(draft.enabled?'Kiosk activated':'Kiosk disabled'):'Kiosk renamed');
     },'edit');
   }
   function revoke(device:Device){
     if(busy||device.status==='revoked'||!window.confirm('Revoke '+device.label+'? This device will need to be paired again.'))return;
     void run(async()=>{
       await api('/'+device.id+'/revoke','POST',{expectedActivationId:device.activation?.id??null});
-      await refresh();setDraft(null);showInfo('Kiosk revoked');
+      await refreshAfterWrite();setDraft(null);showInfo('Kiosk revoked');
     },'edit');
   }
   function setTestMode(device:Device,test:KioskTest|null){
@@ -190,7 +191,7 @@ export function KioskManagement(){
     if(!test&&device.status==='active'&&!window.confirm('Start test mode on this kiosk? Until the test ends, scans on this kiosk won’t count toward attendance.'))return;
     void run(async()=>{
       await api('/'+device.id+'/test','POST',{enabled:!test,expectedTestId:test?.id??null});
-      await refresh();
+      await refreshAfterWrite();
       showInfo(test?'Test mode ended':'Test mode started',
         'Refresh '+device.label+' from the kiosk screen to '+(test?'see the change':'begin testing'));
     });
@@ -253,13 +254,9 @@ export function KioskManagement(){
       {showAdd&&<AdminDialog id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>
         <Flex asChild direction="column" gap="3">
           <form aria-labelledby="kiosk-add-dialog-title" onSubmit={pair}>
-            <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Pairing code</Text>
-              <TextField.Root data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>
-            </label></Flex>
-            <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Kiosk name</Text>
-              <TextField.Root data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
-            </label></Flex>
-            <Flex justify="end" gap="3"><Button type="button" variant="soft" color="gray" disabled={busy} onClick={closeAdd}>Close</Button><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></Flex>
+            <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>
+            <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
+            <AdminFormActions><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></AdminFormActions>
             {feedback('pair')}
           </form>
         </Flex>
@@ -267,20 +264,15 @@ export function KioskManagement(){
       {draft&&<AdminDialog id="kiosk-edit-dialog" title="Edit kiosk" onDismiss={closeEdit}>
         <Flex asChild direction="column" gap="3">
           <form aria-labelledby="kiosk-edit-dialog-title" onSubmit={saveEdit}>
-            <Flex asChild direction="column" gap="1"><label><Text size="2" weight="medium">Kiosk name</Text>
-              <TextField.Root value={draft.value} data-reload-value={draft.original}
+            <AdminTextField label="Kiosk name" value={draft.value} data-reload-value={draft.original}
                 onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'}/>
-            </label></Flex>
-            <AdminBinaryControl layout="field" label="Kiosk status" offLabel="Disabled" onLabel="Enabled" checked={draft.enabled}
+            <AdminAvailabilityField label="Kiosk status" checked={draft.enabled}
               disabled={busy||!editedDevice||editedDevice.status==='revoked'} onCheckedChange={enabled=>setDraft({...draft,enabled})}/>
-            <Flex justify="between" gap="2" wrap="wrap">
-              <Button type="button" variant="soft" color="red" disabled={busy||!editedDevice||editedDevice.status==='revoked'}
-                onClick={()=>{if(editedDevice)revoke(editedDevice);}}>Revoke</Button>
-              <Flex gap="2">
-                <Button type="button" variant="soft" color="gray" disabled={actionBusy} onClick={closeEdit}>Cancel</Button>
-                <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton>
-              </Flex>
-            </Flex>
+            <AdminFormActions leading={<AdminButton color="red" disabled={busy||!editedDevice||editedDevice.status==='revoked'}
+              onClick={()=>{if(editedDevice)revoke(editedDevice);}}>Revoke</AdminButton>}>
+              <AdminButton disabled={actionBusy} onClick={closeEdit}>Cancel</AdminButton>
+              <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton>
+            </AdminFormActions>
             {feedback('edit')}
           </form>
         </Flex>

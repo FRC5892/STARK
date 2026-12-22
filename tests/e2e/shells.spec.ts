@@ -219,8 +219,8 @@ test('administrator can pair and enable or disable from mobile device management
   page.once('dialog',dialog=>dialog.accept());
   await saveKiosk.click();
   await expect(kioskEdit).toHaveCount(0);
-  await expect(kioskCard.getByText('Enabled',{exact:true})).toHaveClass(/rt-Badge/);
-  await expect(backupCard.getByText('Enabled',{exact:true})).toBeVisible();
+  await expect(kioskCard.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
+  await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
   await page.emulateMedia({colorScheme:'dark'});
   await expect(kioskCard.getByRole('button')).toHaveText(['Edit']);
   await editButton.click();
@@ -228,7 +228,7 @@ test('administrator can pair and enable or disable from mobile device management
   await kioskEdit.getByRole('button',{name:'Revoke'}).click();
   await expect(kioskEdit).toBeVisible();
   await kioskEdit.getByRole('button',{name:'Cancel'}).click();
-  await expect(kioskCard.getByText('Enabled',{exact:true}).filter({visible:true})).toBeVisible();
+  await expect(kioskCard.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   // Model both a normal viewport and a Home Screen safe area. The dock
   // should reach the viewport edge, with tab labels below the system inset.
@@ -264,7 +264,7 @@ test('administrator can pair and enable or disable from mobile device management
   await saveKiosk.click();
   await expect(kioskEdit).toHaveCount(0);
   await expect(kioskCard.getByText('Disabled',{exact:true}).filter({visible:true})).toBeVisible();
-  await expect(backupCard.getByText('Enabled',{exact:true})).toBeVisible();
+  await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
   await expect(kioskCard).not.toHaveCSS('background-color','rgb(24, 46, 39)');
   await expect(kioskCard.getByRole('textbox')).toHaveCount(0);
   let renameWrites=0;
@@ -314,7 +314,7 @@ test('administrator can pair and enable or disable from mobile device management
   await expect(kioskEdit).toHaveCount(0);
   await expect(renamedCard.getByText('Revoked',{exact:true})).toBeVisible();
   await expect(renamedCard.getByRole('button',{name:/Edit/})).toHaveCount(0);
-  await expect(backupCard.getByText('Enabled',{exact:true})).toBeVisible();
+  await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
 });
 
 test('signed-out admin centers sign-in and keeps the week-long session opt-in',async({page})=>{
