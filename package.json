@@ -18,7 +18,7 @@
     "typecheck": "npm run db:generate && npm run build -w @stark/shared && npm run typecheck --workspaces --if-present && tsc --noEmit --strict --skipLibCheck --target ES2022 --module NodeNext --moduleResolution NodeNext --resolveJsonModule --allowImportingTsExtensions prisma.config.ts",
     "lint": "eslint .",
     "test": "npm run db:generate && npm run build -w @stark/shared && npm run build -w @stark/server && node --test tests/server.test.mjs tests/deployment.test.mjs tests/permissions.test.mjs tests/human-auth-unit.test.mjs",
-    "test:integration": "node --test --test-concurrency=1 tests/postgres.test.mjs tests/prisma.test.mjs tests/human-identity.test.mjs tests/human-auth.test.mjs tests/attendance.test.mjs tests/attendance-reports.test.mjs tests/attendance-reviews.test.mjs tests/barcode-pilot.test.mjs tests/kiosk-test-mode.test.mjs",
+    "test:integration": "node --test --test-concurrency=1 tests/postgres.test.mjs tests/prisma.test.mjs tests/human-identity.test.mjs tests/human-auth.test.mjs tests/attendance.test.mjs tests/attendance-reports.test.mjs tests/attendance-reviews.test.mjs tests/barcode-pilot.test.mjs tests/kiosk-test-mode.test.mjs tests/enrollment.test.mjs",
     "test:e2e": "playwright test",
     "check:bundle": "node scripts/check-bundle.mjs",
     "db:generate": "prisma contract emit",

@@ -17,3 +17,5 @@
   .student-workspace:has(.student-editor) { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
   .student-editor { order:0; }
 }
+
+.enrollment-qr { display:block; max-width:100%; height:auto; }

@@ -26,7 +26,7 @@ export function createApiRouter({checkDatabase,version,humanAuth}:ApiOptions) {
   // This stack owns the distinct browser session, OAuth bootstrap, and kiosk device policies.
   // New application routes belong behind their policy here, not directly on the Express app.
   if(humanAuth) v1.use(humanAuth);
-  else v1.use(['/auth','/admin','/kiosk/status','/kiosk/pair/start','/kiosk/pair/claim'],(_req,res)=>{
+  else v1.use(['/auth','/admin','/enrollment','/kiosk/status','/kiosk/pair/start','/kiosk/pair/claim'],(_req,res)=>{
     res.status(503).json({error:'authentication_unavailable'});
   });
   api.use('/v1',v1);

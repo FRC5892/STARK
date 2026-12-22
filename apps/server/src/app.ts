@@ -36,6 +36,7 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
       },
     }));
   }
+  app.get(['/enroll','/enroll/'], (_req,res)=>res.redirect(302,'/enrollment/'));
   app.get('/', (_req, res) => res.redirect(302, '/kiosk/'));
   app.use((_req, res) => res.status(404).type('text').send('Not found'));
   return app;

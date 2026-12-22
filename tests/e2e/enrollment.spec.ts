@@ -1,0 +1,56 @@
+import {expect,test} from '@playwright/test';
+
+test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
+  const token='A'.repeat(43);
+  const mentor={id:'synthetic-mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'};
+  const session={id:'demo-session',name:'January synthetic roster',createdAt:new Date().toISOString(),
+    expiresAt:new Date(Date.now()+3600000).toISOString(),closedAt:null};
+  let opened=false,submitted=false;
+  await page.setViewportSize({width:390,height:844});
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:mentor}}));
+  await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions',r=>{
+    if(r.request().method()==='POST'){
+      expect(r.request().postDataJSON()).toEqual({name:session.name,expiresInHours:24});
+      opened=true;
+      return r.fulfill({status:201,json:{session,token}});
+    }
+    return r.fulfill({json:{sessions:opened?[session]:[],pending:[],activity:[]}});
+  });
+  await page.goto('/admin/?view=students');
+  await page.getByRole('button',{name:'Enrollment',exact:true}).click();
+  await expect(page.getByText('No enrollment sessions')).toBeVisible();
+  await page.getByLabel('Session name').fill(session.name);
+  await page.getByRole('button',{name:'Open session'}).click();
+  const sharing=page.getByRole('dialog',{name:'Share enrollment'});
+  const img=sharing.getByRole('img',{name:'Enrollment QR code'});
+  await expect(img).toHaveAttribute('src',/^data:image\/png;base64,/);
+  await expect(sharing.getByRole('link',{name:'Download PNG'})).toHaveAttribute('download','stark-enrollment.png');
+  const link=await sharing.getByLabel('Enrollment link').inputValue();
+  expect(new URL(link).pathname).toBe('/enrollment/');
+  expect(new URL(link).hash).toBe('#'+token);
+  await page.route('**/api/v1/enrollment/session',r=>{
+    expect(r.request().postDataJSON()).toEqual({token});
+    expect(r.request().url()).not.toContain(token);
+    return r.fulfill({json:{name:session.name,expiresAt:session.expiresAt}});
+  });
+  await page.route('**/api/v1/enrollment/submit',r=>{
+    expect(r.request().postDataJSON()).toEqual({
+      token,requestId:expect.any(String),externalId:'00007401',firstName:'Ada',lastName:'Sample',
+      preferredName:null,graduationYear:2030,
+    });
+    expect(r.request().url()).not.toContain(token);
+    submitted=true;
+    return r.fulfill({status:202,json:{message:'Enrollment received'}});
+  });
+  await page.goto(link);
+  await expect(page.getByRole('heading',{name:session.name})).toBeVisible();
+  await page.getByLabel('Student ID').fill('00007401');
+  await page.getByLabel('First name').fill('Ada');
+  await page.getByLabel('Last name').fill('Sample');
+  await page.getByLabel('Graduation year').fill('2030');
+  await page.getByRole('button',{name:'Submit enrollment'}).click();
+  await expect(page.getByRole('heading',{name:'Enrollment received'})).toBeVisible();
+  expect(submitted).toBe(true);
+  await expect(page.getByLabel('Student ID')).toHaveCount(0);
+});
