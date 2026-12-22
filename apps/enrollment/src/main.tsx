@@ -99,9 +99,7 @@ function Enrollment(){
             {graduationYears.map(year=><option key={year} value={String(year)}>{year}</option>)}
           </FormSelectField>
           {error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}
-          <Flex justify="end">
-            <FormPrimaryButton type="submit" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</FormPrimaryButton>
-          </Flex>
+          <FormPrimaryButton type="submit" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</FormPrimaryButton>
         </form></Flex>
       </>}
     </section>

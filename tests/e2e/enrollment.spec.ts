@@ -62,6 +62,10 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await years.getByRole('option',{name:'2030',exact:true}).click();
   const submit=page.getByRole('button',{name:'Submit enrollment'});
   await expect(submit).toHaveClass(/rt-Button/);
+  const [formWidth,buttonWidth]=await submit.evaluate(button=>[
+    button.closest('form')!.getBoundingClientRect().width,button.getBoundingClientRect().width,
+  ]);
+  expect(Math.abs(formWidth-buttonWidth)).toBeLessThanOrEqual(1);
   await submit.click();
   await expect(page.getByRole('heading',{name:'Enrollment received'})).toBeVisible();
   expect(submitted).toBe(true);
