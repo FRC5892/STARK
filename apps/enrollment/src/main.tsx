@@ -8,8 +8,8 @@ type Draft={externalId:string;firstName:string;lastName:string;preferredName:str
 const empty:Draft={externalId:'',firstName:'',lastName:'',preferredName:'',graduationYear:''};
 const token=location.hash.slice(1);
 const messages:Record<string,string>={
-  invalid_input:'Check the student ID, names, and graduation year.',
-  rate_limited:'Too many attempts. Wait a minute, then try again.',
+  invalid_input:'Check the student ID, names, and graduation year',
+  rate_limited:'Too many attempts. Wait a minute, then try again',
 };
 
 async function enrollment(action:'session'|'submit',data:Record<string,unknown>,signal?:AbortSignal){
@@ -63,23 +63,23 @@ function Enrollment(){
       if(response.status===404){setScreen('closed');return;}
       if(!response.ok){
         const data=await response.json().catch(()=>({})) as {error?:string};
-        setError(messages[data.error??'']||'Could not send your enrollment. Try again.');
+        setError(messages[data.error??'']||'Could not send your enrollment. Try again');
         return;
       }
       setDraft(empty);setScreen('sent');
-    }catch{setError('Could not confirm your enrollment. Try again.');}
+    }catch{setError('Could not confirm your enrollment. Try again');}
     finally{setSaving(false);}
   }
   return <main className="stark-ui enrollment-shell" data-reload-busy={saving} data-reload-dirty={Object.values(draft).some(Boolean)}>
     <header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Enrollment</h1></header>
     <section className="enrollment-content">
       {screen==='loading'?<p role="status">Checking enrollment link…</p>:
-      screen==='closed'?<><h2>Enrollment unavailable</h2><p>Ask a mentor for a current enrollment link.</p></>:
-      screen==='unavailable'?<><h2>Could not open enrollment</h2><p>Check your connection and try again.</p>
+      screen==='closed'?<><h2>Enrollment unavailable</h2><p>Ask a mentor for a current enrollment link</p></>:
+      screen==='unavailable'?<><h2>Could not open enrollment</h2><p>Check your connection and try again</p>
         <button onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</button></>:
       screen==='sent'?<><h2 tabIndex={-1} ref={node=>node?.focus()}>Enrollment received</h2>
-        <p>A mentor may review what you submitted. This does not check you in.</p></>:
-      <><h2>{session?.name}</h2><p>Enter your details for the team roster.</p>
+        <p>A mentor may review what you submitted. This does not check you in</p></>:
+      <><h2>{session?.name}</h2><p>Enter your details for the team roster</p>
         <form onSubmit={send}>
           <label>Student ID<input required inputMode="numeric" pattern="[0-9]+" autoComplete="off" maxLength={64}
             value={draft.externalId} disabled={saving} onChange={e=>update('externalId',e.target.value)}/></label>

@@ -18,19 +18,19 @@ type EnrollmentData={sessions:Session[];pending:Submission[];activity:History[]}
 const reasons:Record<string,string>={provisional:'ID already has attendance, but no roster details',existing:'Changes to an existing student',
   inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
 const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
-const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this submission. Refresh to see the decision.',
-  duplicate_id:'That ID belongs to another student. Use an unused ID or refresh to review a new match.',
-  stale_student:'The roster record changed. Refresh and review the latest details before approving.',
-  matched_id_locked:'This submission is linked to an existing student ID. Review that record without changing its ID.',
-  invalid_input:'Check the name, numeric student ID, and graduation year.',
-  not_found:'That session or submission is no longer available.',
-  forbidden:'You no longer have permission to manage enrollment.'};
+const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this submission. Refresh to see the decision',
+  duplicate_id:'That ID belongs to another student. Use an unused ID or refresh to review a new match',
+  stale_student:'The roster record changed. Refresh and review the latest details before approving',
+  matched_id_locked:'This submission is linked to an existing student ID. Review that record without changing its ID',
+  invalid_input:'Check the name, numeric student ID, and graduation year',
+  not_found:'That session or submission is no longer available',
+  forbidden:'You no longer have permission to manage enrollment'};
 
 async function request<T>(path:string,body?:unknown):Promise<T>{
   const r=await appFetch(base+path,{cache:'no-store',method:body===undefined?'GET':'POST',
     ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
   const value=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(errors[value.error]||'Could not complete the enrollment request. Try again.');
+  if(!r.ok)throw new Error(errors[value.error]||'Could not complete the enrollment request. Try again');
   return value as T;
 }
 function draftFor(item:Submission):Draft{
@@ -54,15 +54,15 @@ function ShareEnrollment({url,name,onBack}:{url:string;name:string;onBack:()=>vo
   const [notice,setNotice]=useState('');
   async function copy(){
     try{await navigator.clipboard.writeText(url);setNotice('Link copied');}
-    catch{setNotice('Select and copy the enrollment link below.');}
+    catch{setNotice('Select and copy the enrollment link below');}
   }
   async function share(){
     try{await navigator.share({title:'STARK Enrollment',url});}
-    catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setNotice('Could not open Share. Copy the link instead.');}
+    catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setNotice('Could not open Share. Copy the link instead');}
   }
   return <Flex direction="column" gap="3">
     <Heading size="3">{name}</Heading>
-    <Text size="2">Share this link only with students who should enroll. Creating a replacement later invalidates this QR.</Text>
+    <Text size="2">Share this link only with students who should enroll. Creating a replacement later invalidates this QR</Text>
     <Flex justify="center"><img src={png} alt="Enrollment QR code" width="256" height="256" className="enrollment-qr"/></Flex>
     <AdminTextField label="Enrollment link" readOnly value={url} onFocus={e=>e.target.select()}/>
     <Flex gap="3" wrap="wrap">
@@ -82,8 +82,8 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
   return <form onSubmit={e=>{e.preventDefault();onApprove(draft);}}>
     <Flex direction="column" gap="3" data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}>
       <Text>{reasons[item.reason]??'Mentor review required'}</Text>
-      {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>[s.firstName,s.lastName].filter(Boolean).join(' ')+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record.</Text>}
-      {item.current&&<Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance.</Text>}
+      {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>[s.firstName,s.lastName].filter(Boolean).join(' ')+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record</Text>}
+      {item.current&&<Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance</Text>}
       {keys.map(([key,label])=><Flex key={key} direction="column" gap="1">
         {item.current&&<Text size="1" color="gray">Current {label.toLowerCase()}: {item.current[key]??'Not set'}</Text>}
         <AdminTextField label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
@@ -110,7 +110,7 @@ export function EnrollmentManagement(){
   async function read(){setData(await request('/sessions'));}
   function run(action:()=>Promise<void>){
     setBusy(true);setError('');
-    void action().catch(e=>setError(e instanceof Error?e.message:'Enrollment request failed.')).finally(()=>setBusy(false));
+    void action().catch(e=>setError(e instanceof Error?e.message:'Enrollment request failed')).finally(()=>setBusy(false));
   }
   useEffect(()=>{if(open)run(read);},[open]);
   function dismiss(){if(!busy){setOpen(false);setSelected(null);setSharing(null);}}
@@ -124,18 +124,18 @@ export function EnrollmentManagement(){
   }
   function showShare(session:Session){
     if(tokens[session.id]){setSharing(session);return;}
-    if(!window.confirm('Create a replacement link? The old link and QR will stop accepting submissions.'))return;
+    if(!window.confirm('Create a replacement link? The old link and QR will stop accepting submissions'))return;
     run(async()=>{
       const result=await request<{token:string}>('/sessions/'+session.id+'/replace-link',{});
       setTokens(t=>({...t,[session.id]:result.token}));setSharing(session);
     });
   }
   function closeSession(session:Session){
-    if(!window.confirm('Close '+session.name+'? Its link stops accepting submissions, but pending reviews remain.'))return;
+    if(!window.confirm('Close '+session.name+'? Its link stops accepting submissions, but pending reviews remain'))return;
     run(async()=>{await request('/sessions/'+session.id+'/close',{});await read();});
   }
   function decide(item:Submission,draft:Draft|null){
-    if(!draft&&!window.confirm('Reject this enrollment request? No roster details will be changed.'))return;
+    if(!draft&&!window.confirm('Reject this enrollment request? No roster details will be changed'))return;
     run(async()=>{
       await request('/submissions/'+item.id+'/review',draft?{decision:'approve',
         expectedStudentId:item.current?.id??null,expectedUpdatedAt:item.current?.updatedAt??null,
