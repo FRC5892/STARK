@@ -1,24 +1,26 @@
-# Phase 1 — Foundation plan
+# Foundation plan (historical)
 
-Historical foundation plan. CI and the first synthetic deployment were completed. See [deployment operations](DEPLOYMENT.md) for current scope and the [pilot checklist](PILOT_CHECKLIST.md) for remaining acceptance evidence.
+This was the initial implementation plan. CI, the application foundation and the first synthetic deployment are complete. For current behavior see the [requirements](PRD.md), [architecture](ARCHITECTURE.md), [development guide](DEVELOPMENT.md), [deployment operations](DEPLOYMENT.md) and [pilot checklist](PILOT_CHECKLIST.md).
 
 ## 1A. Provider feasibility
-Validate current Prisma Compute and Prisma Postgres availability, supported execution model, Express/Passport/session compatibility, network/connection handling, quotas and cost, GitHub integration and controlled migrations. Verify custom domain HTTPS, production ownership, readiness, rollback and backup options. Record the evidence, limitations and recommendation. Heroku is the fallback if requirements cannot be met. No paid subscription or production resource without team approval.
+
+Evaluate Prisma Compute and Prisma Postgres for Express, OAuth sessions, connections, costs, GitHub integration, migrations, TLS, rollback and backup. Use Heroku if requirements cannot be met. No paid resources or real student data without approval. See the [historical evaluation](HOSTING_FEASIBILITY.md).
 
 ## 1B. Local skeleton
-Set up the npm workspaces in the architecture's proposed layout, TypeScript, Express readiness endpoint, three distinct Vite entry bundles, Prisma/PostgreSQL and Docker Compose. Use synthetic seed data only. Provide .env.example with placeholders and documented local commands. Establish node-based unit tests, real PostgreSQL integration tests, browser smoke tests, lint/type checks/build and initial bundle budgets. Validate supported versions and schema/transaction locking. Use the isolated [Admin fixture preview](DEVELOPMENT.md#admin-ui-fixture-preview) for mock sign-in; no auth bypass ships. Implement Google OAuth/session smoke validation with approved test accounts when credentials are supplied.
+
+Build a TypeScript/npm workspace with Express, readiness checks, three Vite entry bundles, Prisma/PostgreSQL, Docker Compose and synthetic fixtures. Add lint, type checks, unit tests, real database integration tests, browser smoke tests and bundle budgets. The [Admin fixture preview](DEVELOPMENT.md#admin-ui-fixture-preview) simulates API responses without a production authentication bypass.
 
 ## 1C. CI and first deployment
-Set up CI on PRs and main, protected-branch review requirements and merge-triggered deployment after passing checks. Serialize releases, apply reviewed migrations in a controlled step and verify readiness. Configure the approved provider and domain only after access, billing and DNS are authorized. Do not deploy an attendance feature or real student records. Test restore and document rollback; app rollback is not database rollback. Record current limitations.
+
+Gate the initial synthetic deployment on CI. Serialize releases, control migrations, verify readiness and document rollback. Protect the main branch as repository settings permit. Configure approved domain/TLS and OAuth only with authorization. A service rollback does not restore data.
 
 ## 1D. Measurement and exit
-Measure compressed kiosk bundle, cached/warm startup, idle CPU/memory, connectivity failure and recovery, available endpoint request/query counts, cold starts and projected monthly usage. Test the actual Pi 3B+ and scanner when available. Attendance acknowledgement/transaction metrics follow once attendance exists. Use the architecture's Phase 1 exit criteria, not unverified status claims.
 
-## Open decisions / owner input
-- Confirm America/Chicago timezone, student data retention and school approval.
-- Owner decision (December 16, 2026): initial SYSTEM_ADMIN via one-time bootstrap for a privately configured approved Google email; later accounts are managed in STARK. Do not permit self-registration or automatic re-bootstrap after initialization. Document account recovery and Google OAuth test credentials before enabling authentication. Canonical origin is `https://app.energy-stark.com`.
-- Clarify whether participating teams share one roster/policy or need separate reporting; do not introduce tenancy without approval.
-- Confirm exact approval selector/claimed-hour treatment, scanner discrimination, stale threshold and recovery of revoked-device pending requests during relevant phases.
-- Record decisions in the PRD/architecture or a reviewed decision record before relying on them.
+Measure compressed bundles, startup, idle resources, cold starts, network recovery and provider request/database quotas. Test physical kiosk hardware and attendance latency once available. Record observed results instead of treating unrun tests as passing.
 
-The detailed development, deployment, kiosk setup and operations guides will be written alongside verified implementation; they must not imply that setup steps have already been tested.
+## Decisions and follow-up
+
+- The initial System Administrator is bootstrapped once from a privately configured approved Google email; additional approved users are managed through Admin. No self-registration or automatic re-bootstrap.
+- The app currently uses America/Chicago for attendance dates and one shared roster. See current requirements before changing team boundaries or time handling.
+- Use the current requirements and architecture for attendance review, scanner rules, stale requests and recovery; do not rely on the original unanswered questions.
+- School approval, retention, physical-device acceptance and independent hosted recovery remain launch requirements; record outcomes in the pilot checklist.

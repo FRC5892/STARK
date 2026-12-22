@@ -1,53 +1,68 @@
 # STARK UI style guide
 
-This is the reference for **patterns**. [Shared CSS](../packages/shared/src/brand.css) is the source for the **values**. Change a token there, not in two entry stylesheets. Admin and Kiosk share design tokens and UI primitives, not a runtime: Admin uses Radix Themes and Primitives through shared [`admin-controls.tsx`](../apps/admin/src/admin-controls.tsx) and the `ra-core` data layer. Enrollment shares the labeled Radix form fields and primary button with Admin. Kiosk keeps native controls and shared CSS. Neither Enrollment nor Kiosk imports the Admin data layer.
+Use these patterns across the app. [Shared CSS](../packages/shared/src/brand.css) defines design tokens; change values there, not separately in each app.
+
+Admin uses stock Radix Themes and Primitives with React Admin's `ra-core` for data. Enrollment shares the Radix form controls. Kiosk uses native controls and shared CSS for compatibility with the Pi.
 
 ## Units and vertical rhythm
 
-| Use | Shared spacing token at the default root size |
+| Use | Shared spacing token |
 | --- | --- |
-| Icon and label; small related details | `--stark-space-1` (4px) |
-| Label and control; lines within an intro | `--stark-space-2` (8px) |
-| Adjacent controls or cards | `--stark-space-3` (12px) |
-| Panel inset; summary to tab actions | `--stark-space-4` (16px) |
-| Separate sections; disclosure content after its trigger | `--stark-space-6` (24px) or more |
-| Larger breathing room | `--stark-space-8` (32px) |
+| Icon and label, closely related details | `--stark-space-1` (4px) |
+| Label and control | `--stark-space-2` (8px) |
+| Adjacent controls and cards | `--stark-space-3` (12px) |
+| Panel padding | `--stark-space-4` (16px) |
+| Separate sections | `--stark-space-6` (24px) |
+| Larger gaps | `--stark-space-8` (32px) |
 
-Use the tokens in `gap` and padding, not ad hoc spacer elements or hard-coded margins. The spacing scale uses `rem` so it follows user text size. Use unitless line height and `rem` for type, CSS pixels for hairlines and minimum touch targets, and viewport/container units only for responsive layout. Use the shared gutter and safe-area insets rather than a phone-specific offset.
-
-Use `--stark-control-height` for Kiosk controls, single-line fields, selects, and square icon buttons: **44px minimum**, growing with larger text. Center mixed controls vertically in a toolbar. Use shared control padding, control/panel radii, and visible focus. Use library variants as-is. Admin uses Radix Themes for all rendered controls and ra-core for data and caching. Use solid Add buttons, quieter status badges, and built-in cards, tables, switches, fields, dialogs, and callouts. Use library props and theme settings; app CSS is limited to shell layout and content, not component visuals. Admin alerts use Radix Text and controls keep Radix focus styles. Scope native form, focus, and alert styles away from Radix surfaces. A checkbox can have a small glyph, but the label row is a full-sized target. Let rows wrap without shrinking the targets.
+Use shared spacing tokens and library spacing props. Use rem for type, unitless line height, and shared safe-area insets. Keep Kiosk touch targets at least 44px, with larger text supported. In Admin, use stock Radix sizing and variants. Do not override component CSS; CSS for app shell, layout and non-library content is fine.
 
 ## Kiosk browser compatibility
 
-Use native controls and established CSS: plain selectors, standard grid/flex layouts and shared tokens. The Kiosk must not require container queries, CSS anchoring, subgrid, `:has()`, scroll-driven animations, or newer color functions for layout or meaning. Keep critical spacing independent of flex gap on Kiosk; use ordinary margins or Grid gutters as appropriate. Add a usable default before fluid type, use `100vh` before dynamic viewport heights, feature-gate enhanced custom-property values, and keep a keyboard focus outline even without `:focus-visible`. Use the shared spacing tokens in fallbacks, too.
-
-The Kiosk build targets conservative CSS output and CI checks the resulting asset and its gzip budget. This is not a promise to run the whole app on unsupported browsers. Verify startup, pairing, and scanner behavior on the actual supported device before approval; no browser or OS downgrade is needed.
+Use established Grid, Flexbox and CSS columns, with ordinary gaps/margins where needed. Avoid container queries, subgrid, CSS anchoring, `:has()`, scroll-driven animations and new color functions for critical layout. Provide fallbacks for fluid type, dynamic viewport height and focus indicators. The build checks CSS compatibility and bundle size; actual Pi browser startup, pairing and scanner behavior still need hardware verification.
 
 ## Color, type and feedback
 
-- Admin and Enrollment follow the system theme; Kiosk stays dark. Keep the document, header, dock, and Home Screen theme color in sync. Use semantic tokens instead of local hex values.
-- Use the accented **STARK** wordmark followed by a neutral role label. Keep headings and body copy neutral. One page-level heading; use subordinate task headings. Kiosk can enlarge its main prompt for monitor distance without creating a new spacing system.
-- Admin Add and enabled Save use the shared filled orange primary style; the icon-only header Update uses the same brand orange in Admin and Kiosk. Default header actions stay neutral. Active tab labels and focus use the theme’s accent (bright orange on dark surfaces, darker orange on light). Plain secondary controls use the neutral surface. Use labeled destructive actions with error-colored border/text; don’t rely on color alone.
-- Match the state with a text label: **Active**, **Standby**, **Pairing**, **Offline**, or **Unavailable**. Only verified Active is green. Keep feedback beside the action that caused it; announce a real state change, not every background poll. Keep text contrast at least 4.5:1 and meaningful non-text control/focus contrast at least 3:1. Respect reduced motion.
-- Use a verb for action labels. Use **Add** consistently for Add-dialog submissions; use **Save** or **Save student** for existing edits, and clear labels like **Revoke** for destructive actions. Omit trailing periods on short standalone labels, hints, empty states, and feedback messages. Use normal punctuation for longer prose and multi-sentence copy, including a final period. Use **Users** for the account tab, **Mentor** and **System Administrator** for roles, and reserve **Settings** for actual system configuration.
-- Empty states use plain English and describe what is actually empty: distinguish an empty student roster from filters returning no matches, an empty review queue from no review history, and no data from failed loading. Use the shared AdminEmptyState component for list/history messages. When students have not scanned yet, show the normal kiosk scan prompt rather than an empty roster; a view-only kiosk explains that nobody has checked in today. For blocked setup, unavailable screens or invalid enrollment links, explain the next step in everyday language; avoid jargon, raw API errors and duplicate messages.
+- Admin and Enrollment follow system theme; Kiosk stays dark. Keep shell, header and theme colors consistent.
+- Use orange STARK followed by the neutral app name. Use one page heading and meaningful subordinate headings.
+- Add, enabled Save and Update use orange. Other header actions use neutral, soft backgrounds; destructive actions use red and clear labels. Keep icon buttons square, and use visible labels for Logout and Reset.
+- Use stock Radix Switch controls: jade for Active, amber for Test mode. Show the state in text as well as color. Admin badges use Active, Disabled, Pending (first sign-in) or Revoked. Kiosk separately shows setup, connection, active, standby and Test mode states.
+- Use clear verbs, plain English and concise copy. Omit the final period in UI labels, hints, empty states and messages; use punctuation between sentences. Use Users, Mentor, System Administrator and Settings consistently.
+- Use shared AdminEmptyState for empty lists and history. Distinguish an empty roster from no filter matches, no reviews from no audit history, and no data from failed loading. Explain what to do next if a screen is unavailable.
+- Keep contrast high, focus visible and motion optional. Don't rely on color alone. Announce real state changes, not background polling.
 
 ## App headers
 
-- Use `.stark-heading` and one `.stark-page-title` for the accented **STARK** wordmark plus the neutral app name. Keep header actions in the title row.
-- Put a person or device name under the title in `.stark-header-meta` with `.stark-header-subheading`. This is supporting text, not another heading. Use the name by itself, with the Admin role pill or kiosk Reset alongside it. Let long names wrap without squeezing the adjacent control or badge.
-- Use `.stark-header-pill` for the compact pill shape, type, and spacing. Roles stay neutral and use title case. Use **System Administrator** consistently on the badge, in account settings, and in UI copy. The System Administrator label does not change the stored role or its permissions. Keep the role labels in the [Admin role label map](../apps/admin/src/role-labels.ts). Kiosk status colors and responsive status sizing are app-specific; keep the status next to the main title. Use shared shell CSS rather than recreating the subheading or pill in each app.
+Use shared heading and identity patterns. Put Reload and Logout (Admin) or Refresh and Reset (paired Kiosk) at the right of the title. Name and role/status badge go under the title, with room to wrap. Update replaces the normal reload icon and uses orange, without a separate banner.
+
+Use upper golden-section placement for Admin sign-in and its loading state, with scrolling on short screens. Keep “Keep me signed in” below the button.
 
 ## Reference patterns
 
-The [Admin](ui/ui-admin-example.png) and [Kiosk](ui/ui-kiosk-example.png) screenshots are historical synthetic examples, not current visual specifications. Use the components linked below and the [local Admin preview](DEVELOPMENT.md#admin-ui-fixture-preview) to see the current controls.
+The historical [Admin](ui/ui-admin-example.png) and [Kiosk](ui/ui-kiosk-example.png) screenshots use synthetic data. Use current components and the [local Admin preview](DEVELOPMENT.md#admin-ui-fixture-preview) for today's appearance.
 
-| Pattern | What to repeat |
-| --- | --- |
-| [Admin shell](../apps/admin/src/main.tsx) | Keep Reload and Sign out on the right of the title, with identity below. On sign-in, center the wordmark and Google button, then put “Keep me signed in” below the button. Keep the sign-in progress visible and let short views scroll. |
-| [Management tabs](../apps/admin/src/main.tsx) | Keep Hours, Pending, and Students at the top level. System Administrators also see Settings, with a second Radix navigation for Users and Kiosks. Preserve direct links to both. Use the shared graduation-year dropdown in the public enrollment and staff roster/review forms; preserve existing historical years in staff controls. Show pending enrollment reviews as an independent actionable card above the separate open sessions card on Students and use the shared audit disclosure for enrollment history. Use Radix Tab Nav for section links, the active underline, and the divider. Keep stickiness, the opaque background, and safe-area spacing in the app shell. The active tab replaces duplicate visible headings; preserve an accessible section heading. Put Add with a plus icon on the left where applicable. Use the header Reload as the single general reload action; preserve the selected tab in the URL. Use the shared size-3 Radix surface fields, labels above, and consistent spacing for Hours and Students filters. Keep From, To and Apply in one row when the pane allows and let the date fields and Apply wrap as needed. When a new release is available, the same header button changes to orange and is named Update for assistive technology; do not add a banner. |
-| [Forms and dialogs](../apps/admin/src/admin-dialog.tsx) | Put the action heading and instructions inside the panel, labels above fields, and status beside the action. Use the shared Add dialog with focus return. Honor the draft guard on Close and Escape. Keep existing Student edits in a split view when there’s room, above the list when narrow. Size search and filters from their own column; stack, use a wide search above paired filters, then align on one row as space allows. |
-| [Cards, actions and disclosures](../apps/admin/src/kiosks.tsx) | Keep lists full width with accessible names. Use Radix tables and cards, backed by the same ra-core data layer. Keep Status in its own column on wide screens, stack details on phones, and align row actions to the right. Use the shared AdminTableRow with stock Radix padding and one fixed vertical alignment per table: center by default, or top for intentionally stacked layouts like Kiosks. Do not toggle alignment by row content or tune individual cell padding. Use the compact Radix Data List for kiosk activity. On phones, keep kiosk actions below the details, with Revoke at the left and Edit at the right. Use Radix Segmented Control for kiosk Test mode and for status or access choices in edit dialogs. Keep Test mode outside Edit, and show the labeled barcode icon next to the control only during a test. Revoke stays destructive, and Active is distinguished by a jade badge. Keep an audit trigger and its revealed content in one panel, with an expansion indicator and space before the content. Use the shared Radix Collapsible panel for kiosk and security audits, and load entries only when opened. Use the shared compact Radix Data List (size 1) for audit records on both tabs. Separate entries with full-width Radix Separators instead of nested cards. |
-| [Kiosk shell](../apps/kiosk/src/main.tsx) | Use one responsive screen for monitor and phone. Use the top icon to refresh status and the roster without navigating on a paired kiosk; when an update is available it becomes the orange Update action. Put the quiet Reset button beside the kiosk name; it does a full reload using the same safeguards as keypad +. Keep the top reload icon on the setup screen. Keep the status badge beside the title when space allows; let it wrap rather than clipping it at high zoom. Show the paired kiosk name as supporting text below the title row. Keep all station actions usable from the number pad after URL entry (Admin approval is separate). In the setup/status shell, keypad Enter runs the visible primary action and keypad + uses the normal reload guards. Show a small text hint and keep ordinary keyboard and touch controls available. Use the same scanner and roster copy in Test mode and normal operation. The header status badge identifies Test mode; keep training details in Admin and explain the test restriction only when an input is rejected. In kiosk Test mode, number-pad digits begin manual entry, minus or Backspace deletes one digit, multiply, decimal, or Escape cancels, and separate Enter presses review and confirm. Show the entered digits and proposed action clearly only while that draft is active. Listen for prefixed scans anywhere in the foreground kiosk instead of requiring a scanner textbox. Show the text field only for manual entry, and focus it on the first keypad digit or the **Scan or use keypad** button. Show the full-width button on touchscreens and a typing hint on non-touch kiosks; keep the button available on keyboard focus. Keep prefixed scans one-step and follow the [keypad input contract](PRD.md#barcode-and-numeric-entry). Use the same native input and button styles, with larger task type where reading distance calls for it. |
+### Admin navigation and filters
 
-Build new pages inside `.stark-ui` using shared headings, panels and states. Match the closest reference before introducing a new pattern. Check 320px portrait and a wide layout, light/dark where supported, larger text, wrapped copy, and keyboard focus. Test Home Screen safe areas and fold/rotation on hardware when layout at those edges changes. See the [cross-entry design checks](../tests/e2e/design-system.spec.ts) and [responsive Admin checks](../tests/e2e/admin-responsive.spec.ts).
+- [Admin shell](../apps/admin/src/main.tsx): Hours, Pending, Students; System Administrators also see Settings with Users and Kiosks. Use Radix Tab Nav underline, divider and shell stickiness. Preserve routes on reload. Don't duplicate tab headings or add separate tab refresh controls.
+- Use shared size-3 Radix filter fields and matching spacing. Hours From, To and Apply share a row when space allows. Wrap on narrow screens. Persist applied Hours dates and Students filters per account.
+- Keep Add on the left and the kebab menu on the right. Hours has Export CSV; Students has Enrollment, Import CSV and Export CSV. Use stock Radix menu hover, spacing and matching icons.
+- Show pending enrollment reviews as an independent action above open enrollment sessions. Show student counts per enrollment; group the session name and date.
+
+### Forms and lists
+
+- [Dialogs](../apps/admin/src/admin-dialog.tsx): labels above fields and switches; consistent field spacing. Separate the bottom action bar from the fields. Keep Cancel and Save together at the right; destructive actions at the left when present. Enrollment uses a larger full-width Submit button below its fields. Share the graduation-year dropdown; preserve historical values in staff forms.
+- [Controls](../apps/admin/src/admin-controls.tsx): use stock Radix cards, tables, fields, switches, badges and buttons. Use one vertical alignment per table (center by default, top for stacked details); no content-dependent cell padding.
+- [Kiosks](../apps/admin/src/kiosks.tsx): keep status badges at the top right on phone cards and Edit at the bottom right. Keep Test mode inline; the barcode icon appears during a test. Enable/disable and Revoke are in Edit. Match Users card and dialog patterns.
+- Use shared collapsible audit panels and compact Radix Data Lists. Separate records with full-width Radix Separators, not nested cards.
+
+### Kiosk
+
+- [Kiosk shell](../apps/kiosk/src/main.tsx): a single responsive screen. Refresh status and roster; Reset reloads with draft and pending-request safeguards. Keep paired device name and badge under the title.
+- Keep the scanner and keypad usable without a separate device-specific page. Follow the [input contract](PRD.md#barcode-and-numeric-entry). Barcode scans are one-step; manual entry shows the ID and requires confirmation. Show **Scan or use keypad** on touchscreens and a typing hint on non-touch displays.
+- [Roster](../apps/kiosk/src/checked-in-roster.tsx): put the orange-bordered count/scan tile first. Fill each column downward before starting another. Maintain consistent row spacing. Show the same student name or masked ID in the roster and confirmation.
+- [Scan feedback](../apps/kiosk/src/barcode-pilot.tsx): large green Checked In toast from the top, large red Checked Out toast from the bottom. Both use a down arrow, slide in and back out, and disappear after about three seconds. Respect reduced motion; do not block rapid scanning.
+- The pre-launch active kiosk shows **Check-in isn’t open yet** without redundant title or keypad hints. Use meaningful status/recovery actions during pairing or connection failure.
+
+## Checks
+
+Check 320px and wide layouts, both supported themes, larger text, wrapped copy and keyboard focus. Test mobile safe areas and fold/rotation on hardware when changing those edges. See [cross-entry design checks](../tests/e2e/design-system.spec.ts) and [responsive Admin checks](../tests/e2e/admin-responsive.spec.ts).

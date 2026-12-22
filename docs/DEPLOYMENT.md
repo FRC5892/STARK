@@ -1,72 +1,79 @@
-# STARK deployment operations
+# Deploy and operate STARK
 
-Current status: CI-gated synthetic deployment is running at [app.energy-stark.com](https://app.energy-stark.com). Google sign-in, Admin roster and device management, isolated kiosk Test mode, and Hours and Pending reports are available. Official kiosk check-ins and the classroom roster are disabled in the standard hosted build. Use the [synthetic pilot checklist](PILOT_CHECKLIST.md) before using real data.
-
-History: the initial synthetic deployment was verified on main in [run 12](https://github.com/FRC5892/STARK/actions/runs/49727043457). The owner confirmed the custom domain is loading on December 16, 2026. The subsequent project rename to STARK failed deployment in [run 14](https://github.com/FRC5892/STARK/actions/runs/49984412402): Composer's stack state is keyed by the original root address. Restore only the original Composer root `majestic-lime-chipmunk` in Git while keeping the Prisma Console project display name `STARK`. The pinned Composer provider resolves projects by logical ID first, then display name. If Prisma retained the old logical ID, the original root should recover the existing stack; if it did not, the release should fail rather than create a project because no provisioning region is supplied. [Run 18](https://github.com/FRC5892/STARK/actions/runs/49985811564) proved that the original logical ID was retained and both the provider and custom URLs served the correct commit. Do not destroy, recreate or reset resources. The single hosted environment is named production by Prisma; use synthetic data only until the documented production gates are approved. The additive identity migration was also successfully deployed in [run 19](https://github.com/FRC5892/STARK/actions/runs/49986474497).
+STARK uses one Prisma Compute service and one Prisma Postgres database. The current hosted configuration is for synthetic validation; the regular attendance workflow is implemented but not enabled there. Complete the [pilot checklist](PILOT_CHECKLIST.md) before using real student data.
 
 ## Design
 
-- One Prisma Compute service (`majestic-lime-chipmunk.web`) and one Prisma Postgres database, defined in `module.mjs`. Composer applies the reviewed on-disk migration chain to the emitted contract before releasing the dependent service. Do not use schema push or run migrations in request handling.
-- One portable Express server, with thin entry points for Node/Docker and Compute. The regular Node app continues to read DATABASE_URL; Compute obtains its bound database URL and port from the service declaration. Both use the same Prisma 8 runtime and pool settings. Build packages static frontend assets into the server output rather than relying on files outside that artifact.
-- Composer tooling is pinned to 0.45.0 (Prisma CLI 8.0.0-rc.45) alongside the existing Prisma 8 RC CLI/runtime. Compute runs deployed Node-compatible code using Bun; CI tests the Node version and Composer packaging, but actual hosted runtime must be validated.
-- The CI workflow deploy job requires all verification steps to succeed, only runs on main (push or manually dispatched from main), and is disabled unless STARK_DEPLOY_ENABLED is true. A serialized deploy refuses an outdated main revision. No preview deployment jobs are defined. The GitHub integration may still represent Git branch metadata.
-- OIDC grants a short-lived workspace credential to the official deploy action; do not add a persistent service token. The action is pinned to a reviewed commit and its outcome must actually be succeeded, not skipped-no-credential. The release check pins the existing provider HTTPS origin, checks exact Git SHA, database readiness and all three frontend JS bundles at both the provider URL and the custom domain. The action URL is never used as shell code.
+- `module.mjs` defines the database and the web service. Composer applies reviewed migrations before releasing the dependent service. Keep the original Composer root; do not rename it to match the Console display name.
+- Node/Docker and Compute share the Express app, Prisma runtime and connection pool configuration. Compute runs the deployment artifact with Bun; local tests use Node.
+- The build packages all three frontend bundles into the server artifact.
+- GitHub Actions deploys only from `main`, and only after verification passes and `STARK_DEPLOY_ENABLED` is true. Deployments are serialized and reject an outdated main revision. No hosted previews or separate staging database are configured.
+- The deploy job uses a short-lived OIDC workspace credential. No persistent deployment token or database URL is needed in GitHub.
 
-## One-time owner setup after the configuration PR merges
+## One-time owner setup
 
-1. In [Prisma Console](https://console.prisma.io/), use a team-owned workspace and confirm Free plan, region, quota and ownership. Connect/import FRC5892/STARK into the existing project displayed as **STARK** (original Composer root `majestic-lime-chipmunk`) with **GitHub Actions** as the builder, not Prisma Builds. Do not create an independent database: the Composer module manages the database. If the app is already connected, check its builder and project name first; do not delete resources without review.
-2. Approve the Prisma GitHub App for only this repository if the organization requires approval. Prisma's setup PR #6 linked the project and corrected the module name and dependency pins. The redundant `.github/workflows/prisma-deploy.yml` is removed; only the reviewed `.github/workflows/ci.yml` may deploy. Do not re-enable the generic provider-generated workflow or deploy feature branches.
-3. The existing project already has a region. The release workflow deliberately does not supply `PRISMA_REGION`, which Prisma documents as required to provision a new project. The old repository variable can be removed. Do not recreate the project or change its region.
-4. Add repository variable STARK_DEPLOY_ENABLED = `true` only after steps 1–3 and review. In **Actions → CI → Run workflow**, select main. This runs the same complete verification job before releasing. Future main merges trigger it automatically. No long-lived token or DATABASE_URL is required in GitHub.
-5. Inspect the deployment job. If credentials are missing, the action may skip but STARK's verification step deliberately fails the job. The job must report a healthy current commit and three functioning frontend bundles. Confirm the URL and resource names in Prisma Console. No student roster or real IDs.
+1. In [Prisma Console](https://console.prisma.io/), check team ownership, region, plan, quotas and billing. Connect the repository to the approved project, with **GitHub Actions** as the builder. Composer manages the database; don't provision another one.
+2. Approve the Prisma GitHub App for the repository if needed. Keep `.github/workflows/ci.yml` as the only deploy workflow.
+3. Keep the existing project region and Composer root unchanged. The workflow omits `PRISMA_REGION` deliberately so it cannot provision a replacement project.
+4. Configure the [Google sign-in variables](GOOGLE_AUTH_SETUP.md) in the deployment environment, then set the GitHub repository variable `STARK_DEPLOY_ENABLED=true`. Run **Actions → CI → Run workflow** on main.
+5. Check that the deploy job actually succeeded, including **Verify actual release and live readiness**. If credentials are missing, the action may skip deployment; verification treats that as failure. The job checks the expected commit, database readiness and all three frontend bundles on the configured provider and custom origins. Confirm the deployed service in Console.
 
-Never rename the internal Composer root without a supported deploy-state migration procedure. The Console display name may differ if the existing logical ID remains resolvable. The STARK brand and custom domain are independent of these internal names.
+A previous project rename demonstrated that Composer state depends on the original logical address. Restore the original root if an accidental rename breaks a deployment; never destroy or reset the database to repair it.
 
 ## Custom domain
 
-Canonical application origin: https://app.energy-stark.com. Namecheap DNS hosts use relative names (e.g. `app`); keep the Prisma-provided CNAME target and TXT ownership-verification record in place. Prisma manages HTTPS certificates. Before merging the OAuth PR, complete the four private variables and Google test client described in [Google sign-in setup](GOOGLE_AUTH_SETUP.md). The owner confirmed all three shells load. Do not configure OAuth or kiosk credentials on the provider-issued URL; use the canonical origin for those flows once implemented.
+Use an approved HTTPS application origin. Follow the provider's DNS instructions and retain its verification record; managed TLS supplies the certificate. Set up OAuth and kiosk access on the canonical origin, not the provider-issued URL. Use the canonical origin for all application links.
+
+The current code and release verifier pin the expected origins rather than accepting arbitrary hostnames. A different installation needs reviewed changes to the origin configuration/checks and verification script, plus matching DNS and OAuth settings. See [Google sign-in setup](GOOGLE_AUTH_SETUP.md). Do not weaken the origin checks.
 
 ## Traffic protection
 
-The public version probe does not touch PostgreSQL. The public readiness route shares one database check at a time per process and reuses its result for five seconds without permitting HTTP caching. A probe waiting more than four seconds reports unavailable; additional probes cannot start another database check while the first one is still running.
+The version endpoint doesn't query PostgreSQL. The health endpoint shares one database check per process, caches its result for five seconds internally, and returns unavailable after a four-second timeout. A timed-out database operation must finish before another starts. The response itself is never HTTP-cached.
 
-Admin data and mutations require authentication and server-side authorization. OAuth and kiosk setup/status have separate existing per-instance rate limits. These controls reduce database load, but they do not provide a global request limit or stop traffic before it reaches Compute. Do not use untrusted forwarded headers as client identity. Before relying on this during an event, confirm available provider-side protections for both the custom hostname and provider hostname. Any edge or DNS change needs separate review and a sign-in and kiosk smoke test.
+Admin APIs require authentication and server-side permissions. OAuth and kiosk routes have per-instance rate limits. These are not global or edge-level protections. Don't trust client-supplied forwarded IP headers. Review available provider protections for both origins before an event.
 
 ## Runtime diagnostics
 
-STARK writes structured JSON diagnostics to standard error (and recovery events to standard output), collected in the [Prisma Compute deployment runtime logs](https://www.prisma.io/docs/compute/deployments#logs). Inspect the active or affected version in Prisma Console, or use the authenticated Prisma CLI's `service logs` command for the web service. These logs are separate from the audited business records in PostgreSQL.
+Use [Prisma Compute runtime logs](https://www.prisma.io/docs/compute/deployments#logs) or the authenticated Prisma CLI's `service logs` command. STARK emits structured JSON diagnostics to stderr and recovery events to stdout. Logs are separate from the business audit records in PostgreSQL.
 
-- `readiness_failed` distinguishes `database_error` from `timeout` and records elapsed milliseconds. One event per actual failed probe, not per cached or concurrent HTTP request. `readiness_recovered` appears after a subsequent successful probe. Readiness semantics and timeouts are unchanged.
-- `request_failed` records a fixed operation area, method, response status, and safe error classification. Session pool, session store and shutdown failures also have distinct events.
-- Known network/PostgreSQL/Prisma codes are allowlisted; unknown errors receive a generic classification. Do not log raw errors, messages, stacks, URLs, query strings, headers, SQL, student data, or credentials. Expected validation, malformed CSV/JSON, permission failures and other handled client errors remain normal responses rather than unexpected-error log entries.
+- `readiness_failed`: database error or timeout, elapsed time, safe error classification.
+- `readiness_recovered`: first successful probe after a failure.
+- `request_failed`: fixed operation area, method, status and safe error classification. Session pool, store and shutdown failures have separate events.
+
+Never log raw exceptions, URLs, query strings, credentials, SQL, student details or headers. Expected validation errors are normal responses, not unexpected-error log entries.
 
 ## Release operation and rollback
 
-- Review migrations and backward compatibility before merge. Configure the PR `verify` job as the required status check for `main` where repository settings permit. Do not require `deploy`, which is skipped on PRs; do not deploy feature branches.
-- In the Actions log confirm the commit, exact provider URL and health results. In Console verify database and service versions, usage, region and startup logs. Test cold wake/reconnect, service restart, session persistence, cost and backup restoration with synthetic data.
-- Disable automatic release by removing or setting STARK_DEPLOY_ENABLED to false. This prevents future jobs; an already running deploy must be reviewed separately. It does not shut down the live service.
-- If deployment fails, inspect Console logs, then fix forward via a reviewed PR. Roll back a service version from Console only if the earlier application is compatible with the current schema; service rollback does not restore data or undo migrations. Do not destroy or reset the database to repair a release. Before rolling back the independent-kiosk release to a version that assumes one active kiosk, use the current Admin version to leave at most one kiosk active. If that cannot be done safely, fix forward.
-- Before enrolling real students: obtain school/team approval, verify auth and authorization in the pilot, verify migration and backup/restore, exercise kiosk hardware, approve retention, operational/cost limits, and configure domain/TLS and OAuth. No automatic DNS change.
+- Require PR review of migrations and compatibility. Configure the main branch to require the CI `verify` check and block direct or force pushes; don't require the `deploy` check on PRs. Verify protection in repository settings.
+- Inspect the exact release commit, readiness checks, and Console logs and resource versions. Rehearse cold wake, reconnect, session persistence and backup restoration with synthetic data.
+- Remove or disable `STARK_DEPLOY_ENABLED` to prevent future automatic releases. This does not stop a running deployment or shut down the app.
+- Fix failed releases forward with a reviewed PR. Roll back an app version only if it works with the current database schema. App rollback does not undo migrations or restore data.
+- Before rolling back to a version before multiple active kiosks, use the current Admin to leave at most one active kiosk. If that is unsafe, fix forward.
+- Before real data, obtain school/team approval, verify access and hardware, review retention, confirm encrypted backups and recovery ownership, and approve operational limits and budget.
 
-## Source references
+## Classroom kiosk roster
 
-- https://www.prisma.io/docs/guides/compute/deploy-existing-app
-- https://www.prisma.io/docs/compute/deploy-on-push
-- https://www.prisma.io/docs/compute/github
-- https://github.com/prisma/cloud-deploy-action/tree/85c7a2ff6a37729b1cbd24adb2f132037b70349a
+A kiosk in Test mode uses separate, device-local test attendance stored on the server. Sample test badges display synthetic names; other IDs are masked. Test mode never changes students, official attendance or reported hours.
 
-### Classroom kiosk roster
+Only in a disposable **local Node** test with auth configured:
 
-Paired kiosks in Test mode show only that device's current test entries. Synthetic sample badges display sample names; other numeric IDs are masked in the kiosk view. Test mode does not alter students, official attendance, or hours.
+| Flag | Behavior |
+| --- | --- |
+| `STARK_KIOSK_ROSTER=true` | Show today's official roster at an active kiosk, without enabling writes. |
+| `STARK_BARCODE_PILOT=true` | Enable only the reserved synthetic barcode fixtures. |
+| `STARK_KIOSK_ATTENDANCE=true` | Enable regular check-in/checkout and today's roster. |
 
-For a disposable **local Node** run, `STARK_KIOSK_ROSTER=true` enables today’s roster on the active kiosk; it does not enable writes. The roster stays hidden until the first check-in, then shows a student’s display name or masked ID, latest In/Out state, and Central time. It excludes prior days and never exposes a full badge number. The separate `STARK_BARCODE_PILOT=true` flag enables only the reserved local barcode fixtures. The disposable full-stack sandbox also exercises the regular kiosk path (any valid numeric ID, with the live roster in that sandbox). For an explicitly configured local Node environment, `STARK_KIOSK_ATTENDANCE=true` enables that same regular path and roster; do not use it against a shared or production database before launch approval. The standard Prisma Compute entrypoint does not enable any of these attendance options. Keep hosted use synthetic until formal approval.
+The full-stack sandbox enables the regular path using its isolated database. It accepts valid numeric IDs, preserves leading zeros and shows a name or masked ID with In/Out status and time. The standard Compute entry point enables none of these features. Review and approve a real-data launch before changing it.
 
-### Keypad fallback trial
+## Keypad fallback trial
 
-Start Test mode from Admin → Settings → Kiosks for a paired device. Printed badge A displays as Casey Sample and B as Jordan Sample on the kiosk. Type either printed test badge's
-digits (`00000000001234` or `00000000001235`), preserving leading zeros. On a phone,
-tap **Scan or use keypad** for the native number keyboard. Keypad **−** or **Backspace** deletes the
-last digit; **×**, **Decimal**, or **Escape** cancels. Press **Enter** once to review
-Check in or Check out, then again to confirm, or use the equivalent buttons.
-Reviews expire after 15 seconds without a write. Prefixed barcodes still submit
-in one step. Test mode does not create students or count toward official hours.
+From Admin → Settings → Kiosks, enable Test mode and open the barcode button. Sample badge A displays Casey Sample; B displays Jordan Sample. Type `00000000001234` or `00000000001235`, preserving leading zeros.
+
+On a phone, tap **Scan or use keypad**. Use **−** or **Backspace** to delete a digit; **×**, **Decimal** or **Escape** to cancel. Press **Enter** to preview, then Enter to confirm. A preview expires after 15 seconds without writing. A recognized barcode submits in one step.
+
+## Sources
+
+- [Deploy an existing app](https://www.prisma.io/docs/guides/compute/deploy-existing-app)
+- [Deploy on push](https://www.prisma.io/docs/compute/deploy-on-push)
+- [GitHub integration](https://www.prisma.io/docs/compute/github)
+- [Pinned deploy action](https://github.com/prisma/cloud-deploy-action/tree/85c7a2ff6a37729b1cbd24adb2f132037b70349a)
