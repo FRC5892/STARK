@@ -125,7 +125,7 @@ export function createEnrollmentAdmin(db:DB,origin:string){
       const input={firstName,lastName,preferredName};
       const current=students.find(s=>s.id===studentId)??students.find(s=>s.externalId===externalId);
       const possibleMatches=current?[]:students.filter(s=>similar(input,s)).slice(0,5).map(s=>({firstName:s.firstName,lastName:s.lastName,externalId:s.externalId}));
-      return {id,sessionId,...input,reason,submittedAt,possibleMatches,
+      return {id,sessionId,...input,externalId,graduationYear,reason,submittedAt,possibleMatches,
         current:current?{id:current.id,...snapshot(current),updatedAt:current.updatedAt}:null};
     })});
   });
@@ -190,7 +190,8 @@ export function createEnrollmentAdmin(db:DB,origin:string){
         await submissions.where({id:item.id}).updateFirst({...audit,status:'rejected'});
         return {status:200};
       }
-      const {expectedStudentId,expectedUpdatedAt,decision,...fields}=data;
+      const {expectedStudentId,expectedUpdatedAt,externalId,firstName,lastName,preferredName,graduationYear}=data;
+      const fields={externalId,firstName,lastName,preferredName,graduationYear};
       const students=tx.orm.public.Student;
       const previous=await students.where({externalId:fields.externalId}).first();
       if(item.studentId&&item.studentId!==previous?.id)return {status:409,error:'matched_id_locked'};
