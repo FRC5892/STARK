@@ -1,7 +1,7 @@
 import { useAdminFilter } from './admin-filters.js';
-import { Box, Card, DataList, DropdownMenu, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
+import { Box, Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
 import { useState, type ComponentProps, type FormEvent } from 'react';
-import { AdminEmptyState, AdminButton, AdminError, AdminOperationsMenu, AdminTableRow, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminEmptyState, AdminButton, AdminError, AdminOperationItem, AdminOperationsMenu, AdminTableRow, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
@@ -142,7 +142,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
         <AdminButton type="submit" size={adminFilterFieldProps.size} disabled={!dirty||exporting}>Apply</AdminButton>
         <Box ml="auto">
           <AdminOperationsMenu label="Hours actions">
-            <DropdownMenu.Item disabled={dirty||exporting} onSelect={()=>void exportCsv()}>Export CSV</DropdownMenu.Item>
+            <AdminOperationItem icon="export" disabled={dirty||exporting} onSelect={()=>void exportCsv()}>Export CSV</AdminOperationItem>
           </AdminOperationsMenu>
         </Box>
       </Flex>
