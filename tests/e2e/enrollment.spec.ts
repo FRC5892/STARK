@@ -106,10 +106,10 @@ test('closed enrollment with pending review stays visible and audit matches the 
   const session={id:'closed-demo',name:'Earlier roster',createdAt:now.toISOString(),expiresAt:now.toISOString(),closedAt:now.toISOString(),enrolledCount:0};
   const item={id:'review-demo',sessionId:session.id,externalId:'00007401',firstName:'Casey',lastName:'Fixture',preferredName:null,graduationYear:2017,
     reason:'possible_duplicate',submittedAt:now.toISOString(),possibleMatches:[],current:null};
-  let reviewed=false;
+  let reviewed=false,anotherSessionOpen=true;
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
   await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
-  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:[],pendingReviewCount:reviewed?0:1}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:anotherSessionOpen?[{id:'other-session',name:'Another roster',expiresAt:'2026-12-23T18:00:00Z',enrolledCount:4}]:[],pendingReviewCount:reviewed?0:1}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[{...session,enrolledCount:reviewed?1:0}],pending:reviewed?[]:[item],
     activity:[{id:item.id,sessionId:item.sessionId,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}]}}));
   await page.route('**/api/v1/admin/enrollment/submissions/review-demo/review',r=>{
@@ -118,7 +118,14 @@ test('closed enrollment with pending review stays visible and audit matches the 
   await page.goto('/admin/?view=students');
   const summary=page.getByLabel('Enrollment reviews',{exact:true});
   await expect(summary).toContainText('1 pending');
-  await expect(page.getByLabel('Open enrollments',{exact:true})).toHaveCount(0);
+  const openSummary=page.getByLabel('Open enrollments',{exact:true});
+  await expect(openSummary).toContainText('Another roster');
+  await expect(openSummary.getByRole('button',{name:'Review enrollment submissions'})).toHaveCount(0);
+  await expect(summary.getByRole('button',{name:'Manage enrollment'})).toHaveCount(0);
+  anotherSessionOpen=false;
+  await page.reload();
+  await expect(summary).toContainText('1 pending');
+  await expect(openSummary).toHaveCount(0);
   await summary.getByRole('button',{name:'Review enrollment submissions'}).click();
   const dialog=page.getByRole('dialog',{name:'Enrollment',exact:true});
   await expect(dialog.getByRole('heading',{name:'Needs review',exact:true})).toBeVisible();

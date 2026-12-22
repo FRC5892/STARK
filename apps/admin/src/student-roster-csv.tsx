@@ -1,4 +1,4 @@
-import { Badge, Card, Flex, ScrollArea, Separator, Text } from '@radix-ui/themes';
+import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
@@ -119,12 +119,19 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
       <AdminOperationItem icon="export" disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</AdminOperationItem>
     </AdminOperationsMenu></div>
     </Flex>
-    {(sessions.length>0||pendingReviews>0)&&<Card size="2" variant="surface" aria-label={sessions.length>0?'Open enrollments':'Enrollment reviews'}>
+    {pendingReviews>0&&<Card size="2" variant="surface" aria-label="Enrollment reviews">
+      <Flex justify="between" align="center" gap="2">
+        <Flex align="center" gap="2" wrap="wrap"><Text weight="medium">Enrollment reviews</Text><Badge color="amber" radius="full">{pendingReviews} pending</Badge></Flex>
+        <AdminButton size="2" ref={reviewRef} aria-label="Review enrollment submissions" aria-haspopup="dialog" disabled={disabled||busy}
+          onClick={()=>manageEnrollment('review')}>Review</AdminButton>
+      </Flex>
+    </Card>}
+    {sessions.length>0&&<Card size="2" variant="surface" aria-label="Open enrollments">
       <Flex direction="column" gap="2">
-        {sessions.length>0&&<Flex justify="between" align="center" gap="2" wrap="wrap">
+        <Flex justify="between" align="center" gap="2" wrap="wrap">
           <Text weight="medium">Open enrollments</Text>
           <AdminButton size="2" ref={manageRef} aria-label="Manage enrollment" aria-haspopup="dialog" disabled={disabled||busy} onClick={()=>manageEnrollment('manage')}>Manage</AdminButton>
-        </Flex>}
+        </Flex>
         {sessions.map(session=><Flex key={session.id} justify="between" align="center" gap="2">
           <Flex direction="column" gap="0" minWidth="0">
             <Text size="2">{session.name}</Text>
@@ -132,14 +139,6 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
           </Flex>
           <Badge color="jade" radius="full"><Text wrap="nowrap">{session.enrolledCount} enrolled</Text></Badge>
         </Flex>)}
-        {pendingReviews>0&&<>
-          {sessions.length>0&&<Separator size="4"/>}
-          <Flex justify="between" align="center" gap="2">
-            <Flex align="center" gap="2" wrap="wrap"><Text weight="medium">Enrollment reviews</Text><Badge color="amber" radius="full">{pendingReviews} pending</Badge></Flex>
-            <AdminButton size="2" ref={reviewRef} aria-label="Review enrollment submissions" aria-haspopup="dialog" disabled={disabled||busy}
-              onClick={()=>manageEnrollment('review')}>Review</AdminButton>
-          </Flex>
-        </>}
       </Flex>
     </Card>}
     {!accessDenied&&openEnrollments.isError&&<Text size="2" color="gray">Can’t check enrollment status</Text>}
