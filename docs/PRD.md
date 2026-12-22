@@ -244,11 +244,11 @@ Enrollment can fill in roster details earlier, but it is not required for first 
 
 Mentors create named temporary enrollment sessions with unique random QR URLs, expiry from 1 to 168 hours (24 by default), early closure, and concurrent sessions. In Students → Enrollment, mentors can copy the link, download the QR as PNG, or use native Share where available. A replacement link invalidates the previous link. Students use their own phones without accounts. QR enrollment is independent of attendance kiosk activation.
 
-Collect numeric student ID, first and last name, optional preferred name and graduation year; allow requests for team-generated IDs. Do not collect school affiliation anywhere, including CSVs.
+Collect numeric student ID, first and last name, optional preferred name and graduation year; team-issued ID requests are deferred. Do not collect school affiliation anywhere, including CSVs.
 
 Automatically activate new nonconflicting IDs. Identical existing active records require no change. If a submitted ID exactly matches an unnamed attendance identity, let the student fill in and submit the missing details; put the submission in the mentor's review queue rather than rejecting it as a duplicate. On approval, complete the same identity and retain all attendance. An ID alone is not proof that the submitter owns the existing history.
 
-Existing record edits, inactive reactivation, suspected duplicates and generated ID requests require mentor review. Never overwrite existing records automatically. Mentors can approve, edit and approve, or reject, with current roster details alongside submitted fields and audit history. A mentor assigns an unused numeric ID when a student requests a team-issued ID. Use the same public receipt regardless of whether the ID is new, named, or unnamed; do not reveal existing details or attendance.
+Existing record edits, inactive reactivation, and suspected duplicates require mentor review. Never overwrite existing records automatically. Mentors can approve, edit and approve, or reject, with current roster details alongside submitted fields and audit history. Use the same public receipt regardless of whether the ID is new, named, or unnamed; do not reveal existing details or attendance.
 
 Public responses disclose no existing roster details; rate-limit submissions, validate fields, and prevent duplicate creation atomically. Mentors monitor submissions and review exceptions even after closure. Enrollment cannot submit attendance or retrieve hours.
 

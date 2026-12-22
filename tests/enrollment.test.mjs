@@ -60,11 +60,12 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     const fresh={...drafts[0],token,requestId:randomUUID()};
     const concurrent=await Promise.all([publicCall('/submit',fresh),publicCall('/submit',{...fresh,requestId:randomUUID()}),publicCall('/submit',fresh)]);
     for(const result of concurrent)assert.deepEqual(result,{status:202,value:{message:'Enrollment received'}});
-    for(const payload of [drafts[1],{...drafts[0],externalId:null},{...drafts[0],externalId:ids[2]}]){
+    assert.equal((await publicCall('/submit',{...drafts[0],externalId:null,token,requestId:randomUUID()})).status,400);
+    for(const payload of [drafts[1],{...drafts[0],externalId:ids[2]}]){
       assert.deepEqual(await publicCall('/submit',{...payload,token,requestId:randomUUID()}),concurrent[0]);
     }
     const pending=(await admin('/sessions')).value.pending.filter(s=>s.sessionId===sessionId);
-    assert.deepEqual(pending.map(s=>s.reason).sort(),['generated_id','possible_duplicate','provisional']);
+    assert.deepEqual(pending.map(s=>s.reason).sort(),['possible_duplicate','provisional']);
     const item=pending.find(s=>s.reason==='provisional');
     assert.ok((await admin('/sessions')).value.activity.some(x=>x.status==='unchanged'));
     assert.equal(item.current.id,provisional.id);
@@ -84,8 +85,8 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     assert.equal(updated.firstName,'Casey');
     assert.equal((await admin('/submissions/'+item.id+'/review',decision)).status,409);
     assert.ok(await db.orm.public.StudentAudit.where({studentId:provisional.id,action:'ENROLLMENT_UPDATED'}).first());
-    const generated=pending.find(s=>s.reason==='generated_id');
-    assert.equal((await admin('/submissions/'+generated.id+'/review',{decision:'reject'})).status,200);
+    const duplicate=pending.find(s=>s.reason==='possible_duplicate');
+    assert.equal((await admin('/submissions/'+duplicate.id+'/review',{decision:'reject'})).status,200);
     assert.equal((await db.orm.public.Student.where({externalId:ids[0]}).all()).length,1);
     assert.equal(await db.orm.public.Student.where({externalId:ids[2]}).first(),null);
   }finally{

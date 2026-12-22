@@ -12,7 +12,7 @@ const id=z.uuid();
 const name=z.string().trim().min(1).max(100);
 const externalId=z.string().trim().min(1).max(64).regex(/^[0-9]+$/);
 const details=z.strictObject({
-  externalId:externalId.nullable(),firstName:name,lastName:name,preferredName:name.nullable(),
+  externalId,firstName:name,lastName:name,preferredName:name.nullable(),
   graduationYear:z.number().int().min(1900).max(2200),
 });
 const submit=details.extend({token,requestId:id});
@@ -80,15 +80,14 @@ export function createPublicEnrollment(db:DB,origin:string){
       if(await submissions.where({sessionId:session.id,requestId}).first())return true;
       if(session.closedAt||session.expiresAt.getTime()<=Date.now())return false;
       const students=tx.orm.public.Student;
-      const match=data.externalId?await students.where({externalId:data.externalId}).first():null;
+      const match=await students.where({externalId:data.externalId}).first();
       let studentId=match?.id??null;
       let status='pending',reason='new';
       if(match){
         if(same(data,match)){status='unchanged';reason='unchanged';}
         else if(!match.firstName||!match.lastName)reason='provisional';
         else reason=match.active?'existing':'inactive';
-      }else if(data.externalId===null){reason='generated_id';}
-      else if((await students.all()).some(student=>similar(data,student))){reason='possible_duplicate';}
+      }else if((await students.all()).some(student=>similar(data,student))){reason='possible_duplicate';}
       else{
         const student=await students.create({...data,externalId:data.externalId,active:true});
         studentId=student.id;status='enrolled';

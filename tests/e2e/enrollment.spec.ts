@@ -45,7 +45,10 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   });
   await page.goto(link);
   await expect(page.getByRole('heading',{name:session.name})).toBeVisible();
-  await page.getByLabel('Student ID').fill('00007401');
+  await expect(page.getByRole('checkbox',{name:/team-issued ID/i})).toHaveCount(0);
+  const studentId=page.getByLabel('Student ID');
+  await expect(studentId).toHaveAttribute('required','');
+  await studentId.fill('00007401');
   await page.getByLabel('First name').fill('Ada');
   await page.getByLabel('Last name').fill('Sample');
   await page.getByLabel('Graduation year').fill('2030');

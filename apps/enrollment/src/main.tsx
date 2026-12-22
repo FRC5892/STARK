@@ -22,7 +22,6 @@ function Enrollment(){
   const [screen,setScreen]=useState<Screen>(()=>/^[A-Za-z0-9_-]{43}$/.test(token)?'loading':'closed');
   const [session,setSession]=useState<{name:string;expiresAt:string}|null>(null);
   const [draft,setDraft]=useState(empty);
-  const [generated,setGenerated]=useState(false);
   const [saving,setSaving]=useState(false);
   const [error,setError]=useState('');
   const [recheck,setRecheck]=useState(0);
@@ -55,7 +54,7 @@ function Enrollment(){
     setSaving(true);setError('');
     try{
       const response=await enrollment('submit',{
-        requestId,externalId:generated?null:draft.externalId.trim(),firstName:draft.firstName.trim(),
+        requestId,externalId:draft.externalId.trim(),firstName:draft.firstName.trim(),
         lastName:draft.lastName.trim(),preferredName:draft.preferredName.trim()||null,
         graduationYear:draft.graduationYear?Number(draft.graduationYear):null,
       });
@@ -69,7 +68,7 @@ function Enrollment(){
     }catch{setError('Could not confirm your enrollment. Try again.');}
     finally{setSaving(false);}
   }
-  return <main className="stark-ui enrollment-shell" data-reload-busy={saving} data-reload-dirty={generated||Object.values(draft).some(Boolean)}>
+  return <main className="stark-ui enrollment-shell" data-reload-busy={saving} data-reload-dirty={Object.values(draft).some(Boolean)}>
     <header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Enrollment</h1></header>
     <section className="enrollment-content">
       {screen==='loading'?<p role="status">Checking enrollment link…</p>:
@@ -80,10 +79,8 @@ function Enrollment(){
         <p>A mentor may review what you submitted. This does not check you in.</p></>:
       <><h2>{session?.name}</h2><p>Enter your details for the team roster.</p>
         <form onSubmit={send}>
-          <label className="enrollment-checkbox"><input type="checkbox" checked={generated} disabled={saving}
-            onChange={e=>{setGenerated(e.target.checked);setRequestId(crypto.randomUUID());}}/>I need a team-issued ID</label>
-          {!generated&&<label>Student ID<input required inputMode="numeric" pattern="[0-9]+" autoComplete="off" maxLength={64}
-            value={draft.externalId} disabled={saving} onChange={e=>update('externalId',e.target.value)}/></label>}
+          <label>Student ID<input required inputMode="numeric" pattern="[0-9]+" autoComplete="off" maxLength={64}
+            value={draft.externalId} disabled={saving} onChange={e=>update('externalId',e.target.value)}/></label>
           <label>First name<input required autoComplete="given-name" maxLength={100}
             value={draft.firstName} disabled={saving} onChange={e=>update('firstName',e.target.value)}/></label>
           <label>Last name<input required autoComplete="family-name" maxLength={100}

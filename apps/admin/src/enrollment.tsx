@@ -16,7 +16,7 @@ type Submission={id:string;sessionId:string;externalId:string|null;firstName:str
 type History={id:string;sessionId:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
 type EnrollmentData={sessions:Session[];pending:Submission[];activity:History[]};
 const reasons:Record<string,string>={provisional:'ID already has attendance, but no roster details',existing:'Changes to an existing student',
-  inactive:'Inactive student',generated_id:'Team-issued ID requested',possible_duplicate:'Possible duplicate name'};
+  inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
 const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
 const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this submission. Refresh to see the decision.',
   duplicate_id:'That ID belongs to another student. Use an unused ID or refresh to review a new match.',
