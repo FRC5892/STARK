@@ -1,33 +1,38 @@
-# STARK Google sign-in setup — synthetic deployment only
+# Google sign-in setup
+
+Use a team-owned Google Cloud project, approved Google accounts and synthetic data until the pilot is approved.
 
 ## Owner setup or reconfiguration
 
-1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) in a team-owned Google Cloud project. Configure Branding (STARK), Audience (External / Testing unless the team has an approved Workspace organization and chooses Internal), and approved test users. Use a team-owned support/contact email. Request only openid, email and profile. No billing or additional Google APIs are required for this flow.
-2. Under Clients create a **Web application** OAuth client. Authorized redirect URI: `https://app.energy-stark.com/api/v1/auth/google/callback` (exact, no trailing slash). JavaScript origins are not used in this server-side flow. Do not authorize the provider URL. Separate local test client callback: `http://localhost:3000/api/v1/auth/google/callback`.
-3. In Prisma Console choose the existing STARK project and its production environment variables. Add the following values (do not paste secrets into GitHub, chat or logs):
+1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview). Set branding to STARK, a team-owned support contact, and the appropriate audience. Use External / Testing with approved test users, or Internal for an approved Workspace organization. Request only `openid`, `email` and `profile`.
+2. Create a **Web application** OAuth client. Use the app's approved canonical HTTPS origin followed by `/api/v1/auth/google/callback` as the authorized redirect URI (exact, no trailing slash). For example, `https://stark.example.org/api/v1/auth/google/callback` is a placeholder, not a live URL. Do not authorize a provider-issued hostname. This server-side flow does not use JavaScript origins.
+3. Create a separate development OAuth client with callback `http://localhost:3000/api/v1/auth/google/callback`.
+4. Set these values in the approved Compute deployment environment. Do not paste actual values in Git, chat or logs.
 
 | Key | Value |
-|---|---|
-| GOOGLE_CLIENT_ID | OAuth client ID |
-| GOOGLE_CLIENT_SECRET | OAuth client secret, protected |
-| STARK_SESSION_SECRET | At least 32 cryptographically random bytes, encoded base64url (43+ chars); a randomly generated 64-character password-manager secret also works |
-| STARK_BOOTSTRAP_EMAIL | Approved initial administrator's exact Gmail or Workspace address, protected |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | OAuth client secret |
+| `STARK_SESSION_SECRET` | 32 or more cryptographically random bytes encoded as base64url (at least 43 characters) |
+| `STARK_BOOTSTRAP_EMAIL` | Exact approved initial administrator Gmail or Workspace address |
 
-   Composer declares all four variables as inputs (the last three are secret). The workflow will refuse a deploy if required inputs are missing. Keep the existing stack root unchanged. No new resources except the session table are intended.
-4. For first-time setup, release through the standard CI pipeline and verify both production URLs and readiness. Navigate to https://app.energy-stark.com/admin/, choose Sign in with Google and select the exact configured administrator account. This creates the first SYSTEM_ADMIN once and writes an audit record. Verify sign-out, re-login and device isolation. The first admin is only a synthetic/test administrator at this stage; retain bootstrap configuration privately (the durable marker prevents reuse). Do not create real student records or grant other access yet.
+Composer declares these inputs in `module.mjs`. Local Node additionally requires `STARK_ORIGIN=http://localhost:3000` with the four test values in .env. The current code allows the configured canonical production origin and localhost; a different production origin requires a reviewed configuration change. See [deployment operations](DEPLOYMENT.md#custom-domain).
+
+5. Release through CI and verify readiness. Open `/admin/` on the canonical origin, choose **Sign in with Google**, then select the configured administrator account. This creates the initial System Administrator once and adds an audit record. Verify sign-out, re-login and independent browser sessions.
 
 ## Security and limitations
 
-- Google OAuth server-side authorization code flow, PKCE S256, session-bound OAuth state, minimal scopes, no provider access/refresh-token persistence. Only trusted Google userinfo is used to bind a stable subject to an approved email.
-- Restrict initial binding to verified Gmail or Google Workspace addresses that Google is authoritative for; non-Google-hosted email addresses linked to Google are rejected. No self-registration.
-- Human cookie is host-only, Secure in hosted deployment, HttpOnly, SameSite=Lax, path /, with a fixed 24-hour lifetime by default, or seven days if Keep me signed in is selected. Activity does not extend the deadline. The OAuth session rotates on successful login. Session secret changes invalidate prior cookies. Logout requires canonical Origin.
-- Server looks up active account and role per authenticated request. No student or kiosk actions are exposed by these routes. Kiosk and enrollment do not use the human session.
-- OAuth endpoints are bounded by an in-memory per-instance limiter; it does not trust client-supplied forwarded IP addresses. Verify provider-level throttling and proxy behavior on the hosted deployment before real data.
-- Access, role changes, and deactivation are managed and audited in Settings → Users. STARK protects the last active System account. Recovery if all approved Google accounts are lost remains a separate task. Do not delete bootstrap markers or change database rows by hand.
-- No actual Google credentials or interactive Google sign-in are part of CI; test the real callback, secure cookie handling and restart behavior after deploy.
-
-Sources: https://developers.google.com/identity/protocols/oauth2/web-server ; https://developers.google.com/identity/gsi/web/guides/verify-google-id-token ; https://www.prisma.io/docs/composer/deploying.
+- OAuth uses the server-side authorization code flow, PKCE S256, session-bound state and verified Google identity. The app doesn't retain Google access or refresh tokens.
+- Only verified Gmail or Google Workspace addresses Google is authoritative for can bind. Externally hosted email addresses linked to Google are rejected. There is no self-registration.
+- Human sessions use host-only, HttpOnly, SameSite=Lax cookies; production adds Secure. Sessions rotate on login and last 24 hours, or seven days with **Keep me signed in**. Activity doesn't extend them. Rotating the session secret invalidates old cookies.
+- Each request checks the account's current active status and permission. State-changing Admin requests require the exact origin. Kiosk device access and enrollment links have separate policies.
+- Per-instance OAuth rate limits don't rely on client-supplied forwarded IP addresses. Review provider protections before use with real data.
+- CI uses synthetic provider responses, not actual Google credentials. Test real OAuth, cookies and restart separately, including school-network access.
 
 ## First live sign-in and additional staff
 
-On December 17, 2026, the owner confirmed the first Google sign-in and system administrator bootstrap succeeded at the custom domain. Additional staff management is implemented through Settings → Users; authorize approved Google addresses and make sure they can sign in before changing an existing administrator. In External / Testing mode, add the intended accounts in Google's test-user list too. Access is not an email invitation, and no API or UI allows replacing a bound email or Google subject. Keep at least two signed-in system administrators before relying on self-service recovery. A complete loss of all approved Google accounts still requires a separately reviewed recovery procedure.
+Manage approved Google addresses and roles in **Settings → Users**. The System Administrator role manages technical settings and user accounts; Mentor manages roster and attendance. Add the intended users in Google's test-user list as well if the app is External / Testing.
+
+Access is not an email invitation. Bound email/Google subject cannot be replaced in Admin. Keep at least two authorized System Administrators, and confirm the new account works before disabling another. STARK protects the last active System Administrator. A total loss of approved Google accounts requires a separately reviewed recovery procedure; never delete the bootstrap marker or edit identity rows by hand.
+
+References: [Google OAuth web server flow](https://developers.google.com/identity/protocols/oauth2/web-server), [Google identity verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), [Prisma Composer deployment](https://www.prisma.io/docs/composer/deploying).
