@@ -247,11 +247,8 @@ function Kiosk(){
       </>}
       {lastRegisteredDevice&&<BarcodePilot deviceId={lastRegisteredDevice} destination={destination}
         online={connection==='online'&&paired?.device.id===lastRegisteredDevice} refreshStatus={refresh} onAttendanceChanged={invalidateRoster} retryRef={scanRetry}/>}
-      {!displayOnly&&connection!=='checking'&&!destination&&<small className="kiosk-keypad-hint stark-muted">
-        {connection==='online'&&status?.status==='active'
-          ?'Keypad: + to reload'
-          :<>Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</>}
-      </small>}
+      {!displayOnly&&connection!=='checking'&&!destination&&!(connection==='online'&&status?.status==='active')&&
+        <small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}
       {error&&<p role="alert">{error}</p>}
     </section>
     </CheckedInRoster>
