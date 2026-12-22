@@ -1,7 +1,7 @@
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton, AdminTabDialogButton } from './admin-controls.js';
+import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
 import { EnrollmentManagement, useOpenEnrollments } from './enrollment.js';
@@ -12,6 +12,12 @@ type Row = {row:number;externalId:string;firstName:string;lastName:string;prefer
   graduationYear:number|null;active:boolean|null;action:'add'|'complete'|'unchanged'|'conflict'|'invalid';detail:string};
 type Preview={rows:Row[];revision:string};
 const base='/api/v1/admin/students/';
+const enrollmentDate=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const enrollmentDateWithYear=new Intl.DateTimeFormat(undefined,{year:'2-digit',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function enrollmentCloses(value:string){
+  const date=new Date(value);
+  return (date.getFullYear()===new Date().getFullYear()?enrollmentDate:enrollmentDateWithYear).format(date);
+}
 const labels={add:'New',complete:'ID-only',unchanged:'Unchanged',conflict:'Conflict',invalid:'Invalid'} as const;
 const colors={add:'jade',complete:'blue',unchanged:'gray',conflict:'amber',invalid:'red'} as const;
 
@@ -112,10 +118,10 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
       <Flex direction="column" gap="2">
         <Flex justify="between" align="center" gap="2" wrap="wrap">
           <Flex align="center" gap="2"><Text weight="medium">Open enrollments</Text><Badge color="jade" radius="full">{sessions.length}</Badge></Flex>
-          <AdminTabDialogButton ref={manageRef} disabled={disabled||busy} onClick={()=>manageEnrollment(true)}>Manage enrollment</AdminTabDialogButton>
+          <AdminButton size="2" ref={manageRef} aria-label="Manage enrollment" aria-haspopup="dialog" disabled={disabled||busy} onClick={()=>manageEnrollment(true)}>Manage</AdminButton>
         </Flex>
         {sessions.map(session=><Flex key={session.id} justify="between" align="baseline" gap="2" wrap="wrap">
-          <Text size="2">{session.name}</Text><Text size="2" color="gray">Closes {new Date(session.expiresAt).toLocaleString()}</Text>
+          <Text size="2">{session.name}</Text><Text size="2" color="gray">Closes {enrollmentCloses(session.expiresAt)}</Text>
         </Flex>)}
       </Flex>
     </Card>}
