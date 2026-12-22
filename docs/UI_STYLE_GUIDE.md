@@ -39,7 +39,7 @@ Use upper golden-section placement for Admin sign-in and its loading state, with
 
 ## Reference patterns
 
-The historical [Admin](ui/ui-admin-example.png) and [Kiosk](ui/ui-kiosk-example.png) screenshots use synthetic data. Use current components and the [local Admin preview](DEVELOPMENT.md#admin-ui-fixture-preview) for today's appearance.
+The cropped screenshots below show the actual app rendered locally with synthetic fixture data. Use current components and the [local Admin preview](DEVELOPMENT.md#admin-ui-fixture-preview) to explore the patterns.
 
 ### Admin navigation and filters
 
@@ -48,12 +48,22 @@ The historical [Admin](ui/ui-admin-example.png) and [Kiosk](ui/ui-kiosk-example.
 - Keep Add on the left and the kebab menu on the right. Hours has Export CSV; Students has Enrollment, Import CSV and Export CSV. Use stock Radix menu hover, spacing and matching icons.
 - Show pending enrollment reviews as an independent action above open enrollment sessions. Show student counts per enrollment; group the session name and date.
 
+![Hours navigation, aligned date filters and a compact table in light mode](screenshots/style/admin-navigation-filters.png)
+
+![Stock Radix student operations menu with Enrollment, Import CSV and Export CSV icons](screenshots/style/admin-operations-menu.png)
+
 ### Forms and lists
 
 - [Dialogs](../apps/admin/src/admin-dialog.tsx): labels above fields and switches; consistent field spacing. Separate the bottom action bar from the fields. Keep Cancel and Save together at the right; destructive actions at the left when present. Enrollment uses a larger full-width Submit button below its fields. Share the graduation-year dropdown; preserve historical values in staff forms.
 - [Controls](../apps/admin/src/admin-controls.tsx): use stock Radix cards, tables, fields, switches, badges and buttons. Use one vertical alignment per table (center by default, top for stacked details); no content-dependent cell padding.
 - [Kiosks](../apps/admin/src/kiosks.tsx): keep status badges at the top right on phone cards and Edit at the bottom right. Keep Test mode inline; the barcode icon appears during a test. Enable/disable and Revoke are in Edit. Match Users card and dialog patterns.
 - Use shared collapsible audit panels and compact Radix Data Lists. Separate records with full-width Radix Separators, not nested cards.
+
+![Phone kiosk card with a green Active badge, compact activity details, amber Test mode switch and right-aligned Edit](screenshots/style/admin-kiosk-card.png)
+
+![Edit kiosk dialog in dark mode with labels above fields, active switch, red Revoke and orange Save actions](screenshots/style/admin-edit-dialog.png)
+
+![Enrollment form with consistent Radix fields, graduation year dropdown and a large full-width Submit button](screenshots/style/enrollment-form.png)
 
 ### Kiosk
 
@@ -62,6 +72,10 @@ The historical [Admin](ui/ui-admin-example.png) and [Kiosk](ui/ui-kiosk-example.
 - [Roster](../apps/kiosk/src/checked-in-roster.tsx): put the orange-bordered count/scan tile first. Fill each column downward before starting another. Maintain consistent row spacing. Show the same student name or masked ID in the roster and confirmation.
 - [Scan feedback](../apps/kiosk/src/barcode-pilot.tsx): large green Checked In toast from the top, large red Checked Out toast from the bottom. Both use a down arrow, slide in and back out, and disappear after about three seconds. Respect reduced motion; do not block rapid scanning.
 - The pre-launch active kiosk shows **Check-in isn’t open yet** without redundant title or keypad hints. Use meaningful status/recovery actions during pairing or connection failure.
+
+![Kiosk count and scan tile above compact In and Out attendance rows](screenshots/style/kiosk-roster.png)
+
+![Green Checked In feedback with an arrow above the student name](screenshots/style/kiosk-checked-in.png) ![Red Checked Out feedback with an arrow below the student name](screenshots/style/kiosk-checked-out.png)
 
 ## Checks
 
