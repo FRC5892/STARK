@@ -104,6 +104,31 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     assert.equal((await admin('/sessions')).value.sessions.find(s=>s.id===sessionId).enrolledCount,2,'Approved distinct students count; rejected submissions do not');
     assert.equal((await admin('/sessions/open')).value.pendingReviewCount,pendingBaseline);
     assert.equal((await db.orm.public.Student.where({externalId:ids[0]}).all()).length,1);
+    assert.equal((await call('/admin/enrollment/history?page=1')).status,401);
+    assert.equal((await admin('/history?page=100001')).status,400);
+    // Older pages extend beyond the old 150-record cap, retaining the
+    // original session's name even when it isn't in the recent sessions list.
+    for(let i=0;i<151;i++)await db.orm.public.EnrollmentSubmission.create({
+      sessionId,requestId:randomUUID(),firstName:'History',lastName:'Fixture',
+      reason:'paging_fixture',status:'rejected',submittedAt:new Date('2025-01-01T00:00:00Z'),
+    });
+    const idsSeen=[];
+    let more=true;
+    for(let page=1;more&&page<=20;page++){
+      const response=await admin('/history?page='+page);
+      assert.equal(response.status,200,JSON.stringify(response.value));
+      assert.ok(response.value.logs.length<=25);
+      for(const row of response.value.logs)if(row.sessionId===sessionId){
+        assert.equal(row.sessionName,'Synthetic January');
+        assert.ok(!('externalId' in row));
+        idsSeen.push(row.id);
+      }
+      more=response.value.hasMore;
+    }
+    assert.equal(more,false);
+    assert.equal(new Set(idsSeen).size,idsSeen.length);
+    assert.ok(idsSeen.length>150);
+
     assert.equal(await db.orm.public.Student.where({externalId:ids[2]}).first(),null);
   }finally{
     await new Promise(resolve=>server.close(resolve));

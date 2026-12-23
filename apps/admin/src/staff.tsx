@@ -3,7 +3,7 @@ import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
-import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
+import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,10 +25,10 @@ const messages:Record<string,string> = {
   not_found:'This user account was not found',
 };
 
-async function readSecurityAudit(signal:AbortSignal):Promise<Audit[]> {
-  return (await adminJson<{logs:Audit[]}>('/api/v1/admin/security-logs',{
+function readSecurityAudit(page:number,signal:AbortSignal):Promise<HistoryPage<Audit>> {
+  return adminJson<HistoryPage<Audit>>('/api/v1/admin/security-logs?page='+page,{
     signal,errorMessage:mappedAdminError(messages,'Request failed. Please retry.'),
-  })).logs;
+  });
 }
 
 function AdminAccountStatus({user}:{user:AdminAccount}) {
@@ -64,7 +64,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const showInfo=useAdminInfo();
   const [feedbackArea,setFeedbackArea] = useState<'approve'|'edit'>('approve');
   async function refreshAudit() {
-    await queryClient.invalidateQueries({queryKey:auditKeys.security,exact:true});
+    await queryClient.invalidateQueries({queryKey:auditKeys.security});
   }
   async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
     setFeedbackArea(area);setActionBusy(true);setError('');
@@ -119,8 +119,16 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
       <Flex asChild direction="column" gap="4"><header>
         <h2 className="admin-section-heading">Users</h2>
-        <Flex role="group" aria-label="User actions">
+        <Flex role="group" aria-label="User actions" gap="2" justify="between">
           <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add user</AdminAddButton>
+          {!accessDenied&&<AdminAudit kind="security" read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
+            <AuditRecordDetails fields={[
+              ['Time',new Date(log.occurredAt).toLocaleString()],
+              ['Action',log.action.toLowerCase().replaceAll('_',' ').replaceAll('system admin',adminRoleLabels.SYSTEM_ADMIN)],
+              ['Actor',name(log.actorId)],
+              ['Account',name(log.targetUserId)],
+            ]}/>
+          }/>}
         </Flex>
         <Text as="p">Mentors manage team operations; System Administrators also manage account access and kiosks</Text>
       </header></Flex>
@@ -171,14 +179,6 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           {feedback('edit')}
         </form></Flex>
       </AdminDialog>}
-      {!accessDenied&&<AdminAudit kind="security" read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
-        <AuditRecordDetails fields={[
-          ['Time',new Date(log.occurredAt).toLocaleString()],
-          ['Action',log.action.toLowerCase().replaceAll('_',' ').replaceAll('system admin',adminRoleLabels.SYSTEM_ADMIN)],
-          ['Actor',name(log.actorId)],
-          ['Account',name(log.targetUserId)],
-        ]}/>
-      }/>}
     </section>
   </Flex>;
 }

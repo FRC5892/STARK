@@ -5,7 +5,7 @@ import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
 import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
 import {AdminDialog} from './admin-dialog.js';
-import {AdminAuditDisclosure,AuditRecordDetails} from './admin-audit.js';
+import {AdminHistoryMenu,AuditRecordDetails,HistoryPagination,type HistoryPage} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
 import {officialStudentName,studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
@@ -19,7 +19,7 @@ type Draft={externalId:string;firstName:string;lastName:string;preferredName:str
 type Submission={id:string;sessionId:string;externalId:string|null;firstName:string;lastName:string;preferredName:string|null;
   graduationYear:number|null;reason:string;submittedAt:string;possibleMatches:{firstName:string|null;lastName:string|null;externalId:string}[];
   current:null|{id:string;externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;updatedAt:string;active:boolean}};
-type History={id:string;sessionId:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
+type History={id:string;sessionId:string;sessionName:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
 type EnrollmentData={sessions:SessionWithCount[];pending:Submission[];activity:History[]};
 const reasons:Record<string,string>={provisional:'ID already has attendance, but no roster details',existing:'Changes to an existing student',
   inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
@@ -175,6 +175,9 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
       selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
         onReject={()=>decide(selected,null)} onBack={()=>{setSelected(null);setError('');}}/>:
       <>
+        {data&&<Flex justify="end"><AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy}>
+          <EnrollmentHistory/>
+        </AdminHistoryMenu></Flex>}
         {reviewFirst&&reviews}
         <form onSubmit={openSession}>
           <Flex direction="column" gap="3">
@@ -206,28 +209,38 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
             </Card>;
           })}
         {!reviewFirst&&reviews}
-        {data&&<AdminAuditDisclosure title="Enrollment audit">
-          <Flex direction="column" gap="3" role="region" aria-label="Recent enrollment activity">
-            <Separator size="4"/>
-            {data.activity.length===0?<AdminEmptyState>No enrollment activity yet</AdminEmptyState>:
-              <Flex direction="column" gap="3" role="list" aria-label="Enrollment audit">
-                {data.activity.map((item,index)=><Flex key={item.id} direction="column" gap="3" role="listitem">
-                  {index>0&&<Separator size="4"/>}
-                  <AuditRecordDetails fields={[
-                    ['Student',officialStudentName(item)],
-                    ['Session',sessionNames.get(item.sessionId)??'Enrollment session'],
-                    ['Status',statuses[item.status]??item.status],
-                    ['Submitted',new Date(item.submittedAt).toLocaleString()],
-                    ...(item.reviewedAt?[['Reviewed',new Date(item.reviewedAt).toLocaleString()] as const]:[]),
-                  ]}/>
-                </Flex>)}
-              </Flex>}
-          </Flex>
-        </AdminAuditDisclosure>}
+
         <AdminFormActions><AdminButton disabled={busy} onClick={()=>run(read)}>Refresh</AdminButton>
           <AdminButton disabled={busy} onClick={dismiss}>Done</AdminButton></AdminFormActions>
       </>}
       {error&&<AdminError>{error}</AdminError>}
       </Flex>
     </AdminDialog>:null;
+}
+
+function EnrollmentHistory(){
+  const [page,setPage]=useState(1);
+  const history=useQuery({
+    queryKey:['admin','enrollment-history',page],
+    queryFn:({signal})=>adminJson<HistoryPage<History>>(base+'/history?page='+page,{signal,errorMessage:enrollmentError}),
+    retry:false,gcTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false,
+  });
+  return <Flex direction="column" gap="3" role="region" aria-label="Recent enrollment activity">
+            {history.isPending?<Text role="status">Loading enrollment history</Text>:
+            history.isError?<Flex direction="column" align="start" gap="2"><AdminError>Could not load enrollment history</AdminError><AdminButton onClick={()=>void history.refetch()}>Retry</AdminButton></Flex>:
+            history.data.logs.length===0?<AdminEmptyState>No enrollment activity yet</AdminEmptyState>:
+              <Flex direction="column" gap="3" role="list" aria-label="Enrollment history">
+                {history.data.logs.map((item,index)=><Flex key={item.id} direction="column" gap="3" role="listitem">
+                  {index>0&&<Separator size="4"/>}
+                  <AuditRecordDetails fields={[
+                    ['Student',officialStudentName(item)],
+                    ['Session',item.sessionName],
+                    ['Status',statuses[item.status]??item.status],
+                    ['Submitted',new Date(item.submittedAt).toLocaleString()],
+                    ...(item.reviewedAt?[['Reviewed',new Date(item.reviewedAt).toLocaleString()] as const]:[]),
+                  ]}/>
+                </Flex>)}
+              </Flex>}
+            <HistoryPagination page={page} busy={history.isFetching} hasNext={history.data?.hasMore} onPage={setPage}/>
+          </Flex>;
 }

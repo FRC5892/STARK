@@ -4,20 +4,20 @@ const admin={id:'sample-owner',email:'admin@example.test',displayName:'Sample Ad
 const mentor={id:'sample-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR',active:true,bound:true};
 const auditLog=(id:string,action:string)=>({id,action,actorId:admin.id,targetUserId:mentor.id,occurredAt:'2026-12-20T04:31:00Z'});
 
-test('the security audit loads on demand, retries inline and stays closed across reload',async({page})=>{
+test('the security audit loads on demand, retries in a dialog and stays closed across reload',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',r=>r.fulfill({json:{users:[admin,mentor]}}));
   let reads=0;
-  await page.route('**/api/v1/admin/security-logs',r=>{
+  await page.route('**/api/v1/admin/security-logs?*',r=>{
     expect(r.request().method()).toBe('GET');
     reads++;
     if(reads===1)return r.fulfill({status:503,json:{error:'temporarily_unavailable'}});
     return r.fulfill({json:{logs:[auditLog('sample',reads===2?'ADMIN_APPROVED':'ROLE_UPDATED'),auditLog('older','ADMIN_INVITED')]}});
   });
   await page.goto('/admin/?view=admins');
-  const trigger=page.getByRole('button',{name:'Security audit',exact:true});
+  const trigger=page.getByRole('button',{name:'User actions menu',exact:true});
   const activity=page.getByRole('region',{name:'Recent security activity'});
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded','false');
@@ -27,7 +27,9 @@ test('the security audit loads on demand, retries inline and stays closed across
   if(preview)await trigger.screenshot({path:preview+'/Admin security audit closed.png',animations:'disabled'});
 
   await trigger.press('Space');
-  await expect(trigger).toHaveAttribute('aria-expanded','true');
+  await expect(page.getByRole('menu',{name:'User actions menu'})).toBeVisible();
+  await page.getByRole('menuitem',{name:'History',exact:true}).press('Enter');
+  await expect(page.getByRole('dialog',{name:'User history'})).toBeVisible();
   await expect(activity.getByRole('alert')).toHaveText('Could not load security activity');
   expect(reads).toBe(1);
   await activity.getByRole('button',{name:'Retry',exact:true}).click();
@@ -38,11 +40,12 @@ test('the security audit loads on demand, retries inline and stays closed across
   expect(reads).toBe(2);
   if(preview)await page.screenshot({path:preview+'/Admin security audit open.png',fullPage:true,animations:'disabled'});
 
-  await page.getByRole('button',{name:'Reload app',exact:true}).click();
+  await page.reload();
   await expect(trigger).toHaveAttribute('aria-expanded','false');
   await expect(activity).toHaveCount(0);
   expect(reads).toBe(2);
   await trigger.click();
+  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(activity.getByText('role updated',{exact:true})).toBeVisible();
   expect(reads).toBe(3);
 });

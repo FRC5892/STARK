@@ -45,7 +45,7 @@ for(const colorScheme of ['light','dark'] as const) {
         users=[admin,{...mentor,role:'SYSTEM_ADMIN'},pending];
         await route.fulfill({json:{user:users[1]}});
       });
-      await page.route('**/api/v1/admin/security-logs',route=>route.fulfill({json:{logs:[audit]}}));
+      await page.route('**/api/v1/admin/security-logs?*',route=>route.fulfill({json:{logs:[audit]}}));
       await page.goto('/admin/');
       const tabHeading=page.getByRole('heading',{name:'Users',level:2,exact:true});
       await expect(tabHeading).toHaveCSS('clip-path','inset(50%)');
@@ -194,16 +194,16 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(toast).toBeVisible();
       await toast.getByRole('button',{name:'Dismiss notification'}).click();
       await expect(toast).toHaveCount(0);
-      const panel=page.locator('.rt-Card').filter({has:page.getByRole('button',{name:/security audit/i})}).first();
-      const auditTrigger=panel.getByRole('button',{name:/security audit/i});
+      const auditTrigger=tabActions.getByRole('button',{name:'User actions menu',exact:true});
       await auditTrigger.click();
-      const auditList=panel.getByRole('list',{name:'Security audit'});
+      await page.getByRole('menuitem',{name:'History',exact:true}).click();
+      const historyDialog=page.getByRole('dialog',{name:'User history'});
+      const auditList=historyDialog.getByRole('list',{name:'User history'});
       await expect(auditList).toBeVisible();
       await expect(auditList.getByRole('term').first()).toHaveText('Time');
-      const toggle=panel.getByRole('button',{name:'Security audit',exact:true});
-      const activity=panel.getByRole('region',{name:'Recent security activity'});
-      await expect(toggle).toHaveAttribute('aria-expanded','true');
-      await expect(activity).toBeVisible();
+      if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark')await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/User history '+page.viewportSize()?.width+'.png',animations:'disabled'});
+      await historyDialog.getByRole('button',{name:'Close',exact:true}).click();
+      await expect(auditTrigger).toBeFocused();
       const addAdmin=tabActions.getByRole('button',{name:'Add user',exact:true});
       await expect(addAdmin).toHaveClass(/rt-variant-solid/);
       await expect(addAdmin.locator('svg[aria-hidden="true"]')).toBeVisible();
@@ -218,9 +218,7 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(ownRow.getByRole('button',{name:'Edit '+admin.email})).toHaveClass(/rt-Button/);
       // Explicit surfaces follow the browser preference, independently of React Admin defaults.
       expect(await page.locator('.admin-shell').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe(colorScheme==='dark'?'rgb(17, 25, 35)':'rgb(244, 246, 249)');
-      await toggle.click();
-      await expect(activity).toHaveCount(0);
-      await expect(page.getByRole('button',{name:'Security audit',exact:true})).toHaveAttribute('aria-expanded','false');
+      await expect(historyDialog).toHaveCount(0);
     });
   }
 }

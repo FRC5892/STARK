@@ -84,23 +84,24 @@ for(const width of [320,1100]){
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
     await expect(page.getByText('No missed checkouts to review')).toBeVisible();
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
-    const trigger=page.getByRole('button',{name:'Review audit',exact:true});
+    const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});
     const history=page.getByRole('region',{name:'Review decisions'});
     await expect(trigger).toHaveAttribute('aria-expanded','false');
     await expect(history).toHaveCount(0);
     expect(auditPages).toEqual([]);
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-audit-closed.png`});
     await trigger.click();
-    await expect(trigger).toHaveAttribute('aria-expanded','true');
+    await page.getByRole('menuitem',{name:'History',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'Review history'})).toBeVisible();
     await expect(history.getByRole('article',{name:/Sage Example/}).getByText('Dismissed',{exact:true})).toBeVisible();
     await expect(history.getByRole('article',{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();
-    await expect(page.getByText('No missed checkouts to review')).toBeVisible();
     await expect(history.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
     if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-audit-open.png`});
     await history.getByRole('button',{name:'Next'}).click();
     await expect(history.getByRole('article',{name:/Robin Example/})).toBeVisible();
     expect(auditPages).toEqual(['1','2']);
-    await trigger.click();
+    await page.getByRole('dialog',{name:'Review history'}).getByRole('button',{name:'Close',exact:true}).click();
+    await expect(trigger).toBeFocused();
     await expect(history).toHaveCount(0);
   });
 }

@@ -1,3 +1,4 @@
+import { historyPage, historyPageSize, pageResult } from './history-pagination.js';
 import express from 'express';
 import { z } from 'zod';
 import type { createDatabase } from './database.js';
@@ -32,9 +33,17 @@ export function createStaffAdmin(db: Database, origin: string) {
       .orderBy(u => u.email.asc()).all();
     res.json({users:users.map(view)});
   });
-  router.get('/security-logs', async (_req, res) => {
-    const logs = await db.orm.public.SecurityAudit.orderBy(a => a.occurredAt.desc()).limit(100).all();
-    res.json({logs});
+  router.get('/security-logs', async (req, res) => {
+    const page=historyPage.optional().safeParse(req.query.page);
+    if(!page.success){res.status(400).json({error:'invalid_input'});return;}
+    const size=page.data===undefined?100:historyPageSize;
+    const rows=await db.query(db.raw.sql`
+      SELECT jsonb_build_object('id',a.id,'actorId',a.actor_id,'targetUserId',a.target_user_id,'action',a.action,
+        'occurredAt',to_char(a.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text AS entry
+      FROM security_audit a ORDER BY a.occurred_at DESC,a.id
+      LIMIT ${size+1} OFFSET ${((page.data??1)-1)*size}
+    `.returnsRow({entry:'pg/text@1'}).build());
+    res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),size));
   });
   router.post('/users', async (req, res) => {
     const input = invite.safeParse(req.body);

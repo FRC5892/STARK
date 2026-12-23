@@ -1,3 +1,4 @@
+import { historyPage, historyPageSize, pageResult } from './history-pagination.js';
 import { createHash } from 'node:crypto';
 import { parseRosterCsv, rosterCsv, RosterCsvValidationError } from './student-roster-csv.js';
 import express from 'express';
@@ -114,11 +115,18 @@ export function createStudentAdmin(db: Database, origin: string) {
   router.get('/:id/audit',async (req,res)=>{
     const id=z.uuid().safeParse(req.params.id);
     if(!id.success) { res.status(400).json({error:'invalid_input'}); return; }
-    const logs=await db.orm.public.StudentAudit.where({studentId:id.data}).orderBy(a=>a.occurredAt.desc()).limit(100).all();
-    // Resolve actor labels in a single query without exposing their Google subjects.
-    const actors=await db.orm.public.User.select('id','email','displayName').all();
-    const labels=new Map(actors.map(a=>[a.id,a.displayName||a.email]));
-    res.json({logs:logs.map(log=>({...log,actor:labels.get(log.actorId)||log.actorId}))});
+    const page=historyPage.optional().safeParse(req.query.page);
+    if(!page.success){res.status(400).json({error:'invalid_input'});return;}
+    const size=page.data===undefined?100:historyPageSize;
+    const rows=await db.query(db.raw.sql`
+      SELECT jsonb_build_object('id',a.id,'studentId',a.student_id,'actorId',a.actor_id,
+        'actor',coalesce(u.display_name,u.email,a.actor_id::text),'action',a.action,'before',a.before,'after',a.after,
+        'occurredAt',to_char(a.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text AS entry
+      FROM student_audit a LEFT JOIN users u ON u.id=a.actor_id
+      WHERE a.student_id=${id.data}::uuid
+      ORDER BY a.occurred_at DESC,a.id LIMIT ${size+1} OFFSET ${((page.data??1)-1)*size}
+    `.returnsRow({entry:'pg/text@1'}).build());
+    res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),size));
   });
   async function save(actorId:string, data:Fields, id?:string, expectedUpdatedAt?:string) {
     return db.transaction(async tx=>{
