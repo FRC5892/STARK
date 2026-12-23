@@ -1,6 +1,6 @@
 import { HttpError, useGetList, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'ra-core';
 import { QueryClient } from '@tanstack/react-query';
-import { adminFetch } from './admin-access.js';
+import { adminJson } from './admin-api.js';
 
 export const studentsResource='students';
 export const adminAccountsResource='adminAccounts';
@@ -40,18 +40,9 @@ const kiosksPath='/api/v1/admin/kiosks';
 const reviewsPath='/api/v1/admin/attendance/reviews';
 const reportsPath='/api/v1/admin/attendance/reports';
 
-async function request<T>(url:string,options?:RequestInit):Promise<T> {
-  const response=await adminFetch(url,options);
-  if(!response.ok){
-    const body=await response.json().catch(()=>null);
-    throw new HttpError(typeof body?.error==='string'?body.error:'request_failed',response.status,body);
-  }
-  return await response.json() as T;
-}
-
 async function readList<T>(url:string,signal:AbortSignal|undefined) {
   try {
-    return await request<T>(url,{signal});
+    return await adminJson<T>(url,{signal});
   } catch (error) {
     if (error instanceof TypeError&&!signal?.aborted) {
       throw new AdminListConnectionError('Could not complete the list request',{cause:error});
@@ -61,7 +52,7 @@ async function readList<T>(url:string,signal:AbortSignal|undefined) {
 }
 
 function write<T>(url:string,method:'POST'|'PATCH',data:unknown){
-  return request<T>(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  return adminJson<T>(url,{method,body:data});
 }
 
 export async function getReviewCount(signal?:AbortSignal) {

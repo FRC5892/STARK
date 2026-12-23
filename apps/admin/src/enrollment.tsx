@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Badge,Card,Flex,Heading,Separator,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
-import {adminFetch} from './admin-access.js';
+import {adminJson,mappedAdminError} from './admin-api.js';
 import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
 import {AdminDialog} from './admin-dialog.js';
 import {AdminAuditDisclosure,AuditRecordDetails} from './admin-audit.js';
@@ -31,12 +31,9 @@ const errors:Record<string,string>={already_reviewed:'Another mentor already rev
   not_found:'That session or submission is no longer available',
   forbidden:'You no longer have permission to manage enrollment'};
 
-async function request<T>(path:string,body?:unknown):Promise<T>{
-  const r=await adminFetch(base+path,{cache:'no-store',method:body===undefined?'GET':'POST',
-    ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
-  const value=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(errors[value.error]||'Could not complete the enrollment request. Try again');
-  return value as T;
+const enrollmentError=mappedAdminError(errors,'Could not complete the enrollment request. Try again');
+function request<T>(path:string,body?:unknown):Promise<T>{
+  return adminJson<T>(base+path,{method:body===undefined?'GET':'POST',body,empty:'object',errorMessage:enrollmentError});
 }
 export function useOpenEnrollments(enabled:boolean){
   return useQuery({

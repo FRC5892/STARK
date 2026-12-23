@@ -1,14 +1,16 @@
-import { adminFetch, currentAdminAccess } from './admin-access.js';
+import { readAdminResponse } from './admin-api.js';
+import { currentAdminAccess } from './admin-access.js';
 
 export async function downloadAdminCsv(url:string,filename:string):Promise<void> {
   const access=currentAdminAccess();
-  const response=await adminFetch(url,{cache:'no-store',credentials:'same-origin'});
-  if(!response.ok||!response.headers.get('content-type')?.toLowerCase().startsWith('text/csv')) {
-    throw new Error('CSV download failed');
-  }
-  const link=document.createElement('a');
-  const body=await response.blob();
+  const body=await readAdminResponse(url,undefined,async response=>{
+    if(!response.ok||!response.headers.get('content-type')?.toLowerCase().startsWith('text/csv')) {
+      throw new Error('CSV download failed');
+    }
+    return response.blob();
+  });
   if(access!==currentAdminAccess())throw new Error('Access changed');
+  const link=document.createElement('a');
   const objectUrl=URL.createObjectURL(body);
   try {
     link.href=objectUrl;
