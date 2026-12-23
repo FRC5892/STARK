@@ -8,6 +8,7 @@ import {AdminDialog} from './admin-dialog.js';
 import {AdminAuditDisclosure,AuditRecordDetails} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
+import {officialStudentName,studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
 
 const base='/api/v1/admin/enrollment';
 type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:string|null};
@@ -91,15 +92,15 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
   return <form onSubmit={e=>{e.preventDefault();onApprove(draft);}}>
     <Flex direction="column" gap="3" data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}>
       <Text>{reasons[item.reason]??'Mentor review required'}</Text>
-      {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>[s.firstName,s.lastName].filter(Boolean).join(' ')+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record</Text>}
+      {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record</Text>}
       {item.current&&<Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance</Text>}
       {keys.map(([key,label])=><Flex key={key} direction="column" gap="1">
         {item.current&&<Text size="1" color="gray">Current {label.toLowerCase()}: {item.current[key]??'Not set'}</Text>}
         {key==='graduationYear'?<FormGraduationYearField required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
           value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>:
           <AdminTextField label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
-          inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':undefined}
-          maxLength={key==='externalId'?64:100} required={key!=='preferredName'}
+          inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
+          maxLength={key==='externalId'?studentIdMaxLength:100} required={key!=='preferredName'}
           readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>} 
       </Flex>)}
       <AdminFormActions leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}>
@@ -161,7 +162,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
         <Heading size="3">Needs review</Heading>
         {data&&data.pending.length===0?<AdminEmptyState>Nothing to review</AdminEmptyState>:data?.pending.map(item=>
           <Card key={item.id} size="2" variant="surface"><Flex direction="column" gap="2">
-            <Text weight="medium">{item.firstName} {item.lastName}</Text>
+            <Text weight="medium">{officialStudentName(item)}</Text>
             <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>
             <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
             <Flex justify="end"><AdminButton size="2" disabled={busy} onClick={()=>setSelected(item)}>Review</AdminButton></Flex>
@@ -213,7 +214,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
                 {data.activity.map((item,index)=><Flex key={item.id} direction="column" gap="3" role="listitem">
                   {index>0&&<Separator size="4"/>}
                   <AuditRecordDetails fields={[
-                    ['Student',item.firstName+' '+item.lastName],
+                    ['Student',officialStudentName(item)],
                     ['Session',sessionNames.get(item.sessionId)??'Enrollment session'],
                     ['Status',statuses[item.status]??item.status],
                     ['Submitted',new Date(item.submittedAt).toLocaleString()],

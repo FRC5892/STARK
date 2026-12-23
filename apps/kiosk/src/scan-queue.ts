@@ -1,7 +1,7 @@
 import { useEffect,useRef,useState } from 'react';
 import { appFetch,onResume } from '../../../packages/shared/src/browser-update.js';
 import { kioskStudentLabel,maskKioskStudentId } from './student-label.js';
-import { pilotIds,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
+import { pilotStudentName } from '../../../packages/shared/src/barcode-pilot.js';
 import type { Pending,Receipt,Feedback,ManualReview,ScanPanelProps } from './scan-types.js';
 
 // Buffer a line of students without waiting for individual network round trips.
@@ -158,7 +158,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
         if(activeScope.current.deviceId===next!.deviceId&&activeScope.current.modeId===requestScope&&
           (confirmed||feedback===nextScan.current)){
           const id=next!.payload.externalId;
-          const name=path==='test'?(id===pilotIds[0]?pilotStudentNames[0]:id===pilotIds[1]?pilotStudentNames[1]:undefined):data.studentName;
+          const name=path==='test'?pilotStudentName(id):data.studentName;
           setResult({...data,studentLabel:kioskStudentLabel(name,maskKioskStudentId(id))});
           clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
           if(confirmed)exitTimer.current=window.setTimeout(()=>setLeaving(true),2600);

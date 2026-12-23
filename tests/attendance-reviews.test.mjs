@@ -21,7 +21,7 @@ test('reviews show earlier checkout, audit decisions and reject racing or partia
     actor=await User.create({email:randomUUID()+'@example.test',displayName:'Sample Mentor',googleSubject:randomUUID(),role:'MENTOR'});
     for(const name of ['Sage','Robin','Avery','Jamie']){
       const externalId=String(BigInt('0x'+randomUUID().replaceAll('-','')));
-      students.push(await Student.create({externalId,firstName:name,lastName:'Example'}));
+      students.push(await Student.create({externalId,firstName:name==='Jamie'?null:name,lastName:name==='Jamie'?null:'Example',preferredName:name==='Sage'?'Sam':null}));
     }
     const [sage,robin,avery,jamie]=students;
     const make=(studentId,checkInAt,meetingDay='2026-12-19')=>AttendanceSession.create({studentId,meetingDay,checkInAt,openSlot:'open'});
@@ -43,9 +43,10 @@ test('reviews show earlier checkout, audit decisions and reject racing or partia
       body:JSON.stringify({sessionIds,hours,kind})});
     const pending=await get('?state=pending');
     assert.deepEqual(pending.reviews.find(x=>x.id===stray.id),{
-      id:stray.id,studentId:sage.id,studentName:'Sage Example',meetingDay:'2026-12-19',checkInAt:timestamp('23:44').toISOString(),
+      id:stray.id,studentId:sage.id,studentName:'Sam Example',meetingDay:'2026-12-19',checkInAt:timestamp('23:44').toISOString(),
       earlier:[{checkInAt:timestamp('21:00').toISOString(),checkOutAt:timestamp('23:42').toISOString()}],decision:null,
     });
+    assert.equal(pending.reviews.find(x=>x.id===individual.id).studentName,'ID '+jamie.externalId);
     assert.ok(!pending.reviews.some(x=>x.id===current.id||x.id===previous.id));
     const {count}=await get('/count');
     assert.ok(count>=4);

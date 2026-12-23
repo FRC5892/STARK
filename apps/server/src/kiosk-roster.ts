@@ -1,4 +1,4 @@
-import { pilotIds, pilotStudentNames } from '@stark/shared';
+import { pilotIds, pilotStudentName,studentIdMaskPrefix,studentIdVisibleDigits,studentIdHiddenMinimum } from '@stark/shared';
 import { meetingDay } from './attendance.js';
 import { currentKioskTest } from './kiosk-test.js';
 import { activationLock } from './transaction-locks.js';
@@ -18,7 +18,7 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
       const rows=await tx.query(tx.raw.sql`
         SELECT DISTINCT ON (badge)
           CASE WHEN badge IN (${pilotIds[0]},${pilotIds[1]}) THEN badge ELSE '' END AS sample_id,
-          '••••' || right(badge, least(4, greatest(0, char_length(badge)-2))) AS masked_id,
+          ${studentIdMaskPrefix}::text || right(badge, least(${studentIdVisibleDigits}::int, greatest(0, char_length(badge)-${studentIdHiddenMinimum}::int))) AS masked_id,
           outcome, (extract(epoch from processed_at)*1000)::text AS ms
         FROM kiosk_test_scans
         WHERE device_id=${device.id}::uuid AND test_id=${test.id}::uuid
@@ -27,7 +27,7 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
         ORDER BY badge,processed_at DESC,id DESC
       `.returnsRow({sample_id:'pg/text@1',masked_id:'pg/text@1',outcome:'pg/text@1',ms:'pg/text@1'}).build());
       const entries:Entry[]=rows.map(row=>{
-        const name=row.sample_id===pilotIds[0]?pilotStudentNames[0]:row.sample_id===pilotIds[1]?pilotStudentNames[1]:null;
+        const name=pilotStudentName(row.sample_id);
         return {name,...(name===null?{maskedId:row.masked_id}:{}),
           state:row.outcome==='checked_in'?'in':'out',changedAt:new Date(Number(row.ms)).toISOString()};
       });
@@ -36,7 +36,8 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
     if(!liveEnabled)return {status:403};
     const active=await tx.orm.public.KioskActivation.where({deviceId:device.id,openSlot:'active'}).first();
     if(!active)return {status:403};
-    // Mask in SQL so the kiosk response never includes a full student ID.
+    // Mask in SQL so a full student ID never leaves the database here.
+    // Keep the name projection aligned with displayStudentName for validated roster fields.
     const rows=await tx.query(tx.raw.sql`
       WITH latest AS (
         SELECT DISTINCT ON (student_id) student_id,check_in_at,check_out_at
@@ -45,8 +46,8 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
         ORDER BY student_id, check_in_at DESC, id DESC
       )
       SELECT display.name,
-        CASE WHEN display.name='' THEN '••••' ||
-          right(s.external_id, least(4, greatest(0, char_length(s.external_id)-2)))
+        CASE WHEN display.name='' THEN ${studentIdMaskPrefix}::text ||
+          right(s.external_id, least(${studentIdVisibleDigits}::int, greatest(0, char_length(s.external_id)-${studentIdHiddenMinimum}::int)))
           ELSE '' END AS masked_id,
         CASE WHEN a.check_out_at IS NULL THEN 'in' ELSE 'out' END AS state,
         (extract(epoch from COALESCE(a.check_out_at,a.check_in_at))*1000)::text AS ms

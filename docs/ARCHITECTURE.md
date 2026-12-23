@@ -80,7 +80,7 @@ The [Prisma contract](../apps/server/src/prisma/contract.prisma) and reviewed mi
 
 Important constraints:
 
-- Preserve leading zeros in student IDs. A provisional student has the same permanent identity and numeric-ID namespace as named students. Completing roster details must not replace that identity or its attendance.
+- Share numeric-ID validation and student display names across the apps. The kiosk masks IDs in SQL before returning roster rows, using the same masking constants as the frontend. Preserve leading zeros in student IDs. A provisional student has the same permanent identity and numeric-ID namespace as named students. Completing roster details must not replace that identity or its attendance.
 - One open attendance session per student per meeting day; one open activation per kiosk. Multiple kiosks may be active at once.
 - Keep immutable attendance requests and events. Use restricted foreign keys, unique request UUIDs, consistent session timestamps and nonnegative duration.
 - Roster changes and audit inserts are one transaction. Recheck actor and expected record revision within the lock; reject duplicate IDs and stale edits.
@@ -95,6 +95,8 @@ Important constraints:
 # 9. Atomic transaction and manual confirmation
 
 Attendance and administrative writers share PostgreSQL transaction-level advisory locks. Take the roster/staff lock first and activation lock second when both are needed. Under the lock, revalidate device, request identity, activation, age, local day and student state. Only then change attendance. Known recorded requests can acknowledge their original outcome, even if the activation has since closed; revoked devices cannot replay and closed activations cannot initiate new attendance. Do not disclose names to a disabled or testing kiosk on official replay.
+
+Shared scan freshness and toggle helpers enforce the same 60-second age limit, five-second future tolerance, Central meeting day and duplicate window in both modes. Live additionally checks the activation and receipt time; the isolated Test ledger uses its processing time.
 
 Distinct accidental scans inside five seconds of the previous action are suppressed per student. Reject invalid IDs; do not let an inactive student initiate attendance. An uncommitted captured request older than 60 seconds or inconsistent with current data must not toggle attendance. Use server time for official attendance and capture time only for freshness and conflict detection.
 

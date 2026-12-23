@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { z } from 'zod';
+import {adminStudentLabel} from '@stark/shared';
 import { meetingDay } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, loadHumanPrincipal, type HumanPrincipal } from './human-identity.js';
@@ -49,10 +50,9 @@ export function createAttendanceReviews(db: Database, origin: string, clock = ()
       SELECT jsonb_build_object(
         'id', s.id, 'studentId', s.student_id, 'meetingDay', s.meeting_day,
         'checkInAt', to_char(s.check_in_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-        'studentName', coalesce(
-          nullif(concat_ws(' ', coalesce(student.preferred_name, student.first_name), student.last_name), ''),
-          'ID ' || student.external_id
-        ),
+        'identity', jsonb_build_object('externalId',CASE WHEN student.first_name IS NULL THEN student.external_id ELSE '' END,
+          'firstName',student.first_name,
+          'lastName',student.last_name,'preferredName',student.preferred_name),
         'earlier', coalesce((
           SELECT jsonb_agg(jsonb_build_object(
             'checkInAt', to_char(p.check_in_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
@@ -77,7 +77,10 @@ export function createAttendanceReviews(db: Database, origin: string, clock = ()
       ORDER BY r.reviewed_at DESC NULLS LAST, s.check_in_at DESC, s.id
       LIMIT ${pageSize + 1} OFFSET ${(page - 1) * pageSize}
     `.returnsRow({entry:'pg/text@1'}).build());
-    res.json({reviews:rows.slice(0, pageSize).map(row => JSON.parse(row.entry)), hasMore:rows.length > pageSize});
+    res.json({reviews:rows.slice(0, pageSize).map(row => {
+      const {identity,...review}=JSON.parse(row.entry);
+      return {...review,studentName:adminStudentLabel(identity)};
+    }), hasMore:rows.length > pageSize});
   });
 
   router.post('/', async (req, res) => {

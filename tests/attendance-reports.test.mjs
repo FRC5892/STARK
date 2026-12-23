@@ -16,9 +16,9 @@ test('attendance totals use inclusive Central meeting days and exact credit with
   const clock=()=>new Date('2026-12-20T05:59:59.999Z'); // Still Dec 19 in Central time
   let server,actor;
   const students=[];
-  const student=async(firstName,active=true)=>{
+  const student=async(firstName,active=true,preferredName=null)=>{
     const row=await Student.create({
-      firstName,lastName:'Report Fixture',active,
+      firstName,lastName:firstName?'Report Fixture':null,active,preferredName,
       externalId:BigInt('0x'+randomUUID().replaceAll('-','')).toString(),
     });
     students.push(row);
@@ -33,7 +33,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     AttendanceSession.create({studentId,meetingDay,checkInAt:new Date(at),openSlot:'open'});
   try {
     actor=await User.create({email:randomUUID()+'@example.test',role:'SYSTEM_ADMIN'});
-    const [sage,robin,newStudent]=await Promise.all([student('Sage'),student('Robin',false),student('Avery')]);
+    const [sage,robin,newStudent,provisional]=await Promise.all([student('Sage'),student('Robin',false),student('Avery',true,'Ari'),student(null)]);
     await closed(sage.id,'2026-12-15','2026-12-15T21:00:00.000Z',9_000_000);
     // Already Dec 17 in UTC, still the Central Dec 16 meeting.
     await closed(sage.id,'2026-12-16','2026-12-17T05:58:30.000Z',12_345);
@@ -75,8 +75,9 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       completedMs:35_801,approvedMs:7_200_000,pendingCount:1,totalMs:7_235_801,meetingCount:4,sessionCount:5});
     assert.deepEqual(forStudent(robin.id),{id:robin.id,studentName:'Robin Report Fixture',
       completedMs:46_789,approvedMs:0,pendingCount:0,totalMs:46_789,meetingCount:1,sessionCount:1});
-    assert.deepEqual(forStudent(newStudent.id),{id:newStudent.id,studentName:'Avery Report Fixture',
+    assert.deepEqual(forStudent(newStudent.id),{id:newStudent.id,studentName:'Ari Report Fixture',
       completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0});
+    assert.equal(forStudent(provisional.id).studentName,'ID '+provisional.externalId);
     const integration=base.replace(/\/reports$/,'/integration/hours');
     assert.equal((await fetch(integration+query)).status,401);
     const feed=await fetch(integration+query,{headers:{'x-test-reader':'allowed'}});
@@ -86,6 +87,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.equal(published.from,'2026-12-16');
     assert.equal(published.to,'2026-12-19');
     assert.equal(published.page,1);
+    assert.ok(!JSON.stringify(published).includes(provisional.externalId));
     assert.deepEqual(published.rows,rows.map(({id,studentName,...totals})=>{
       assert.ok(studentName);
       return {studentKey:id,...totals};
@@ -114,7 +116,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     const body=await csv.text();
     assert.ok(body.startsWith('Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n'));
     assert.ok(body.includes('"Sage Report Fixture",0.01,2.00,2.01,1,4,5'));
-    assert.ok(body.includes('"Avery Report Fixture",0.00,0.00,0.00,0,0,0'));
+    assert.ok(body.includes('"Ari Report Fixture",0.00,0.00,0.00,0,0,0'));
     for(const name of ['=1+1','＝Sample','＋Sample','－Sample','＠Sample',"'Sample"])
       assert.ok(body.includes(`"'${name} Report Fixture",0.00,0.00,0.00,0,0,0`));
     assert.ok(body.includes('"Comma, ""Quote"" Report Fixture",0.00,0.00,0.00,0,0,0'));

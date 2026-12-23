@@ -1,9 +1,9 @@
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { isTestStudentId } from '@stark/shared';
+import { studentIdSchema } from './student-id-schema.js';
 
 const uuid=z.uuid().transform(s=>s.toLowerCase());
-const externalId=z.string().refine(isTestStudentId);
+const externalId=studentIdSchema;
 const testScope=z.strictObject({testId:uuid,externalId});
 const liveScope=z.strictObject({activationId:uuid,externalId});
 export const manualInput=z.union([testScope,liveScope]);

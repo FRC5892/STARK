@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { decideAttendanceToggle } from '../apps/server/dist/attendance.js';
+import { scanTimeIssue } from '../apps/server/dist/attendance-scan.js';
+import { studentIdSchema, studentIdFormSchema } from '../apps/server/dist/student-id-schema.js';
+import { isStudentId,maskStudentId,kioskStudentLabel,displayStudentName,officialStudentName,adminStudentLabel } from '../packages/shared/dist/index.js';
 import { makeManualProof, verifyManualProof, studentIdentityRef } from '../apps/server/dist/kiosk-manual-proof.js';
 
 const base=new Date('2026-12-22T18:00:00Z'), at=n=>new Date(base.getTime()+n*1000);
@@ -35,4 +38,40 @@ test('one identity proof format binds the exact kiosk and mode without prescribi
     assert.deepEqual(verifyManualProof({...manual,token:'invalid'},expected,at(1),day),{error:'manual_expired'});
     assert.ok(!Buffer.from(review.confirmation.split('.')[0],'base64url').toString().includes('student-fixture-id'));
   }
+});
+
+
+test('student identity helpers preserve numeric strings and the display/privacy boundary',()=>{
+  const student={externalId:'00012345',firstName:'Casey',preferredName:'CJ',lastName:'Sample'};
+  assert.equal(displayStudentName(student),'CJ Sample');
+  assert.equal(officialStudentName(student),'Casey Sample');
+  assert.equal(displayStudentName({...student,preferredName:'   '}),'Casey Sample');
+  const provisional={externalId:student.externalId,firstName:null,lastName:null,preferredName:null};
+  assert.equal(adminStudentLabel(provisional),'ID 00012345');
+  assert.equal(kioskStudentLabel(null,maskStudentId(provisional.externalId)),'ID ••••2345');
+  assert.equal(kioskStudentLabel(null,provisional.externalId),'Name pending');
+  for(const [id,mask] of [['0','••••'],['09','••••'],['012','••••2'],['0123','••••23'],['01234','••••234'],['012345','••••2345']]){
+    assert.equal(maskStudentId(id),mask);
+    assert.equal(studentIdSchema.parse(id),id);
+  }
+  for(const id of ['',123,'１２３','[123]','12 34','0'.repeat(65)]){
+    assert.equal(isStudentId(id),false);
+    assert.equal(studentIdSchema.safeParse(id).success,false);
+  }
+  assert.equal(studentIdSchema.parse('0'.repeat(64)),'0'.repeat(64));
+  assert.equal(studentIdSchema.safeParse(' 001 ').success,false);
+  assert.equal(studentIdFormSchema.parse(' 001 '),'001');
+});
+
+test('scan freshness shares exact day and age boundaries without imposing live receipt time on Test',()=>{
+  assert.equal(scanTimeIssue(at(-60),at(0),at(0)),null);
+  assert.equal(scanTimeIssue(at(-60.001),at(0),at(0)),'scan_time');
+  assert.equal(scanTimeIssue(at(5),at(0),at(0)),null);
+  assert.equal(scanTimeIssue(at(5.001),at(0),at(0)),'scan_time');
+  assert.equal(scanTimeIssue(at(6),at(0),at(8)),'scan_time');
+  assert.equal(scanTimeIssue(at(6),at(8),at(8)),null);
+  const tomorrow=new Date('2026-12-23T06:00:00Z');
+  const yesterday=new Date(tomorrow.getTime()-1);
+  assert.equal(scanTimeIssue(yesterday,yesterday,tomorrow),'meeting_day_changed');
+  assert.equal(scanTimeIssue(tomorrow,yesterday,tomorrow),'meeting_day_changed');
 });

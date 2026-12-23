@@ -1,5 +1,6 @@
-import { pilotIds, pilotStudentNames } from '@stark/shared';
-import { displayName, meetingDay, nextAttendanceAction, recordBarcode } from './attendance.js';
+import {displayStudentName,pilotStudentName} from '@stark/shared';
+import {recordBarcode} from './attendance.js';
+import {meetingDay,nextAttendanceAction} from './attendance-scan.js';
 import type { createDatabase } from './database.js';
 import { currentKioskTest, latestTestEvent, recordKioskTest, testLastAttendance } from './kiosk-test.js';
 import { manualConfirmationInput, manualFallbackKey, manualInput, makeManualProof, studentIdentityRef } from './kiosk-manual-proof.js';
@@ -28,7 +29,7 @@ export async function previewKioskManual(db:DB,credentialHash:string,input:unkno
     const identity={deviceId:device.id,externalId:scope.externalId,day:meetingDay(now)};
     if(test){
       if(current?.id!==scope.testId)return {error:'test_ended'} as const;
-      const studentName=scope.externalId===pilotIds[0]?pilotStudentNames[0]:scope.externalId===pilotIds[1]?pilotStudentNames[1]:null;
+      const studentName=pilotStudentName(scope.externalId);
       const proof={...identity,testId:scope.testId,expiresAt:Math.min(now.getTime()+reviewLifetime,current.expiresAt.getTime())};
       if(legacyTest){
         // Compatibility for cached bundles; the current UI never requests a predicted action.
@@ -42,7 +43,7 @@ export async function previewKioskManual(db:DB,credentialHash:string,input:unkno
     const active=await KioskActivation.where({id:scope.activationId,deviceId:device.id,openSlot:'active'}).first();
     if(!active||active.closedAt)return {error:'activation_mismatch'} as const;
     const student=await Student.where({externalId:scope.externalId,active:true}).first();
-    const studentName=student?displayName(student)||null:null;
+    const studentName=student?displayStudentName(student)||null:null;
     return {...makeManualProof({...identity,activationId:scope.activationId,expiresAt:now.getTime()+reviewLifetime,
       identityRef:student?studentIdentityRef(student.id,key):null},key),studentName};
   });

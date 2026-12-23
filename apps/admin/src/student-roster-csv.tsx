@@ -1,3 +1,4 @@
+import {officialStudentName} from '../../../packages/shared/src/student-identity.js';
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
@@ -158,7 +159,7 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
                 <Flex direction="column" gap="1">
                   <Flex gap="2" align="center" wrap="wrap"><Text size="2" weight="medium">Row {row.row}</Text>
                     <Badge color={colors[row.action]}>{labels[row.action]}</Badge></Flex>
-                  <Text size="2">{[row.firstName,row.lastName].filter(Boolean).join(' ')||'No name'} · ID {row.externalId||'missing'}</Text>
+                  <Text size="2">{officialStudentName(row)||'No name'} · ID {row.externalId||'missing'}</Text>
                   {(row.preferredName||row.graduationYear||row.active===false)&&<Text size="2" color="gray">
                     {[row.preferredName?`Preferred: ${row.preferredName}`:null,row.graduationYear?`Class of ${row.graduationYear}`:null,row.active===false?'Inactive':null].filter(Boolean).join(' · ')}
                   </Text>}
