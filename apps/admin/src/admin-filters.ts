@@ -1,9 +1,23 @@
 import { useState } from 'react';
 
+const prefix='stark:admin-filters:v1:';
+
+// Searches may contain student names or IDs. The remaining filters contain
+// only preferences and dates, and can be retained across sessions.
+export function clearAdminSearches(keepAccountId?:string){
+  try {
+    const keep=keepAccountId===undefined?null:prefix+encodeURIComponent(keepAccountId)+':students.search';
+    for(let i=localStorage.length-1;i>=0;i--){
+      const key=localStorage.key(i);
+      if(key!==keep&&key?.startsWith(prefix)&&key.endsWith(':students.search'))localStorage.removeItem(key);
+    }
+  } catch { /* Storage may be unavailable. */ }
+}
+
 type FilterKey = 'students.search' | 'students.status' | 'students.sort' | 'hours.range';
 
 export function useAdminFilter<T>(accountId:string,key:FilterKey,fallback:()=>T,isValid:(value:unknown)=>value is T) {
-  const storageKey='stark:admin-filters:v1:'+encodeURIComponent(accountId)+':'+key;
+  const storageKey=prefix+encodeURIComponent(accountId)+':'+key;
   const [value,setValue]=useState<T>(()=>{
     try {
       const raw=localStorage.getItem(storageKey);

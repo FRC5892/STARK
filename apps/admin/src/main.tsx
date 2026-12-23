@@ -4,7 +4,7 @@ import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
 import { AdminButton, AdminError, AdminCheckbox, AdminIconButton } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useQuery } from '@tanstack/react-query';
 import { CoreAdminContext } from 'ra-core';
@@ -16,7 +16,9 @@ import { KioskManagement } from './kiosks.js';
 import { AdminAccountsManagement } from './staff.js';
 import './admin.css';
 import { appFetch, currentUpdate, subscribeToUpdate, onResume, reloadApp, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminAccessEndedEvent, adminDataProvider, adminQueryClient, getReviewCount } from './data-provider.js';
+import { adminDataProvider, adminQueryClient, getReviewCount } from './data-provider.js';
+import { adminAccessEndedEvent, invalidateAdminAccess } from './admin-access.js';
+import { clearAdminSearches } from './admin-filters.js';
 
 interface HumanUser {
   id: string;
@@ -58,6 +60,9 @@ function AuthHome() {
   const narrowNavigation=useMediaQuery('(max-width: 359px)');
   const reduceMotion=useMediaQuery('(prefers-reduced-motion: reduce)');
   const [state, setState] = useState<AuthState>({status:'loading'});
+  const currentState=useRef(state);
+  const validation=useRef<AbortController|null>(null);
+  const logoutInProgress=useRef(false);
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
     const requested=new URLSearchParams(location.search).get('view');
@@ -89,40 +94,96 @@ function AuthHome() {
     return () => { unsubscribe(); clearInterval(timer); };
   }, []);
   useEffect(() => {
-    const abort = new AbortController();
-    function endSession() {
+    let closed=false;
+    function updateState(next:AuthState) {
+      currentState.current=next;
+      setState(next);
+    }
+    function clearAccess() {
+      invalidateAdminAccess();
       adminQueryClient.clear();
-      setState({status:'signed-out'});
+      clearAdminSearches();
+    }
+    function stopValidation(){
+      validation.current?.abort();
+      validation.current=null;
+    }
+    function endSession(event:Event) {
+      stopValidation();
+      clearAccess();
+      if((event as CustomEvent<number>).detail===403){
+        // A legitimate loss of permission invalidates the old scope first.
+        // Resolve the current role before displaying any Admin content again.
+        updateState({status:'loading'});
+        void check();
+      }else updateState({status:'signed-out'});
+    }
+    async function check(){
+      if(closed||validation.current||logoutInProgress.current||document.hidden||
+        currentState.current.status==='signed-out')return;
+      const abort=new AbortController();
+      validation.current=abort;
+      const timeout=window.setTimeout(()=>abort.abort(),10_000);
+      const stillCurrent=()=>!closed&&validation.current===abort;
+      try{
+        const response=await appFetch('/api/v1/auth/me',{cache:'no-store',credentials:'same-origin',redirect:'error',signal:abort.signal});
+        const body=await response.json().catch(()=>null);
+        if(!stillCurrent())return;
+        if(abort.signal.aborted)throw new Error('Sign-in timed out');
+        if(response.status===401&&body?.error==='not_authenticated'){
+          clearAccess();
+          updateState({status:'signed-out'});
+          return;
+        }
+        if(response.status===421&&body?.error==='wrong_origin'){
+          clearAccess();
+          updateState({status:'wrong-origin'});
+          return;
+        }
+        const user=body?.user as Partial<HumanUser>|undefined;
+        if(!response.ok||typeof user?.id!=='string'||typeof user.email!=='string'||
+          (user.role!=='SYSTEM_ADMIN'&&user.role!=='MENTOR'))throw new Error('Sign-in unavailable');
+        const next:HumanUser={id:user.id,email:user.email,displayName:typeof user.displayName==='string'?user.displayName:null,role:user.role};
+        const previous=currentState.current;
+        if(previous.status==='signed-in'){
+          if(previous.user.id!==next.id||previous.user.role!==next.role)clearAccess();
+          else if(previous.user.email===next.email&&previous.user.displayName===next.displayName)return;
+        }else clearAdminSearches(next.id);
+        updateState({status:'signed-in',user:next});
+      }catch{
+        // A network failure or unavailable service is not proof of revocation.
+        // Preserve the same account's loaded lists and edits until a definite answer.
+        if(stillCurrent()&&currentState.current.status!=='signed-in')updateState({status:'unavailable'});
+      }finally{
+        clearTimeout(timeout);
+        if(validation.current===abort)validation.current=null;
+      }
     }
     window.addEventListener(adminAccessEndedEvent,endSession);
-    appFetch('/api/v1/auth/me', { cache:'no-store', credentials:'same-origin', signal:abort.signal })
-      .then(async response => {
-        if (response.status === 401) { setState({status:'signed-out'}); return; }
-        if (response.status === 421) { setState({status:'wrong-origin'}); return; }
-        if (!response.ok) { setState({status:'unavailable'}); return; }
-        const body = await response.json() as { user: HumanUser };
-        setState({status:'signed-in', user:body.user});
-      }).catch(() => { if (!abort.signal.aborted) setState({status:'unavailable'}); });
-    return () => {
-      abort.abort();
+    const unsubscribe=onResume(()=>void check());
+    const timer=window.setInterval(()=>void check(),60_000);
+    void check();
+    return()=>{
+      closed=true;stopValidation();unsubscribe();clearInterval(timer);
       window.removeEventListener(adminAccessEndedEvent,endSession);
     };
   }, []);
 
   async function signOut() {
     if (!canLeaveDraft()) return;
+    logoutInProgress.current=true;
+    validation.current?.abort();validation.current=null;
     setPending(true);
     setError('');
     try {
       const response = await appFetch('/api/v1/auth/logout', { method:'POST', credentials:'same-origin' });
       if (!response.ok) throw new Error('Sign-out failed');
-      adminQueryClient.clear();
-      setState({status:'signed-out'});
+      window.dispatchEvent(new Event(adminAccessEndedEvent));
     } catch { setError('Could not sign out. Please retry.'); }
-    finally { setPending(false); }
+    finally { logoutInProgress.current=false;setPending(false); }
   }
 
-  const reviewCount=useQuery({queryKey:reviewCountKey,queryFn:({signal})=>getReviewCount(signal),
+  const reviewCount=useQuery({queryKey:[...reviewCountKey,state.status==='signed-in'?state.user.id+':'+state.user.role:'signed-out'],queryFn:({signal})=>getReviewCount(signal),
     enabled:state.status==='signed-in',retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false});
   const canManage=state.status==='signed-in'&&state.user.role==='SYSTEM_ADMIN';
   const shownView=!canManage&&isManageView(view)?'students':view;
@@ -173,7 +234,7 @@ function AuthHome() {
             {canManage&&navLink(manageView,'Settings',managing)}
           </TabNav.Root>
         </div>
-        <div className="admin-tab-content" key={state.user.id}>
+        <div className="admin-tab-content" key={state.user.id+':'+state.user.role}>
           {managing&&<Flex direction="column" mb="5">
             <TabNav.Root aria-label="Settings navigation" size="2">
               {managementTabs.map(([section,label])=>navLink(section,label,section===shownView))}

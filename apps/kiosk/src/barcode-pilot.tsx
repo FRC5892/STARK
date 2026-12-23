@@ -16,10 +16,13 @@ function isManualReview(value:unknown):value is ManualReview{
 }
 type Receipt={outcome:Outcome;detailsPending?:boolean;studentName?:string};
 type Feedback=Receipt&{studentLabel?:string};
-type ScanPanelProps={deviceId:string;destination:Destination|null;online:boolean;refreshStatus:()=>void;onAttendanceChanged:()=>void;retryRef:RefObject<HTMLButtonElement|null>};
+type ScanPanelProps={deviceId:string|null;confirmedDeviceId:string|null|undefined;destination:Destination|null;online:boolean;refreshStatus:()=>void;onAttendanceChanged:()=>void;retryRef:RefObject<HTMLButtonElement|null>};
 // Buffer a line of students without waiting for individual network round trips.
 const maximumPending=32;
 const storeName='pending-barcode';
+// A non-identifying reminder survives reload after irrecoverable requests
+// have been removed. No device ID, student ID, request or receipt is retained.
+const clearedMarker='stark:kiosk:previous-scans-cleared';
 let database:Promise<IDBDatabase>|undefined;
 
 function openDatabase(){
@@ -75,7 +78,7 @@ const copy:Record<Outcome,string>={
   test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Attendance changed · Enter the ID again',
 };
 
-export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttendanceChanged,retryRef}:ScanPanelProps){
+export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refreshStatus,onAttendanceChanged,retryRef}:ScanPanelProps){
   const input=useRef<HTMLInputElement>(null);
   const [items,setItems]=useState<Pending[]|null>(null);
   const reservations=useRef(new Set<string>());
@@ -83,6 +86,9 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   const scan=useRef({value:'',lastKey:0,terminatorUntil:0});
   const [sending,setSending]=useState(false);
   const [storageError,setStorageError]=useState(false);
+  const [clearing,setClearing]=useState(false);
+  const [cleared,setCleared]=useState(()=>{try{return localStorage.getItem(clearedMarker)==='true';}catch{return false;}});
+  const clearingRef=useRef(false);
   const [unconfirmed,setUnconfirmed]=useState<string|null>(null);
   const [message,setMessage]=useState('');
   const [result,setResult]=useState<Feedback|null>(null);
@@ -102,8 +108,9 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   const nextScan=useRef(0);
   const local=items?.filter(x=>x.deviceId===deviceId)??[];
   const foreign=items!==null&&items.length>local.length;
+  const obsolete=confirmedDeviceId!==undefined&&items?.some(x=>x.deviceId!==confirmedDeviceId);
   const modeId=destination?.id;
-  const ready=online&&!!destination&&items!==null&&!storageError&&!unconfirmed;
+  const ready=online&&!!deviceId&&!!destination&&items!==null&&!obsolete&&!clearing&&!storageError&&!unconfirmed;
   const retry=()=>{setUnconfirmed(null);setMessage('');};
   function resetLookup(){
     const current=lookup.current;
@@ -126,6 +133,30 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
     void stored().then(value=>{if(alive.current)setItems(value);},()=>{if(alive.current)setStorageError(true);});
     return()=>{alive.current=false;lookup.current?.abort();clearTimeout(timer.current);clearTimeout(exitTimer.current);};
   },[]);
+  useEffect(()=>{
+    if(confirmedDeviceId===undefined||!items||writes||sending||inFlight.current||clearingRef.current||storageError)return;
+    const old=items.filter(item=>item.deviceId!==confirmedDeviceId);
+    if(!old.length)return;
+    const ids=new Set(old.map(item=>item.payload.requestId));
+    clearingRef.current=true;setClearing(true);
+    // Only a successful status response establishes that the old binding
+    // is gone. A temporary outage or a different activation/test on the
+    // same registration must never discard recoverable idempotent requests.
+    void persist(store=>{for(const id of ids)store.delete(id);}).then(()=>{
+      try{localStorage.setItem(clearedMarker,'true');}catch{/* Marker is optional. */}
+      if(alive.current){
+        setItems(old=>old?.filter(item=>!ids.has(item.payload.requestId))??null);
+        setUnconfirmed(null);setCleared(true);
+      }
+    },()=>{if(alive.current)setStorageError(true);}).finally(()=>{
+      clearingRef.current=false;
+      if(alive.current)setClearing(false);
+    });
+  },[confirmedDeviceId,items,writes,sending,storageError,clearing]);
+  function dismissCleared(){
+    try{localStorage.removeItem(clearedMarker);}catch{/* Storage unavailable. */}
+    setCleared(false);
+  }
   useEffect(()=>onResume(()=>setUnconfirmed(null)),[]);
   useEffect(()=>{
     activeScope.current={deviceId,modeId};
@@ -158,7 +189,7 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   },[manual]);
 
   useEffect(()=>{
-    if(!online||!navigator.onLine||!items||storageError||unconfirmed||inFlight.current)return;
+    if(!online||!navigator.onLine||!items||obsolete||clearing||storageError||unconfirmed||inFlight.current)return;
     const next=items.filter(x=>x.deviceId===deviceId)
       .sort((a,b)=>a.payload.capturedAt.localeCompare(b.payload.capturedAt))[0];
     if(!next)return;
@@ -209,10 +240,10 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
       }
     }
     void send();
-  },[deviceId,items,online,refreshStatus,onAttendanceChanged,sending,storageError,unconfirmed]);
+  },[deviceId,items,online,refreshStatus,onAttendanceChanged,sending,storageError,unconfirmed,obsolete,clearing]);
 
   async function enqueue(id:string,confirmation?:ManualReview){
-    if(!ready||!destination||!navigator.onLine)return;
+    if(!ready||!deviceId||!destination||!navigator.onLine)return;
     if(reservations.current.has(id)||local.some(x=>x.payload.externalId===id)){
       if(confirmation)setMessage('That ID already has a request in progress');
       return;
@@ -386,8 +417,8 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
   },[deviceId,modeId,ready]);
   const manualLabel=review?.action==='checked_out'?'Check out':'Check in';
   const confirmed=!!result&&['checked_in','checked_out'].includes(result.outcome);
-  if(!destination&&!local.length&&!foreign&&!unconfirmed&&!writes&&!sending)return null;
-  return <div className="barcode-pilot" data-scan-ready={ready} data-reload-busy={writes>0||sending||looking} data-reload-dirty={manual&&!!digits}>
+  if(!destination&&!local.length&&!foreign&&!unconfirmed&&!writes&&!sending&&!cleared&&!clearing&&!storageError)return null;
+  return <div className="barcode-pilot" data-scan-ready={ready} data-reload-busy={writes>0||sending||looking||clearing} data-reload-dirty={manual&&!!digits}>
     {destination&&(manual?<form onSubmit={capture} className="barcode-pilot-form">
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
           inputMode={review||liveReview?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
@@ -442,7 +473,9 @@ export function BarcodePilot({deviceId,destination,online,refreshStatus,onAttend
       {storageError&&<p className="stark-error">Scanner storage unavailable · No new scans accepted</p>}
       {unconfirmed&&<p className="stark-warning">{unconfirmed}</p>}
       {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning">Saved scans are waiting for the original kiosk connection</p>}
-      {foreign&&<p className="stark-warning">Saved scans belong to another kiosk registration</p>}
+      {foreign&&!obsolete&&<p className="stark-warning">Saved scans belong to another kiosk registration</p>}
+      {cleared&&<><p className="stark-warning">Saved scans from a previous kiosk registration could not be confirmed and were cleared</p>
+        <button ref={!unconfirmed?retryRef:undefined} type="button" onClick={dismissCleared}>Dismiss warning</button></>}
     </div>
     {unconfirmed&&<button ref={retryRef} type="button" disabled={!online||sending} onClick={retry}>Retry saved scan</button>}
   </div>;

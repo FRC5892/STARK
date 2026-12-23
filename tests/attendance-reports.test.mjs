@@ -104,7 +104,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       assert.equal((await get('/export'+bad)).status,400,bad);
     }
     for(let i=0;i<27;i++)await student('Export '+String(i).padStart(2,'0'));
-    await student('=1+1');
+    for(const name of ['=1+1','＝Sample','＋Sample','－Sample','＠Sample',"'Sample"])await student(name);
     await student('Comma, "Quote"');
     const csv=await get('/export'+query);
     assert.equal(csv.status,200,await csv.clone().text());
@@ -115,7 +115,8 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.ok(body.startsWith('Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n'));
     assert.ok(body.includes('"Sage Report Fixture",0.01,2.00,2.01,1,4,5'));
     assert.ok(body.includes('"Avery Report Fixture",0.00,0.00,0.00,0,0,0'));
-    assert.ok(body.includes('"\'=1+1 Report Fixture",0.00,0.00,0.00,0,0,0'));
+    for(const name of ['=1+1','＝Sample','＋Sample','－Sample','＠Sample',"'Sample"])
+      assert.ok(body.includes(`"'${name} Report Fixture",0.00,0.00,0.00,0,0,0`));
     assert.ok(body.includes('"Comma, ""Quote"" Report Fixture",0.00,0.00,0.00,0,0,0'));
     for(let i=0;i<27;i++)assert.ok(body.includes('"Export '+String(i).padStart(2,'0')+' Report Fixture"'));
     assert.ok(!body.includes(sage.id));

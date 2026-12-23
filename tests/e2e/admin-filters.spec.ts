@@ -54,6 +54,7 @@ test('Admin restores the last applied filters per screen and per account',async(
   await expect(to).toHaveValue('2026-12-20');
   await nav.getByRole('link',{name:'Students',exact:true}).click();
   await expect(search).toHaveValue('');
+  expect(await page.evaluate(key=>localStorage.getItem(key+'students.search'),prefix)).toBeNull();
   await expect(status).toHaveText('Active');
   await expect(sort).toHaveText('Last name');
 });
@@ -139,4 +140,20 @@ test('Students distinguishes an empty roster from an empty search or status filt
   await page.getByRole('option',{name:'Inactive',exact:true}).click();
   await expect(page.getByText('No inactive students',{exact:true})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/students-empty-filter.png'});
+});
+
+test('logout removes saved student searches but preserves non-sensitive preferences',async({page})=>{
+  await mockAdmin(page);
+  await page.route('**/api/v1/auth/logout',route=>route.fulfill({status:204}));
+  await page.goto('/admin/?view=students');
+  const search=page.getByRole('searchbox',{name:'Search students'});
+  await search.fill('Synthetic name');
+  await page.getByRole('combobox',{name:'Status'}).click();
+  await page.getByRole('option',{name:'Inactive',exact:true}).click();
+  await page.evaluate(key=>localStorage.setItem(key+'hours.range',JSON.stringify({from:'2026-11-01',to:'2026-11-30'})),prefix);
+  await page.getByRole('button',{name:'Logout',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
+  expect(await page.evaluate(key=>localStorage.getItem(key+'students.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>localStorage.getItem(key+'students.status'),prefix)).toBe('"inactive"');
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key+'hours.range')!),prefix)).toEqual({from:'2026-11-01',to:'2026-11-30'});
 });

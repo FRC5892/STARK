@@ -1,3 +1,5 @@
+import { csvTextCell, decodeCsvText } from './csv.js';
+
 const names = ['Student ID','First name','Last name','Preferred name','Graduation year','Active'] as const;
 const MAX_ROWS=250;
 
@@ -29,15 +31,6 @@ function parse(source:string) {
   return rows;
 }
 
-const formulaStart=/^(?:[\t\r\n]|\s*[=+@\-＝＋＠－])/u;
-function csvCell(value:string) {
-  const escaped=formulaStart.test(value)||value.startsWith("'")?"'"+value:value;
-  return '"'+escaped.replaceAll('"','""')+'"';
-}
-function decodeName(value:string) {
-  return value.startsWith("'")&&(value[1]==="'"||formulaStart.test(value.slice(1)))?value.slice(1):value;
-}
-
 export function parseRosterCsv(source:string){
   const rows=parse(source.replace(/^\uFEFF/u,''));
   const header=rows.shift()?.map(cell=>cell.trim().toLowerCase())??[];
@@ -48,7 +41,7 @@ export function parseRosterCsv(source:string){
     const get=(column:typeof names[number])=>row[header.indexOf(column.toLowerCase())]?.trim()??'';
     const active=get('Active').toLowerCase();
     const year=get('Graduation year');
-    const safeName=(key:typeof names[number])=>decodeName(get(key));
+    const safeName=(key:typeof names[number])=>decodeCsvText(get(key));
     return {row:index+1, malformed:row.length!==header.length||
       [get('First name'),get('Last name'),get('Preferred name')].some(v=>[...v].some(char=>char.charCodeAt(0)<32||char.charCodeAt(0)===127)),
       data:{externalId:get('Student ID'),firstName:safeName('First name'),lastName:safeName('Last name'),
@@ -59,5 +52,5 @@ export function parseRosterCsv(source:string){
 
 export function rosterCsv(students:readonly {externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;active:boolean}[]){
   return [names.join(','),...students.map(s=>[s.externalId,s.firstName??'',s.lastName??'',s.preferredName??'',
-    s.graduationYear?.toString()??'',String(s.active)].map(csvCell).join(','))].join('\r\n')+'\r\n';
+    s.graduationYear?.toString()??'',String(s.active)].map(csvTextCell).join(','))].join('\r\n')+'\r\n';
 }

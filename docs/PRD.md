@@ -173,7 +173,7 @@ Mentors open named sessions (1–168 hours, default 24), share a QR or URL, repl
 
 ## Admin dashboard
 
-Hours, Pending and Students are primary tabs. System Administrators also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours date range and Student filters in the same browser per account. Use the global header reload rather than separate tab refresh actions.
+Hours, Pending and Students are primary tabs. System Administrators also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours date range and Student filters in the same browser per account; clear student search text when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions.
 
 Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. A dedicated real-time Admin presence dashboard and individual session history remain future work.
 

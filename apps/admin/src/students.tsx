@@ -7,7 +7,8 @@ import { AdminDialog } from './admin-dialog.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { studentsResource, useAdminList } from './data-provider.js';
-import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { adminFetch } from './admin-access.js';
 import { FormGraduationYearField } from '../../../packages/shared/ui/radix-form.js';
 import './students.css';
 
@@ -71,7 +72,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
     if(audit!==null){setAudit(null);return;}
     setAuditBusy(true);setAuditError('');
     try {
-      const r=await appFetch('/api/v1/admin/students/'+editing.id+'/audit',{cache:'no-store'});
+      const r=await adminFetch('/api/v1/admin/students/'+editing.id+'/audit',{cache:'no-store'});
       if(!r.ok)throw new Error();
       setAudit((await r.json()).logs);
     }catch{setAuditError('Could not load student history. Please retry.');}

@@ -10,7 +10,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
 import './kiosks.css';
-import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { adminFetch } from './admin-access.js';
 
 type KioskTest={id:string;expiresAt:string};
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
@@ -32,9 +33,8 @@ const messages:Record<string,string> = {
   rate_limited:'Too many attempts. Wait a minute and try again.',
 };
 async function api<T>(path='',method='GET',body?:unknown,signal?:AbortSignal):Promise<T> {
-  const response=await appFetch('/api/v1/admin/kiosks'+path,{method,cache:'no-store',credentials:'same-origin',signal,
+  const response=await adminFetch('/api/v1/admin/kiosks'+path,{method,cache:'no-store',credentials:'same-origin',signal,
     ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
-  if(response.status===401||response.status===403) {location.reload();throw new Error('Access ended');}
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(messages[data.error]||'Could not complete the request. Try again.');
   return data as T;
