@@ -1,4 +1,4 @@
-import { AdminAudit, AuditRecordDetails, auditKeys } from './admin-audit.js';
+import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { useMediaQuery } from './use-media-query.js';
 import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
@@ -92,8 +92,8 @@ function KioskActions({device,busy,edit,editing}:{device:Device;busy:boolean;edi
   </Flex>;
 }
 
-async function readKioskAudit(signal:AbortSignal) {
-  return (await api<{logs:Audit[]}>('/audit','GET',undefined,signal)).logs;
+async function readKioskAudit(page:number,signal:AbortSignal) {
+  return api<HistoryPage<Audit>>('/audit?page='+page,'GET',undefined,signal);
 }
 
 function KioskAudit({devices}:{devices:Device[]|undefined}){
@@ -125,7 +125,7 @@ export function KioskManagement(){
   const showInfo=useAdminInfo();
   const [feedbackArea,setFeedbackArea]=useState<'pair'|'list'|'edit'>('list');
   async function refreshAfterWrite(){
-    await Promise.all([refetch({cancelRefetch:false}),queryClient.invalidateQueries({queryKey:auditKeys.kiosk,exact:true})]);
+    await Promise.all([refetch({cancelRefetch:false}),queryClient.invalidateQueries({queryKey:auditKeys.kiosk})]);
   }
   async function run(action:()=>Promise<void>,area:'pair'|'list'|'edit'='list'){
     setFeedbackArea(area);setActionBusy(true);setError('');
@@ -208,8 +208,9 @@ export function KioskManagement(){
       <Flex asChild direction="column" gap="4">
         <header>
           <h2 className="admin-section-heading">Kiosks</h2>
-          <Flex role="group" aria-label="Kiosk actions">
+          <Flex role="group" aria-label="Kiosk actions" gap="2" justify="between">
             <AdminAddButton aria-controls={showAdd?'kiosk-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add kiosk</AdminAddButton>
+            {!accessDenied&&<KioskAudit devices={devices}/>}
           </Flex>
           <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Enable each kiosk you want ready to scan.</Text>
         </header>
@@ -274,7 +275,6 @@ export function KioskManagement(){
           </form>
         </Flex>
       </AdminDialog>}
-      {!accessDenied&&<KioskAudit devices={devices}/>}
     </section>
   </Flex>;
 }

@@ -100,7 +100,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
 });
 
 
-test('closed enrollment with pending review stays visible and audit matches the other disclosures',async({page})=>{
+test('closed enrollment with pending review stays visible and history opens in a separate dialog',async({page})=>{
   const now=new Date('2026-12-22T18:00:00Z');await page.clock.setFixedTime(now);
   await page.setViewportSize({width:390,height:844});
   const session={id:'closed-demo',name:'Earlier roster',createdAt:now.toISOString(),expiresAt:now.toISOString(),closedAt:now.toISOString(),enrolledCount:0};
@@ -112,6 +112,7 @@ test('closed enrollment with pending review stays visible and audit matches the 
   await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:anotherSessionOpen?[{id:'other-session',name:'Another roster',expiresAt:'2026-12-23T18:00:00Z',enrolledCount:4}]:[],pendingReviewCount:reviewed?0:1}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[{...session,enrolledCount:reviewed?1:0}],pending:reviewed?[]:[item],
     activity:[{id:item.id,sessionId:item.sessionId,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}]}}));
+  await page.route('**/api/v1/admin/enrollment/history?*',r=>r.fulfill({json:{logs:[{id:item.id,sessionId:item.sessionId,sessionName:session.name,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}],hasMore:false}}));
   await page.route('**/api/v1/admin/enrollment/submissions/review-demo/review',r=>{
     expect(r.request().postDataJSON()).toMatchObject({decision:'approve',graduationYear:2017,externalId:'00007401'});reviewed=true;return r.fulfill({json:{reviewed:true}});
   });
@@ -140,15 +141,18 @@ test('closed enrollment with pending review stays visible and audit matches the 
   await review.getByRole('button',{name:'Approve',exact:true}).click();
   await expect(dialog.getByText('Nothing to review')).toBeVisible();
   await expect(summary).toHaveCount(0);
-  const audit=dialog.getByRole('button',{name:'Enrollment audit',exact:true});
+  const audit=dialog.getByRole('button',{name:'Enrollment actions menu',exact:true});
   await expect(audit).toHaveAttribute('aria-expanded','false');
   await audit.click();
-  const history=dialog.getByRole('region',{name:'Recent enrollment activity'});
+  await page.getByRole('menuitem',{name:'History',exact:true}).click();
+  const historyDialog=page.getByRole('dialog',{name:'Enrollment history'});
+  const history=historyDialog.getByRole('region',{name:'Recent enrollment activity'});
   await expect(history.getByRole('listitem')).toHaveCount(1);
   await expect(history).toContainText('Casey Fixture');
   await expect(history).toContainText('Approved');
   await expect(history.getByRole('term').first()).toHaveText('Student');
-  await audit.click();
+  await historyDialog.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(audit).toBeFocused();
   await expect(history).toHaveCount(0);
   await dialog.getByRole('button',{name:'Done',exact:true}).click();
   await expect(page.getByRole('button',{name:'Student roster operations'})).toBeFocused();

@@ -1,8 +1,9 @@
+import { historyPage, historyPageSize, pageResult } from './history-pagination.js';
 import express from 'express';
 import {createHash,randomBytes} from 'node:crypto';
 import {rateLimit} from 'express-rate-limit';
 import {z} from 'zod';
-import {studentIdFormSchema} from './student-id-schema.js';
+import { studentIdFormSchema } from './student-id-schema.js';
 import type {createDatabase} from './database.js';
 import {hasPermission,loadHumanPrincipal,type HumanPrincipal} from './human-identity.js';
 import {rosterLock,type Transaction} from './transaction-locks.js';
@@ -139,6 +140,19 @@ export function createEnrollmentAdmin(db:DB,origin:string){
     ]);
     res.json({sessions:sessions.map(({id,name,expiresAt})=>({id,name,expiresAt,enrolledCount:counts.get(id)??0})),
       pendingReviewCount:Number(pending[0]?.count??0)});
+  });
+  router.get('/history',async(req,res)=>{
+    const page=historyPage.default(1).safeParse(req.query.page);
+    if(!page.success){res.status(400).json({error:'invalid_input'});return;}
+    const rows=await db.query(db.raw.sql`
+      SELECT jsonb_build_object('id',sub.id,'sessionId',sub.session_id,'sessionName',sess.name,
+        'firstName',sub.first_name,'lastName',sub.last_name,'status',sub.status,'reason',sub.reason,
+        'submittedAt',to_char(sub.submitted_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'reviewedAt',to_char(sub.reviewed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text AS entry
+      FROM enrollment_submissions sub JOIN enrollment_sessions sess ON sess.id=sub.session_id
+      ORDER BY sub.submitted_at DESC,sub.id LIMIT ${historyPageSize+1} OFFSET ${(page.data-1)*historyPageSize}
+    `.returnsRow({entry:'pg/text@1'}).build());
+    res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),historyPageSize));
   });
   router.get('/sessions',async(_req,res)=>{
     const [open,recent,counts]=await Promise.all([openSessions(),db.orm.public.EnrollmentSession.orderBy(s=>s.createdAt.desc()).limit(100).all(),enrollmentCounts(false)]);

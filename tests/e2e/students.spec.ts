@@ -26,7 +26,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
     students=[changed,...students.filter(s=>s.id!==student.id)];
     await route.fulfill({json:{student:changed}});
   });
-  await page.route('**/api/v1/admin/students/synthetic-student/audit',route=>route.fulfill({json:{logs:[{id:'audit',action:'UPDATED',actor:'Synthetic Mentor',occurredAt:updatedAt,before:student,after:students[0]}]}}));
+  await page.route('**/api/v1/admin/students/synthetic-student/audit?*',route=>route.fulfill({json:{logs:[{id:'audit',action:'UPDATED',actor:'Synthetic Mentor',occurredAt:updatedAt,before:student,after:students[0]}]}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.goto('/admin/');
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
@@ -66,10 +66,15 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(updatedToast).toBeVisible();
   await updatedToast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(updatedToast).toHaveCount(0);
-  await page.getByRole('button',{name:'View change history'}).click();
-  const history=page.getByRole('region',{name:'Student change history'});
+  const studentMenu=page.getByRole('button',{name:'Student actions menu',exact:true});
+  await studentMenu.click();
+  await page.getByRole('menuitem',{name:'History',exact:true}).click();
+  const historyDialog=page.getByRole('dialog',{name:'Student history'});
+  const history=historyDialog.getByRole('list',{name:'Student change history'});
   await expect(history.getByRole('definition').filter({hasText:'Synthetic → Corrected'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await history.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student audit details.png'});
+  await historyDialog.getByRole('button',{name:'Close',exact:true}).click();
+  await expect(studentMenu).toBeFocused();
   await page.getByRole('button',{name:'Close',exact:true}).click();
   const status=page.getByRole('combobox',{name:'Status',exact:true});
   await expect(status).toBeVisible();

@@ -10,9 +10,9 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   await page.route('**/api/v1/admin/attendance/reviews?*',r=>r.fulfill({json:{reviews:[],hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[],hasMore:false}}));
   await page.route('**/api/v1/admin/users',r=>r.fulfill({json:{users:[]}}));
-  await page.route('**/api/v1/admin/security-logs',r=>r.fulfill({json:{logs:[]}}));
+  await page.route('**/api/v1/admin/security-logs?*',r=>r.fulfill({json:{logs:[]}}));
   await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({json:{devices:[]}}));
-  await page.route('**/api/v1/admin/kiosks/audit',r=>r.fulfill({json:{logs:[]}}));
+  await page.route('**/api/v1/admin/kiosks/audit?*',r=>r.fulfill({json:{logs:[]}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[],pending:[],activity:[]}}));
   const preview=process.env.STARK_PREVIEW_DIR;
   async function show(view:string,copy:string,filename:string){
@@ -22,15 +22,18 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   }
   await show('reports','No students to show for these dates','empty-hours');
   await show('reviews','No missed checkouts to review','empty-pending');
-  await page.getByRole('button',{name:'Review audit',exact:true}).click();
+  await page.getByRole('button',{name:'Review actions menu',exact:true}).click();
+  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(page.getByText('No reviews yet',{exact:true})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-review-audit.png'});
   await show('admins','No users yet','empty-users');
-  await page.getByRole('button',{name:'Security audit',exact:true}).click();
+  await page.getByRole('button',{name:'User actions menu',exact:true}).click();
+  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(page.getByText('No account activity yet',{exact:true})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-account-audit.png'});
   await show('kiosks','No kiosks yet','empty-kiosks');
-  await page.getByRole('button',{name:'Kiosk audit',exact:true}).click();
+  await page.getByRole('button',{name:'Kiosk actions menu',exact:true}).click();
+  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(page.getByText('No kiosk activity yet',{exact:true})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-kiosk-audit.png'});
   await show('students','No students yet','empty-students');

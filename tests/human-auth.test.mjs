@@ -197,6 +197,24 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     assert.ok(studentLogs.some(a=>a.action==='CREATED'&&a.actorId===mentor.id&&a.after.externalId===synthetic.externalId));
     assert.ok(studentLogs.some(a=>a.action==='DEACTIVATED'&&a.actorId===user.id&&a.before.lastName===synthetic.lastName&&a.after.lastName==='Corrected'));
     assert.equal((await send(server,roster+'/'+student.id,{...requestOptions,method:'DELETE'})).status,404);
+    // Equal timestamps exercise the deterministic ID tie-breaker, and more
+    // than the old 100-row cap proves that earlier records remain reachable.
+    for(let i=0;i<105;i++)await db.orm.public.StudentAudit.create({
+      studentId:student.id,actorId:mentor.id,action:'PAGING_FIXTURE',before:null,after:studentLogs[0].after,
+      occurredAt:new Date('2025-01-01T00:00:00.000Z'),
+    });
+    const visited=[];
+    for(let page=1;page<=5;page++){
+      const response=await send(server,roster+'/'+student.id+'/audit?page='+page,mentorOptions);
+      assert.equal(response.status,200,response.body);
+      const result=JSON.parse(response.body);
+      assert.equal(result.hasMore,page<5);
+      assert.equal(result.logs.length,page<5?25:7);
+      visited.push(...result.logs.map(log=>log.id));
+    }
+    assert.equal(new Set(visited).size,107);
+    assert.equal((await send(server,roster+'/'+student.id+'/audit?page=100001',mentorOptions)).status,400);
+
 
     assert.equal((await send(server,staffPath,mentorOptions)).status,403);
     assert.equal((await send(server,'/api/v1/admin/security-logs',mentorOptions)).status,403);
@@ -273,14 +291,18 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
       {method:'POST',path:'/api/v1/admin/attendance/reviews',mentor:true},
       {method:'GET',path:roster,mentor:true},
       {method:'GET',path:roster+'/'+student.id+'/audit',mentor:true},
+      {method:'GET',path:roster+'/'+student.id+'/audit?page=2',mentor:true},
+      {method:'GET',path:'/api/v1/admin/enrollment/history?page=2',mentor:true},
       {method:'POST',path:roster,mentor:true},
       {method:'PATCH',path:roster+'/'+student.id,mentor:true},
       {method:'GET',path:staffPath,mentor:false},
       {method:'GET',path:'/api/v1/admin/security-logs',mentor:false},
+      {method:'GET',path:'/api/v1/admin/security-logs?page=2',mentor:false},
       {method:'POST',path:staffPath,mentor:false},
       {method:'PATCH',path:staffPath+'/'+user.id,mentor:false},
       {method:'GET',path:devices,mentor:false},
       {method:'GET',path:devices+'/audit',mentor:false},
+      {method:'GET',path:devices+'/audit?page=2',mentor:false},
       {method:'POST',path:devices+'/pair',mentor:false},
       {method:'PATCH',path:devices+'/'+pi.id,mentor:false},
       ...['activate','deactivate','revoke','test'].map(command=>({

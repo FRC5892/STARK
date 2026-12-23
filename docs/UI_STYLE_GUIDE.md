@@ -57,7 +57,7 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 - [Dialogs](../apps/admin/src/admin-dialog.tsx): labels above fields and switches; consistent field spacing. Separate the bottom action bar from the fields. Keep Cancel and Save together at the right; destructive actions at the left when present. Enrollment uses a larger full-width Submit button below its fields. Share the graduation-year dropdown; preserve historical values in staff forms.
 - [Controls](../apps/admin/src/admin-controls.tsx): use stock Radix cards, tables, fields, switches, badges and buttons. Use one vertical alignment per table (center by default, top for stacked details); no content-dependent cell padding.
 - [Kiosks](../apps/admin/src/kiosks.tsx): keep status badges at the top right on phone cards and Edit at the bottom right. Keep Test mode inline; the barcode icon appears during a test. Enable/disable and Revoke are in Edit. Match Users card and dialog patterns.
-- Use shared collapsible audit panels and compact Radix Data Lists. Separate records with full-width Radix Separators, not nested cards.
+- Put History last in the relevant Radix kebab menu and open a contextual dialog. Use a tab-wide menu for tab-wide history and a record menu for student change history. Use shared Previous/Next paging, with bounded 25-record pages and return to the first page on reopening. Keep history records in compact Radix Data Lists with full-width Radix Separators rather than nested cards.
 
 ![Phone kiosk card with a green Active badge, compact activity details, amber Test mode switch and right-aligned Edit](screenshots/style/admin-kiosk-card.png)
 

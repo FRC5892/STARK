@@ -62,8 +62,9 @@ test('Users screen is restricted to system administrators and supports approvals
   const adminActions=page.getByRole('group',{name:'User actions'});
   await expect(page.getByText('Mentors manage team operations',{exact:false})).toBeVisible();
   const adminActionsButtons=adminActions.getByRole('button');
-  await expect(adminActionsButtons).toHaveCount(1);
+  await expect(adminActionsButtons).toHaveCount(2);
   await expect(adminActionsButtons.nth(0)).toHaveAccessibleName('Add user');
+  await expect(adminActionsButtons.nth(1)).toHaveAccessibleName('User actions menu');
   const initialAccountReads=accountListReads;
   await page.getByRole('button',{name:'Reload app',exact:true}).click();
   await expect.poll(()=>accountListReads).toBe(initialAccountReads+1);
@@ -169,8 +170,9 @@ test('administrator can pair and enable or disable from mobile device management
   const kioskActions=page.getByRole('group',{name:'Kiosk actions'});
   await expect(page.getByText('Enable each kiosk you want ready to scan.',{exact:false})).toBeVisible();
   const kioskActionsButtons=kioskActions.getByRole('button');
-  await expect(kioskActionsButtons).toHaveCount(1);
+  await expect(kioskActionsButtons).toHaveCount(2);
   await expect(kioskActionsButtons.nth(0)).toHaveAccessibleName('Add kiosk');
+  await expect(kioskActionsButtons.nth(1)).toHaveAccessibleName('Kiosk actions menu');
   const addKiosk=page.getByRole('dialog',{name:'Add kiosk'});
   const kioskUrl=new URL('/kiosk/',page.url()).href;
   await expect(page.getByRole('link',{name:kioskUrl})).toHaveAttribute('href',kioskUrl);

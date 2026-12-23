@@ -1,8 +1,10 @@
 import { StudentOperations } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
-import { Badge, Card, DataList, Flex, Grid, Heading, Text } from '@radix-ui/themes';
+import { Badge, Card, DataList, Flex, Grid, Heading, Spinner, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminButton, AdminFormActions, AdminError, AdminCheckbox, AdminSelectField, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
+import { useQuery } from '@tanstack/react-query';
+import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
@@ -37,9 +39,6 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const [sort,setSort]=useAdminFilter(accountId,'students.sort',()=>'name',(value):value is string=>value==='name'||value==='id'||value==='year');
   const [error,setError]=useState('');
   const showInfo=useAdminInfo();
-  const [audit,setAudit]=useState<Audit[]|null>(null);
-  const [auditBusy,setAuditBusy]=useState(false);
-  const [auditError,setAuditError]=useState('');
   const editorRef=useRef<HTMLDivElement>(null);
   const editorKey=editing?.id;
   useEffect(()=>{if(editorKey!==undefined)editorRef.current?.scrollIntoView({block:'nearest'});},[editorKey]);
@@ -47,7 +46,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const dirty=editing!==undefined&&JSON.stringify(draft)!==JSON.stringify(baseline);
   function open(student:Student|null|undefined) {
     if(!canLeaveDraft())return;
-    setEditing(student);setDraft(student?toDraft(student):empty);setError('');setAudit(null);setAuditError('');
+    setEditing(student);setDraft(student?toDraft(student):empty);setError('');
   }
   async function save(e:FormEvent) {
     e.preventDefault();
@@ -61,21 +60,11 @@ export function StudentManagement({accountId}:{accountId:string}) {
         ? await updateStudent(studentsResource,{id:editing.id,previousData:editing,data:editPayload},{returnPromise:true})
         : await createStudent(studentsResource,{data:payload},{returnPromise:true});
       if(!student)throw new Error('Missing student response');
-      setEditing(student);setDraft(toDraft(student));setAudit(null);
+      setEditing(student);setDraft(toDraft(student));
       showInfo(editing?'Student updated':'Student added');
     }catch(cause){
       setError(cause instanceof HttpError?messages[cause.message]||'Could not save student. Please retry.':'Could not confirm the save. Refresh before retrying.');
     }
-  }
-  async function showAudit() {
-    if(!editing||auditBusy)return;
-    if(audit!==null){setAudit(null);return;}
-    setAuditBusy(true);setAuditError('');
-    try {
-      const {logs}=await adminJson<{logs:Audit[]}>('/api/v1/admin/students/'+editing.id+'/audit');
-      setAudit(logs);
-    }catch{setAuditError('Could not load student history. Please retry.');}
-    finally{setAuditBusy(false);}
   }
   function field(key:'externalId'|'firstName'|'lastName'|'preferredName',label:string,required=false) {
     const numeric=key==='externalId';
@@ -95,18 +84,18 @@ export function StudentManagement({accountId}:{accountId:string}) {
           <FormGraduationYearField allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
           <AdminCheckbox label="Active student" checked={draft.active} data-reload-value={String(baseline.active)} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
           {error&&<AdminError>{error}</AdminError>}
-          <AdminFormActions leading={<AdminButton disabled={saving||auditBusy} onClick={()=>open(undefined)}>Close</AdminButton>}>
-            <AdminPrimaryButton type="submit" disabled={saving||auditBusy||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminPrimaryButton>
+          <AdminFormActions leading={<AdminButton disabled={saving} onClick={()=>open(undefined)}>Close</AdminButton>}>
+            <AdminPrimaryButton type="submit" disabled={saving||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminPrimaryButton>
           </AdminFormActions>
         </form></Grid>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
     [s.externalId,[s.firstName,s.lastName].join(' '),[s.lastName,s.firstName].join(' '),name(s),String(s.graduationYear??'')].some(v=>v.toLocaleLowerCase().includes(query)))
     .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||(a.lastName??'').localeCompare(b.lastName??''):(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??''));
-  return <Grid asChild gap="6"><section className="students" data-reload-busy={saving||auditBusy} data-reload-dirty={dirty} aria-label="Student roster">
+  return <Grid asChild gap="6"><section className="students" data-reload-busy={saving} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
-    <StudentOperations disabled={saving||auditBusy||accessDenied} accessDenied={accessDenied} onImported={()=>void refetch()}>
-      <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||auditBusy||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
+    <StudentOperations disabled={saving||accessDenied} accessDenied={accessDenied} onImported={()=>void refetch()}>
+      <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
     </StudentOperations>
     <div className="student-workspace">
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">
@@ -122,26 +111,39 @@ export function StudentManagement({accountId}:{accountId:string}) {
           {visible.map(s=><li key={s.id}><Card size="2" variant="surface"><Flex align="start" justify="between" gap="3">
             <Flex direction="column" gap="1"><Text weight="medium">{name(s)||'Details pending'}</Text>{s.preferredName&&s.preferredName!==s.firstName&&<Text size="2" color="gray">Official name: {s.firstName} {s.lastName}</Text>}
               <Text size="2" color="gray">ID: {s.externalId}{s.graduationYear?' · Class of '+s.graduationYear:''}</Text>{!s.active&&<div><Badge variant="outline" color="gray">Inactive</Badge></div>}</Flex>
-            <AdminButton size="2" type="button" disabled={saving||auditBusy} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</AdminButton>
+            <AdminButton size="2" type="button" disabled={saving} aria-label={'Edit '+name(s)+' ('+s.externalId+')'} aria-pressed={editing?.id===s.id} onClick={()=>open(s)}>Edit</AdminButton>
           </Flex></Card></li>)}
         </ul></Flex>
       </Grid>
       {!accessDenied&&editing&&<Card ref={editorRef} className="student-editor" size="2" variant="surface">
-        <Heading as="h3" size="3" mb="3">Edit student</Heading>
+        <Flex justify="between" align="center" gap="2" mb="3">
+          <Heading as="h3" size="3">Edit student</Heading>
+          <AdminHistoryMenu key={editing.id} label="Student actions menu" title="Student history" description={name(editing)||'Details pending'} disabled={saving}>
+            <StudentHistory studentId={editing.id}/>
+          </AdminHistoryMenu>
+        </Flex>
         {rosterForm}
-        <Grid columns="minmax(0, 1fr)" gap="4">
-          <AdminButton type="button" aria-expanded={audit!==null} disabled={auditBusy||saving} onClick={()=>void showAudit()}>{auditBusy?'Loading history…':audit?'Hide change history':'View change history'}</AdminButton>
-          {auditError&&<AdminError>{auditError}</AdminError>}
-          {audit!==null&&<Grid asChild columns="minmax(0, 1fr)" gap="4" pt="2"><section aria-label="Student change history">
-            <h3>Recent changes</h3>
-            {!audit.length&&<AdminEmptyState>No changes yet</AdminEmptyState>}
-            <Flex asChild direction="column" gap="3"><ul className="student-list">{audit.map(a=><li key={a.id}><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</DataList.Value></DataList.Item>)}</DataList.Root></li>)}</ul></Flex>
-          </section></Grid>}
-        </Grid>
       </Card>}
     </div>
     {!accessDenied&&editing===null&&<AdminDialog id="student-add-dialog" title="Add student" onDismiss={()=>open(undefined)}>
       {rosterForm}
     </AdminDialog>}
   </section></Grid>;
+}
+
+function StudentHistory({studentId}:{studentId:string}){
+  const [page,setPage]=useState(1);
+  const audit=useQuery({
+    queryKey:['admin','student-history',studentId,page],
+    queryFn:({signal})=>adminJson<HistoryPage<Audit>>('/api/v1/admin/students/'+studentId+'/audit?page='+page,{signal}),
+    retry:false,gcTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false,
+  });
+  const content=audit.isPending?<Flex align="center" gap="2" role="status"><Spinner/><Text>Loading student history</Text></Flex>:
+    audit.isError?<Flex direction="column" gap="2" align="start">
+    <AdminError>Could not load student history</AdminError>
+    <AdminButton size="2" onClick={()=>void audit.refetch()}>Retry</AdminButton>
+  </Flex>:
+    !audit.data.logs.length?<AdminEmptyState>No changes yet</AdminEmptyState>:
+    <Flex asChild direction="column" gap="3"><ul className="student-list" aria-label="Student change history">{audit.data.logs.map(a=><li key={a.id}><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</DataList.Value></DataList.Item>)}</DataList.Root></li>)}</ul></Flex>;
+  return <>{content}<HistoryPagination page={page} busy={audit.isFetching} hasNext={audit.data?.hasMore} onPage={setPage}/></>;
 }

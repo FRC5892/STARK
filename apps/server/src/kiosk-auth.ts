@@ -1,3 +1,4 @@
+import { historyPage, historyPageSize, pageResult } from './history-pagination.js';
 import express from 'express';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
@@ -72,9 +73,17 @@ export function createKioskAdmin(db:DB, origin:string) {
     });
     res.json(data);
   });
-  router.get('/audit',async(_req,res)=>{
-    const logs=await db.orm.public.KioskAudit.orderBy(a=>a.occurredAt.desc()).limit(100).all();
-    res.json({logs});
+  router.get('/audit',async(req,res)=>{
+    const page=historyPage.optional().safeParse(req.query.page);
+    if(!page.success){res.status(400).json({error:'invalid_input'});return;}
+    const size=page.data===undefined?100:historyPageSize;
+    const rows=await db.query(db.raw.sql`
+      SELECT jsonb_build_object('id',a.id,'deviceId',a.device_id,'actorId',a.actor_id,'action',a.action,'detail',a.detail,
+        'occurredAt',to_char(a.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text AS entry
+      FROM kiosk_audit a ORDER BY a.occurred_at DESC,a.id
+      LIMIT ${size+1} OFFSET ${((page.data??1)-1)*size}
+    `.returnsRow({entry:'pg/text@1'}).build());
+    res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),size));
   });
   router.post('/pair',limiter('kiosk-approve',20),async(req,res)=>{
     const parsed=registration.safeParse(req.body);

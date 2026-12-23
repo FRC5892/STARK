@@ -2,7 +2,7 @@ import { Badge, Card, Checkbox, DataList, Flex, Separator, Spinner, Table, Text 
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
 import { AdminEmptyState, AdminButton, AdminError, AdminFormActions, AdminSelectField, AdminTableRow } from './admin-controls.js';
-import { AdminAuditDisclosure, AuditRecordDetails } from './admin-audit.js';
+import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -131,23 +131,11 @@ function ReviewTable({entries,onSelectPage}:{
   </Table.Root>;
 }
 
-function ReviewPagination({page,busy,hasNext,onPage}:{
-  page:number;busy:boolean;hasNext?:boolean;onPage:(page:number)=>void;
-}) {
-  if(page===1&&!hasNext)return null;
-  return <Flex justify="between" align="center" gap="2">
-    <AdminButton disabled={page===1||busy} onClick={()=>onPage(page-1)}>Previous</AdminButton>
-    <Text size="2">Page {page}</Text>
-    <AdminButton disabled={!hasNext||busy} onClick={()=>onPage(page+1)}>Next</AdminButton>
-  </Flex>;
-}
-
 function ReviewHistory() {
   const [page,setPage]=useState(1);
   const list=useReviewPage<ReviewRow>(true,page);
   const rows=list.data??[];
   return <Flex asChild direction="column" gap="3"><section aria-label="Review decisions">
-    <Separator size="4"/>
     {list.isPending&&!list.error?<Text role="status" color="gray" size="2">Loading review decisions</Text>:
       list.error?<Flex align="start" direction="column" gap="2">
         <AdminError>Could not load review decisions</AdminError>
@@ -168,7 +156,7 @@ function ReviewHistory() {
           ]}/>
         </article></Flex>
       </Flex>)}
-    <ReviewPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage} onPage={setPage}/>
+    <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage} onPage={setPage}/>
   </section></Flex>;
 }
 
@@ -217,6 +205,7 @@ export function AttendanceReviews() {
     onReview:()=>choose('individual',[row]),onDismiss:()=>choose('stray_scan',[row]),
   }));
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reviews" data-reload-busy={busy} data-reload-dirty={draft!==null}>
+    <Flex justify="end"><AdminHistoryMenu label="Review actions menu" title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryMenu></Flex>
     {chosen.length>0&&<Card size="1"><Flex align="center" justify="between" gap="2" wrap="wrap">
       <Text size="2">{chosen.length} selected</Text>
       <Flex gap="2" wrap="wrap">
@@ -230,9 +219,8 @@ export function AttendanceReviews() {
         rows.length===0?<AdminEmptyState>No missed checkouts to review</AdminEmptyState>:
           wide?<ReviewTable entries={entries} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
             entries.map(props=><ReviewCard key={props.row.id} {...props}/>)}
-    <ReviewPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
+    <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
       onPage={next=>{setPage(next);clearSelection();}}/>
-    <AdminAuditDisclosure title="Review audit"><ReviewHistory/></AdminAuditDisclosure>
     {draft&&<AdminDialog id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}
       description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive zero hours. The original scan stays in the history.`:
         draft.kind==='bulk'?`Apply the same hours to ${draft.rows.length} ${draft.rows.length===1?'session':'sessions'} for ${studentsLabel(new Set(draft.rows.map(row=>row.studentId)).size)}`:
