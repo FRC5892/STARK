@@ -154,3 +154,67 @@ test('distinct barcodes can be captured back to back while the first scan is sen
   await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(0);
 });
+
+test('a saved scan survives unavailable status but is cleared when registration ends',async({page})=>{
+  let connection:'paired'|'unavailable'|'unpaired'|'different'='paired';
+  const replacementId='8646f7be-8a35-4f3c-a6ac-c2cc25ea27ee';
+  await page.route('**/api/v1/kiosk/status',route=>{
+    if(connection==='unavailable')return route.abort('timedout');
+    if(connection==='unpaired')return route.fulfill({json:{status:'unpaired'}});
+    return route.fulfill({json:connection==='different'?{...status,device:{...status.device,id:replacementId}}:status});
+  });
+  const posts:unknown[]=[];
+  await page.route('**/api/v1/kiosk/attendance/barcode',route=>{
+    posts.push(route.request().postDataJSON());
+    return route.abort();
+  });
+  await page.goto('/kiosk/');
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Scan not confirmed · Retry when connected')).toBeVisible();
+  await expect.poll(()=>pending(page)).toBe(1);
+  connection='unavailable';
+  await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
+  await expect(page.getByText('Trying to reconnect')).toBeVisible();
+  expect(await pending(page)).toBe(1);
+  connection='unpaired';
+  await page.getByRole('button',{name:'Retry connection'}).click();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Needs setup');
+  const warning=page.getByText('Saved scans from a previous kiosk registration could not be confirmed and were cleared');
+  await expect(warning).toBeVisible();
+  await expect.poll(()=>pending(page)).toBe(0);
+  expect(await page.getByText(firstId,{exact:false}).count()).toBe(0);
+  const attempts=posts.length;
+  connection='different';
+  await page.reload();
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  await expect(warning).toBeVisible();
+  expect(posts.length).toBe(attempts);
+  await page.getByRole('button',{name:'Dismiss warning'}).click();
+  await expect(warning).toHaveCount(0);
+});
+
+for(const nextStatus of ['different','unpaired'] as const){
+  test(`opening a kiosk after registration changes to ${nextStatus} clears the previous binding`,async({page})=>{
+  const replacementId='8646f7be-8a35-4f3c-a6ac-c2cc25ea27ee';
+  let registration=deviceId;
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:registration===replacementId&&nextStatus==='unpaired'?{status:'unpaired'}:{...status,device:{...status.device,id:registration}}}));
+  const posts:unknown[]=[];
+  await page.route('**/api/v1/kiosk/attendance/barcode',route=>{posts.push(route.request().postDataJSON());return route.abort();});
+  await page.goto('/kiosk/');
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  await page.keyboard.type('STARK:'+secondId);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Scan not confirmed · Retry when connected')).toBeVisible();
+  await expect.poll(()=>pending(page)).toBe(1);
+  const prior=posts.length;
+  registration=replacementId;
+  await page.reload();
+  await expect(page.getByText('Saved scans from a previous kiosk registration could not be confirmed and were cleared')).toBeVisible();
+  await expect.poll(()=>pending(page)).toBe(0);
+  expect(posts.length).toBe(prior);
+  if(nextStatus==='different')await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  else await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Needs setup');
+  });
+}

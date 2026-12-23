@@ -1,12 +1,12 @@
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { adminFetch } from './admin-access.js';
 import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
 import { EnrollmentManagement, useOpenEnrollments } from './enrollment.js';
 import { useAdminInfo } from './admin-notifications.js';
-import { adminAccessEndedEvent } from './data-provider.js';
 
 type Row = {row:number;externalId:string;firstName:string;lastName:string;preferredName:string|null;
   graduationYear:number|null;active:boolean|null;action:'add'|'complete'|'unchanged'|'conflict'|'invalid';detail:string};
@@ -22,11 +22,10 @@ const labels={add:'New',complete:'ID-only',unchanged:'Unchanged',conflict:'Confl
 const colors={add:'jade',complete:'blue',unchanged:'gray',conflict:'amber',invalid:'red'} as const;
 
 async function postCsv<T>(action:string,data:unknown):Promise<T>{
-  const response=await appFetch(base+'import/'+action,{method:'POST',cache:'no-store',credentials:'same-origin',
+  const response=await adminFetch(base+'import/'+action,{method:'POST',cache:'no-store',credentials:'same-origin',
     headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const body=await response.json().catch(()=>null);
   if(response.status===401||(response.status===403&&body?.error==='forbidden')){
-    window.dispatchEvent(new Event(adminAccessEndedEvent));
     throw new Error('You no longer have access to manage students');
   }
   if(body?.error==='stale_preview')throw new Error('The roster changed. Preview the file again before importing.');

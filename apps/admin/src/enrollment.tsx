@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Badge,Card,Flex,Heading,Separator,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
-import {appFetch} from '../../../packages/shared/src/browser-update.js';
+import {adminFetch} from './admin-access.js';
 import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
 import {AdminDialog} from './admin-dialog.js';
 import {AdminAuditDisclosure,AuditRecordDetails} from './admin-audit.js';
@@ -32,7 +32,7 @@ const errors:Record<string,string>={already_reviewed:'Another mentor already rev
   forbidden:'You no longer have permission to manage enrollment'};
 
 async function request<T>(path:string,body?:unknown):Promise<T>{
-  const r=await appFetch(base+path,{cache:'no-store',method:body===undefined?'GET':'POST',
+  const r=await adminFetch(base+path,{cache:'no-store',method:body===undefined?'GET':'POST',
     ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
   const value=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(errors[value.error]||'Could not complete the enrollment request. Try again');

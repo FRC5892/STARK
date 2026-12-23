@@ -1,6 +1,6 @@
 import { HttpError, useGetList, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'ra-core';
 import { QueryClient } from '@tanstack/react-query';
-import { appFetch } from '../../../packages/shared/src/browser-update.js';
+import { adminFetch } from './admin-access.js';
 
 export const studentsResource='students';
 export const adminAccountsResource='adminAccounts';
@@ -10,7 +10,6 @@ export const resolvedReviewsResource='resolvedReviews';
 export const attendanceReportsResource='attendanceReports';
 // This client belongs to the current document. Never persist private lists.
 export const adminQueryClient=new QueryClient();
-export const adminAccessEndedEvent='stark-admin-access-ended';
 const retryableStatuses=new Set([408,502,503,504]);
 class AdminListConnectionError extends Error {}
 
@@ -41,12 +40,8 @@ const kiosksPath='/api/v1/admin/kiosks';
 const reviewsPath='/api/v1/admin/attendance/reviews';
 const reportsPath='/api/v1/admin/attendance/reports';
 
-async function request<T>(url:string,options?:RequestInit,privileged=false):Promise<T> {
-  const response=await appFetch(url,{cache:'no-store',credentials:'same-origin',...options});
-  if(response.status===401||response.status===403){
-    window.dispatchEvent(new Event(adminAccessEndedEvent));
-    if(privileged&&response.status===403)location.reload();
-  }
+async function request<T>(url:string,options?:RequestInit):Promise<T> {
+  const response=await adminFetch(url,options);
   if(!response.ok){
     const body=await response.json().catch(()=>null);
     throw new HttpError(typeof body?.error==='string'?body.error:'request_failed',response.status,body);
@@ -54,9 +49,9 @@ async function request<T>(url:string,options?:RequestInit,privileged=false):Prom
   return await response.json() as T;
 }
 
-async function readList<T>(url:string,signal:AbortSignal|undefined,privileged=false) {
+async function readList<T>(url:string,signal:AbortSignal|undefined) {
   try {
-    return await request<T>(url,{signal},privileged);
+    return await request<T>(url,{signal});
   } catch (error) {
     if (error instanceof TypeError&&!signal?.aborted) {
       throw new AdminListConnectionError('Could not complete the list request',{cause:error});
@@ -65,8 +60,8 @@ async function readList<T>(url:string,signal:AbortSignal|undefined,privileged=fa
   }
 }
 
-function write<T>(url:string,method:'POST'|'PATCH',data:unknown,privileged=false){
-  return request<T>(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)},privileged);
+function write<T>(url:string,method:'POST'|'PATCH',data:unknown){
+  return request<T>(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
 }
 
 export async function getReviewCount(signal?:AbortSignal) {
@@ -100,11 +95,11 @@ export const adminDataProvider:DataProvider={
       return {data:students,total:students.length,meta:{loadedAt:Date.now()}};
     }
     if(resource===adminAccountsResource){
-      const {users}=await readList<{users:RecordType[]}>(accountsPath,signal,true);
+      const {users}=await readList<{users:RecordType[]}>(accountsPath,signal);
       return {data:users,total:users.length,meta:{loadedAt:Date.now()}};
     }
     if(resource===kiosksResource){
-      const {devices}=await readList<{devices:RecordType[]}>(kiosksPath,signal,true);
+      const {devices}=await readList<{devices:RecordType[]}>(kiosksPath,signal);
       return {data:devices,total:devices.length,meta:{loadedAt:Date.now()}};
     }
     if(resource===pendingReviewsResource||resource===resolvedReviewsResource){
@@ -129,7 +124,7 @@ export const adminDataProvider:DataProvider={
       return {data:student};
     }
     if(resource===adminAccountsResource){
-      const {user}=await write<{user:ResultRecordType}>(accountsPath,'POST',data,true);
+      const {user}=await write<{user:ResultRecordType}>(accountsPath,'POST',data);
       return {data:user};
     }
     return unsupported();
@@ -141,7 +136,7 @@ export const adminDataProvider:DataProvider={
       return {data:student};
     }
     if(resource===adminAccountsResource){
-      const {user}=await write<{user:RecordType}>(accountsPath+'/'+encodedId,'PATCH',data,true);
+      const {user}=await write<{user:RecordType}>(accountsPath+'/'+encodedId,'PATCH',data);
       return {data:user};
     }
     return unsupported();

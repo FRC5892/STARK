@@ -28,7 +28,7 @@ function errorDetails(error: unknown) {
   return { errorType };
 }
 
-type ServerErrorEvent = 'session_pool_failed' | 'session_store_failed' | 'shutdown_failed';
+type ServerErrorEvent = 'session_pool_failed' | 'session_store_failed' | 'shutdown_failed' | 'test_receipt_cleanup_failed';
 
 export function logServerError(event: ServerErrorEvent, error: unknown) {
   console.error(JSON.stringify({ level: 'error', event, ...errorDetails(error) }));

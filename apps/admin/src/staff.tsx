@@ -10,7 +10,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
-import { appFetch, canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
+import { adminFetch } from './admin-access.js';
 
 type AdminAccount = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
@@ -25,11 +26,7 @@ const messages:Record<string,string> = {
 };
 
 async function readSecurityAudit(signal:AbortSignal):Promise<Audit[]> {
-  const response=await appFetch('/api/v1/admin/security-logs',{credentials:'same-origin',cache:'no-store',signal});
-  if (response.status === 401 || response.status === 403) {
-    // Refresh the authenticated shell and discard privileged data.
-    location.reload();
-  }
+  const response=await adminFetch('/api/v1/admin/security-logs',{credentials:'same-origin',cache:'no-store',signal});
   if (!response.ok) {
     const result = await response.json().catch(()=>({}));
     throw new Error(messages[result.error] || 'Request failed. Please retry.');

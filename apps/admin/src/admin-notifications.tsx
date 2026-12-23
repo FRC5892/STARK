@@ -1,6 +1,8 @@
 import * as Toast from '@radix-ui/react-toast';
 import { Box, Card, Flex, IconButton, Text, Theme } from '@radix-ui/themes';
-import { createContext, useCallback, useContext, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
+import { adminAccessClearedEvent, currentAdminAccess } from './admin-access.js';
 
 type Info={id:number;title:string;detail?:string};
 const AdminInfo=createContext<((title:string,detail?:string)=>void)|null>(null);
@@ -8,11 +10,17 @@ const AdminInfo=createContext<((title:string,detail?:string)=>void)|null>(null);
 export function useAdminInfo(){
   const show=useContext(AdminInfo);
   if(!show)throw new Error('Missing Admin notifications provider');
-  return show;
+  const access=currentAdminAccess();
+  return (title:string,detail?:string)=>{if(access===currentAdminAccess())show(title,detail);};
 }
 
 export function AdminNotifications({children}:{children:ReactNode}){
   const [info,setInfo]=useState<Info|null>(null);
+  useEffect(()=>{
+    const clear=()=>setInfo(null);
+    window.addEventListener(adminAccessClearedEvent,clear);
+    return()=>window.removeEventListener(adminAccessClearedEvent,clear);
+  },[]);
   const sequence=useRef(0);
   const titleId=useId();
   const show=useCallback((title:string,detail?:string)=>setInfo({id:++sequence.current,title,detail}),[]);

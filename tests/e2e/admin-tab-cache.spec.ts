@@ -97,3 +97,73 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   await expect(page.getByText('Cached Student',{exact:true})).toHaveCount(0);
   await expect(nav).toHaveCount(0);
 });
+
+test('session rechecks preserve a draft during an outage, then clear the old scope when the role changes',async({page})=>{
+  await page.clock.install();
+  const owner={id:'owner',displayName:'Synthetic Owner',email:'owner@example.test',role:'SYSTEM_ADMIN'};
+  let role=owner.role, unavailable=false, reads=0;
+  await page.route('**/api/v1/auth/me',route=>{
+    reads++;
+    return unavailable?route.fulfill({status:503,json:{error:'authentication_unavailable'}}):
+      route.fulfill({json:{user:{...owner,role}}});
+  });
+  let fresh=false;
+  await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[owner,
+    {...owner,id:'fixture',email:fresh?'fresh@example.test':'cached@example.test',displayName:null,active:true,bound:true}]}}));
+  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:0}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
+  await page.goto('/admin/?view=admins');
+  await expect(page.getByText('cached@example.test',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Add user',exact:true}).click();
+  const input=page.getByLabel('Google email');
+  await expect(input).toBeEditable();
+  await input.fill('draft@example.test');
+  const resume=async()=>{
+    const previous=reads;
+    await page.clock.fastForward(1500);
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await expect.poll(()=>reads).toBeGreaterThan(previous);
+  };
+  unavailable=true;
+  const failure=page.waitForResponse(response=>response.url().endsWith('/auth/me')&&response.status()===503);
+  await resume();await failure;
+  await expect(input).toHaveValue('draft@example.test');
+  unavailable=false;
+  const same=page.waitForResponse(response=>response.url().endsWith('/auth/me')&&response.status()===200);
+  await resume();await same;
+  await expect(input).toHaveValue('draft@example.test');
+  role='MENTOR';
+  await page.clock.fastForward(60_000);
+  const nav=page.getByRole('navigation',{name:'Admin navigation'});
+  await expect(nav.getByRole('link',{name:'Students'})).toHaveAttribute('aria-current','page');
+  await expect(nav.getByRole('link',{name:'Settings'})).toHaveCount(0);
+  await expect(input).toHaveCount(0);
+  await expect(page.getByText('cached@example.test',{exact:true})).toHaveCount(0);
+  role='SYSTEM_ADMIN';fresh=true;
+  await resume();
+  await expect(page.getByText('fresh@example.test',{exact:true})).toBeVisible();
+  await expect(page.getByText('cached@example.test',{exact:true})).toHaveCount(0);
+});
+
+test('definite session expiry on resume hides private lists and removes saved searches',async({page})=>{
+  await page.clock.install();
+  const user={id:'owner',displayName:'Synthetic Owner',email:'owner@example.test',role:'SYSTEM_ADMIN'};
+  const prefix='stark:admin-filters:v1:'+user.id+':';
+  let expired=false;
+  await page.route('**/api/v1/auth/me',route=>expired?route.fulfill({status:401,json:{error:'not_authenticated'}}):route.fulfill({json:{user}}));
+  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[{id:'student',externalId:'000123',
+    firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-17T16:00:00.000Z'}]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
+  await page.goto('/admin/?view=students');
+  await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
+  await page.getByRole('searchbox',{name:'Search students'}).fill('Cached Student');
+  await page.evaluate(key=>localStorage.setItem(key+'students.sort',JSON.stringify('year')),prefix);
+  expired=true;
+  await page.clock.fastForward(1500);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
+  await expect(page.getByText('Cached Student',{exact:true})).toHaveCount(0);
+  expect(await page.evaluate(key=>localStorage.getItem(key+'students.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>localStorage.getItem(key+'students.sort'),prefix)).toBe('"year"');
+});

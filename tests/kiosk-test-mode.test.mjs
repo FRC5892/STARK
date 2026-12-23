@@ -7,6 +7,7 @@ import { Pool } from 'pg';
 import test from 'node:test';
 import { createDatabase } from '../apps/server/dist/database.js';
 import { createKioskAdmin,createKioskAuth } from '../apps/server/dist/kiosk-auth.js';
+import { startTestReceiptRetention, testReceiptRetentionMs } from '../apps/server/dist/kiosk-test-retention.js';
 import { previewKioskTestManual,recordKioskTest,recordKioskTestManual } from '../apps/server/dist/kiosk-test.js';
 
 test('a test session is device-scoped, time-limited, replay-safe, and never records attendance',async()=>{
@@ -127,6 +128,26 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.equal((await toggle(phone,false,current.id)).status,409);
     assert.equal((await toggle(phone,false,second.id)).status,200);
     assert.equal((await status(1)).device.test,null);
+
+    // Cleanup runs globally across inactive and retired registrations.
+    const retired=await KioskDevice.create({label:'Retired fixture',credentialHash:createHash('sha256').update('retired:'+hashes[0]).digest('hex'),registeredById:actor.id,revokedAt:new Date(),revokedById:actor.id});
+    const sweepAt=new Date(), aged=new Date(sweepAt.getTime()-testReceiptRetentionMs);
+    const expiredIds=[randomUUID(),randomUUID()], recentId=randomUUID();
+    try{
+      for(const [device,id] of [[phone,expiredIds[0]],[retired,expiredIds[1]]]){
+        await KioskTestScan.create({id,deviceId:device.id,testId:randomUUID(),badge:'000000042',capturedAt:aged,processedAt:aged,outcome:'checked_in'});
+      }
+      const retainedAt=new Date(aged.getTime()+5*60_000);
+      await KioskTestScan.create({id:recentId,deviceId:retired.id,testId:randomUUID(),badge:'000000043',capturedAt:retainedAt,processedAt:retainedAt,outcome:'checked_in'});
+      const retention=startTestReceiptRetention(db);
+      await retention.close();
+      for(const id of expiredIds)assert.equal(await KioskTestScan.where({id}).first(),null);
+      assert.ok(await KioskTestScan.where({id:recentId}).first());
+      assert.deepEqual(await (await scan(checkout)).json(),{outcome:'checked_out'});
+    }finally{
+      await pool.query('DELETE FROM kiosk_test_scans WHERE device_id=$1',[retired.id]);
+      await KioskDevice.where({id:retired.id}).deleteFirst();
+    }
 
     // On an active kiosk, only test writes are allowed while its test is running.
     const liveTest=(await (await toggle(active,true,null)).json()).test;

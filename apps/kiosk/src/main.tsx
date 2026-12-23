@@ -246,7 +246,8 @@ function Kiosk(){
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}
       </>}
-      {lastRegisteredDevice&&<BarcodePilot deviceId={lastRegisteredDevice} destination={destination}
+      {(lastRegisteredDevice||status?.status==='unpaired')&&<BarcodePilot deviceId={lastRegisteredDevice} destination={destination}
+        confirmedDeviceId={connection==='online'?(status?.status==='unpaired'?null:paired?.device.id):undefined}
         online={connection==='online'&&paired?.device.id===lastRegisteredDevice} refreshStatus={refresh} onAttendanceChanged={invalidateRoster} retryRef={scanRetry}/>}
       {!displayOnly&&connection!=='checking'&&!destination&&!showPrelaunchMessage&&
         <small className="kiosk-keypad-hint stark-muted">Keypad: Enter for the main action{!pair&&connection!=='offline'?' · + to reload':''}</small>}

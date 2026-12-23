@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { isPilotId } from '@stark/shared';
 import { readKioskRoster } from './kiosk-roster.js';
 import { recordBarcode } from './attendance.js';
+import { pruneTestReceipts } from './kiosk-test-retention.js';
 import { currentKioskTest, previewKioskTestManual, recordKioskTest, recordKioskTestManual, testDurationMs } from './kiosk-test.js';
 import type { createDatabase } from './database.js';
 import { activationLock, rosterLock, type Transaction as Tx } from './transaction-locks.js';
@@ -119,10 +120,7 @@ export function createKioskAdmin(db:DB, origin:string) {
       if(!!prior===parsed.data.enabled)return {status:200,test:prior};
       const test=parsed.data.enabled?{id:randomUUID(),expiresAt:new Date(now.getTime()+testDurationMs)}:null;
       await KioskDevice.where({id:device.id}).updateFirst({testId:test?.id??null,testExpiresAt:test?.expiresAt??null});
-      if(test){
-        const cutoff=new Date(now.getTime()-24*60*60_000).toISOString();
-        await tx.execute(tx.raw.sql`DELETE FROM kiosk_test_scans WHERE device_id=${device.id}::uuid AND processed_at<${cutoff}::timestamptz`.affectedCount().build());
-      }
+      if(test)await pruneTestReceipts(tx,now);
       await KioskAudit.create({deviceId:device.id,actorId,action:test?'KIOSK_TEST_STARTED':'KIOSK_TEST_ENDED',
         detail:test?'Expires '+test.expiresAt.toISOString():null});
       return {status:200,test};
