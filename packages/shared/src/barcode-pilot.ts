@@ -7,6 +7,10 @@ export function isPilotId(value: unknown): value is string {
   return typeof value==='string' && pilotIds.some(id=>id===value);
 }
 
-export function isTestStudentId(value: unknown): value is string {
-  return typeof value==='string' && /^[0-9]{1,64}$/.test(value);
+// Compatibility name: both modes use the same numeric student identity.
+export {isStudentId as isTestStudentId} from './student-identity.js';
+
+export function pilotStudentName(id:string) {
+  const index=pilotIds.findIndex(value=>value===id);
+  return pilotStudentNames[index]??null;
 }

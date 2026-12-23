@@ -10,6 +10,7 @@ import { studentsResource, useAdminList } from './data-provider.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson } from './admin-api.js';
 import { FormGraduationYearField } from '../../../packages/shared/ui/radix-form.js';
+import {displayStudentName as name,studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
 import './students.css';
 
 type StudentFields = {externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;active:boolean};
@@ -21,7 +22,6 @@ const fields: [keyof StudentFields,string][]=[['externalId','Student ID'],['firs
 function toDraft(s:Student):Draft {
   return {externalId:s.externalId,firstName:s.firstName??'',lastName:s.lastName??'',preferredName:s.preferredName??'',graduationYear:s.graduationYear?.toString()??'',active:s.active};
 }
-function name(s:Pick<StudentFields,'firstName'|'lastName'|'preferredName'>) {return [s.preferredName?.trim()||s.firstName?.trim(),s.lastName?.trim()].filter(Boolean).join(' ');}
 const messages:Record<string,string>={duplicate_id:'That student ID is already assigned. Edit the existing student instead.',stale_student:'This student was changed elsewhere. Cancel and refresh before editing again.',provisional_id_locked:'Complete the roster details without changing the captured ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your session expired. Sign in again.'};
 
 export function StudentManagement({accountId}:{accountId:string}) {
@@ -80,8 +80,8 @@ export function StudentManagement({accountId}:{accountId:string}) {
   function field(key:'externalId'|'firstName'|'lastName'|'preferredName',label:string,required=false) {
     const numeric=key==='externalId';
     return <AdminTextField label={label} value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
-        required={required} disabled={saving||(key==='externalId'&&editing?.firstName===null)} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?'[0-9]+':undefined}
-        maxLength={key==='externalId'?64:100} autoComplete="off" />;
+        required={required} disabled={saving||(key==='externalId'&&editing?.firstName===null)} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
+        maxLength={key==='externalId'?studentIdMaxLength:100} autoComplete="off" />;
   }
   const submitLabel=editing?(saving?'Saving…':'Save student'):(saving?'Adding…':'Add');
   const rosterForm = <Grid asChild columns="minmax(0, 1fr)" gap="4"><form onSubmit={save}>

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { parseRosterCsv, rosterCsv, RosterCsvValidationError } from './student-roster-csv.js';
 import express from 'express';
 import { z } from 'zod';
+import { studentIdFormSchema } from './student-id-schema.js';
 import type { createDatabase } from './database.js';
 import { rosterLock } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -9,7 +10,7 @@ import { hasPermission, type HumanPrincipal } from './human-identity.js';
 type Database = ReturnType<typeof createDatabase>;
 type RosterStudent = Awaited<ReturnType<Database['orm']['public']['Student']['all']>>[number];
 const fields = z.strictObject({
-  externalId: z.string().trim().min(1).max(64).regex(/^[0-9]+$/),
+  externalId: studentIdFormSchema,
   firstName: z.string().trim().min(1).max(100),
   lastName: z.string().trim().min(1).max(100),
   preferredName: z.string().trim().min(1).max(100).nullable(),

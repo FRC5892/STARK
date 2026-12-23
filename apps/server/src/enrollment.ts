@@ -2,6 +2,7 @@ import express from 'express';
 import {createHash,randomBytes} from 'node:crypto';
 import {rateLimit} from 'express-rate-limit';
 import {z} from 'zod';
+import {studentIdFormSchema} from './student-id-schema.js';
 import type {createDatabase} from './database.js';
 import {hasPermission,loadHumanPrincipal,type HumanPrincipal} from './human-identity.js';
 import {rosterLock,type Transaction} from './transaction-locks.js';
@@ -10,7 +11,7 @@ type DB=ReturnType<typeof createDatabase>;
 const token=z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const id=z.uuid();
 const name=z.string().trim().min(1).max(100);
-const externalId=z.string().trim().min(1).max(64).regex(/^[0-9]+$/);
+const externalId=studentIdFormSchema;
 const details=z.strictObject({
   externalId,firstName:name,lastName:name,preferredName:name.nullable(),
   graduationYear:z.number().int().min(1900).max(2200),

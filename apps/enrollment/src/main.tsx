@@ -5,6 +5,7 @@ import '@radix-ui/themes/styles.css';
 import {FormPrimaryButton,FormGraduationYearField,FormTextField} from '../../../packages/shared/ui/radix-form.js';
 import {useMediaQuery} from '../../../packages/shared/ui/use-media-query.js';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
+import {studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
 import './style.css';
 
 type Screen='loading'|'open'|'closed'|'sent'|'unavailable';
@@ -84,7 +85,7 @@ function Enrollment(){
         <p>A mentor may check your details. This doesn’t check you in for attendance.</p></>:
       <><h2>{session?.name}</h2><p>Enter your details for the team roster</p>
         <Flex asChild direction="column" gap="3"><form onSubmit={send}>
-          <FormTextField label="Student ID" required inputMode="numeric" pattern="[0-9]+" autoComplete="off" maxLength={64}
+          <FormTextField label="Student ID" required inputMode="numeric" pattern={studentIdPattern} autoComplete="off" maxLength={studentIdMaxLength}
             value={draft.externalId} disabled={saving} onChange={e=>update('externalId',e.target.value)}/>
           <FormTextField label="First name" required autoComplete="given-name" maxLength={100}
             value={draft.firstName} disabled={saving} onChange={e=>update('firstName',e.target.value)}/>

@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {displayStudentName} from '@stark/shared';
+import {decideAttendanceToggle,meetingDay,scanInputFields,scanTimeIssue,futureToleranceMs} from './attendance-scan.js';
+
+// Existing imports of these pure helpers remain valid.
+export {decideAttendanceToggle,duplicateScanMs,meetingDay,nextAttendanceAction,type LastAttendance} from './attendance-scan.js';
 import type { createDatabase } from './database.js';
 import { activationLock, rosterLock } from './transaction-locks.js';
 import { studentIdentityRef, verifyManualProof, type ManualProof } from './kiosk-manual-proof.js';
@@ -6,46 +11,16 @@ import { studentIdentityRef, verifyManualProof, type ManualProof } from './kiosk
 type Database = ReturnType<typeof createDatabase>;
 
 const scanInput = z.strictObject({
-  requestId: z.uuid().transform(s=>s.toLowerCase()),
+  ...scanInputFields,
   activationId: z.uuid().transform(s=>s.toLowerCase()),
-  externalId: z.string().regex(/^[0-9]{1,64}$/),
-  capturedAt: z.iso.datetime({precision:3}),
 });
-
-export const duplicateScanMs = 5_000;
-const staleMs = 60_000;
-const futureToleranceMs = 5_000;
-const dayFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone:'America/Chicago', year:'numeric', month:'2-digit', day:'2-digit',
-});
-
-export function meetingDay(at: Date) {
-  const parts = dayFormat.formatToParts(at);
-  const part = (kind: Intl.DateTimeFormatPartTypes) => parts.find(x=>x.type===kind)!.value;
-  return [part('year'),part('month'),part('day')].join('-');
-}
 
 type Action = 'checked_in' | 'checked_out';
 type ReviewReason = 'activation_closed' | 'scan_time' | 'meeting_day_changed' | 'state_changed';
 type Rejection = 'duplicate_scan' | 'inactive_student';
 type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date; studentName?:string} |
   {outcome:'review_required'; reason:string} | {outcome:Rejection};
-export function displayName(student:{firstName:string|null;preferredName:string|null;lastName:string|null}) {
-  return [student.preferredName??student.firstName,student.lastName].filter(Boolean).join(' ').trim();
-}
 type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'|'test_mode_active'|'manual_expired'|'manual_changed'};
-
-// Both ledgers use the same decision for a new scan, independent of input method.
-// The caller supplies only the most recent event, not a proposed action.
-export type LastAttendance={at:Date;open:boolean};
-export function nextAttendanceAction(last:LastAttendance|null,now:Date):Action {
-  return last&&meetingDay(last.at)===meetingDay(now)&&last.open?'checked_out':'checked_in';
-}
-export function decideAttendanceToggle(last:LastAttendance|null,capturedAt:Date,now:Date){
-  if(last&&meetingDay(last.at)===meetingDay(now)&&now.getTime()-last.at.getTime()<duplicateScanMs)return 'duplicate_scan' as const;
-  if(last&&last.at>capturedAt)return 'state_changed' as const;
-  return nextAttendanceAction(last,now);
-}
 
 /**
  * Shared attendance transaction. The HTTP adapter supplies the hash of the
@@ -82,7 +57,7 @@ export async function recordBarcode(
         const session=active&&!active.closedAt&&!(device.testId&&device.testExpiresAt&&device.testExpiresAt>receivedAt)?
           await AttendanceSession.where({id:event.sessionId}).first():null;
         const student=session?await Student.where({id:session.studentId,active:true}).first():null;
-        const studentName=student?displayName(student):'';
+        const studentName=student?displayStudentName(student):'';
         return {outcome:existing.outcome,detailsPending:existing.detailsPending,occurredAt:event.occurredAt,...(studentName?{studentName}:{})};
       }
       if(existing.outcome==='review_required'&&existing.reviewReason!==null)
@@ -114,9 +89,9 @@ export async function recordBarcode(
     }
 
     if(activation.closedAt || activation.openSlot!=='active') return review('activation_closed');
-    if(meetingDay(capturedAt)!==day || meetingDay(receivedAt)!==day) return review('meeting_day_changed');
-    if(now.getTime()-capturedAt.getTime()>staleMs || capturedAt.getTime()-receivedAt.getTime()>futureToleranceMs ||
-       capturedAt.getTime()<activation.openedAt.getTime()-futureToleranceMs) return review('scan_time');
+    const timeIssue=scanTimeIssue(capturedAt,receivedAt,now);
+    if(timeIssue)return review(timeIssue);
+    if(capturedAt.getTime()<activation.openedAt.getTime()-futureToleranceMs)return review('scan_time');
 
     if(student && !student.active) return reject('inactive_student');
     const last=student ? await AttendanceSession.where({studentId:student.id,meetingDay:day})
@@ -152,7 +127,7 @@ export async function recordBarcode(
     }
     await AttendanceRequest.create({...request,outcome,detailsPending});
     await AttendanceEvent.create({requestId,sessionId,action:outcome,occurredAt:now,source:'kiosk_barcode'});
-    const studentName=displayName(student);
+    const studentName=displayStudentName(student);
     return {outcome,detailsPending,occurredAt:now,...(studentName?{studentName}:{})};
   });
 }

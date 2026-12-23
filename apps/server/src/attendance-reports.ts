@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import {adminStudentLabel} from '@stark/shared';
 import { meetingDay } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -32,8 +33,9 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
       GROUP BY s.student_id
     )
     SELECT u.id::text AS id,
-      coalesce(nullif(concat_ws(' ',coalesce(u.preferred_name,u.first_name),u.last_name),''),
-        'ID ' || u.external_id) AS "studentName",
+      CASE WHEN u.first_name IS NULL THEN u.external_id ELSE '' END AS "externalId",
+      coalesce(u.first_name,'') AS "firstName",
+      coalesce(u.last_name,'') AS "lastName",coalesce(u.preferred_name,'') AS "preferredName",
       coalesce(t.completed_ms,0)::text AS "completedMs",
       coalesce(t.approved_ms,0)::text AS "approvedMs",
       coalesce(t.pending_count,0)::text AS "pendingCount",
@@ -45,12 +47,12 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
     ORDER BY lower(u.last_name) NULLS LAST,
       lower(coalesce(u.preferred_name,u.first_name)) NULLS LAST, u.external_id, u.id
     LIMIT NULLIF(${page===null?0:pageSize+1},0) OFFSET ${page===null?0:(page-1)*pageSize}
-  `.returnsRow({id:'pg/text@1',studentName:'pg/text@1',
+  `.returnsRow({id:'pg/text@1',externalId:'pg/text@1',firstName:'pg/text@1',lastName:'pg/text@1',preferredName:'pg/text@1',
     completedMs:'pg/text@1',approvedMs:'pg/text@1',pendingCount:'pg/text@1',
     meetingCount:'pg/text@1',sessionCount:'pg/text@1'}).build());
   const students=(page===null?rows:rows.slice(0,pageSize)).map(row=>{
     const completedMs=Number(row.completedMs),approvedMs=Number(row.approvedMs);
-    return {id:row.id,studentName:row.studentName,completedMs,approvedMs,
+    return {id:row.id,studentName:adminStudentLabel(row),completedMs,approvedMs,
       pendingCount:Number(row.pendingCount),meetingCount:Number(row.meetingCount),
       sessionCount:Number(row.sessionCount),totalMs:completedMs+approvedMs};
   });

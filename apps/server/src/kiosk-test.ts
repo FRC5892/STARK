@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { isTestStudentId } from '@stark/shared';
 import type { createDatabase } from './database.js';
 import { activationLock } from './transaction-locks.js';
-import { decideAttendanceToggle, meetingDay, nextAttendanceAction, type LastAttendance } from './attendance.js';
+import { decideAttendanceToggle, meetingDay, nextAttendanceAction, scanInputFields,scanTimeIssue,type LastAttendance } from './attendance-scan.js';
 import { verifyManualProof, type ManualProof } from './kiosk-manual-proof.js';
 
 type DB=ReturnType<typeof createDatabase>;
@@ -14,8 +13,7 @@ export function currentKioskTest(device:TestSettings,now=new Date()){
 }
 
 const testBarcode=z.strictObject({
-  requestId:z.uuid().transform(s=>s.toLowerCase()),testId:z.uuid().transform(s=>s.toLowerCase()),
-  externalId:z.string().refine(isTestStudentId),capturedAt:z.iso.datetime({precision:3}),
+  ...scanInputFields,testId:z.uuid().transform(s=>s.toLowerCase()),
 });
 type RecordedOutcome='checked_in'|'checked_out'|'duplicate_scan';
 type Result={outcome:RecordedOutcome|'test_ended'|'test_scan_expired'|'manual_expired'|'manual_changed'}|
@@ -56,8 +54,7 @@ export async function recordKioskTest(db:DB,credentialHash:string,input:unknown,
 
     const now=clock(), current=currentKioskTest(device,now);
     if(current?.id!==testId)return {outcome:'test_ended'};
-    const age=now.getTime()-capturedAt.getTime();
-    if(age>60_000||age< -5_000||meetingDay(now)!==meetingDay(capturedAt))return {outcome:'test_scan_expired'};
+    if(scanTimeIssue(capturedAt,now,now))return {outcome:'test_scan_expired'};
     const last=await latestTestEvent(tx,device.id,testId,badge);
     const priorAttendance=testLastAttendance(last);
     if(manual){
