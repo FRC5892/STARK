@@ -98,10 +98,9 @@ Attendance and administrative writers share PostgreSQL transaction-level advisor
 
 Distinct accidental scans inside five seconds of the previous action are suppressed per student. Reject invalid IDs; do not let an inactive student initiate attendance. An uncommitted captured request older than 60 seconds or inconsistent with current data must not toggle attendance. Use server time for official attendance and capture time only for freshness and conflict detection.
 
-Manual entry has two flows:
+Manual entry shares one identity-review flow in Test mode and official attendance. First Enter requests a read-only lookup of the exact entered ID and displays the name (or a masked ID). Second Enter confirms identity, not a predicted check-in or checkout. The 15-second signed proof binds the kiosk, test/activation scope, entered ID, date and request UUID; a known official identity is also bound without exposing its internal ID. Test previews return synthetic sample names only. Official previews require an active paired kiosk, official attendance enabled and Test mode off.
 
-- In Test mode, the server returns the proposed action and a 15-second signed confirmation bound to the kiosk, test run, entered ID, date, request UUID and prior result. Confirm rechecks the state under the same lock. A committed retry returns the original result even when its confirmation expires.
-- In the official flow, the interface asks the student to confirm the entered ID, then sends the same authoritative barcode request as a normal scan. There is no official server-side preview/token endpoint yet; test confirmation does not claim to authorize an official scan.
+Confirmation uses the same attendance transaction and toggle decision as a barcode in its corresponding ledger, based on the state when the confirmed request is committed. The normal freshness, duplicate and identity checks still apply. A cancelled review creates nothing; a committed retry returns its original receipt even after the proof expires. Cached older clients can reconcile saved Test confirmations through compatibility aliases until they reload.
 
 Persist unresolved requests, serialize sending and reconcile one student's in-flight request before sending another toggle for that identity. Other students can continue scanning while online. Use the native numeric keyboard, physical keypad or scanner; no separate custom keypad.
 
@@ -132,7 +131,7 @@ Paths below are relative to `/api/v1`; they are not a public access grant.
 | Student enrollment | POST /enrollment/session, POST /enrollment/submit (temporary token) |
 | Users and audits | GET/POST /admin/users, PATCH /admin/users/:id, GET /admin/security-logs |
 | Kiosk administration | GET /admin/kiosks, GET /admin/kiosks/audit, POST /admin/kiosks/pair, PATCH /admin/kiosks/:id, POST /admin/kiosks/:id/{activate,deactivate,revoke,test} |
-| Kiosk device | GET /kiosk/status, POST /kiosk/pair/{start,claim}, GET /kiosk/attendance/roster, POST /kiosk/attendance/test, POST /kiosk/attendance/test/manual/{preview,confirm} |
+| Kiosk device | GET /kiosk/status, POST /kiosk/pair/{start,claim}, GET /kiosk/attendance/roster, POST /kiosk/attendance/test, POST /kiosk/attendance/manual/{preview,confirm} (legacy Test aliases retained) |
 | Gated local or official barcode | POST /kiosk/attendance/barcode (only mounted when explicitly enabled) |
 
 Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). Sheets and external machine-authenticated access are not yet implemented.

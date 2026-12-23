@@ -8,7 +8,8 @@ import test from 'node:test';
 import { createDatabase } from '../apps/server/dist/database.js';
 import { createKioskAdmin,createKioskAuth } from '../apps/server/dist/kiosk-auth.js';
 import { startTestReceiptRetention, testReceiptRetentionMs } from '../apps/server/dist/kiosk-test-retention.js';
-import { previewKioskTestManual,recordKioskTest,recordKioskTestManual } from '../apps/server/dist/kiosk-test.js';
+import { recordKioskTest } from '../apps/server/dist/kiosk-test.js';
+import { previewKioskManual, recordKioskManual } from '../apps/server/dist/kiosk-manual.js';
 
 test('a test session is device-scoped, time-limited, replay-safe, and never records attendance',async()=>{
   assert.ok(process.env.DATABASE_URL,'Set DATABASE_URL to a disposable test database');
@@ -56,8 +57,8 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.equal(main.device.activation.id,activation.id);
     assert.equal(main.device.test,null);
     const manual={testId:current.id,externalId:'00000000001235'};
-    const previewPath='/kiosk/attendance/test/manual/preview';
-    const confirmPath='/kiosk/attendance/test/manual/confirm';
+    const previewPath='/kiosk/attendance/manual/preview';
+    const confirmPath='/kiosk/attendance/manual/confirm';
     assert.equal((await post(previewPath,manual)).status,401);
     assert.equal((await post(previewPath,manual,{cookie:cookies[1],origin:'https://wrong.example'})).status,403);
     assert.equal((await post(previewPath,{...manual,externalId:'123ABC'},{cookie:cookies[1]})).status,400);
@@ -66,7 +67,8 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.equal(preview.status,200);
     assert.equal(preview.headers.get('cache-control'),'no-store');
     const review=await preview.json();
-    assert.equal(review.action,'checked_in');
+    assert.equal(review.action,undefined);
+    assert.equal(typeof review.studentName,'string');
     const confirm={...manual,requestId:review.requestId,confirmation:review.confirmation,capturedAt:new Date().toISOString()};
     assert.equal(await KioskTestScan.where({id:confirm.requestId}).first(),null);
     assert.equal((await post(confirmPath,confirm)).status,401);
@@ -77,16 +79,19 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.equal(await Student.where({externalId:manual.externalId}).first(),null);
     assert.equal(await AttendanceRequest.where({id:confirm.requestId}).first(),null);
     const offset=Date.now()+6000, at=ms=>()=>new Date(offset+ms);
-    const checkoutReview=await previewKioskTestManual(db,hashes[1],manual,at(0));
-    assert.equal(checkoutReview.action,'checked_out');
-    const checkoutConfirm={...manual,requestId:checkoutReview.requestId,confirmation:checkoutReview.confirmation,capturedAt:at(1000)().toISOString()};
+    const checkoutReview=await previewKioskManual(db,hashes[1],manual,false,at(0));
+    assert.equal(checkoutReview.action,undefined);
+    const checkoutConfirm={...manual,requestId:checkoutReview.requestId,confirmation:checkoutReview.confirmation,capturedAt:at(7000)().toISOString()};
     const changed={...manual,requestId:randomUUID(),capturedAt:at(1000)().toISOString()};
     assert.deepEqual(await recordKioskTest(db,hashes[1],changed,at(1000)),{outcome:'checked_out'});
-    assert.deepEqual(await recordKioskTestManual(db,hashes[1],checkoutConfirm,at(2000)),{outcome:'test_manual_changed'});
-    assert.equal(await KioskTestScan.where({id:checkoutConfirm.requestId}).first(),null);
-    const expiredReview=await previewKioskTestManual(db,hashes[1],manual,at(2000));
-    const expiredConfirm={...manual,requestId:expiredReview.requestId,confirmation:expiredReview.confirmation,capturedAt:at(18_000)().toISOString()};
-    assert.deepEqual(await recordKioskTestManual(db,hashes[1],expiredConfirm,at(18_000)),{outcome:'test_manual_expired'});
+    // Identity review does not bind the predicted toggle. A scan between
+    // review and the user's confirm changes the action, not the identity.
+    assert.deepEqual(await recordKioskManual(db,hashes[1],checkoutConfirm,false,at(7000)),{outcome:'checked_in'});
+    assert.deepEqual(await recordKioskManual(db,hashes[1],checkoutConfirm,false,at(30_000)),{outcome:'checked_in'});
+    assert.equal((await KioskTestScan.where({id:checkoutConfirm.requestId}).first()).outcome,'checked_in');
+    const expiredReview=await previewKioskManual(db,hashes[1],manual,false,at(8000));
+    const expiredConfirm={...manual,requestId:expiredReview.requestId,confirmation:expiredReview.confirmation,capturedAt:at(24_000)().toISOString()};
+    assert.deepEqual(await recordKioskManual(db,hashes[1],expiredConfirm,false,at(24_000)),{outcome:'manual_expired'});
     assert.equal(await KioskTestScan.where({id:expiredConfirm.requestId}).first(),null);
 
     const request={externalId:good,testId:current.id,requestId:randomUUID(),capturedAt:new Date().toISOString()};
@@ -112,12 +117,21 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.deepEqual(await (await scan(realScan)).json(),{outcome:'checked_in'});
     assert.equal((await KioskTestScan.where({id:realScan.requestId}).first()).badge,raw);
     const realReview=await (await post(previewPath,{testId:current.id,externalId:raw},{cookie:cookies[1]})).json();
-    assert.equal(realReview.action,'checked_out');
+    assert.equal(realReview.action,undefined);
+    assert.equal(realReview.studentName,null);
     const manualRaw={...realScan,requestId:realReview.requestId,confirmation:realReview.confirmation,capturedAt:new Date().toISOString()};
     assert.deepEqual(await (await post(confirmPath,manualRaw,{cookie:cookies[1]})).json(),{outcome:'duplicate_scan'});
     assert.equal(await Student.where({externalId:raw}).first(),null);
     assert.equal(await AttendanceRequest.where({id:realScan.requestId}).first(),null);
     assert.equal(await AttendanceRequest.where({id:manualRaw.requestId}).first(),null);
+    // Cached old bundles can finish and reconcile a previously reviewed Test entry.
+    const legacyBadge='000000098765';
+    const legacyReview=await (await post('/kiosk/attendance/test/manual/preview',{testId:current.id,externalId:legacyBadge},{cookie:cookies[1]})).json();
+    assert.equal(legacyReview.action,'checked_in');
+    const legacyConfirm={testId:current.id,externalId:legacyBadge,requestId:legacyReview.requestId,confirmation:legacyReview.confirmation,capturedAt:new Date().toISOString()};
+    assert.deepEqual(await (await post('/kiosk/attendance/test/manual/confirm',legacyConfirm,{cookie:cookies[1]})).json(),{outcome:'checked_in'});
+    assert.deepEqual(await (await post(confirmPath,legacyConfirm,{cookie:cookies[1]})).json(),{outcome:'checked_in'});
+    assert.equal((await post(previewPath,{activationId:activation.id,externalId:good},{cookie:cookies[0]})).status,403);
     // After expiration the old UUID may replay, but an unseen UUID never writes.
     await KioskDevice.where({id:phone.id}).updateFirst({testExpiresAt:new Date(Date.now()-1000)});
     assert.equal((await status(1)).device.test,null);

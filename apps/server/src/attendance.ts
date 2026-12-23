@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { createDatabase } from './database.js';
 import { activationLock, rosterLock } from './transaction-locks.js';
+import { studentIdentityRef, verifyManualProof, type ManualProof } from './kiosk-manual-proof.js';
 
 type Database = ReturnType<typeof createDatabase>;
 
@@ -29,10 +30,22 @@ type ReviewReason = 'activation_closed' | 'scan_time' | 'meeting_day_changed' | 
 type Rejection = 'duplicate_scan' | 'inactive_student';
 type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date; studentName?:string} |
   {outcome:'review_required'; reason:string} | {outcome:Rejection};
-function displayName(student:{firstName:string|null;preferredName:string|null;lastName:string|null}) {
+export function displayName(student:{firstName:string|null;preferredName:string|null;lastName:string|null}) {
   return [student.preferredName??student.firstName,student.lastName].filter(Boolean).join(' ').trim();
 }
-type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'|'test_mode_active'};
+type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'|'test_mode_active'|'manual_expired'|'manual_changed'};
+
+// Both ledgers use the same decision for a new scan, independent of input method.
+// The caller supplies only the most recent event, not a proposed action.
+export type LastAttendance={at:Date;open:boolean};
+export function nextAttendanceAction(last:LastAttendance|null,now:Date):Action {
+  return last&&meetingDay(last.at)===meetingDay(now)&&last.open?'checked_out':'checked_in';
+}
+export function decideAttendanceToggle(last:LastAttendance|null,capturedAt:Date,now:Date){
+  if(last&&meetingDay(last.at)===meetingDay(now)&&now.getTime()-last.at.getTime()<duplicateScanMs)return 'duplicate_scan' as const;
+  if(last&&last.at>capturedAt)return 'state_changed' as const;
+  return nextAttendanceAction(last,now);
+}
 
 /**
  * Shared attendance transaction. The HTTP adapter supplies the hash of the
@@ -40,7 +53,7 @@ type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'
  * deployment's attendance policy.
  */
 export async function recordBarcode(
-  db: Database, credentialHash: string, input: unknown, clock = () => new Date(),
+  db: Database, credentialHash: string, input: unknown, clock = () => new Date(), manual?:ManualProof,
 ): Promise<AttendanceResult> {
   const parsed = scanInput.safeParse(input);
   if(!parsed.success) return {outcome:'invalid_input'};
@@ -81,6 +94,15 @@ export async function recordBarcode(
     if(device.testId && device.testExpiresAt && device.testExpiresAt>receivedAt) return {outcome:'test_mode_active'};
     const activation = await KioskActivation.where({id:activationId,deviceId:device.id}).first();
     if(!activation) return {outcome:'activation_mismatch'};
+    const now=clock(), day=meetingDay(now);
+    let student = await Student.where({externalId}).first();
+    if(manual){
+      const verified=verifyManualProof(manual,{deviceId:device.id,activationId,externalId,requestId},now,day);
+      if('error' in verified)return {outcome:verified.error};
+      const proof=verified.proof;
+      if(!('activationId' in proof)||(proof.identityRef!==null&&(!student||studentIdentityRef(student.id,manual.key)!==proof.identityRef)))
+        return {outcome:'manual_changed'};
+    }
     const request = {id:requestId,deviceId:device.id,activationId,externalId,capturedAt,receivedAt};
     async function review(reason: ReviewReason): Promise<Outcome> {
       await AttendanceRequest.create({...request,outcome:'review_required',reviewReason:reason});
@@ -92,19 +114,16 @@ export async function recordBarcode(
     }
 
     if(activation.closedAt || activation.openSlot!=='active') return review('activation_closed');
-    const now = clock();
-    const day = meetingDay(now);
     if(meetingDay(capturedAt)!==day || meetingDay(receivedAt)!==day) return review('meeting_day_changed');
     if(now.getTime()-capturedAt.getTime()>staleMs || capturedAt.getTime()-receivedAt.getTime()>futureToleranceMs ||
        capturedAt.getTime()<activation.openedAt.getTime()-futureToleranceMs) return review('scan_time');
 
-    let student = await Student.where({externalId}).first();
     if(student && !student.active) return reject('inactive_student');
     const last=student ? await AttendanceSession.where({studentId:student.id,meetingDay:day})
       .orderBy(s=>s.checkInAt.desc()).first() : null;
-    const lastAt=last?.checkOutAt??last?.checkInAt;
-    if(lastAt && now.getTime()-lastAt.getTime()<duplicateScanMs) return reject('duplicate_scan');
-    if((lastAt && lastAt>capturedAt) || (student && student.updatedAt>capturedAt)) return review('state_changed');
+    const decision=decideAttendanceToggle(last?{at:last.checkOutAt??last.checkInAt,open:last.openSlot==='open'}:null,capturedAt,now);
+    if(decision==='duplicate_scan')return reject(decision);
+    if(decision==='state_changed'||(student&&student.updatedAt>capturedAt))return review('state_changed');
 
     // An ID renamed after capture is not a new identity just because it no
     // longer matches the roster. Check this uncommon path only on a miss.
@@ -119,9 +138,10 @@ export async function recordBarcode(
 
     const detailsPending=student.firstName===null;
     const open=last?.openSlot==='open'?last:null;
-    const outcome: Action=open?'checked_out':'checked_in';
+    const outcome: Action=decision;
     let sessionId: string;
-    if(open){
+    if(outcome==='checked_out'){
+      if(!open)throw new Error('Missing open attendance session');
       sessionId=open.id;
       await AttendanceSession.where({id:sessionId}).updateFirst({
         checkOutAt:now,openSlot:null,creditedMs:BigInt(now.getTime()-open.checkInAt.getTime()),

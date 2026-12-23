@@ -17,6 +17,7 @@ The hosted configuration does not enable official attendance. Use the [local ful
 ## 2. Attendance policy (local disposable full-stack rehearsal)
 
 - [ ] Check a known student in and out, then confirm today's roster, status and hours. Try a new numeric ID and confirm a provisional record can be completed later.
+- [ ] Repeat the Test mode keypad flow in local official attendance: first Enter reviews the name or masked ID, second Enter confirms identity, cancel and erase write nothing, and the server determines check-in or checkout using the same rules as a barcode.
 - [ ] Confirm a student who forgot to check in earns zero hours; Admin cannot create or backdate attendance.
 - [ ] A prior-day open session earns zero until approval. Approve an individual and a bulk missed checkout, dismiss a stray check-in for zero, and verify the original scan and review audit remain intact. General corrections and reversals are out of v1 scope (see [requirements](PRD.md)).
 - [ ] Export Hours for an applied date range and verify the CSV includes all matching students. Preview a synthetic roster CSV with new and conflicting records, commit only expected rows, and verify the audit and existing attendance are unchanged.
