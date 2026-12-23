@@ -1,4 +1,4 @@
-import { Badge, Card, Flex, Spinner, TabNav, Text, Theme } from '@radix-ui/themes';
+import { Badge, Box, Card, Flex, SegmentedControl, Spinner, TabNav, Text, Theme } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
@@ -235,10 +235,15 @@ function AuthHome() {
           </TabNav.Root>
         </div>
         <div className="admin-tab-content" key={state.user.id+':'+state.user.role}>
-          {managing&&<Flex direction="column" mb="5">
-            <TabNav.Root aria-label="Settings navigation" size="2">
-              {managementTabs.map(([section,label])=>navLink(section,label,section===shownView))}
-            </TabNav.Root>
+          {managing&&<Flex asChild direction="column" mb="5">
+            <nav aria-label="Settings navigation">
+              <Box width={{initial:'100%',sm:'max-content'}}>
+                <SegmentedControl.Root aria-label="Settings section" size="3" value={shownView} variant="surface"
+                  onValueChange={value=>{if(value==='admins'||value==='kiosks')navigate(value);}} style={{width:'100%'}}>
+                  {managementTabs.map(([section,label])=><SegmentedControl.Item key={section} value={section}>{label}</SegmentedControl.Item>)}
+                </SegmentedControl.Root>
+              </Box>
+            </nav>
           </Flex>}
           {shownView==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:
             shownView==='kiosks'?<KioskManagement/>:

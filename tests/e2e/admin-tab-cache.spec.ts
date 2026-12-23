@@ -33,7 +33,7 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
   const management=page.getByRole('navigation',{name:'Settings navigation'});
   const manageTab=async(name:string)=>{
     if(!await management.isVisible())await tab('Settings').click();
-    await management.getByRole('link',{name,exact:true}).click();
+    await management.getByRole('radio',{name,exact:true}).click();
   };
   const showing=(name:string)=>page.getByText(name,{exact:true});
   try {

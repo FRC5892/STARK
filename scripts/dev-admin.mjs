@@ -191,18 +191,18 @@ async function checkPreview(page, role) {
   await page.getByRole('link',{name:'Students',exact:true}).click();
   if(role==='MENTOR'){
     await expect(page.getByRole('link',{name:'Settings',exact:true})).toHaveCount(0);
-    await expect(page.getByRole('link',{name:'Users',exact:true})).toHaveCount(0);
-    await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('radio',{name:'Users',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('radio',{name:'Kiosks',exact:true})).toHaveCount(0);
     return;
   }
   await page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Settings',exact:true}).click();
-  await expect(page.getByRole('navigation',{name:'Settings navigation'}).getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Settings navigation'}).getByRole('radio',{name:'Users',exact:true})).toHaveAttribute('aria-checked','true');
   await expect(page.getByText('mentor@example.test')).toBeVisible();
   await page.getByRole('button',{name:'Edit mentor@example.test'}).click();
   const adminEdit=page.getByRole('dialog',{name:'Edit user'});
   await expect(adminEdit.getByRole('switch',{name:'Account status'})).toBeChecked();
   await adminEdit.getByRole('button',{name:'Cancel'}).click();
-  await page.getByRole('link',{name:'Kiosks',exact:true}).click();
+  await page.getByRole('radio',{name:'Kiosks',exact:true}).click();
   const backup=page.locator('[data-kiosk-record]').filter({hasText:'Backup kiosk'});
   const mode=backup.getByRole('switch',{name:'Test mode'});
   await expect(mode).not.toBeChecked();
