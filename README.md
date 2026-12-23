@@ -1,5 +1,7 @@
 # STARK
 
+[![CI](https://github.com/FRC5892/STARK/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FRC5892/STARK/actions/workflows/ci.yml)
+
 **Student Time and Attendance Record Keeping**
 
 STARK helps FIRST Robotics Competition teams track student attendance and participation hours. It was built for Team 5892 (Energy Heroes) and Team 6243 (Energy Nerds).
@@ -49,6 +51,7 @@ This opens Admin and Kiosk with a disposable database and synthetic accounts. No
 - [UI style guide](docs/UI_STYLE_GUIDE.md) — shared design patterns
 - [Deployment](docs/DEPLOYMENT.md) and [Google sign-in](docs/GOOGLE_AUTH_SETUP.md) — setup and operations
 - [Pilot checklist](docs/PILOT_CHECKLIST.md) — checks before using real data
-- [Dependency policy](docs/DEPENDENCIES.md) and [contributor guidance](AGENTS.md)
+- [Dependency policy](docs/DEPENDENCIES.md)
+- [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md)
 
 For background, see the [foundation plan](docs/FOUNDATION.md) and [hosting evaluation](docs/HOSTING_FEASIBILITY.md).
