@@ -64,7 +64,9 @@ test('a previously opened kiosk relaunches offline and reconnects before accepti
   expect(scans).toBe(0);
   release();
   await expect(badge(reopened)).toHaveText('Test mode');
-  await expect(reopened.locator('.barcode-scanner-ready')).toBeVisible();
+  // The scanner panel appears as soon as status returns, but barcode
+  // capture stays disabled until the saved-scan queue has loaded from IndexedDB.
+  await expect(reopened.getByRole('button',{name:'Scan or use keypad'})).toBeEnabled();
   await reopened.keyboard.type('STARK:00000000001234');
   await reopened.keyboard.press('Enter');
   await expect.poll(()=>scans).toBe(1);
