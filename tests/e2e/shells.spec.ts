@@ -56,7 +56,7 @@ test('Users screen is restricted to system administrators and supports approvals
   await page.goto('/admin/?view=settings');
   await expect(page.getByRole('heading',{name:'Users'})).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Settings',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('navigation',{name:'Settings navigation'}).getByRole('link',{name:'Users',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('navigation',{name:'Settings navigation'}).getByRole('radio',{name:'Users',exact:true})).toHaveAttribute('aria-checked','true');
   await expect(page.getByRole('heading',{name:'User accounts',exact:true})).toHaveCount(0);
   await expect(page.getByRole('table',{name:'User accounts'}).or(page.getByRole('list',{name:'User accounts'}))).toBeVisible();
   const adminActions=page.getByRole('group',{name:'User actions'});
@@ -105,7 +105,7 @@ test('Users screen is restricted to system administrators and supports approvals
   await expect(page.getByRole('heading',{name:'Users'})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Settings',exact:true})).toHaveCount(0);
   await expect(page.getByRole('navigation',{name:'Settings navigation'})).toHaveCount(0);
-  await expect(page.getByRole('link',{name:'Kiosks',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('radio',{name:'Kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
 });
@@ -164,9 +164,9 @@ test('administrator can pair and enable or disable from mobile device management
   await expect(page.getByRole('heading',{name:'Users'})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Reload app',exact:true})).toBeEnabled();
-  const kiosksTab=page.getByRole('link',{name:'Kiosks',exact:true});
+  const kiosksTab=page.getByRole('radio',{name:'Kiosks',exact:true});
   await kiosksTab.click();
-  await expect(kiosksTab).toHaveAttribute('aria-current','page');
+  await expect(kiosksTab).toHaveAttribute('aria-checked','true');
   const kioskActions=page.getByRole('group',{name:'Kiosk actions'});
   await expect(page.getByText('Enable each kiosk you want ready to scan.',{exact:false})).toBeVisible();
   const kioskActionsButtons=kioskActions.getByRole('button');

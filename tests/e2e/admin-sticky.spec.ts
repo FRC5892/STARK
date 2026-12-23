@@ -43,7 +43,7 @@ for(const {width,height,inset} of [
     const manage=navigation.getByRole('link',{name:'Settings',exact:true});
     const management=page.getByRole('navigation',{name:'Settings navigation'});
     await expect(manage).toHaveAttribute('aria-current','page');
-    await expect(management.getByRole('link',{name:'Kiosks'})).toHaveAttribute('aria-current','page');
+    await expect(management.getByRole('radio',{name:'Kiosks'})).toHaveAttribute('aria-checked','true');
     const students=navigation.getByRole('link',{name:'Students'});
     await expect(students).toHaveAttribute('href','/admin/?view=students');
     await students.press('Enter');
@@ -52,8 +52,8 @@ for(const {width,height,inset} of [
     await expectDocked();
     await expect(management).toHaveCount(0);
     await manage.click();
-    await expect(management.getByRole('link',{name:'Kiosks'})).toHaveAttribute('aria-current','page');
-    await management.getByRole('link',{name:'Users'}).click();
+    await expect(management.getByRole('radio',{name:'Kiosks'})).toHaveAttribute('aria-checked','true');
+    await management.getByRole('radio',{name:'Users'}).click();
     await expect(page.getByRole('list',{name:'User accounts'})).toBeVisible();
     await expectDocked();
   });
@@ -141,3 +141,53 @@ test('the Admin header paints above the sticky inset before the tabs reach it',a
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
   await expect.poll(()=>navigation.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(76);
 });
+
+
+for(const width of [390,1100]){
+  test(`Admin header has a smaller gap above the main tab bar at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+    await sparseAdmin(page);
+    const navigation=page.getByRole('navigation',{name:'Admin navigation'});
+    const geometry=()=>navigation.evaluate(nav=>{
+      const header=document.querySelector('.admin-heading')!.getBoundingClientRect();
+      const content=document.querySelector('.admin-tab-content')!.getBoundingClientRect();
+      const main=nav.getBoundingClientRect();
+      const dock=nav.parentElement!.getBoundingClientRect();
+      return {above:Math.round(main.top-header.bottom),below:Math.round(content.top-dock.bottom)};
+    });
+    await expect.poll(geometry).toEqual({above:12,below:24});
+    if(preview)await page.screenshot({path:`${preview}/Admin compact main tabs ${width}.png`,animations:'disabled'});
+    await page.evaluate(()=>document.documentElement.style.setProperty('--admin-tab-top-inset','47px'));
+    await expect.poll(geometry).toEqual({above:12,below:24});
+  });
+}
+
+
+for(const width of [320,390,1100]){
+  test(`Settings segments stay accessible and preserve routes at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:844});
+    await sparseAdmin(page);
+    const primary=page.getByRole('navigation',{name:'Admin navigation'});
+    const secondary=page.getByRole('navigation',{name:'Settings navigation'});
+    const group=secondary.getByLabel('Settings section',{exact:true});
+    const users=group.getByRole('radio',{name:'Users',exact:true});
+    const kiosks=group.getByRole('radio',{name:'Kiosks',exact:true});
+    await expect(primary.getByRole('link',{name:'Settings'})).toHaveAttribute('aria-current','page');
+    await expect(kiosks).toHaveAttribute('aria-checked','true');
+    await expect(group).toBeVisible();
+    const heights=await group.getByRole('radio').evaluateAll(items=>items.map(item=>Math.round(item.getBoundingClientRect().height)));
+    expect(heights).toEqual([40,40]);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await users.press('Space');
+    await expect(page).toHaveURL(/view=admins/);
+    await expect(users).toHaveAttribute('aria-checked','true');
+    await expect(page.getByRole('heading',{name:'Users'})).toBeVisible();
+    await kiosks.click();
+    await expect(page).toHaveURL(/view=kiosks/);
+    await expect(kiosks).toHaveAttribute('aria-checked','true');
+    await page.reload();
+    await expect(kiosks).toHaveAttribute('aria-checked','true');
+    await expect(page.getByText('No kiosks yet')).toBeVisible();
+  });
+}

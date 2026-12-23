@@ -426,7 +426,7 @@ test('tab actions align above the summaries on narrow and wide screens',async ({
       {name:'Users',summary:/Mentors manage team operations/,actions:'User actions'},
       {name:'Kiosks',summary:/Enable each kiosk you want ready to scan/,actions:'Kiosk actions'},
     ]){
-      const link=page.getByRole('navigation',{name:'Settings navigation'}).getByRole('link',{name:tab.name,exact:true});
+      const link=page.getByRole('navigation',{name:'Settings navigation'}).getByRole('radio',{name:tab.name,exact:true});
       await expect(link).toBeVisible();
       const target=await link.boundingBox();
       expect(target?.height ?? 0).toBeGreaterThanOrEqual(40);
