@@ -196,9 +196,16 @@ try {
     for (const digit of unknownId) await kioskPage.keyboard.press('Numpad' + digit);
     await expect(kioskPage.getByRole('textbox', { name: 'Student ID' })).toHaveValue(unknownId);
     await kioskPage.keyboard.press('NumpadEnter');
-    await expect(kioskPage.getByText('Confirm attendance', { exact: true })).toBeVisible();
+    await expect(kioskPage.getByText('Confirm student', { exact: true })).toBeVisible();
+    await expect(kioskPage.getByText('ID ••••' + unknownId.slice(-4), { exact: true })).toBeVisible();
+    await expect(kioskPage.getByRole('button', { name: 'Confirm', exact: true })).toBeEnabled();
     assert.equal(await Student.where({ externalId: unknownId }).first(), null);
+    const confirmed = kioskPage.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/kiosk/attendance/manual/confirm'
+      && r.request().method() === 'POST' && r.request().postDataJSON()?.externalId === unknownId);
     await kioskPage.keyboard.press('NumpadEnter');
+    const manualReceipt = await confirmed;
+    assert.equal(manualReceipt.status(), 200);
+    assert.equal((await manualReceipt.json()).outcome, 'checked_in');
     await expect(kioskPage.getByText('Details pending', { exact: true })).toBeVisible();
     const provisional = await Student.where({ externalId: unknownId }).first();
     assert.ok(provisional && provisional.firstName === null);
