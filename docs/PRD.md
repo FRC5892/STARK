@@ -81,7 +81,7 @@ A meeting is one calendar day in the team timezone (`America/Chicago`). A studen
 - A successful scan needs no acknowledgement button. Keep accepting the next student's scan while previous requests are processed.
 - Show large, obvious success feedback: green Checked In from the top, red Checked Out from the bottom. Include the student's displayed name or masked ID, not a full unknown ID. A newer scan can replace the feedback; it clears after three seconds. Respect reduced motion.
 - A valid unknown ID can create a provisional student record with no name in official attendance. The same ID can check out. Mentors can reconcile the record later. Do not silently reactivate inactive students.
-- Test mode uses a server-side preview and confirmation for manual entry. The implemented official path confirms a masked entered ID before the server determines the attendance action. The richer official name/action preview with revalidation remains an acceptance item before rollout; a cancelled or unconfirmed entry must never record attendance.
+- Use the same keypad identity review and confirmation in Test mode and official attendance. Show a known name or masked ID; do not ask the student to choose or predict check-in versus checkout. The server determines the action exactly as a barcode scan does at commit, with the same duplicate and freshness checks. A cancelled or unconfirmed entry must never record attendance.
 - Show current checked-in count and today's participation. Fill roster columns down before wrapping into a new column; keep the scan control and counts together. Never show rankings, comparative hours or student records beyond the current-day roster.
 
 ## Individual checkout progress
@@ -209,7 +209,7 @@ Implemented:
 - Show actual elapsed hours, reviewed hours, total, pending checkout count and meeting/session participation. Export all students for the applied range, not only the currently visible page.
 - Pending queue and decision audit; roster change, enrollment, security and kiosk activity audits.
 
-Future: named-period reports, detailed daily/session and exception reports, source-specific audit exports and Google Sheets reports. Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the official manual path currently uses the same barcode endpoint and source tag. Preserve separate source attribution when adding richer official manual confirmation. No need to show device attribution in daily lists until useful.
+Future: named-period reports, detailed daily/session and exception reports, source-specific audit exports and Google Sheets reports. Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the common attendance transaction retains its existing kiosk source tag. The keypad review changes do not alter source attribution; a separate source tag can be added if audit reporting needs it. No need to show device attribution in daily lists until useful.
 
 ## Reporting periods and thresholds
 
@@ -274,7 +274,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 
 # 13. Open decisions / items to confirm during implementation
 
-- Complete local end-to-end rehearsal of enrollment, check-in/out, Pending and Hours before releasing official hosted attendance. Verify richer official manual preview/revalidation or explicitly accept current ID confirmation.
+- Complete local end-to-end rehearsal of enrollment, check-in/out, Pending and Hours before releasing official hosted attendance. Verify shared identity confirmation and barcode-equivalent action determination in both modes.
 - Validate network access at school, Google OAuth and handheld scanner/keypad on the actual Pi. The school network is not currently available for acceptance.
 - Confirm roster import source and retention/access policy; start fresh with no historical attendance migration. Old attendance import requires separate reconciliation if ever needed.
 - Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence.

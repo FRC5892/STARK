@@ -6,7 +6,8 @@ import { isPilotId } from '@stark/shared';
 import { readKioskRoster } from './kiosk-roster.js';
 import { recordBarcode } from './attendance.js';
 import { pruneTestReceipts } from './kiosk-test-retention.js';
-import { currentKioskTest, previewKioskTestManual, recordKioskTest, recordKioskTestManual, testDurationMs } from './kiosk-test.js';
+import { currentKioskTest, recordKioskTest, testDurationMs } from './kiosk-test.js';
+import { previewKioskManual, recordKioskManual } from './kiosk-manual.js';
 import type { createDatabase } from './database.js';
 import { activationLock, rosterLock, type Transaction as Tx } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -211,22 +212,34 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     }
     res.json(result);
   });
-  router.post('/attendance/test/manual/preview',requireDeviceCookie,limiter('kiosk-test-manual-preview',120),express.json({limit:'1kb'}),async(req,res)=>{
-    const result=await previewKioskTestManual(db,credentialHash(cookieValue(req,deviceName)!),req.body,undefined,manualSigningKey);
-    if('error' in result){
-      res.status(result.error==='not_authenticated'?401:result.error==='test_ended'?409:400).json(result);
-      return;
-    }
-    res.json(result);
-  });
-  router.post('/attendance/test/manual/confirm',requireDeviceCookie,limiter('kiosk-test-manual-confirm',120),express.json({limit:'2kb'}),async(req,res)=>{
-    const result=await recordKioskTestManual(db,credentialHash(cookieValue(req,deviceName)!),req.body,undefined,manualSigningKey);
-    if('error' in result){
-      res.status(result.error==='not_authenticated'?401:result.error==='request_mismatch'?409:400).json(result);
-      return;
-    }
-    res.json(result);
-  });
+  // Legacy Test URLs remain aliases during client updates and saved-request replay.
+  router.post(['/attendance/manual/preview','/attendance/test/manual/preview'],requireDeviceCookie,
+    limiter('kiosk-manual-preview',120),express.json({limit:'1kb'}),async(req,res)=>{
+      const result=await previewKioskManual(db,credentialHash(cookieValue(req,deviceName)!),req.body,liveAttendance,
+        undefined,manualSigningKey,req.path.includes('/test/'));
+      if('error' in result){
+        res.status(result.error==='not_authenticated'?401:result.error==='forbidden'?403:result.error==='invalid_input'?400:409).json(result);
+        return;
+      }
+      res.json(result);
+    });
+  router.post(['/attendance/manual/confirm','/attendance/test/manual/confirm'],requireDeviceCookie,
+    limiter('kiosk-manual-confirm',120),express.json({limit:'2kb'}),async(req,res)=>{
+      const legacy=req.path.includes('/test/');
+      const result=await recordKioskManual(db,credentialHash(cookieValue(req,deviceName)!),req.body,liveAttendance,
+        undefined,manualSigningKey,legacy);
+      if('error' in result){
+        res.status(result.error==='not_authenticated'?401:result.error==='forbidden'?403:result.error==='invalid_input'?400:409).json(result);
+        return;
+      }
+      if(result.outcome==='checked_in'||result.outcome==='checked_out'){
+        if('detailsPending' in result)res.json({outcome:result.outcome,detailsPending:result.detailsPending,
+          ...('studentName' in result&&typeof result.studentName==='string'?{studentName:result.studentName}:{})});
+        else res.json(result);
+      }else if(legacy&&(result.outcome==='manual_expired'||result.outcome==='manual_changed')){
+        res.json({outcome:'test_'+result.outcome});
+      }else res.json({outcome:result.outcome});
+    });
   if(liveAttendance||barcodePilot) router.post('/attendance/barcode',
     requireDeviceCookie,
     limiter('barcode-pilot',300),

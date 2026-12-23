@@ -136,3 +136,68 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
     }
   }
 });
+
+test('official manual confirmation is identity-only, scope-bound and follows the barcode toggle',async()=>{
+  assert.ok(process.env.DATABASE_URL,'Use a disposable test database');
+  const {previewKioskManual,recordKioskManual}=await import('../apps/server/dist/kiosk-manual.js');
+  const db=createDatabase(process.env.DATABASE_URL), cleanup=new Pool({connectionString:process.env.DATABASE_URL});
+  const {User,KioskDevice,KioskActivation,Student,AttendanceRequest,AttendanceSession,AttendanceEvent}=db.orm.public;
+  const hashes=[randomUUID(),randomUUID()], ids=['00'+randomInt(100000,999999)+'91','00'+randomInt(100000,999999)+'92'];
+  const base=new Date('2026-12-22T18:00:00Z'), at=n=>()=>new Date(base.getTime()+n*1000);
+  let actor, device, activation;
+  try{
+    actor=await User.create({email:randomUUID()+'@example.test',role:'SYSTEM_ADMIN'});
+    device=await KioskDevice.create({label:'Synthetic active',credentialHash:hashes[0],registeredById:actor.id});
+    await KioskDevice.create({label:'Synthetic standby',credentialHash:hashes[1],registeredById:actor.id});
+    activation=await KioskActivation.create({deviceId:device.id,openSlot:'active',openedAt:at(-20)(),openedById:actor.id});
+    const student=await Student.create({externalId:ids[0],firstName:'Casey',lastName:'Sample',createdAt:at(-20)(),updatedAt:at(-20)()});
+    const input={activationId:activation.id,externalId:ids[0]};
+    const preview=(payload=input,hash=hashes[0],enabled=true,sec=0)=>previewKioskManual(db,hash,payload,enabled,at(sec));
+    const confirm=(payload,sec,hash=hashes[0],enabled=true)=>recordKioskManual(db,hash,payload,enabled,at(sec));
+    assert.deepEqual(await preview(input,'unregistered'),{error:'not_authenticated'});
+    assert.deepEqual(await preview(input,hashes[1]),{error:'activation_mismatch'});
+    assert.deepEqual(await preview(input,hashes[0],false),{error:'forbidden'});
+    const reviewed=await preview();
+    assert.equal(reviewed.action,undefined);assert.equal(reviewed.studentName,'Casey Sample');
+    assert.equal(await AttendanceRequest.where({id:reviewed.requestId}).first(),null);
+    assert.equal((await AttendanceSession.where({studentId:student.id}).all()).length,0);
+    const commit={...input,requestId:reviewed.requestId,confirmation:reviewed.confirmation,capturedAt:at(8)().toISOString()};
+    assert.deepEqual(await confirm({...commit,externalId:ids[1]},8),{outcome:'manual_changed'});
+    assert.equal(await AttendanceRequest.where({id:reviewed.requestId}).first(),null);
+    // Another scanner checks in before confirm. The confirmed identity checks out
+    // after the same duplicate window, instead of receiving a stale action error.
+    const scan={...input,requestId:randomUUID(),capturedAt:at(1)().toISOString()};
+    assert.equal((await recordBarcode(db,hashes[0],scan,at(1))).outcome,'checked_in');
+    const recorded=await confirm(commit,8);
+    assert.equal(recorded.outcome,'checked_out');
+    assert.deepEqual(await confirm(commit,30),recorded);
+    const sessions=await AttendanceSession.where({studentId:student.id}).all();
+    assert.equal(sessions.length,1);assert.equal(sessions[0].creditedMs,7000n);
+    assert.equal((await AttendanceEvent.where({sessionId:sessions[0].id}).all()).length,2);
+    const unknown={activationId:activation.id,externalId:ids[1]}, reviewedUnknown=await preview(unknown,hashes[0],true,10);
+    assert.equal(reviewedUnknown.studentName,null);
+    assert.equal(await Student.where({externalId:ids[1]}).first(),null);
+    const unknownCommit={...unknown,requestId:reviewedUnknown.requestId,confirmation:reviewedUnknown.confirmation,capturedAt:at(11)().toISOString()};
+    assert.deepEqual(await confirm(unknownCommit,11,hashes[0],false),{error:'forbidden'});
+    assert.equal(await Student.where({externalId:ids[1]}).first(),null);
+    assert.equal((await confirm(unknownCommit,11)).outcome,'checked_in');
+    const provisional=await Student.where({externalId:ids[1]}).first();
+    assert.equal(provisional.firstName,null);
+    const duplicateReview=await preview(unknown,hashes[0],true,12);
+    assert.equal((await confirm({...unknown,requestId:duplicateReview.requestId,confirmation:duplicateReview.confirmation,capturedAt:at(13)().toISOString()},13)).outcome,'duplicate_scan');
+    const expiredReview=await preview(input,hashes[0],true,20);
+    assert.deepEqual(await confirm({...input,requestId:expiredReview.requestId,confirmation:expiredReview.confirmation,capturedAt:at(36)().toISOString()},36),{outcome:'manual_expired'});
+    await KioskDevice.where({id:device.id}).updateFirst({testId:randomUUID(),testExpiresAt:at(100)()});
+    assert.deepEqual(await preview(input,hashes[0],true,40),{error:'test_mode_active'});
+  }finally{
+    try{
+      await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT id FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[])))',[hashes]);
+      await cleanup.query('DELETE FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[]))',[hashes]);
+      await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id=ANY($1::text[]))',[ids]);
+      await cleanup.query('DELETE FROM students WHERE external_id=ANY($1::text[])',[ids]);
+      await cleanup.query('DELETE FROM kiosk_activations WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[]))',[hashes]);
+      await cleanup.query('DELETE FROM kiosk_devices WHERE credential_hash=ANY($1::text[])',[hashes]);
+      if(actor)await cleanup.query('DELETE FROM users WHERE id=$1',[actor.id]);
+    }finally{await cleanup.end();await db.close();}
+  }
+});

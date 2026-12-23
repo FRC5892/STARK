@@ -3,16 +3,16 @@ import { appFetch,onResume,reloadApp } from '../../../packages/shared/src/browse
 import { kioskStudentLabel,maskKioskStudentId } from './student-label.js';
 import { isPilotId,isTestStudentId,pilotIds,pilotPrefix,pilotStudentNames } from '../../../packages/shared/src/barcode-pilot.js';
 
-type Payload={requestId:string;externalId:string;capturedAt:string}&({activationId:string}|{testId:string;confirmation?:string});
+type Payload={requestId:string;externalId:string;capturedAt:string;confirmation?:string}&({activationId:string}|{testId:string});
 type Destination={kind:'local'|'test'|'live';id:string};
 type Pending={deviceId:string;payload:Payload};
-type Outcome='checked_in'|'checked_out'|'duplicate_scan'|'inactive_student'|'review_required'|'test_ended'|'test_scan_expired'|'test_manual_expired'|'test_manual_changed';
-type ManualReview={requestId:string;action:'checked_in'|'checked_out';expiresAt:string;confirmation:string};
+type Outcome='checked_in'|'checked_out'|'duplicate_scan'|'inactive_student'|'review_required'|'test_ended'|'test_scan_expired'|'manual_expired'|'manual_changed'|'test_manual_expired'|'test_manual_changed';
+type ManualReview={requestId:string;studentName:string|null;expiresAt:string;confirmation:string};
 function isManualReview(value:unknown):value is ManualReview{
   if(!value||typeof value!=='object')return false;
   const p=value as Partial<ManualReview>;
   return typeof p.requestId==='string'&&typeof p.confirmation==='string'&&
-    (p.action==='checked_in'||p.action==='checked_out')&&typeof p.expiresAt==='string'&&Number.isFinite(Date.parse(p.expiresAt));
+    (p.studentName===null||typeof p.studentName==='string')&&typeof p.expiresAt==='string'&&Number.isFinite(Date.parse(p.expiresAt));
 }
 type Receipt={outcome:Outcome;detailsPending?:boolean;studentName?:string};
 type Feedback=Receipt&{studentLabel?:string};
@@ -69,13 +69,14 @@ function receipt(value:unknown,scope:'test'|'barcode'):value is Receipt{
   if(data.outcome==='checked_in'||data.outcome==='checked_out')return scope==='test'?
     data.detailsPending===undefined&&data.studentName===undefined:
     typeof data.detailsPending==='boolean'&&(data.studentName===undefined||typeof data.studentName==='string');
-  return data.outcome==='duplicate_scan'||data.outcome==='inactive_student'||data.outcome==='review_required'||data.outcome==='test_ended'||data.outcome==='test_scan_expired'||data.outcome==='test_manual_expired'||data.outcome==='test_manual_changed';
+  return data.outcome==='duplicate_scan'||data.outcome==='inactive_student'||data.outcome==='review_required'||data.outcome==='test_ended'||data.outcome==='test_scan_expired'||data.outcome==='manual_expired'||data.outcome==='manual_changed'||data.outcome==='test_manual_expired'||data.outcome==='test_manual_changed';
 }
 const copy:Record<Outcome,string>={
   checked_in:'Checked In',checked_out:'Checked Out',duplicate_scan:'Already scanned',
   inactive_student:'Student inactive',review_required:'Scan needs review',
   test_ended:'Test ended · Nothing recorded',test_scan_expired:'Request expired · Try again',
-  test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Attendance changed · Enter the ID again',
+  manual_expired:'Confirmation expired · Enter the ID again',manual_changed:'Student confirmation changed · Enter the ID again',
+  test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Student confirmation changed · Enter the ID again',
 };
 
 export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refreshStatus,onAttendanceChanged,retryRef}:ScanPanelProps){
@@ -96,7 +97,6 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
   const [manual,setManual]=useState(false);
   const [digits,setDigits]=useState('');
   const [review,setReview]=useState<ManualReview|null>(null);
-  const [liveReview,setLiveReview]=useState<string|null>(null);
   const manualAvailable=destination?.kind==='test'||destination?.kind==='live';
   const [looking,setLooking]=useState(false);
   const lookup=useRef<AbortController|null>(null);
@@ -116,7 +116,7 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
     const current=lookup.current;
     lookup.current=null;
     current?.abort();
-    setLooking(false);setReview(null);setLiveReview(null);
+    setLooking(false);setReview(null);
   }
   function cancelManual(){
     resetLookup();
@@ -162,14 +162,14 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
     activeScope.current={deviceId,modeId};
     clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
     lookup.current?.abort();lookup.current=null;
-    setManual(false);setDigits('');setLooking(false);setReview(null);setLiveReview(null);
+    setManual(false);setDigits('');setLooking(false);setReview(null);
     if(input.current)input.current.value='';
     setResult(null);setMessage('');setUnconfirmed(null);
   },[deviceId,modeId]);
   useEffect(()=>{
     if(!ready||!manualAvailable){
       lookup.current?.abort();lookup.current=null;
-      setManual(false);setDigits('');setLooking(false);setReview(null);setLiveReview(null);
+      setManual(false);setDigits('');setLooking(false);setReview(null);
       if(input.current)input.current.value='';
     }
   },[ready,modeId,manualAvailable]);
@@ -178,12 +178,12 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
     const delay=review?Math.max(0,Date.parse(review.expiresAt)-Date.now()):45_000;
     const expiry=window.setTimeout(()=>{
       lookup.current?.abort();lookup.current=null;
-      setManual(false);setDigits('');setLooking(false);setReview(null);setLiveReview(null);
+      setManual(false);setDigits('');setLooking(false);setReview(null);
       if(input.current)input.current.value='';
-      setMessage((review||liveReview)?'Confirmation expired · Enter the ID again':'Entry cleared · Type the ID again');
+      setMessage(review?'Confirmation expired · Enter the ID again':'Entry cleared · Type the ID again');
     },delay);
     return()=>clearTimeout(expiry);
-  },[manual,review,liveReview,digits]);
+  },[manual,review,digits]);
   useLayoutEffect(()=>{
     if(manual)input.current?.focus();
   },[manual]);
@@ -200,7 +200,7 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
     async function send(){
       try {
         const path='testId' in next!.payload?'test':'barcode';
-        const endpoint=path==='test'&&'confirmation' in next!.payload?'test/manual/confirm':path;
+        const endpoint=next!.payload.confirmation?'manual/confirm':path;
         const response=await appFetch('/api/v1/kiosk/attendance/'+endpoint,{
           method:'POST',cache:'no-store',redirect:'error',credentials:'same-origin',
           headers:{'Content-Type':'application/json'},body:JSON.stringify(next!.payload),signal:controller.signal,
@@ -254,8 +254,9 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
     reservations.current.add(id);
     setWrites(n=>n+1);setMessage('');nextScan.current++;
     try {
-      const scope=destination.kind==='test'?{testId:destination.id,...(confirmation?{confirmation:confirmation.confirmation}:{})}:{activationId:destination.id};
-      const next={deviceId,payload:{requestId:confirmation?.requestId??requestId(),...scope,externalId:id,capturedAt:new Date().toISOString()}};
+      const scope=destination.kind==='test'?{testId:destination.id}:{activationId:destination.id};
+      const next={deviceId,payload:{requestId:confirmation?.requestId??requestId(),...scope,externalId:id,capturedAt:new Date().toISOString(),
+        ...(confirmation?{confirmation:confirmation.confirmation}:{})}};
       await persist(store=>{store.add(next);});
       if(alive.current)setItems(old=>[...(old??[]),next]);
     }catch{
@@ -273,12 +274,6 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
       setMessage('Enter a numeric student ID');
       return;
     }
-    if(destination.kind==='live'){
-      if(liveReview!==id){setLiveReview(id);setMessage('');return;}
-      cancelManual();
-      await enqueue(id);
-      return;
-    }
     if(review){
       if(Date.parse(review.expiresAt)<=Date.now()){
         resetLookup();setMessage('Confirmation expired · Review the ID again');return;
@@ -294,12 +289,13 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
     lookup.current=controller;setLooking(true);setMessage('');
     const timeout=window.setTimeout(()=>controller.abort(),8000);
     try{
-      const response=await appFetch('/api/v1/kiosk/attendance/test/manual/preview',{
+      const scope=destination.kind==='test'?{testId:destination.id}:{activationId:destination.id};
+      const response=await appFetch('/api/v1/kiosk/attendance/manual/preview',{
         method:'POST',cache:'no-store',redirect:'error',credentials:'same-origin',
-        headers:{'Content-Type':'application/json'},body:JSON.stringify({testId:destination.id,externalId:id}),signal:controller.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({...scope,externalId:id}),signal:controller.signal,
       });
       if(lookup.current!==controller)return;
-      if(response.status===401||response.status===409)refreshStatus();
+      if(response.status===401||response.status===403||response.status===409)refreshStatus();
       if(!response.ok)throw new Error('Unable to review ID');
       const data:unknown=await response.json();
       if(lookup.current!==controller)return;
@@ -415,13 +411,12 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
       document.removeEventListener('visibilitychange',resetScan);
     };
   },[deviceId,modeId,ready]);
-  const manualLabel=review?.action==='checked_out'?'Check out':'Check in';
   const confirmed=!!result&&['checked_in','checked_out'].includes(result.outcome);
   if(!destination&&!local.length&&!foreign&&!unconfirmed&&!writes&&!sending&&!cleared&&!clearing&&!storageError)return null;
   return <div className="barcode-pilot" data-scan-ready={ready} data-reload-busy={writes>0||sending||looking||clearing} data-reload-dirty={manual&&!!digits}>
     {destination&&(manual?<form onSubmit={capture} className="barcode-pilot-form">
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
-          inputMode={review||liveReview?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
+          inputMode={review?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
           maxLength={64}
           placeholder="Student ID" aria-label="Student ID" aria-describedby="barcode-pilot-hint"
           disabled={!ready} data-reload-value="" data-reload-idle-focus
@@ -438,17 +433,17 @@ export function BarcodePilot({deviceId,confirmedDeviceId,destination,online,refr
                 <path d="m3 3 10 10M13 3 3 13" fill="none" stroke="currentColor" strokeWidth="3"/>
               </svg>{' '}<span>Cancel</span>
             </span>
-            <span><strong>Enter</strong>{' '}<span>{review||liveReview?'Confirm':'Review'}</span></span>
+            <span><strong>Enter</strong>{' '}<span>{review?'Confirm':'Review'}</span></span>
           </span>
         </small>
         <div className="barcode-manual-review" role="status" aria-live="polite" aria-atomic="true">
           {review?<div className="stark-panel">
-            <strong>Confirm {review.action==='checked_out'?'checkout':'check-in'}</strong>
-            <span>{digits===pilotIds[0]?pilotStudentNames[0]:digits===pilotIds[1]?pilotStudentNames[1]:'Test badge'}</span>
-          </div>:liveReview?<div className="stark-panel"><strong>Confirm attendance</strong><span>Student ID {liveReview.length>4?'••••'+liveReview.slice(-4):'••••'}</span></div>:looking?<span>Checking test ID…</span>:null}
+            <strong>Confirm student</strong>
+            <span>{kioskStudentLabel(review.studentName,maskKioskStudentId(digits))}</span>
+          </div>:looking?<span>Checking student ID…</span>:null}
         </div><div className="barcode-manual-actions">
           <button type="button" onClick={cancelManual}>Cancel</button>
-          <button className="stark-primary" type="submit" disabled={looking}>{review?manualLabel:liveReview?'Confirm':'Review ID'}</button>
+          <button className="stark-primary" type="submit" disabled={looking}>{review?'Confirm':'Review ID'}</button>
         </div>
       </form>:<div className="barcode-scanner-ready">
         {manualAvailable?<>
