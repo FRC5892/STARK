@@ -1,7 +1,7 @@
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminFetch } from './admin-access.js';
+import { adminJson } from './admin-api.js';
 import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -21,16 +21,12 @@ function enrollmentCloses(value:string){
 const labels={add:'New',complete:'ID-only',unchanged:'Unchanged',conflict:'Conflict',invalid:'Invalid'} as const;
 const colors={add:'jade',complete:'blue',unchanged:'gray',conflict:'amber',invalid:'red'} as const;
 
-async function postCsv<T>(action:string,data:unknown):Promise<T>{
-  const response=await adminFetch(base+'import/'+action,{method:'POST',cache:'no-store',credentials:'same-origin',
-    headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  const body=await response.json().catch(()=>null);
-  if(response.status===401||(response.status===403&&body?.error==='forbidden')){
-    throw new Error('You no longer have access to manage students');
-  }
-  if(body?.error==='stale_preview')throw new Error('The roster changed. Preview the file again before importing.');
-  if(!response.ok)throw new Error(typeof body?.message==='string'?body.message:'Could not process the CSV. Try previewing the file again.');
-  return body as T;
+function postCsv<T>(action:string,data:unknown):Promise<T>{
+  return adminJson<T>(base+'import/'+action,{method:'POST',body:data,empty:'null',errorMessage:(status,body)=>{
+    if(status===401||(status===403&&body?.error==='forbidden'))return 'You no longer have access to manage students';
+    if(body?.error==='stale_preview')return 'The roster changed. Preview the file again before importing.';
+    return typeof body?.message==='string'?body.message:'Could not process the CSV. Try previewing the file again.';
+  }});
 }
 
 export function StudentOperations({disabled,accessDenied,onImported,children}:{disabled:boolean;accessDenied:boolean;onImported:()=>void;children:ReactNode}){

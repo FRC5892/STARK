@@ -11,7 +11,7 @@ import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
 import './kiosks.css';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminFetch } from './admin-access.js';
+import { adminJson, mappedAdminError } from './admin-api.js';
 
 type KioskTest={id:string;expiresAt:string};
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
@@ -32,12 +32,9 @@ const messages:Record<string,string> = {
   not_found:'This kiosk is unavailable or revoked',
   rate_limited:'Too many attempts. Wait a minute and try again.',
 };
-async function api<T>(path='',method='GET',body?:unknown,signal?:AbortSignal):Promise<T> {
-  const response=await adminFetch('/api/v1/admin/kiosks'+path,{method,cache:'no-store',credentials:'same-origin',signal,
-    ...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(messages[data.error]||'Could not complete the request. Try again.');
-  return data as T;
+const kioskError=mappedAdminError(messages,'Could not complete the request. Try again.');
+function api<T>(path='',method='GET',body?:unknown,signal?:AbortSignal):Promise<T> {
+  return adminJson<T>('/api/v1/admin/kiosks'+path,{method,body,signal,empty:'object',errorMessage:kioskError});
 }
 function useCurrentTest(candidate:KioskTest|null|undefined){
   const [expiredId,setExpiredId]=useState<string|null>(null);

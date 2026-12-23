@@ -11,7 +11,7 @@ import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminFetch } from './admin-access.js';
+import { adminJson, mappedAdminError } from './admin-api.js';
 
 type AdminAccount = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
@@ -26,12 +26,9 @@ const messages:Record<string,string> = {
 };
 
 async function readSecurityAudit(signal:AbortSignal):Promise<Audit[]> {
-  const response=await adminFetch('/api/v1/admin/security-logs',{credentials:'same-origin',cache:'no-store',signal});
-  if (!response.ok) {
-    const result = await response.json().catch(()=>({}));
-    throw new Error(messages[result.error] || 'Request failed. Please retry.');
-  }
-  return ((await response.json()) as {logs:Audit[]}).logs;
+  return (await adminJson<{logs:Audit[]}>('/api/v1/admin/security-logs',{
+    signal,errorMessage:mappedAdminError(messages,'Request failed. Please retry.'),
+  })).logs;
 }
 
 function AdminAccountStatus({user}:{user:AdminAccount}) {
