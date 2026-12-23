@@ -141,3 +141,24 @@ test('the Admin header paints above the sticky inset before the tabs reach it',a
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
   await expect.poll(()=>navigation.evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(76);
 });
+
+
+for(const width of [390,1100]){
+  test(`Admin header has a smaller gap above the main tab bar at ${width}px`,async({page})=>{
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+    await sparseAdmin(page);
+    const navigation=page.getByRole('navigation',{name:'Admin navigation'});
+    const geometry=()=>navigation.evaluate(nav=>{
+      const header=document.querySelector('.admin-heading')!.getBoundingClientRect();
+      const content=document.querySelector('.admin-tab-content')!.getBoundingClientRect();
+      const main=nav.getBoundingClientRect();
+      const dock=nav.parentElement!.getBoundingClientRect();
+      return {above:Math.round(main.top-header.bottom),below:Math.round(content.top-dock.bottom)};
+    });
+    await expect.poll(geometry).toEqual({above:12,below:24});
+    if(preview)await page.screenshot({path:`${preview}/Admin compact main tabs ${width}.png`,animations:'disabled'});
+    await page.evaluate(()=>document.documentElement.style.setProperty('--admin-tab-top-inset','47px'));
+    await expect.poll(geometry).toEqual({above:12,below:24});
+  });
+}

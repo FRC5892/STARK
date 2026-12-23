@@ -56,6 +56,7 @@
    belongs only to the Admin entry. */
 html {
   --admin-tab-top-inset: env(safe-area-inset-top, 0px);
+  --admin-tab-leading-gap: var(--stark-space-4);
   --admin-tab-gap: var(--stark-space-6);
   --admin-shell-bottom: max(var(--stark-gutter), env(safe-area-inset-bottom, 0px));
   scroll-padding-top:calc(var(--admin-tab-top-inset) + var(--stark-control-height) + var(--stark-space-4));
@@ -64,7 +65,7 @@ html {
 /* Reserve the scroll range on the workspace itself, before any list data
    is ready. The dock's actual height is part of normal flow. */
 .admin-workspace {
-  margin-block-start:calc(var(--admin-tab-gap) - var(--stark-space-1) - var(--admin-tab-top-inset));
+  margin-block-start:calc(var(--admin-tab-leading-gap) - var(--stark-space-1) - var(--admin-tab-top-inset));
   min-block-size:calc(100vh - var(--admin-shell-bottom));
   min-block-size:calc(100dvh - var(--admin-shell-bottom));
 }
