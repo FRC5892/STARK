@@ -55,3 +55,7 @@ This opens Admin and Kiosk with a disposable database and synthetic accounts. No
 - [Contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md)
 
 For background, see the [foundation plan](docs/FOUNDATION.md) and [hosting evaluation](docs/HOSTING_FEASIBILITY.md).
+
+## License
+
+STARK is licensed under the [MIT License](LICENSE).
