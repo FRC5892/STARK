@@ -1,0 +1,38 @@
+import type { ScanPanelProps,Outcome } from './scan-types.js';
+import type { useScanQueue } from './scan-queue.js';
+
+const copy:Record<Outcome,string>={
+  checked_in:'Checked In',checked_out:'Checked Out',duplicate_scan:'Already scanned',
+  inactive_student:'Student inactive',review_required:'Scan needs review',
+  test_ended:'Test ended · Nothing recorded',test_scan_expired:'Request expired · Try again',
+  manual_expired:'Confirmation expired · Enter the ID again',manual_changed:'Student confirmation changed · Enter the ID again',
+  test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Student confirmation changed · Enter the ID again',
+};
+
+export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelProps,'destination'|'online'|'retryRef'>&{queue:ReturnType<typeof useScanQueue>}){
+  const {result,setResult,leaving,message,storageError,unconfirmed,writes,local,items,foreign,obsolete,cleared,sending,retry,dismissCleared}=queue;
+  const confirmed=!!result&&['checked_in','checked_out'].includes(result.outcome);
+  return <>
+    <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
+      {result&&destination?(confirmed?<button key={result.outcome} type="button" className="kiosk-attendance-toast"
+        data-leaving={leaving||undefined} data-outcome={result.outcome} onClick={()=>setResult(null)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 4v15m-7-7 7 7 7-7"/>
+        </svg>
+        <span className="kiosk-attendance-toast-copy">
+          <strong>{copy[result.outcome]}</strong>
+          {result.studentLabel&&<small>{result.studentLabel}</small>}
+          {result.detailsPending&&<small>Details pending</small>}</span>
+      </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
+        <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
+      {message&&<p className="stark-warning">{message}</p>}
+      {storageError&&<p className="stark-error">Scanner storage unavailable · No new scans accepted</p>}
+      {unconfirmed&&<p className="stark-warning">{unconfirmed}</p>}
+      {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning">Saved scans are waiting for the original kiosk connection</p>}
+      {foreign&&!obsolete&&<p className="stark-warning">Saved scans belong to another kiosk registration</p>}
+      {cleared&&<><p className="stark-warning">Saved scans from a previous kiosk registration could not be confirmed and were cleared</p>
+        <button ref={!unconfirmed?retryRef:undefined} type="button" onClick={dismissCleared}>Dismiss warning</button></>}
+    </div>
+    {unconfirmed&&<button ref={retryRef} type="button" disabled={!online||sending} onClick={retry}>Retry saved scan</button>}
+  </>;
+}
