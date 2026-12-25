@@ -160,7 +160,7 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   });
   await page.goto('/admin/?view=reports');
   const trigger=page.getByRole('button',{name:'Hours filters'});
-  const menu=page.getByRole('dialog',{name:'Hours filters'});
+  const menu=page.getByRole('dialog',{name:'Filters and sorting'});
   const badges=page.getByRole('group',{name:'Applied Hours filters'});
   await expect(badges).toHaveText('Sort: Last name');
   await page.getByRole('button',{name:'Next'}).click();
@@ -173,7 +173,9 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   await menu.getByLabel('Maximum',{exact:true}).fill('3');
   await menu.getByRole('button',{name:'Apply filters'}).click();
   await expect(menu.getByRole('alert')).toBeVisible();
-  await expect(badges).toHaveText('Sort: Last name');
+  // The modal hides background content from assistive tech, but the applied
+  // criteria must still be unchanged until a valid submission.
+  await expect(page.locator('[aria-label="Applied Hours filters"]')).toHaveText('Sort: Last name');
   await menu.getByLabel('Minimum',{exact:true}).fill('1');
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-menu-mobile.png'});
   const requested=page.waitForRequest(req=>{
@@ -234,7 +236,7 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     await page.route('**/api/v1/admin/attendance/reports?*',route=>route.fulfill({json:{students:[avery,sage],hasMore:false}}));
     await page.goto('/admin/?view=reports');
     await page.getByRole('button',{name:'Hours filters'}).click();
-    const menu=page.getByRole('dialog',{name:'Hours filters'});
+    const menu=page.getByRole('dialog',{name:'Filters and sorting'});
     await menu.getByRole('searchbox').fill('Example');
     await menu.getByRole('combobox').click();
     await page.getByRole('option',{name:'Total hours: high to low'}).click();
@@ -254,3 +256,59 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 }
+
+test('Mobile Hours dialog fits the keyboard visual viewport without auto-focusing search',async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,viewport:{width:390,height:844},isMobile:true,hasTouch:true,colorScheme:'dark'});
+  const page=await context.newPage();
+  try {
+    await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
+    await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'keyboard-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
+    await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
+    await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[avery],hasMore:false}}));
+    await page.goto('/admin/?view=reports');
+    const trigger=page.getByRole('button',{name:'Hours filters'});
+    await trigger.tap();
+    const dialog=page.getByRole('dialog',{name:'Filters and sorting'});
+    const search=dialog.getByRole('searchbox',{name:'Search students'});
+    const title=dialog.getByRole('heading',{name:'Filters and sorting'});
+    await expect(title).toBeFocused();
+    await expect(search).not.toBeFocused();
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-dialog-mobile.png',animations:'disabled'});
+    await search.tap();
+    // Reproduce iOS Safari keeping its layout viewport while the keyboard reduces
+    // only the visual viewport. This intentionally exercises the real resize path.
+    await page.evaluate(()=>{
+      const viewport=window.visualViewport!;
+      Object.defineProperty(viewport,'height',{configurable:true,get:()=>320});
+      viewport.dispatchEvent(new Event('resize'));
+    });
+    await expect.poll(async()=>{
+      const rect=await dialog.boundingBox();
+      return !!rect&&rect.y>=0&&rect.y+rect.height<=320;
+    }).toBe(true);
+    const rect=await search.boundingBox();
+    expect(rect!.y).toBeGreaterThanOrEqual(0);
+    expect(rect!.y+rect!.height).toBeLessThanOrEqual(320);
+    await search.fill('Avery');
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-dialog-keyboard-viewport.png',clip:{x:0,y:0,width:390,height:320},animations:'disabled'});
+    // Safari may also pan the visual viewport without scrolling the layout.
+    await page.evaluate(()=>{
+      const viewport=window.visualViewport!;
+      Object.defineProperty(viewport,'offsetTop',{configurable:true,get:()=>80});
+      viewport.dispatchEvent(new Event('scroll'));
+    });
+    await expect.poll(async()=>{
+      const box=await dialog.boundingBox();
+      return !!box&&box.y>=80&&box.y+box.height<=400;
+    }).toBe(true);
+    await dialog.getByRole('button',{name:'Apply filters'}).scrollIntoViewIfNeeded();
+    await expect.poll(async()=>{
+      const box=await dialog.getByRole('button',{name:'Apply filters'}).boundingBox();
+      return !!box&&box.y>=80&&box.y+box.height<=400;
+    }).toBe(true);
+    await dialog.getByRole('button',{name:'Apply filters'}).click();
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Search: Avery');
+  } finally {await context.close();}
+});

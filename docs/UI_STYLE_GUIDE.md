@@ -44,13 +44,13 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 ### Admin navigation and filters
 
 - [Admin shell](../apps/admin/src/main.tsx): Hours, Pending, Students; System Administrators also see Settings with Users and Kiosks. Use Radix Tab Nav underline, divider and shell stickiness for the primary tabs. Within Settings, use a stock size-3 Radix SegmentedControl for Users/Kiosks, full-width on phones and natural width on wider screens; keep the existing deep-link routes and draft guard. Preserve routes on reload. Don't duplicate tab headings or add separate tab refresh controls.
-- Use shared size-3 Radix filter fields and matching spacing. Hours From, To and Apply share a row when space allows. Wrap on narrow screens. Keep Hours search, sort and total-hours bounds in a stock Radix filter popover. Show applied criteria in neutral badges; Apply filters commits and Reset restores defaults. Persist applied filters per account, clearing sensitive searches when access ends.
+- Use shared size-3 Radix filter fields and matching spacing. Hours From, To and Apply share a row when space allows. Wrap on narrow screens. Keep Hours search, sort and total-hours bounds in a stock Radix filter popover on desktop. Use the shared dialog on narrow or touch-first screens, aligned at the top and scrollable within the keyboard-adjusted visual viewport. Focus its heading rather than opening the keyboard automatically. Show applied criteria in neutral badges; Apply filters commits and Reset restores defaults. Persist applied filters per account, clearing sensitive searches when access ends.
 - Keep Add on the left and the kebab menu on the right. Hours has Export CSV (all students in the applied date range); Students has Enrollment, Import CSV and Export CSV. Use stock Radix menu hover, spacing and matching icons.
 - Show pending enrollment reviews as an independent action above open enrollment sessions. Show student counts per enrollment; group the session name and date.
 
 ![Hours navigation, date filters, applied filter badges and a compact table in light mode](screenshots/style/admin-navigation-filters.png)
 
-![Hours filter menu at 320px with search, sort and total-hours bounds](screenshots/style/admin-hours-filter-menu.png)
+![Hours filter dialog at 320px with search, sort and total-hours bounds](screenshots/style/admin-hours-filter-menu.png)
 
 ![Stock Radix student operations menu with Enrollment, Import CSV and Export CSV icons](screenshots/style/admin-operations-menu.png)
 

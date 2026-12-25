@@ -1,7 +1,10 @@
 import { Badge, Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { isReportSort, reportHoursPattern, reportHoursToMs, reportSearchMaxLength, type ReportSort } from '@stark/shared';
 import { AdminButton, AdminError, AdminFormActions, AdminPrimaryButton, AdminSelectField, AdminTextField, adminFilterFieldProps } from './admin-controls.js';
+
+import { AdminDialog } from './admin-dialog.js';
+import { useMediaQuery } from './use-media-query.js';
 
 export type HoursBounds={min:string;max:string};
 export type HoursFilters=HoursBounds&{search:string;sort:ReportSort};
@@ -25,6 +28,8 @@ export const validHoursSearch=(value:unknown):value is string=>typeof value==='s
 export const hasHoursFilters=({search,min,max}:HoursFilters)=>Boolean(search||min||max);
 
 export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:(filters:HoursFilters)=>void}) {
+  const mobile=useMediaQuery('(max-width: 899px), (pointer: coarse)');
+  const triggerRef=useRef<HTMLButtonElement>(null);
   const [open,setOpen]=useState(false);
   const [draft,setDraft]=useState(filters);
   const [error,setError]=useState('');
@@ -40,22 +45,21 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
     onApply({...draft,search:draft.search.trim()});
     setOpen(false);
   }
-  return <Popover.Root open={open} onOpenChange={next=>{
+  function changeOpen(next:boolean){
     if(next){setDraft(filters);setError('');}
     setOpen(next);
-  }}>
-    <Popover.Trigger>
-      <AdminButton size={adminFilterFieldProps.size} aria-label="Hours filters">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-          <path d="M2 3h12L9.5 8.5V13l-3-1.5v-3L2 3Z"/>
-        </svg>
-        Filters
-      </AdminButton>
-    </Popover.Trigger>
-    <Popover.Content align="end" width="320px" maxWidth="calc(100vw - 24px)" size="3" aria-label="Hours filters">
+  }
+  const button=<AdminButton ref={triggerRef} size={adminFilterFieldProps.size} aria-label="Hours filters"
+      aria-haspopup={mobile?'dialog':undefined} aria-expanded={mobile?open:undefined} onClick={mobile?()=>changeOpen(true):undefined}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M2 3h12L9.5 8.5V13l-3-1.5v-3L2 3Z"/>
+    </svg>
+    Filters
+  </AdminButton>;
+  const form=
       <Flex asChild direction="column" gap="3">
         <form noValidate data-reload-dirty={dirty} onSubmit={apply}>
-          <Text weight="bold" size="3">Filters and sorting</Text>
+          {!mobile&&<Text weight="bold" size="3">Filters and sorting</Text>}
           <AdminTextField {...adminFilterFieldProps} label="Search students" type="search" value={draft.search} placeholder="Name or ID"
             maxLength={reportSearchMaxLength} autoComplete="off" onChange={event=>update({...draft,search:event.target.value})}/>
           <AdminSelectField {...adminFilterFieldProps} label="Sort by" value={draft.sort}
@@ -75,7 +79,16 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
             <AdminPrimaryButton type="submit">Apply filters</AdminPrimaryButton>
           </AdminFormActions>
         </form>
-      </Flex>
+      </Flex>;
+  if(mobile)return <>
+    {button}
+    {open&&<AdminDialog id="hours-filter-dialog" title="Filters and sorting" keyboardSafe
+      restoreFocus={()=>triggerRef.current} onDismiss={()=>changeOpen(false)}>{form}</AdminDialog>}
+  </>;
+  return <Popover.Root open={open} onOpenChange={changeOpen}>
+    <Popover.Trigger>{button}</Popover.Trigger>
+    <Popover.Content align="end" width="320px" maxWidth="calc(100vw - 24px)" size="3" aria-label="Filters and sorting">
+      {form}
     </Popover.Content>
   </Popover.Root>;
 }
