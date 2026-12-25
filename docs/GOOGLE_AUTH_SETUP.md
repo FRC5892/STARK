@@ -18,7 +18,7 @@ Use a team-owned Google Cloud project, approved Google accounts and synthetic da
 
 Composer declares these inputs in `module.mjs`. Local Node additionally requires `STARK_ORIGIN=http://localhost:3000` with the four test values in .env. The current code allows the configured canonical production origin and localhost; a different production origin requires a reviewed configuration change. See [deployment operations](DEPLOYMENT.md#custom-domain).
 
-5. Release through CI and verify readiness. Open `/admin/` on the canonical origin, choose **Sign in with Google**, then select the configured administrator account. This creates the initial System Administrator once and adds an audit record. Verify sign-out, re-login and independent browser sessions.
+5. Release through CI and verify readiness. Open `/admin/` on the canonical origin, choose **Sign in with Google**, then select the configured administrator account. This creates the initial System Admin once and adds an audit record. Verify sign-out, re-login and independent browser sessions.
 
 ## Security and limitations
 
@@ -31,8 +31,8 @@ Composer declares these inputs in `module.mjs`. Local Node additionally requires
 
 ## First live sign-in and additional staff
 
-Manage approved Google addresses and roles in **Settings → Users**. The System Administrator role manages technical settings and user accounts; Mentor manages roster and attendance. Add the intended users in Google's test-user list as well if the app is External / Testing.
+Manage approved Google addresses and roles in **Settings → Users**. The System Admin role manages technical settings and user accounts; Mentor manages roster and attendance. Add the intended users in Google's test-user list as well if the app is External / Testing.
 
-Access is not an email invitation. Bound email/Google subject cannot be replaced in Admin. Keep at least two authorized System Administrators, and confirm the new account works before disabling another. STARK protects the last active System Administrator. A total loss of approved Google accounts requires a separately reviewed recovery procedure; never delete the bootstrap marker or edit identity rows by hand.
+Access is not an email invitation. Bound email/Google subject cannot be replaced in Admin. Keep at least two authorized System Admins, and confirm the new account works before disabling another. STARK protects the last active System Admin. A total loss of approved Google accounts requires a separately reviewed recovery procedure; never delete the bootstrap marker or edit identity rows by hand.
 
 References: [Google OAuth web server flow](https://developers.google.com/identity/protocols/oauth2/web-server), [Google identity verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), [Prisma Composer deployment](https://www.prisma.io/docs/composer/deploying).

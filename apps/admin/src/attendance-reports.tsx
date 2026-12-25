@@ -1,7 +1,7 @@
 import { useAdminFilter } from './admin-filters.js';
 import { Box, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useState, type ComponentProps, type FormEvent } from 'react';
-import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminOperationItem, AdminOperationsMenu, AdminTableRow, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminOperationItem, AdminOperationsMenu, AdminTableRow, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
@@ -41,7 +41,7 @@ function validStoredRange(value:unknown):value is ReportRange {
 
 function ReportDateField(props:Pick<ComponentProps<typeof AdminTextField>,'label'|'value'|'onChange'>) {
   return <Box position="relative">
-    <AdminTextField {...props} {...adminFilterFieldProps} type="date" required/>
+    <AdminTextField {...props} type="date" required/>
     <svg className="attendance-report-date-icon" width="16" height="16" viewBox="0 0 24 24"
       fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
       strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -161,7 +161,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
           <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
           <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
         </Grid>
-        <AdminPrimaryButton type="submit" size={adminFilterFieldProps.size} disabled={!dirty||exporting}>Apply</AdminPrimaryButton>
+        <AdminPrimaryButton type="submit" size="3" disabled={!dirty||exporting}>Apply</AdminPrimaryButton>
         <Flex ml="auto" align="center" gap="2">
           <HoursFilterMenu filters={filters} onApply={applyFilters}/>
           <AdminOperationsMenu label="Hours actions">

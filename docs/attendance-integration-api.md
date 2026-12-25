@@ -1,6 +1,6 @@
 # Attendance integration API
 
-This read-only preview shares its calculations with the Admin Hours tab. It requires a signed-in System Administrator on the configured Admin host. It is **not a public feed or a machine-authenticated API**. Google Sheets integration is planned separately.
+This read-only preview shares its calculations with the Admin Hours tab. It requires a signed-in System Admin on the configured Admin host. It is **not a public feed or a machine-authenticated API**. Google Sheets integration is planned separately.
 
 ```http
 GET /api/v1/admin/integrations/attendance/hours?from=2026-12-01&to=2026-12-19&page=1
@@ -19,7 +19,7 @@ Responses are no-store. The shared `/api` router applies authorization before pr
 GET /api/v1/admin/attendance/reports/export?from=2026-12-01&to=2026-12-19
 ```
 
-Mentors and System Administrators can download CSV through Hours → menu → Export CSV. Both dates are required; the export selects every student in the applied range in one query, not just the current page. Do not include a page parameter.
+Mentors and System Admins can download CSV through Hours → menu → Export CSV. Both dates are required; the export selects every student in the applied range in one query, not just the current page. Do not include a page parameter.
 
 The UTF-8 CSV has Student, Hours, Approved, Total, Pending checkouts, Meetings and Sessions. Hours use two decimal places, the Student column uses the same label as Hours, and formula-like text is escaped. The filename includes the date range.
 

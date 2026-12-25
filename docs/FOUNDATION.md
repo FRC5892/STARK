@@ -20,7 +20,7 @@ Measure compressed bundles, startup, idle resources, cold starts, network recove
 
 ## Decisions and follow-up
 
-- The initial System Administrator is bootstrapped once from a privately configured approved Google email; additional approved users are managed through Admin. No self-registration or automatic re-bootstrap.
+- The initial System Admin is bootstrapped once from a privately configured approved Google email; additional approved users are managed through Admin. No self-registration or automatic re-bootstrap.
 - The app currently uses America/Chicago for attendance dates and one shared roster. See current requirements before changing team boundaries or time handling.
 - Use the current requirements and architecture for attendance review, scanner rules, stale requests and recovery; do not rely on the original unanswered questions.
 - School approval, retention, physical-device acceptance and independent hosted recovery remain launch requirements; record outcomes in the pilot checklist.

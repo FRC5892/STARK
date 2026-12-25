@@ -3,7 +3,7 @@ import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson } from './admin-api.js';
-import { AdminButton, AdminCheckbox, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
+import { AdminButton, AdminCheckbox, AdminError, AdminFileField, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
 import { EnrollmentManagement, useOpenEnrollments } from './enrollment.js';
@@ -144,9 +144,7 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
       description="Choose a UTF-8 CSV with Student ID, First name, and Last name. Preferred name, Graduation year, and Active are optional."
       onDismiss={close} restoreFocus={menuTrigger}>
       <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={Boolean(csv)}>
-        <Flex asChild direction="column" gap="2"><label><Text size="2" weight="medium">CSV file</Text>
-          <input type="file" accept=".csv,text/csv" disabled={busy} onChange={event=>void chooseFile(event)}/>
-        </label></Flex>
+        <AdminFileField label="CSV file" accept=".csv,text/csv" disabled={busy} onChange={event=>void chooseFile(event)}/>
         {error&&<AdminError>{error}</AdminError>}
         {busy&&<Text size="2" role="status">{preview?'Importing…':'Checking file…'}</Text>}
         {preview&&<>

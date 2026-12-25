@@ -30,10 +30,10 @@ Prefer maintained, open-source library functionality to handwritten generic help
 # 4. Security and API boundaries
 
 - Admin uses Google OAuth with state and PKCE. Require a verified Google identity and an approved email, then bind the stable Google subject. Do not store provider access or refresh tokens.
-- The privately configured bootstrap email can establish the first System Administrator once. A durable marker prevents repeated bootstrap. Other accounts require explicit approval.
+- The privately configured bootstrap email can establish the first System Admin once. A durable marker prevents repeated bootstrap. Other accounts require explicit approval.
 - PostgreSQL stores human sessions. Sign-in rotates the session ID. The lifetime is 24 hours, or seven days with opt-in “Keep me signed in”; ordinary requests do not extend it. A same-origin POST sets that preference before OAuth. OAuth state has a separate lifetime.
 - Production cookies are HttpOnly and Secure; human cookies use SameSite=Lax and kiosk cookies use SameSite=Strict. Check the configured host and exact Origin for protected mutations; reject missing or foreign origins. The Admin entry uses a same-origin referrer policy and permits Google's OAuth form destination in CSP.
-- Reload the active user and permission on protected requests, not from client state or old role claims. Mentors manage students, enrollment, missed checkouts and reports; System Administrators also manage users, kiosks and integrations.
+- Reload the active user and permission on protected requests, not from client state or old role claims. Mentors manage students, enrollment, missed checkouts and reports; System Admins also manage users, kiosks and integrations.
 - Kiosks authenticate separately with opaque, hashed, revocable device credentials. Enrollment uses a temporary hashed-link token, not a human session.
 - Use bounded inputs, rate limits, no-store API responses and redacted server logs. Unexpected errors and database readiness failures are logged without request data or credentials.
 
@@ -108,7 +108,7 @@ Persist unresolved requests, serialize sending and reconcile one student's in-fl
 
 # 10. Self-service enrollment
 
-Mentors and System Administrators can open multiple named, expiring sessions and share a link or downloadable QR code. A session permits submissions for 1–168 hours; closing or replacing its link stops new submissions with the old token.
+Mentors and System Admins can open multiple named, expiring sessions and share a link or downloadable QR code. A session permits submissions for 1–168 hours; closing or replacing its link stops new submissions with the old token.
 
 The student route is `/enrollment/#TOKEN` (`/enroll/` redirects). Keep the token in the fragment, not an HTTP path/query. The browser posts it to the session and submission endpoints. Only the token hash persists; Admin receives the link at creation or replacement. Use rate limits, no-store responses and a no-referrer policy. Public enrollment neither reads roster data nor returns private student values, progress or attendance.
 
@@ -128,7 +128,7 @@ Paths below are relative to `/api/v1`; they are not a public access grant.
 | Google sign-in | GET/POST /auth/google, GET /auth/google/callback, GET /auth/me, POST /auth/logout |
 | Students | GET/POST /admin/students, PATCH /admin/students/:id, GET /admin/students/:id/audit, GET /admin/students/export.csv, POST /admin/students/import/{preview,confirm} |
 | Hours and Pending | GET /admin/attendance/reports, GET /admin/attendance/reports/export, GET/POST /admin/attendance/reviews, GET /admin/attendance/reviews/count |
-| Integration preview | GET /admin/integrations/attendance/hours (System Administrator only; see [contract](attendance-integration-api.md)) |
+| Integration preview | GET /admin/integrations/attendance/hours (System Admin only; see [contract](attendance-integration-api.md)) |
 | Enrollment management | GET /admin/enrollment/sessions, GET /admin/enrollment/sessions/open, POST /admin/enrollment/sessions, POST /admin/enrollment/sessions/:id/{replace-link,close}, POST /admin/enrollment/submissions/:id/review |
 | Student enrollment | POST /enrollment/session, POST /enrollment/submit (temporary token) |
 | Users and audits | GET/POST /admin/users, PATCH /admin/users/:id, GET /admin/security-logs |
@@ -206,7 +206,7 @@ Prisma 8 is the ORM and migration system. Use the native Prisma 8 contracts and 
 
 ## User account management implementation
 
-Users is an allowlist, not an email invitation system. A System Administrator approves a normalized email and assigns Mentor or System Administrator. The Google subject binds on first verified sign-in; email and subject are immutable through Admin. “Pending” means approved but not yet signed in, and disabled accounts cannot sign in. Disable/reactivate invalidates existing sessions; role changes apply on the next protected request. Do not remove or demote the last active, Google-bound System Administrator.
+Users is an allowlist, not an email invitation system. A System Admin approves a normalized email and assigns Mentor or System Admin. The Google subject binds on first verified sign-in; email and subject are immutable through Admin. “Pending” means approved but not yet signed in, and disabled accounts cannot sign in. Disable/reactivate invalidates existing sessions; role changes apply on the next protected request. Do not remove or demote the last active, Google-bound System Admin.
 
 Audits retain actor/target IDs and action timestamps; account changes and audit events commit together. Staff lists are intentionally unpaginated for the small team; audit endpoints return the latest 100.
 
@@ -214,13 +214,13 @@ Audits retain actor/target IDs and action timestamps; account changes and audit 
 
 See the [UI style guide](UI_STYLE_GUIDE.md) for layout and copy. Use Radix controls and layout props, not CSS overrides of library components; share form, audit and empty-state patterns. Kiosk has its own lightweight UI. Enrollment shares Radix form controls without the Admin data layer.
 
-Hours, Pending and Students are available to both roles. Settings groups Users and Kiosks for System Administrators. The selected view is in the URL. Students filters/sort and the last applied Hours date range are stored locally per account. Fetched private lists remain in query memory, not persistent browser storage. Recheck the current session on resume and every minute while visible. Preserve the current account’s draft and snapshots during temporary outages; discard the old access scope and saved student search text on sign-out, confirmed expiry or role/account change.
+Hours, Pending and Students are available to both roles. Settings groups Users and Kiosks for System Admins. The selected view is in the URL. Students filters/sort and the last applied Hours date range are stored locally per account. Fetched private lists remain in query memory, not persistent browser storage. Recheck the current session on resume and every minute while visible. Preserve the current account’s draft and snapshots during temporary outages; discard the old access scope and saved student search text on sign-out, confirmed expiry or role/account change.
 
 Admin and Kiosk have distinct Home Screen icons and a responsive safe-area layout. Validate actual iOS viewport behavior on devices rather than adding an unverified platform-specific workaround.
 
 ## Kiosk device identity implementation
 
-Setup creates a browser-held random secret and a separate ten-character pairing code valid for ten minutes. Only hashes persist. A System Administrator confirms the code and names the device. The initiating browser claims its approval, turning the secret into its one-year, renewable HttpOnly device cookie. A valid registration cannot be replaced accidentally; a lost claim response can be retried until challenge expiry. Expired pairing challenges are removed when another pair starts.
+Setup creates a browser-held random secret and a separate ten-character pairing code valid for ten minutes. Only hashes persist. A System Admin confirms the code and names the device. The initiating browser claims its approval, turning the secret into its one-year, renewable HttpOnly device cookie. A valid registration cannot be replaced accidentally; a lost claim response can be retried until challenge expiry. Expired pairing challenges are removed when another pair starts.
 
 Registration starts disabled (the API uses the internal state `standby`). Enabling creates a new per-device activation UUID; disabling closes it and revocation also invalidates credentials permanently. Multiple devices may be active. Activation changes require the expected current activation ID; test changes require the expected test ID. Stale changes return conflict. Last-seen timestamps update at most once per minute. All mutations recheck authorization and are audited; device revocation also ends Test mode.
 
@@ -232,6 +232,6 @@ The regular local attendance path can be enabled with `STARK_KIOSK_ATTENDANCE=tr
 
 ### Test mode for a paired kiosk
 
-System Administrators can start a 30-minute isolated test or end it early. It works on a paired device regardless of activation; an active device in Test mode cannot create new official attendance. Test mode accepts reserved test labels or numeric badge/keypad input and uses a separate receipt store. It never creates students, hours or eligibility credit.
+System Admins can start a 30-minute isolated test or end it early. It works on a paired device regardless of activation; an active device in Test mode cannot create new official attendance. Test mode accepts reserved test labels or numeric badge/keypad input and uses a separate receipt store. It never creates students, hours or eligibility credit.
 
 Use synthetic IDs for acceptance checks. Test start/end and revocation are audited; expired runs reject new requests. Retained receipts may acknowledge a previously committed request even after the test ends. Test receipts across all registrations are eligible for deletion after 24 hours. Sweep on server start, at 15-minute intervals while running, on overdue request activity, and when a new test starts. A suspended service cannot run a timer until it resumes; do not treat this as an exact wall-clock deletion guarantee. Backups remain subject to the separately approved backup retention policy. A successfully confirmed lost or superseded registration clears its unrecoverable local pending requests and leaves a non-identifying warning; temporary network failures and same-registration retries preserve requests.

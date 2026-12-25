@@ -1,24 +1,27 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
 import { Button, Flex, Select, Text, TextField } from '@radix-ui/themes';
 
-type TextFieldProps = {label:string;className?:string;'data-reload-value'?:string} & ComponentProps<typeof TextField.Root>;
+// Use the same 40px stock Radix fields in Admin dialogs, filters and
+// public enrollment. The shared components own size and surface, not callers.
+const fieldAppearance = {size:'3',variant:'surface'} as const;
+type TextFieldProps = {label:string;className?:string;'data-reload-value'?:string} & Omit<ComponentProps<typeof TextField.Root>,'size'|'variant'>;
 
 export function FormTextField({label,className,id,...props}:TextFieldProps) {
   const generated=useId();
   const inputId=id??generated;
   return <Flex direction="column" gap="1" className={className}>
     <Text as="label" size="2" weight="medium" htmlFor={inputId}>{label}</Text>
-    <TextField.Root id={inputId} {...props}/>
+    <TextField.Root id={inputId} {...props} {...fieldAppearance}/>
   </Flex>;
 }
 
-export function FormSelectField({label,id,value,onValueChange,disabled,children,required,size,variant,placeholder}:{label:string;id?:string;value:string;onValueChange:(value:string)=>void;disabled?:boolean;children:ReactNode;required?:boolean;placeholder?:string;size?:ComponentProps<typeof Select.Root>['size'];variant?:ComponentProps<typeof Select.Trigger>['variant']}) {
+export function FormSelectField({label,id,value,onValueChange,disabled,children,required,placeholder}:{label:string;id?:string;value:string;onValueChange:(value:string)=>void;disabled?:boolean;children:ReactNode;required?:boolean;placeholder?:string}) {
   const generated=useId();
   const selectId=id??generated;
   return <Flex direction="column" gap="1">
     <Text as="label" size="2" weight="medium" htmlFor={selectId}>{label}</Text>
-    <Select.Root value={value} onValueChange={onValueChange} disabled={disabled} required={required} size={size}>
-      <Select.Trigger id={selectId} variant={variant} placeholder={placeholder}/>
+    <Select.Root value={value} onValueChange={onValueChange} disabled={disabled} required={required} size={fieldAppearance.size}>
+      <Select.Trigger id={selectId} variant={fieldAppearance.variant} placeholder={placeholder}/>
       <Select.Content>{Children.map(children,child=>isValidElement<{value:string;children:ReactNode}>(child)?<Select.Item value={child.props.value}>{child.props.children}</Select.Item>:null)}</Select.Content>
     </Select.Root>
   </Flex>;

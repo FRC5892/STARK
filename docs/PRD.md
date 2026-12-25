@@ -28,7 +28,7 @@ Students scan a school ID or enter a numeric ID at a paired kiosk. Mentors maint
 | --- | --- |
 | Student | Checks in or out at a paired kiosk; completes temporary enrollment on a phone. No account required. |
 | Mentor | Manages students and enrollment, pending checkouts, audits and hours reports. |
-| System Administrator | All mentor access, plus users, kiosk setup, technical settings and security records. |
+| System Admin | All mentor access, plus users, kiosk setup, technical settings and security records. |
 | Kiosk | Paired browser credential; active devices read the live roster and submit attendance when enabled. |
 | School administrator | Future school-approved shared reporting Sheet; no STARK account needed for that view. |
 
@@ -38,11 +38,11 @@ Students scan a school ID or enter a numeric ID at a paired kiosk. Mentors maint
 
 The repository implements the following workflows:
 
-- Google sign-in, Mentor and System Administrator roles, user management and access audit.
+- Google sign-in, Mentor and System Admin roles, user management and access audit.
 - Student roster, CSV preview/import/export, temporary QR enrollment and enrollment review.
 - Paired kiosks, independent activation, isolated Test mode, barcode and keypad attendance, and current-day presence.
 - Prior-day missing-checkout approvals/dismissals with audit.
-- Date-range Hours reports and CSV export; System Administrator-only reporting API preview.
+- Date-range Hours reports and CSV export; System Admin-only reporting API preview.
 
 The regular attendance path is available for local testing. The standard hosted build still gates official attendance and live classroom roster access; Test mode is available independently. The hosted attendance launch is a separate release decision, after hardware and school-network acceptance. This distinction matters: pairing or a green Active badge does not mean official attendance is enabled.
 
@@ -173,7 +173,7 @@ Mentors open named sessions (1–168 hours, default 24), share a QR or URL, repl
 
 ## Admin dashboard
 
-Hours, Pending and Students are primary tabs. System Administrators also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours dates, search, sort and total-hours bounds and Student filters in the same browser per account; clear student search text from both screens when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions.
+Hours, Pending and Students are primary tabs. System Admins also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours dates, search, sort and total-hours bounds and Student filters in the same browser per account; clear student search text from both screens when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions.
 
 Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. A dedicated real-time Admin presence dashboard and individual session history remain future work.
 
@@ -193,11 +193,11 @@ School staff should eventually see up-to-date attendance in a school-owned share
 
 Preferred discovery option: a dedicated server-side service account, with Editor access granted to a single school-approved spreadsheet. Validate school sharing policy first. If blocked, evaluate approved per-file OAuth with Picker and the minimum scope. Keep Google sign-in independent from Sheets authorization.
 
-System Administrators should be able to configure the destination and reporting range at runtime, replace or disconnect it, and see status or reconnect requirements. Store any credentials server-side and protect them from browser exposure and logs. No Apps Script or Google-side deployment.
+System Admins should be able to configure the destination and reporting range at runtime, replace or disconnect it, and see status or reconnect requirements. Store any credentials server-side and protect them from browser exposure and logs. No Apps Script or Google-side deployment.
 
 ### Secure access for integrations
 
-The [read-only attendance API preview](attendance-integration-api.md) already requires a System Administrator session and an ISO inclusive date range. It returns opaque student keys and aggregate counts/hours, not names or badge IDs. No external credential or Google Sheets connection exists yet.
+The [read-only attendance API preview](attendance-integration-api.md) already requires a System Admin session and an ISO inclusive date range. It returns opaque student keys and aggregate counts/hours, not names or badge IDs. No external credential or Google Sheets connection exists yet.
 
 A future approved machine client must use HTTPS, scoped revocable authorization, expiry, rotation, rate limits and explicit read-only permissions. Keep secrets out of URLs, spreadsheets and logs. Do not expose public student data. Native [IMPORTDATA](https://support.google.com/docs/answer/3093335) cannot send an Authorization header, so do not use it with a bearer secret in a formula. A pull design requires an approved authenticated client. Direct Sheets API publishing is preferred if school policy permits it.
 
@@ -252,12 +252,12 @@ Require HTTPS and explicit server-side access policies. Do not expose roster bro
 ## Human access management
 
 - Approved Google accounts only; no self-registration. A fixed session lasts 24 hours by default or seven days with Keep me signed in; activity does not extend it.
-- System Administrators manage users and roles without deployment. Role changes and deactivation take effect on subsequent requests, including existing sessions. Protect the last active System Administrator from concurrent deactivation or demotion.
-- Mentors have roster, enrollment, attendance review and reporting permissions without secondary approval. Only System Administrators manage users, devices and technical settings.
+- System Admins manage users and roles without deployment. Role changes and deactivation take effect on subsequent requests, including existing sessions. Protect the last active System Admin from concurrent deactivation or demotion.
+- Mentors have roster, enrollment, attendance review and reporting permissions without secondary approval. Only System Admins manage users, devices and technical settings.
 
 ## Kiosk registration and credential lifecycle
 
-Pair using a single-use temporary code, valid for ten minutes and bound to the initiating browser. A System Administrator approves it from Admin. Never sign in with human credentials on the Pi.
+Pair using a single-use temporary code, valid for ten minutes and bound to the initiating browser. A System Admin approves it from Admin. Never sign in with human credentials on the Pi.
 
 Issue a random persistent Secure, HttpOnly, SameSite cookie and store only a verifier on the server. Validate access and origin on each protected operation. Revoke immediately on the next request; no scheduled token expiry is required. Restart/reload preserves pairing if the browser retains its cookie.
 
@@ -350,4 +350,4 @@ Admin has a header reload and notices updates during ordinary use, on resume and
 
 ### Paired kiosk test mode
 
-A System Administrator starts a 30-minute test on a paired kiosk or stops it early. The same interface accepts sample barcodes and numeric IDs by scanner or confirmed manual entry, even on a paired disabled device. Tests exercise the kiosk experience with separate data: no student creation, classroom roster updates, official hours or eligibility effects. Use synthetic IDs during validation; test mode is not a complete end-to-end official attendance test.
+A System Admin starts a 30-minute test on a paired kiosk or stops it early. The same interface accepts sample barcodes and numeric IDs by scanner or confirmed manual entry, even on a paired disabled device. Tests exercise the kiosk experience with separate data: no student creation, classroom roster updates, official hours or eligibility effects. Use synthetic IDs during validation; test mode is not a complete end-to-end official attendance test.

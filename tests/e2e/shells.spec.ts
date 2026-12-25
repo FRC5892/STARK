@@ -1,3 +1,4 @@
+import {expectStandardFields} from './shared-form-checks';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
@@ -71,6 +72,8 @@ test('Users screen is restricted to system administrators and supports approvals
   const addAdmin=page.getByRole('dialog',{name:'Add user'});
   await expect(addAdmin).toHaveCount(0);
   await page.getByRole('button',{name:'Add user',exact:true}).click();
+  await expectStandardFields(addAdmin,2);
+  if(process.env.STARK_PREVIEW_DIR)await addAdmin.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Add user dialog.png',animations:'disabled'});
   const adminEmail=addAdmin.getByRole('textbox',{name:'Google email'});
   await expect(adminEmail).toHaveAttribute('type','email');
   await expect(adminEmail).toHaveAttribute('data-reload-value','');
@@ -185,6 +188,8 @@ test('administrator can pair and enable or disable from mobile device management
   await expect.poll(()=>kioskListReads).toBe(initialKioskReads+1);
   await kioskActions.getByRole('button',{name:'Add kiosk'}).click();
   await expect(addKiosk).toBeVisible();
+  await expectStandardFields(addKiosk,2);
+  if(process.env.STARK_PREVIEW_DIR)await addKiosk.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Add kiosk dialog.png',animations:'disabled'});
   const pairingCode=addKiosk.getByRole('textbox',{name:'Pairing code'});
   await expect(pairingCode).toHaveAttribute('maxlength','10');
   await expect(pairingCode).toHaveAttribute('data-reload-value','');
@@ -205,6 +210,7 @@ test('administrator can pair and enable or disable from mobile device management
   await expect(kioskCard.getByRole('switch',{name:'Test mode'})).not.toBeChecked();
   await expect(kioskCard.getByRole('switch',{name:'Kiosk status'})).toHaveCount(0);
   await editButton.click();
+  await expectStandardFields(kioskEdit,1);
   await expect(status).not.toBeChecked();
   const fieldLabel=kioskEdit.locator('label').filter({hasText:'Kiosk status'});
   await expect(fieldLabel).toBeVisible();

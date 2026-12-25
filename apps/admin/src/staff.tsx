@@ -17,8 +17,8 @@ type AdminAccount = {id:string; email:string; displayName:string|null; role:Role
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
 
 const messages:Record<string,string> = {
-  already_exists:'An user account with this email already exists',
-  last_admin:'Keep at least one active System Administrator who has signed in',
+  already_exists:'A user account with this email already exists',
+  last_admin:'Keep at least one active System Admin who has signed in',
   invalid_input:'Check the email address and role',
   forbidden:'You no longer have permission to manage user accounts',
   not_authenticated:'Your session has ended. Sign in again.',
@@ -135,7 +135,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             ]}/>
           }/>}
         </Flex>
-        <Text as="p">Mentors manage team operations; System Administrators also manage account access and kiosks</Text>
+        <Text as="p">Mentors manage team operations; System Admins also manage account access and kiosks</Text>
       </header></Flex>
       <section aria-label="User accounts">
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try reloading the app.'}</AdminError>}
@@ -164,7 +164,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             </AdminTableRow>)}</Table.Body>
           </Table.Root>}
       </section>
-      {showAdd&&<AdminDialog id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent." onDismiss={closeAdd}>
+      {showAdd&&<AdminDialog id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent" onDismiss={closeAdd}>
         <Flex asChild direction="column" gap="3"><form onSubmit={add} aria-labelledby="admin-add-dialog-title">
           <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
           <AdminSelectField label="Role" value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>

@@ -1,3 +1,4 @@
+import {expectStandardFields} from './shared-form-checks';
 import {test,expect} from '@playwright/test';
 
 test('mentor can manage student roster on phone and wider display',async({page})=>{
@@ -57,6 +58,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByRole('option',{name:String(nextYear),exact:true}).click();
   const editStudent=page.getByRole('dialog',{name:'Edit student'});
   await expect(editStudent).toBeVisible();
+  await expectStandardFields(editStudent,5);
   const activeStudent=editStudent.getByRole('switch',{name:'Student status'});
   await expect(activeStudent).toBeChecked();
   await expect.poll(async()=>{
@@ -118,6 +120,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await studentActions.getByRole('button',{name:'Add student'}).click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});
   await expect(addStudent).toBeVisible();
+  await expectStandardFields(addStudent,5);
   const studentId=addStudent.getByRole('textbox',{name:'Student ID',exact:true});
   await expect(studentId).toHaveAttribute('inputmode','numeric');
   await expect(studentId).toHaveAttribute('pattern','[0-9]+');
@@ -208,7 +211,12 @@ test('student operations offer CSV preview, explicit confirmation and export on 
   await importItem.click();
   const dialog=page.getByRole('dialog',{name:'Import student roster'});
   await expect(dialog.getByRole('button',{name:'Import',exact:true})).toBeDisabled();
-  await dialog.getByLabel('CSV file').setInputFiles({name:'synthetic-roster.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+  const fileChooser=page.waitForEvent('filechooser');
+  const choose=dialog.getByRole('button',{name:'Choose CSV file',exact:true});
+  await expect(choose).toHaveClass(/rt-r-size-3/);
+  await choose.click();
+  await (await fileChooser).setFiles({name:'synthetic-roster.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+  await expect(dialog.getByText('synthetic-roster.csv',{exact:true})).toBeVisible();
   await expect(dialog.getByText('Casey Sample · ID 000456')).toBeVisible();
   expect(imported).toBe(false);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student CSV preview.png',animations:'disabled'});

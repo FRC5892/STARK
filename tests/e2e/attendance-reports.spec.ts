@@ -1,3 +1,4 @@
+import {expectStandardFields} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const avery={id:'avery',studentName:'Avery Example',completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
@@ -166,6 +167,7 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   await page.getByRole('button',{name:'Next'}).click();
   await expect(page.getByText('Page 2')).toBeVisible();
   await trigger.click();
+  await expectStandardFields(menu,4);
   await menu.getByRole('searchbox',{name:'Search students'}).fill('Avery');
   await menu.getByRole('combobox',{name:'Sort by'}).click();
   await page.getByRole('option',{name:'Total hours: high to low'}).click();

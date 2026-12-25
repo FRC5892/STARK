@@ -34,7 +34,7 @@ npx playwright install chromium
 npm run dev:full-stack
 ```
 
-Keep port 3000 free. The sandbox opens independent System Administrator, Mentor and unpaired kiosk browser windows. It starts the real app and a freshly migrated, disposable PostgreSQL 17 database. Pair and enable the kiosk to test regular check-in, checkout, keypad entry, enrollment review, Pending and Hours with synthetic data. Edits persist across reloads and are discarded when the sandbox stops.
+Keep port 3000 free. The sandbox opens independent System Admin, Mentor and unpaired kiosk browser windows. It starts the real app and a freshly migrated, disposable PostgreSQL 17 database. Pair and enable the kiosk to test regular check-in, checkout, keypad entry, enrollment review, Pending and Hours with synthetic data. Edits persist across reloads and are discarded when the sandbox stops.
 
 The local harness simulates only Google's provider exchange; sessions, authorization, pairing and persistence use the real app. It binds to loopback, blocks external browser requests and doesn't use your production database or .env. Close the windows or press Ctrl+C to stop and clean up.
 
@@ -78,7 +78,7 @@ CI uses PostgreSQL 17, checks migration replay, builds the Composer service arti
 
 ## Human identity foundation
 
-Approved User accounts bind a trusted Google subject to a verified email. Initial bootstrap requires the configured email, no existing users and no prior bootstrap marker. The identity service protects concurrent writes with a transaction lock, resolves the current role from the database, protects the last active System Administrator and audits changes.
+Approved User accounts bind a trusted Google subject to a verified email. Initial bootstrap requires the configured email, no existing users and no prior bootstrap marker. The identity service protects concurrent writes with a transaction lock, resolves the current role from the database, protects the last active System Admin and audits changes.
 
 The integration suite requires a fresh disposable PostgreSQL database without existing user accounts or sessions. It checks bootstrap, duplicate identity rejection, role changes and revocation with synthetic fixtures.
 
@@ -93,7 +93,7 @@ Integration tests simulate Google token and userinfo responses to verify PKCE, s
 ## Kiosk pairing and activation (synthetic only)
 
 1. Open `/kiosk/` on the target browser and generate its pairing code.
-2. In Admin as System Administrator, open Settings → Kiosks → Add kiosk. Enter the code and device name.
+2. In Admin as System Admin, open Settings → Kiosks → Add kiosk. Enter the code and device name.
 3. The original browser claims approval and shows Standby; use **Check approval** if needed.
 4. Open Edit, enable Kiosk status and save. The kiosk becomes Active. Use Refresh status and roster or wait for its automatic status check.
 5. Register another device the same way. Enabled kiosks can coexist without switching in Admin. Edit also allows renaming, disabling or revoking a device; revocation requires pairing again.
