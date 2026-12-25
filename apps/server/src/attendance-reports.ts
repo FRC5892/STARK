@@ -1,6 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
-import {adminStudentLabel} from '@stark/shared';
+import {adminStudentLabel,reportSorts,reportSearchMaxLength,reportHoursPattern,reportHoursToMs,type ReportSort} from '@stark/shared';
 import { meetingDay } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -8,13 +8,23 @@ import { csvTextCell } from './csv.js';
 
 type Database = ReturnType<typeof createDatabase>;
 const pageSize = 25;
-const reportQuery = z.strictObject({
+const reportQueryFields={
   from:z.iso.date(),
   to:z.iso.date(),
   page:z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).optional(),
-}).refine(({from,to})=>from<=to);
+};
+const reportQuery=z.strictObject(reportQueryFields).refine(({from,to})=>from<=to);
+const adminReportQuery=z.strictObject({...reportQueryFields,
+  search:z.string().max(reportSearchMaxLength).trim().optional(),
+  sort:z.enum(reportSorts).optional(),
+  minHours:z.string().regex(reportHoursPattern).transform(reportHoursToMs).optional(),
+  maxHours:z.string().regex(reportHoursPattern).transform(reportHoursToMs).optional(),
+}).refine(({from,to,minHours,maxHours})=>from<=to&&(minHours===undefined||maxHours===undefined||minHours<=maxHours));
 
-async function loadAttendanceHours(db:Database,from:string,to:string,page:number|null,clock:()=>Date) {
+type ReportFilters={search?:string;sort?:ReportSort;minHours?:number;maxHours?:number};
+
+async function loadAttendanceHours(db:Database,from:string,to:string,page:number|null,clock:()=>Date,filters:ReportFilters={}) {
+  const {search='',sort='name',minHours=0,maxHours}=filters;
   const today=meetingDay(clock());
   const rows=await db.query(db.raw.sql`
     WITH totals AS (
@@ -43,8 +53,24 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
       coalesce(t.session_count,0)::text AS "sessionCount"
     FROM students u
     LEFT JOIN totals t ON t.student_id = u.id
-    WHERE u.active OR t.student_id IS NOT NULL
-    ORDER BY lower(u.last_name) NULLS LAST,
+    WHERE (u.active OR t.student_id IS NOT NULL)
+      AND (${search}::text = '' OR
+        strpos(lower(u.external_id),lower(${search}::text))>0 OR
+        strpos(lower(concat_ws(' ',u.first_name,u.last_name)),lower(${search}::text))>0 OR
+        strpos(lower(concat_ws(' ',u.last_name,u.first_name)),lower(${search}::text))>0 OR
+        strpos(lower(concat_ws(' ',coalesce(u.preferred_name,u.first_name),u.last_name)),lower(${search}::text))>0 OR
+        (u.first_name IS NULL AND strpos(lower('ID '||u.external_id),lower(${search}::text))>0))
+      AND coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0)>=${minHours}::numeric
+      AND (${maxHours===undefined}::boolean OR
+        coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0)<=${maxHours??0}::numeric)
+    ORDER BY
+      CASE WHEN ${sort}::text='total-desc' THEN coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0) END DESC,
+      CASE WHEN ${sort}::text='total-asc' THEN coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0) END ASC,
+      CASE WHEN ${sort}::text='participation-desc' THEN coalesce(t.meeting_count,0) END DESC,
+      CASE WHEN ${sort}::text='participation-desc' THEN coalesce(t.session_count,0) END DESC,
+      CASE WHEN ${sort}::text='participation-asc' THEN coalesce(t.meeting_count,0) END ASC,
+      CASE WHEN ${sort}::text='participation-asc' THEN coalesce(t.session_count,0) END ASC,
+      lower(u.last_name) NULLS LAST,
       lower(coalesce(u.preferred_name,u.first_name)) NULLS LAST, u.external_id, u.id
     LIMIT NULLIF(${page===null?0:pageSize+1},0) OFFSET ${page===null?0:(page-1)*pageSize}
   `.returnsRow({id:'pg/text@1',externalId:'pg/text@1',firstName:'pg/text@1',lastName:'pg/text@1',preferredName:'pg/text@1',
@@ -61,11 +87,17 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
 
 export function attendanceHoursHandler(db:Database, view:'admin'|'integration', clock=()=>new Date()):express.RequestHandler {
   return async(req,res)=>{
+    if(view==='admin'){
+      const query=adminReportQuery.safeParse(req.query);
+      if(!query.success){res.status(400).json({error:'invalid_input'});return;}
+      const {from,to,page=1,...filters}=query.data;
+      res.json(await loadAttendanceHours(db,from,to,page,clock,filters));
+      return;
+    }
     const query=reportQuery.safeParse(req.query);
     if(!query.success){res.status(400).json({error:'invalid_input'});return;}
     const {from,to,page=1}=query.data;
     const {students,hasMore}=await loadAttendanceHours(db,from,to,page,clock);
-    if(view==='admin'){res.json({students,hasMore});return;}
     // Allowlist the integration payload. Admin names may fall back to a badge ID.
     const rows=students.map(({id,completedMs,approvedMs,totalMs,pendingCount,meetingCount,sessionCount})=>({
       studentKey:id,completedMs,approvedMs,totalMs,pendingCount,meetingCount,sessionCount,

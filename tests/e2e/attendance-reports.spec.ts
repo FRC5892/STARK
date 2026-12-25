@@ -144,3 +144,113 @@ test('Hours CSV uses the full applied date range through the operations menu',as
   await expect(page.getByRole('alert')).toContainText('Could not export attendance hours');
   expect(exports).toBe(2);
 });
+
+test('Hours filters use the menu, persist applied preferences and reset paging',async({page})=>{
+  await page.setViewportSize({width:390,height:850});
+  await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
+  let user={id:'hours-filters-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'};
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user}}));
+  await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:0}}));
+  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/auth/logout',route=>route.fulfill({status:204}));
+  await page.route('**/api/v1/admin/attendance/reports?*',route=>{
+    const p=new URL(route.request().url()).searchParams;
+    const filtered=p.has('search')||p.has('minHours')||p.has('maxHours');
+    return route.fulfill({json:{students:p.get('search')==='Nobody'?[]:filtered?[avery]:p.get('page')==='2'?[sage]:[avery,sage],hasMore:!filtered&&p.get('page')!=='2'}});
+  });
+  await page.goto('/admin/?view=reports');
+  const trigger=page.getByRole('button',{name:'Hours filters'});
+  const menu=page.getByRole('dialog',{name:'Hours filters'});
+  const badges=page.getByRole('group',{name:'Applied Hours filters'});
+  await expect(badges).toHaveText('Sort: Last name');
+  await page.getByRole('button',{name:'Next'}).click();
+  await expect(page.getByText('Page 2')).toBeVisible();
+  await trigger.click();
+  await menu.getByRole('searchbox',{name:'Search students'}).fill('Avery');
+  await menu.getByRole('combobox',{name:'Sort by'}).click();
+  await page.getByRole('option',{name:'Total hours: high to low'}).click();
+  await menu.getByLabel('Minimum',{exact:true}).fill('5');
+  await menu.getByLabel('Maximum',{exact:true}).fill('3');
+  await menu.getByRole('button',{name:'Apply filters'}).click();
+  await expect(menu.getByRole('alert')).toBeVisible();
+  await expect(badges).toHaveText('Sort: Last name');
+  await menu.getByLabel('Minimum',{exact:true}).fill('1');
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-menu-mobile.png'});
+  const requested=page.waitForRequest(req=>{
+    const p=new URL(req.url()).searchParams;
+    return new URL(req.url()).pathname.endsWith('/attendance/reports')&&p.get('page')==='1'&&p.get('search')==='Avery'&&p.get('sort')==='total-desc'&&p.get('minHours')==='1'&&p.get('maxHours')==='3';
+  });
+  await menu.getByRole('button',{name:'Apply filters'}).click();
+  await requested;
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(badges).toContainText('Sort: Total hours: high to low');
+  await expect(badges).toContainText('Search: Avery');
+  await expect(badges).toContainText('Total: 1–3 h');
+  await expect(page.getByRole('listitem',{name:'Avery Example'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Next'})).toHaveCount(0);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-applied-mobile.png'});
+  await page.reload();
+  await expect(badges).toContainText('Total: 1–3 h');
+  await trigger.click();
+  await expect(menu.getByRole('searchbox')).toHaveValue('Avery');
+  await expect(menu.getByRole('combobox')).toHaveText('Total hours: high to low');
+  await menu.getByRole('searchbox').fill('Nobody');
+  await menu.getByRole('button',{name:'Cancel'}).click();
+  await expect(badges).toContainText('Search: Avery');
+  await trigger.click();
+  await menu.getByRole('searchbox').fill('Nobody');
+  await menu.getByRole('button',{name:'Apply filters'}).click();
+  await expect(page.getByText('No students match your filters',{exact:true})).toBeVisible();
+  await trigger.click();
+  await menu.getByRole('button',{name:'Reset'}).click();
+  await menu.getByRole('button',{name:'Apply filters'}).click();
+  await expect(badges).toHaveText('Sort: Last name');
+  await expect(page.getByRole('listitem',{name:'Sage Example'})).toBeVisible();
+
+  // Persist numeric/sort preferences but remove search on access change.
+  await trigger.click();
+  await menu.getByRole('searchbox').fill('Avery');
+  await menu.getByLabel('Maximum',{exact:true}).fill('3');
+  await menu.getByRole('combobox').click();
+  await page.getByRole('option',{name:'Total hours: low to high'}).click();
+  await menu.getByRole('button',{name:'Apply filters'}).click();
+  await expect(badges).toContainText('Search: Avery');
+  const prefix='stark:admin-filters:v1:'+user.id+':';
+  user={...user,id:'other-mentor'};
+  await page.reload();
+  await expect(badges).toHaveText('Sort: Last name');
+  expect(await page.evaluate(key=>localStorage.getItem(key+'hours.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>localStorage.getItem(key+'hours.sort'),prefix)).toBe('"total-asc"');
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key+'hours.bounds')!),prefix)).toEqual({min:'',max:'3'});
+});
+
+for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}] as const) {
+  test('Hours filter menu and badges fit '+width+'px '+theme,async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await page.emulateMedia({colorScheme:theme});
+    await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'preview',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
+    await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:0}}));
+    await page.route('**/api/v1/admin/attendance/reports?*',route=>route.fulfill({json:{students:[avery,sage],hasMore:false}}));
+    await page.goto('/admin/?view=reports');
+    await page.getByRole('button',{name:'Hours filters'}).click();
+    const menu=page.getByRole('dialog',{name:'Hours filters'});
+    await menu.getByRole('searchbox').fill('Example');
+    await menu.getByRole('combobox').click();
+    await page.getByRole('option',{name:'Total hours: high to low'}).click();
+    await menu.getByLabel('Maximum',{exact:true}).fill('5');
+    const box=await menu.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-menu-'+width+'.png'});
+    await menu.getByRole('button',{name:'Apply filters'}).click();
+    await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Total: 5 h or less');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-applied-'+width+'.png'});
+    await page.getByRole('button',{name:'Hours filters'}).click();
+    await menu.getByRole('searchbox').fill('Synthetic'.repeat(20));
+    await menu.getByRole('button',{name:'Apply filters'}).click();
+    await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Synthetic'.repeat(20));
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}

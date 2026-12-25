@@ -1,6 +1,7 @@
 import { HttpError, useGetList, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'ra-core';
 import { QueryClient } from '@tanstack/react-query';
 import { adminJson } from './admin-api.js';
+import type { ReportSort } from '@stark/shared';
 
 export const studentsResource='students';
 export const adminAccountsResource='adminAccounts';
@@ -69,7 +70,7 @@ export function useReviewPage<RecordType extends RaRecord>(resolved:boolean,page
     {pagination:{page,perPage:25}},adminListOptions);
 }
 
-export function useAttendanceReportPage<RecordType extends RaRecord>(range:{from:string;to:string},page:number) {
+export function useAttendanceReportPage<RecordType extends RaRecord>(range:{from:string;to:string;search?:string;sort?:ReportSort;minHours?:string;maxHours?:string},page:number) {
   return useGetList<RecordType>(attendanceReportsResource,{filter:range,pagination:{page,perPage:25}},adminListOptions);
 }
 
@@ -101,9 +102,10 @@ export const adminDataProvider:DataProvider={
     }
     if(resource===attendanceReportsResource){
       const page=pagination?.page??1;
-      const {from,to}=filter??{};
+      const {from,to,search,sort,minHours,maxHours}=filter??{};
       if(typeof from!=='string'||typeof to!=='string')throw new HttpError('invalid_range',400);
       const query=new URLSearchParams({from,to,page:String(page)});
+      for(const [key,value] of Object.entries({search,sort,minHours,maxHours}))if(typeof value==='string'&&value!=='')query.set(key,value);
       const {students,hasMore}=await readList<{students:RecordType[];hasMore:boolean}>(reportsPath+'?'+query,signal);
       return {data:students,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now()}};
     }

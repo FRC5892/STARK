@@ -150,10 +150,16 @@ test('logout removes saved student searches but preserves non-sensitive preferen
   await search.fill('Synthetic name');
   await page.getByRole('combobox',{name:'Status'}).click();
   await page.getByRole('option',{name:'Inactive',exact:true}).click();
-  await page.evaluate(key=>localStorage.setItem(key+'hours.range',JSON.stringify({from:'2026-11-01',to:'2026-11-30'})),prefix);
+  await page.evaluate(key=>{
+    localStorage.setItem(key+'hours.range',JSON.stringify({from:'2026-11-01',to:'2026-11-30'}));
+    localStorage.setItem(key+'hours.search',JSON.stringify('Synthetic name'));
+    localStorage.setItem(key+'hours.sort',JSON.stringify('total-asc'));
+  },prefix);
   await page.getByRole('button',{name:'Logout',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   expect(await page.evaluate(key=>localStorage.getItem(key+'students.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>localStorage.getItem(key+'hours.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>localStorage.getItem(key+'hours.sort'),prefix)).toBe('"total-asc"');
   expect(await page.evaluate(key=>localStorage.getItem(key+'students.status'),prefix)).toBe('"inactive"');
   expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key+'hours.range')!),prefix)).toEqual({from:'2026-11-01',to:'2026-11-30'});
 });
