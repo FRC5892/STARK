@@ -225,7 +225,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(showBarcodes).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   await page.goto('/kiosk/');
-  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Disabled');
   await expect(page.locator('.barcode-scanner-ready')).toHaveCount(0);
   expect(testPosts).toBe(1);
 });
@@ -243,7 +243,7 @@ test('the kiosk closes its test screen when the session expires',async({page})=>
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   testOpen=false;
   await page.clock.fastForward(11000);
-  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Disabled');
   await expect(page.locator('.barcode-scanner-ready')).toHaveCount(0);
 });
 
