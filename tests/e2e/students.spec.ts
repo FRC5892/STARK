@@ -30,6 +30,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.goto('/admin/');
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Students'})).toBeVisible();
+  await expect(page.getByRole('listitem').filter({hasText:'Test Student'}).getByText('Active',{exact:true})).toBeVisible();
   await expect(page.getByRole('radio',{name:'Users'})).toHaveCount(0);
   const filters=page.getByRole('group',{name:'Student filters'});
   const search=filters.getByRole('searchbox',{name:'Search students'});
@@ -52,20 +54,33 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(yearField).toHaveText('Not set');
   await yearField.click();
   await page.getByRole('option',{name:String(nextYear),exact:true}).click();
-  const activeStudent=page.getByRole('checkbox',{name:'Active student'});
+  const editStudent=page.getByRole('dialog',{name:'Edit student'});
+  await expect(editStudent).toBeVisible();
+  const activeStudent=editStudent.getByRole('switch',{name:'Student status'});
   await expect(activeStudent).toBeChecked();
   await expect.poll(async()=>{
-    const [field,button]=await Promise.all([activeStudent.boundingBox(),page.getByRole('button',{name:'Save student'}).boundingBox()]);
+    const [field,button]=await Promise.all([activeStudent.boundingBox(),page.getByRole('button',{name:'Save'}).boundingBox()]);
     return field&&button?button.y-field.y-field.height:0;
   }).toBeGreaterThanOrEqual(23);
   await activeStudent.click();
   await expect(activeStudent).not.toBeChecked();
-  await expect(page.getByRole('region',{name:'Student roster'})).toHaveAttribute('data-reload-dirty','true');
-  await page.getByRole('button',{name:'Save student'}).click();
+  await expect(page.locator('.students')).toHaveAttribute('data-reload-dirty','true');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await editStudent.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(editStudent).toBeVisible();
+  await expect(activeStudent).not.toBeChecked();
+  if(process.env.STARK_PREVIEW_DIR)await editStudent.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student edit dialog.png',animations:'disabled'});
+  await page.getByRole('button',{name:'Save'}).click();
   const updatedToast=page.getByRole('group',{name:'Student updated',exact:true});
   await expect(updatedToast).toBeVisible();
   await updatedToast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(updatedToast).toHaveCount(0);
+  await expect(editStudent).toHaveCount(0);
+  const status=filters.getByRole('combobox',{name:'Status',exact:true});
+  await status.click();
+  await page.getByRole('option',{name:'Inactive',exact:true}).click();
+  const editedRow=page.getByRole('button',{name:'Edit Test Student (000123)'});
+  await editedRow.click();
   const studentMenu=page.getByRole('button',{name:'Student actions menu',exact:true});
   await studentMenu.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
@@ -75,12 +90,9 @@ test('mentor can manage student roster on phone and wider display',async({page})
   if(process.env.STARK_PREVIEW_DIR)await history.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student audit details.png'});
   await historyDialog.getByRole('button',{name:'Close',exact:true}).click();
   await expect(studentMenu).toBeFocused();
-  await page.getByRole('button',{name:'Close',exact:true}).click();
-  const status=page.getByRole('combobox',{name:'Status',exact:true});
-  await expect(status).toBeVisible();
-  await status.click();
-  await page.getByRole('option',{name:'Inactive',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Edit Test Student (000123)'})).toBeVisible();
+  await editStudent.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(editStudent).toHaveCount(0);
+  await expect(editedRow).toBeFocused();
   await page.getByLabel('Search students').clear();
   const studentActions=page.getByRole('group',{name:'Student actions'});
   const studentActionsButtons=studentActions.getByRole('button');
@@ -134,17 +146,14 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await status.click();
   await page.getByRole('option',{name:'All students',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Nickname Synthetic (000456)'})).toBeVisible();
-  await expect.poll(async()=>{
-    const list=await page.locator('.student-list-area').boundingBox();
-    const editor=await page.locator('.student-editor').boundingBox();
-    return !!list&&!!editor&&editor.x>=list.x+list.width;
-  }).toBe(true);
-  await expect.poll(async()=>{
-    const [query,statusBox,sortBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
-    return !!query&&!!statusBox&&!!sortBox&&query.y+query.height<=statusBox.y&&
-      Math.abs(statusBox.y-sortBox.y)<=1&&sortBox.x>=statusBox.x+statusBox.width;
-  }).toBe(true);
-  await page.getByRole('button',{name:'Close',exact:true}).click();
+  const table=page.getByRole('table',{name:'Students'});
+  await expect(table).toBeVisible();
+  await expect(table.getByRole('columnheader')).toHaveText(['Student','Student ID','Graduation year','Status','Actions']);
+  await expect(table.getByRole('row').filter({hasText:'Nickname Synthetic'}).getByText('Active',{exact:true})).toBeVisible();
+  await table.getByRole('button',{name:'Edit Nickname Synthetic (000456)'}).click();
+  await expect(editStudent).toBeVisible();
+  await editStudent.getByRole('button',{name:'Cancel',exact:true}).click();
+  await expect(table.getByRole('button',{name:'Edit Nickname Synthetic (000456)'})).toBeFocused();
   await expect.poll(async()=>{
     const [query,statusBox,sortBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
     return !!query&&!!statusBox&&!!sortBox&&Math.abs(query.y-statusBox.y)<=1&&

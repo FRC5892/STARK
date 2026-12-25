@@ -3,8 +3,8 @@ import {Badge,Card,Flex,Heading,Separator,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import {AdminButton,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
-import {AdminDialog} from './admin-dialog.js';
+import {AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
+import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {AdminHistoryMenu,AuditRecordDetails,HistoryPagination,type HistoryPage} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
@@ -88,7 +88,7 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
   onApprove:(draft:Draft)=>void;onReject:()=>void;onBack:()=>void}){
   const [draft,setDraft]=useState(()=>draftFor(item));
   const keys=[['externalId','Student ID'],['firstName','First name'],['lastName','Last name'],
-    ['preferredName','Preferred name'],['graduationYear','Graduation year']] as const;
+    ['preferredName','Preferred first name (optional)'],['graduationYear','Graduation year']] as const;
   return <form onSubmit={e=>{e.preventDefault();onApprove(draft);}}>
     <Flex direction="column" gap="3" data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}>
       <Text>{reasons[item.reason]??'Mentor review required'}</Text>
@@ -114,6 +114,7 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
 export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=false}:{open:boolean;onDismiss:()=>void;restoreFocus:()=>HTMLElement|null|undefined;reviewFirst?:boolean}){
   const queryClient=useQueryClient();
   const [busy,setBusy]=useState(false);
+  const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [data,setData]=useState<EnrollmentData|null>(null),[error,setError]=useState('');
   const [name,setName]=useState(''),[hours,setHours]=useState('24');
   const [sharing,setSharing]=useState<Session|null>(null),[tokens,setTokens]=useState<Record<string,string>>({});
@@ -135,18 +136,20 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
   }
   function showShare(session:Session){
     if(tokens[session.id]){setSharing(session);return;}
-    if(!window.confirm('Create a replacement link? The old link and QR will stop accepting submissions'))return;
-    run(async()=>{
+    requestConfirmation({title:'Replace enrollment link?',description:'The old link and QR will stop accepting submissions',action:'Replace link',onConfirm:()=>run(async()=>{
       const result=await request<{token:string}>('/sessions/'+session.id+'/replace-link',{});
       setTokens(t=>({...t,[session.id]:result.token}));setSharing(session);
-    });
+    })});
   }
   function closeSession(session:Session){
-    if(!window.confirm('Close '+session.name+'? Its link stops accepting submissions, but pending reviews remain'))return;
-    run(async()=>{await request('/sessions/'+session.id+'/close',{});await Promise.all([read(),queryClient.invalidateQueries({queryKey:openSessionsKey})]);});
+    requestConfirmation({title:'Close '+session.name+'?',description:'Its link stops accepting submissions, but pending reviews remain',action:'Close session',danger:true,onConfirm:()=>run(async()=>{await request('/sessions/'+session.id+'/close',{});await Promise.all([read(),queryClient.invalidateQueries({queryKey:openSessionsKey})]);})});
   }
   function decide(item:Submission,draft:Draft|null){
-    if(!draft&&!window.confirm('Reject this enrollment request? No roster details will be changed'))return;
+    if(!draft){requestConfirmation({title:'Reject this enrollment request?',description:'No roster details will be changed',action:'Reject',danger:true,onConfirm:()=>decideConfirmed(item,null)});return;}
+    decideConfirmed(item,draft);
+  }
+  function decideConfirmed(item:Submission,draft:Draft|null){
+    if(busy)return;
     run(async()=>{
       await request('/submissions/'+item.id+'/review',draft?{decision:'approve',
         expectedStudentId:item.current?.id??null,expectedUpdatedAt:item.current?.updatedAt??null,
@@ -169,8 +172,8 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
           </Flex></Card>)}
   </Flex>;
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
-  return open?<AdminDialog id="enrollment-dialog" title={sharing?'Share enrollment':selected?'Review enrollment':'Enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
-      <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={!!name||hours!=='24'||Boolean(sharing)}>
+  return open?<><AdminDialog id="enrollment-dialog" title={sharing?'Share enrollment':selected?'Review enrollment':'Enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
+      <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={!!name||hours!=='24'||Boolean(sharing)||!!confirmation}>
       {shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={()=>setSharing(null)}/>:
       selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
         onReject={()=>decide(selected,null)} onBack={()=>{setSelected(null);setError('');}}/>:
@@ -188,7 +191,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
           </Flex>
         </form>
         <Heading size="3">Sessions</Heading>
-        {!data?(busy?<Text role="status">Loading enrollment…</Text>:error?null:<AdminEmptyState>Could not load enrollment</AdminEmptyState>):
+        {!data?(busy?<AdminLoading>Loading enrollment…</AdminLoading>:error?null:<AdminEmptyState>Could not load enrollment</AdminEmptyState>):
           data.sessions.length===0?<AdminEmptyState>No enrollment links yet</AdminEmptyState>:
           data.sessions.map(session=>{
             const status=session.closedAt?'Closed':Date.parse(session.expiresAt)<=Date.now()?'Expired':'Open';
@@ -215,7 +218,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
       </>}
       {error&&<AdminError>{error}</AdminError>}
       </Flex>
-    </AdminDialog>:null;
+    </AdminDialog>{confirmation&&<AdminConfirmationDialog id="enrollment-action-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}</>:null;
 }
 
 function EnrollmentHistory(){
@@ -226,7 +229,7 @@ function EnrollmentHistory(){
     retry:false,gcTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false,
   });
   return <Flex direction="column" gap="3" role="region" aria-label="Recent enrollment activity">
-            {history.isPending?<Text role="status">Loading enrollment history</Text>:
+            {history.isPending?<AdminLoading>Loading enrollment history</AdminLoading>:
             history.isError?<Flex direction="column" align="start" gap="2"><AdminError>Could not load enrollment history</AdminError><AdminButton onClick={()=>void history.refetch()}>Retry</AdminButton></Flex>:
             history.data.logs.length===0?<AdminEmptyState>No enrollment activity yet</AdminEmptyState>:
               <Flex direction="column" gap="3" role="list" aria-label="Enrollment history">

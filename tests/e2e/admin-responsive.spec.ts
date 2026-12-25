@@ -187,8 +187,13 @@ for(const colorScheme of ['light','dark'] as const) {
       const role=edit.getByLabel('Role',{exact:true});
       await role.click();
       await page.getByRole('option',{name:'System Administrator',exact:true}).click();
-      page.once('dialog',dialog=>dialog.accept());
       await saveAccess.click();
+      const confirmAccess=page.getByRole('dialog',{name:'Save access changes?'});
+      await expect(confirmAccess).toBeVisible();
+      await confirmAccess.getByRole('button',{name:'Cancel'}).click();
+      await expect(saveAccess).toBeFocused();
+      await saveAccess.click();
+      await confirmAccess.getByRole('button',{name:'Save'}).click();
       await expect(edit).toHaveCount(0);
       const toast=page.getByRole('group',{name:'Access updated',exact:true});
       await expect(toast).toBeVisible();

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Button, DataList, Flex, Separator, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { AdminButton, AdminEmptyState, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu } from './admin-controls.js';
+import { AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 
@@ -41,7 +41,7 @@ function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntr
   });
   const title=kind==='kiosk'?'Kiosk history':'User history';
   return <Flex asChild direction="column" gap="3"><section aria-label={'Recent '+kind+' activity'}>
-    {audit.isFetching||audit.isPending?<Text role="status" color="gray" size="2">Loading {kind} activity…</Text>:
+    {audit.isFetching||audit.isPending?<AdminLoading>Loading {kind} activity…</AdminLoading>:
       audit.isError?<Flex direction="column" gap="2" align="start">
         <AdminError>Could not load {kind} activity</AdminError>
         <Button type="button" size="2" variant="soft" color="gray" onClick={()=>void audit.refetch()}>Retry</Button>

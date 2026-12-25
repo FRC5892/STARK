@@ -202,8 +202,8 @@ function Kiosk(){
       !paired.device.test&&paired.status==='active'&&paired.device.activation?{kind:'live',id:paired.device.activation.id}:null:null;
   const displayOnly=rosterScope?.kind==='live'&&!destination;
   const showPrelaunchMessage=connection==='online'&&status?.status==='active'&&!displayOnly&&!destination;
-  const badgeState=connection!=='online'?connection:pair?'pairing':test?'test':displayOnly?'view-only':deviceStatus??'unavailable';
-  const badgeLabel={test:'Test mode','view-only':'View only',active:'Active',standby:'Standby',unpaired:'Needs setup',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
+  const badgeState=connection!=='online'?connection:pair?'pairing':test?'test':displayOnly?'view-only':showPrelaunchMessage?'closed':destination?.kind==='local'?'test':deviceStatus??'unavailable';
+  const badgeLabel={test:'Test mode','view-only':'View only',active:'Active',standby:'Disabled',closed:'Check-in closed',unpaired:'Needs setup',checking:'Checking',pairing:'Pairing',offline:'Offline',unavailable:'Unavailable'}[badgeState];
   const canRefresh=connection==='online'&&!!paired;
   const canReload=!busy&&!pair&&connection!=='offline';
   const refreshStatus=canRefresh&&!update;
@@ -229,7 +229,7 @@ function Kiosk(){
     </div>
     </header>
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}>
-    <CheckedInRoster scope={rosterScope} revision={rosterRevision} onAuthorizationChange={refresh} viewOnly={displayOnly}>
+    <CheckedInRoster scope={rosterScope} revision={rosterRevision} onAuthorizationChange={refresh} viewOnly={displayOnly} scanner={connection==='online'&&!!destination}>
     <section>{connection==='online'&&!displayOnly&&!destination&&!showPrelaunchMessage&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
       {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk status…</p>:connection!=='online'?<>
         {connection==='unavailable'&&<p className="stark-error">STARK isn’t available right now</p>}

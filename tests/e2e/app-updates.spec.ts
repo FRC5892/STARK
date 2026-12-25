@@ -49,7 +49,7 @@ test('resuming kiosk completes an approved pairing and refreshes activation with
   active=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Check-in closed'})).toBeVisible();
   expect(navigations).toBe(1);
 });
 
@@ -172,7 +172,7 @@ test('kiosk automatically polls through approval and activation with accessible 
   await expect(standby.locator('.stark-spinner')).toBeVisible();
   active=true;
   await page.clock.fastForward(6000);
-  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Check-in closed'})).toBeVisible();
   await expect(page.locator('.stark-spinner')).toHaveCount(0);
   const previousChecks=checks;
   await page.clock.fastForward(6000);
@@ -194,7 +194,7 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
     return route.fulfill({headers,json:{version:nextVersion}});
   });
   await page.goto('/kiosk/');
-  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Check-in closed'})).toBeVisible();
   await page.clock.fastForward(4*60_000);
   expect(checks).toBe(1);
   await page.clock.fastForward(61_000);
@@ -208,7 +208,7 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   await expect(page.getByRole('button',{name:'Update',exact:true})).toBeVisible();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);
-  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Check-in closed'})).toBeVisible();
   const firstReload=new URL(page.url()).searchParams.get('stark_reload');
   expect(firstReload).toBeTruthy();
   // The test server still serves the original bundle, simulating stale HTML
@@ -225,7 +225,7 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   await expect(page.getByRole('button',{name:'Reset screen'})).toHaveCount(0);
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(3);
-  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Check-in closed'})).toBeVisible();
   expect(new URL(page.url()).searchParams.get('stark_reload')).not.toBe(firstReload);
   await page.clock.fastForward(60_000);
   await page.clock.fastForward(2000);

@@ -91,7 +91,7 @@ function Enrollment(){
             value={draft.firstName} disabled={saving} onChange={e=>update('firstName',e.target.value)}/>
           <FormTextField label="Last name" required autoComplete="family-name" maxLength={100}
             value={draft.lastName} disabled={saving} onChange={e=>update('lastName',e.target.value)}/>
-          <FormTextField label="Preferred name (optional)" autoComplete="nickname" maxLength={100}
+          <FormTextField label="Preferred first name (optional)" autoComplete="nickname" maxLength={100}
             value={draft.preferredName} disabled={saving} onChange={e=>update('preferredName',e.target.value)}/>
           <FormGraduationYearField required value={draft.graduationYear} disabled={saving} onValueChange={value=>update('graduationYear',value)}/>
           {error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}

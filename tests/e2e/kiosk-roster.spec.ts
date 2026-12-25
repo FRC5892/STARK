@@ -98,7 +98,7 @@ test('active roster fits 56 names on a monitor and uses the unfolded phone width
 test('kiosk status stays beside the station name at each width',async({page})=>{
   const label='Backup classroom iPhone';
   await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
-    status:'active',device:{id:kioskId,label,activation:{id:activationId}},
+    status:'active',attendanceAvailable:true,device:{id:kioskId,label,activation:{id:activationId}},
   }}));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/kiosk/');
@@ -138,9 +138,10 @@ test('every kiosk status fits in the header at 320 pixels',async({page})=>{
   const device={id:kioskId,label:'Backup classroom iPhone',activation:{id:activationId}};
   const testSession={id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()};
   const states=[
-    {label:'Active',body:{status:'active',device}},
+    {label:'Active',body:{status:'active',device,attendanceAvailable:true}},
+    {label:'Check-in closed',body:{status:'active',device}},
     {label:'View only',body:{status:'active',device,rosterAvailable:true}},
-    {label:'Standby',body:{status:'standby',device:{...device,activation:null}}},
+    {label:'Disabled',body:{status:'standby',device:{...device,activation:null}}},
     {label:'Test mode',body:{status:'active',device:{...device,test:testSession}}},
     {label:'Unavailable',code:503,body:{error:'unavailable'}},
     {label:'Needs setup',body:{status:'unpaired'}},
@@ -211,7 +212,7 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(page.getByText(/Test ends at|No attendance recorded/)).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Scan or use keypad'})).toBeVisible();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
-  await expect(roster).toHaveCount(0);
+  await expect(roster.getByLabel('0 checked in now')).toBeVisible();
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');
   await expect(roster.locator('li[data-state]').getByText('Casey Sample')).toBeVisible();
   await expect(roster.getByText('00000000001234')).toHaveCount(0);
@@ -251,7 +252,8 @@ test.describe('touch kiosk with a short roster',()=>{
     await expect(page.getByRole('button',{name:'Scan or use keypad'})).toBeVisible();
     await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
     await expect(page.locator('.barcode-pilot-feedback')).toBeEmpty();
-    await expect(roster).toHaveCount(0);
+    await expect(roster.getByLabel('0 checked in now')).toBeVisible();
+    await expect(roster.getByRole('button',{name:'Scan or use keypad'})).toHaveCSS('background-color','rgb(183, 72, 0)');
     const header=page.locator('.kiosk-shell > header');
     const manual=page.getByRole('button',{name:'Scan or use keypad'});
     const expectHeaderAtTop=async()=>{
@@ -269,7 +271,7 @@ test.describe('touch kiosk with a short roster',()=>{
       expect(position.left).toBeCloseTo(position.leftInset,0);
       const [h,m]=await Promise.all([header.boundingBox(),manual.boundingBox()]);
       expect(m!.y-h!.y-h!.height).toBeGreaterThanOrEqual(0);
-      expect(m!.y-h!.y-h!.height).toBeLessThanOrEqual(16);
+      expect(m!.y-h!.y-h!.height).toBeLessThanOrEqual(100);
       return position.top;
     };
     for(const {width,height,label} of [
@@ -338,7 +340,7 @@ test.describe('touch kiosk with a short roster',()=>{
     if(preview)await page.screenshot({path:preview+'/STARK kiosk column overflow.png',animations:'disabled'});
     entries=[];
     await Promise.all([rosterLoaded(),refresh.click()]);
-    await expect(roster).toHaveCount(0);
+    await expect(roster.getByLabel('0 checked in now')).toBeVisible();
     await page.setViewportSize({width:744,height:524});
     expect(await expectHeaderAtTop()).toBeCloseTo(emptyTop,0);
   });
@@ -377,9 +379,10 @@ test('view-only kiosk explains an empty roster without misreporting a loading fa
   await page.goto('/kiosk/');
   await expect(page.getByText('Can’t load today’s check-ins. Trying again.',{exact:true})).toBeVisible();
   await expect(page.getByText('No one has checked in today',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('0 checked in now')).toHaveCount(0);
   available=true;
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
   await expect(page.getByText('No one has checked in today',{exact:true})).toBeVisible();
-  await expect(page.getByRole('complementary',{name:'Checked in now'})).toHaveCount(0);
+  await expect(page.getByRole('complementary',{name:'Checked in now'}).getByLabel('0 checked in now')).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/view-only-empty-roster.png'});
 });

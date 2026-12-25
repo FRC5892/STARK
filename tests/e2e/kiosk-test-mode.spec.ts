@@ -53,12 +53,11 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(phone.locator('.rt-Badge')).toHaveText('Disabled');
   await expect(retired.getByRole('switch',{name:'Test mode'})).toHaveCount(0);
   if(preview)await phone.screenshot({path:preview+'/STARK kiosk test switch off.png',animations:'disabled'});
-  const activeConfirmation=page.waitForEvent('dialog');
-  const cancelActive=mainSwitch.press('Space');
-  const dialog=await activeConfirmation;
-  await dialog.dismiss();
-  await cancelActive;
-  expect(dialog.message()).toContain('scans on this kiosk won’t count toward attendance');
+  await mainSwitch.press('Space');
+  const activeConfirmation=page.getByRole('dialog',{name:'Start test mode?'});
+  await expect(activeConfirmation).toContainText('scans on this kiosk won’t count toward attendance');
+  await activeConfirmation.getByRole('button',{name:'Cancel'}).click();
+  await expect(mainSwitch).toBeFocused();
   await expect(mainSwitch).not.toBeChecked();
   await expect(page.getByRole('button',{name:'Show test barcodes'})).toHaveCount(0);
   await page.evaluate(()=>{
@@ -225,7 +224,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(showBarcodes).toHaveCount(0);
   await expect(main.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
   await page.goto('/kiosk/');
-  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Disabled');
   await expect(page.locator('.barcode-scanner-ready')).toHaveCount(0);
   expect(testPosts).toBe(1);
 });
@@ -243,7 +242,7 @@ test('the kiosk closes its test screen when the session expires',async({page})=>
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   testOpen=false;
   await page.clock.fastForward(11000);
-  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Standby');
+  await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Disabled');
   await expect(page.locator('.barcode-scanner-ready')).toHaveCount(0);
 });
 

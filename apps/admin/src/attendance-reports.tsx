@@ -1,7 +1,7 @@
 import { useAdminFilter } from './admin-filters.js';
-import { Box, Card, DataList, Flex, Grid, Spinner, Table, Text } from '@radix-ui/themes';
+import { Box, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useState, type ComponentProps, type FormEvent } from 'react';
-import { AdminEmptyState, AdminButton, AdminError, AdminOperationItem, AdminOperationsMenu, AdminTableRow, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminOperationItem, AdminOperationsMenu, AdminTableRow, AdminTextField, adminFilterFieldProps, adminFilterLayoutProps } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
@@ -139,7 +139,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
           <ReportDateField label="From" value={draft.from} onChange={event=>{setDateError('');setDraft({...draft,from:event.target.value});}}/>
           <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
         </Grid>
-        <AdminButton type="submit" size={adminFilterFieldProps.size} disabled={!dirty||exporting}>Apply</AdminButton>
+        <AdminPrimaryButton type="submit" size={adminFilterFieldProps.size} disabled={!dirty||exporting}>Apply</AdminPrimaryButton>
         <Box ml="auto">
           <AdminOperationsMenu label="Hours actions">
             <AdminOperationItem icon="export" disabled={dirty||exporting} onSelect={()=>void exportCsv()}>Export CSV</AdminOperationItem>
@@ -148,10 +148,10 @@ export function AttendanceReports({accountId}:{accountId:string}) {
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>
-    {exporting&&<Flex gap="2" align="center" role="status"><Spinner/><Text>Exporting CSV</Text></Flex>}
+    {exporting&&<AdminLoading>Exporting CSV</AdminLoading>}
     {exportError&&<AdminError>{exportError}</AdminError>}
     {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
-    {list.isPending&&!list.error?<Flex gap="2" align="center" role="status"><Spinner/><Text>Loading attendance hours</Text></Flex>:
+    {list.isPending&&!list.error?<AdminLoading>Loading attendance hours</AdminLoading>:
       list.error?<AdminError>Could not load attendance hours. Try reloading the app.</AdminError>:
         rows.length===0?<AdminEmptyState>No students to show for these dates</AdminEmptyState>:
           wide?<ReportsTable rows={rows}/>:<ReportCards rows={rows}/>}
