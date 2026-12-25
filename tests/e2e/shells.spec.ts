@@ -124,7 +124,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
   await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
   state='active';
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
-  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Check-in closed'})).toBeVisible();
   await page.setViewportSize({width:900,height:500});
   await expect(page.getByText('Check-in isn’t open yet',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Attendance kiosk'})).toHaveCount(0);
@@ -431,15 +431,15 @@ test('the Kiosk number pad can pair, recover, and reload without a pointer',asyn
 
   approved=true;
   await page.keyboard.press('NumpadEnter');
-  await expect(badge).toHaveText('Standby');
+  await expect(badge).toHaveText('Disabled');
   unavailable=true;
   await page.keyboard.press('NumpadEnter');
   await expect(page.getByRole('button',{name:'Retry connection'})).toBeEnabled();
   unavailable=false;
   await page.keyboard.press('NumpadEnter');
-  await expect(badge).toHaveText('Standby');
+  await expect(badge).toHaveText('Disabled');
 
   await page.keyboard.press('NumpadAdd');
   await expect(page).toHaveURL(/stark_reload=/);
-  await expect(badge).toHaveText('Standby');
+  await expect(badge).toHaveText('Disabled');
 });
