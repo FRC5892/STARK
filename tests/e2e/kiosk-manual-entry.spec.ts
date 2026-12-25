@@ -215,9 +215,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   await expect(page.getByText('Scan a badge or type your student ID',{exact:true})).not.toBeVisible();
   expect(await manualButton.evaluate(button=>{
     const panel=button.closest('.barcode-pilot')!;
-    const workspace=panel.closest('.kiosk-workspace')!;
-    return Math.abs(button.getBoundingClientRect().width-
-      Math.min(workspace.getBoundingClientRect().width,parseFloat(getComputedStyle(panel).maxWidth)));
+    return Math.abs(button.getBoundingClientRect().width-panel.getBoundingClientRect().width);
   })).toBeLessThanOrEqual(1);
   if(previewDir)await page.screenshot({path:previewDir+'/stark-scanner-touch.png'});
   await page.keyboard.press('NumpadEnter');
@@ -231,9 +229,13 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   const [hintBox,inputBox,headerBox,actionsBox]=await Promise.all([
     legend.boundingBox(),input.boundingBox(),header.boundingBox(),page.locator('.barcode-manual-actions').boundingBox(),
   ]);
-  const headerGap=inputBox!.y-headerBox!.y-headerBox!.height;
+  const label=page.locator('label[for="barcode-pilot-input"]');
+  await expect(label).toBeVisible();
+  const labelBox=await label.boundingBox();
+  const headerGap=labelBox!.y-headerBox!.y-headerBox!.height;
   expect(headerGap).toBeGreaterThanOrEqual(0);
   expect(headerGap).toBeLessThanOrEqual(24);
+  expect(inputBox!.y).toBeGreaterThanOrEqual(labelBox!.y+labelBox!.height);
   expect(hintBox!.y-inputBox!.y-inputBox!.height).toBeGreaterThanOrEqual(8);
   expect(hintBox!.y+hintBox!.height).toBeLessThanOrEqual(actionsBox!.y);
   await expect(legend.locator('.barcode-manual-legend > span > span')).toHaveText(['Backspace','Cancel','Review']);
