@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Button, Checkbox, DropdownMenu, Flex, IconButton, Switch, Table, Text } from '@radix-ui/themes';
+import { Badge, Button, Checkbox, DropdownMenu, Flex, IconButton, Spinner, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 import { FormPrimaryButton } from '../../../packages/shared/ui/radix-form.js';
@@ -143,4 +143,8 @@ export function AdminError(props:Pick<ComponentProps<typeof Text>,'children'|'cl
 // at the top without changing individual cells or overriding Radix spacing.
 export function AdminTableRow({align='center',...props}:ComponentProps<typeof Table.Row>) {
   return <Table.Row {...props} align={align}/>;
+}
+
+export function AdminLoading({children}:{children:ReactNode}) {
+  return <Flex align="center" gap="2" role="status"><Spinner/><Text>{children}</Text></Flex>;
 }
