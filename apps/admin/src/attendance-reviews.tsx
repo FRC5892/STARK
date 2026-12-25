@@ -1,7 +1,7 @@
-import { Badge, Card, Checkbox, DataList, Flex, Separator, Spinner, Table, Text } from '@radix-ui/themes';
+import { Badge, Card, Checkbox, DataList, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminEmptyState, AdminButton, AdminError, AdminFormActions, AdminSelectField, AdminTableRow } from './admin-controls.js';
+import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminSelectField, AdminTableRow } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
@@ -78,9 +78,9 @@ function ReviewCard(props:RowProps) {
   const {row}=props;
   return <Card asChild size="2" variant="surface"><article aria-label={row.studentName+' on '+row.meetingDay}>
     <Flex direction="column" gap="3">
-      <Flex justify="between" align="start" gap="2" wrap="wrap">
+      <Grid columns="minmax(0,1fr) auto" align="start" gap="2">
         <ReviewIdentity {...props} showDate/><ReviewStatus row={row}/>
-      </Flex>
+      </Grid>
       <Separator size="4" />
       <DataList.Root size="1" orientation={{initial:'vertical',sm:'horizontal'}}>
         <DataList.Item>
@@ -136,7 +136,7 @@ function ReviewHistory() {
   const list=useReviewPage<ReviewRow>(true,page);
   const rows=list.data??[];
   return <Flex asChild direction="column" gap="3"><section aria-label="Review decisions">
-    {list.isPending&&!list.error?<Text role="status" color="gray" size="2">Loading review decisions</Text>:
+    {list.isPending&&!list.error?<AdminLoading>Loading review decisions</AdminLoading>:
       list.error?<Flex align="start" direction="column" gap="2">
         <AdminError>Could not load review decisions</AdminError>
         <AdminButton size="2" onClick={()=>void list.refetch()}>Retry</AdminButton>
@@ -210,11 +210,11 @@ export function AttendanceReviews() {
       <Text size="2">{chosen.length} selected</Text>
       <Flex gap="2" wrap="wrap">
         <AdminButton size="2" onClick={()=>clearSelection()}>Clear selection</AdminButton>
-        <AdminButton size="2" color="orange" variant="solid" highContrast onClick={()=>choose('bulk',chosen)}>Approve selected</AdminButton>
+        <AdminPrimaryButton size="2" onClick={()=>choose('bulk',chosen)}>Approve selected</AdminPrimaryButton>
       </Flex>
     </Flex></Card>}
     {!draft&&error&&<AdminError>{error}</AdminError>}
-    {list.isPending&&!list.error?<Flex align="center" gap="2" role="status"><Spinner/><Text>Loading reviews</Text></Flex>:
+    {list.isPending&&!list.error?<AdminLoading>Loading reviews</AdminLoading>:
       list.error?<AdminError>Could not load reviews. Try reloading the app.</AdminError>:
         rows.length===0?<AdminEmptyState>No missed checkouts to review</AdminEmptyState>:
           wide?<ReviewTable entries={entries} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
@@ -232,9 +232,8 @@ export function AttendanceReviews() {
       {error&&<AdminError>{error}</AdminError>}
       <AdminFormActions>
         <AdminButton disabled={busy} onClick={()=>{setDraft(null);setError('');}}>Cancel</AdminButton>
-        <AdminButton color="orange" variant="solid" highContrast loading={busy} onClick={()=>void submit()}>
-          {draft.kind==='stray_scan'?'Dismiss':'Approve '+hoursLabel(Number(hours))}
-        </AdminButton>
+        {draft.kind==='stray_scan'?<AdminButton color="red" variant="solid" loading={busy} onClick={()=>void submit()}>Dismiss</AdminButton>:
+          <AdminPrimaryButton loading={busy} onClick={()=>void submit()}>Approve {hoursLabel(Number(hours))}</AdminPrimaryButton>}
       </AdminFormActions>
     </AdminDialog>}
   </section></Flex>;

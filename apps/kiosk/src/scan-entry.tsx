@@ -5,6 +5,7 @@ import type { useScanInput } from './scan-input.js';
 export function ScanEntry({entry,ready}:{entry:ReturnType<typeof useScanInput>;ready:boolean}){
   const {input,manual,manualAvailable,digits,review,looking,beginManual,cancelManual,capture,manualInput}=entry;
   return manual?<form onSubmit={capture} className="barcode-pilot-form">
+        <label className="barcode-student-id-label" htmlFor="barcode-pilot-input">Student ID</label>
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
           inputMode={review?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
           maxLength={studentIdMaxLength}
@@ -37,7 +38,7 @@ export function ScanEntry({entry,ready}:{entry:ReturnType<typeof useScanInput>;r
         </div>
       </form>:<div className="barcode-scanner-ready">
         {manualAvailable?<>
-          <button className="barcode-manual-start" type="button" disabled={!ready}
+          <button className="barcode-manual-start stark-primary" type="button" disabled={!ready}
             onClick={()=>beginManual()}>Scan or use keypad</button>
           <p className="barcode-keypad-hint">Scan a badge or type your student ID</p>
         </>:<p className="barcode-pilot-title barcode-scan-instruction">Scan a badge</p>}

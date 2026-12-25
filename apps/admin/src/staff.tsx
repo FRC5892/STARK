@@ -2,9 +2,9 @@ import { Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
-import { AdminDialog } from './admin-dialog.js';
+import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
@@ -53,6 +53,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const loaded=accounts!==undefined;
   const queryClient=useQueryClient();
   const [showAdd,setShowAdd] = useState(false);
+  const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [draft,setDraft] = useState<{original:AdminAccount;role:Role;active:boolean}|null>(null);
   const editDirty=!!draft&&(draft.role!==draft.original.role||draft.active!==draft.original.active);
   const [email,setEmail] = useState('');
@@ -98,7 +99,11 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   }
   function save(event:FormEvent){
     event.preventDefault();
-    if(!draft||busy||!editDirty||!window.confirm('Save access changes for '+draft.original.email+'?'))return;
+    if(!draft||busy||!editDirty)return;
+    requestConfirmation({title:'Save access changes?',description:'Save access changes for '+draft.original.email,action:'Save',onConfirm:saveConfirmed});
+  }
+  function saveConfirmed(){
+    if(!draft||busy||!editDirty)return;
     const {original,role,active}=draft;
     void run('edit',async()=>{
       const previousData=users.find(user=>user.id===original.id);
@@ -116,7 +121,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       disabled={busy} onClick={()=>edit(user)}/>;
   }
   return <Flex asChild direction="column" gap="4">
-    <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty}>
+    <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty || !!confirmation}>
       <Flex asChild direction="column" gap="4"><header>
         <h2 className="admin-section-heading">Users</h2>
         <Flex role="group" aria-label="User actions" gap="2" justify="between">
@@ -134,7 +139,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       </header></Flex>
       <section aria-label="User accounts">
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try reloading the app.'}</AdminError>}
-        {!loaded?(!listError&&<Text as="p" role="status">{isFetching?'Loading users…':'Could not load users'}</Text>):
+        {!loaded?(!listError&&(isFetching?<AdminLoading>Loading users…</AdminLoading>:<AdminError>Could not load users</AdminError>)):
           users.length===0?<AdminEmptyState>No users yet</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
@@ -179,6 +184,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           {feedback('edit')}
         </form></Flex>
       </AdminDialog>}
+      {confirmation&&<AdminConfirmationDialog id="user-access-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}
     </section>
   </Flex>;
 }

@@ -48,6 +48,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     }
     await expect(report.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
     const apply=report.getByRole('button',{name:'Apply',exact:true});
+    await expect(apply).toHaveAttribute('data-brand-primary','true');
     const applyBox=await apply.boundingBox();
     expect(applyBox).not.toBeNull();
     if(width>=520) {

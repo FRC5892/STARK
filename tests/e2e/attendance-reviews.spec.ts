@@ -62,6 +62,7 @@ for(const width of [320,1100]){
     if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});
     await sage.getByRole('button',{name:'Dismiss'}).click();
     await expect(page.getByRole('dialog')).toContainText('will receive zero hours');
+    await expect(page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true})).toHaveAttribute('data-accent-color','red');
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss.png`});
     await page.getByRole('dialog').getByRole('button',{name:'Dismiss'}).click();
     await expect(sage).toHaveCount(0);

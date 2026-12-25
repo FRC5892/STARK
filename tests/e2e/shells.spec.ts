@@ -124,7 +124,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
   await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
   state='active';
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
-  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Active'})).toBeVisible();
+  await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Check-in closed'})).toBeVisible();
   await page.setViewportSize({width:900,height:500});
   await expect(page.getByText('Check-in isn’t open yet',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Attendance kiosk'})).toHaveCount(0);
@@ -217,19 +217,21 @@ test('administrator can pair and enable or disable from mobile device management
   if(process.env.STARK_PREVIEW_DIR)await kioskEdit.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Kiosk status switch.png',animations:'disabled'});
   await expect(kioskEdit.getByRole('switch',{name:'Test mode'})).toHaveCount(0);
   await expect(kioskEdit.getByRole('button',{name:'Revoke'})).toBeVisible();
-  page.once('dialog',dialog=>dialog.dismiss());
   await saveKiosk.click();
+  const enableConfirm=page.getByRole('dialog',{name:'Enable Synthetic Pi?'});
+  await enableConfirm.getByRole('button',{name:'Cancel'}).click();
   await expect(kioskEdit).toBeVisible();
-  page.once('dialog',dialog=>dialog.accept());
+  await expect(saveKiosk).toBeFocused();
   await saveKiosk.click();
+  await enableConfirm.getByRole('button',{name:'Enable'}).click();
   await expect(kioskEdit).toHaveCount(0);
   await expect(kioskCard.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
   await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
   await page.emulateMedia({colorScheme:'dark'});
   await expect(kioskCard.getByRole('button')).toHaveText(['Edit']);
   await editButton.click();
-  page.once('dialog',dialog=>dialog.dismiss());
   await kioskEdit.getByRole('button',{name:'Revoke'}).click();
+  await page.getByRole('dialog',{name:'Revoke Synthetic Pi?'}).getByRole('button',{name:'Cancel'}).click();
   await expect(kioskEdit).toBeVisible();
   await kioskEdit.getByRole('button',{name:'Cancel'}).click();
   await expect(kioskCard.getByText('Active',{exact:true}).filter({visible:true})).toBeVisible();
@@ -264,8 +266,8 @@ test('administrator can pair and enable or disable from mobile device management
   await editButton.click();
   await expect(status).toBeChecked();
   await status.click();
-  page.once('dialog',dialog=>dialog.accept());
   await saveKiosk.click();
+  await page.getByRole('dialog',{name:'Disable Synthetic Pi?'}).getByRole('button',{name:'Disable'}).click();
   await expect(kioskEdit).toHaveCount(0);
   await expect(kioskCard.getByText('Disabled',{exact:true}).filter({visible:true})).toBeVisible();
   await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
@@ -313,8 +315,8 @@ test('administrator can pair and enable or disable from mobile device management
   });
   const renamedCard=page.locator('[data-kiosk-record]').filter({hasText:'Workshop kiosk'});
   await renamedCard.getByRole('button',{name:'Edit Workshop kiosk'}).click();
-  page.once('dialog',dialog=>dialog.accept());
   await kioskEdit.getByRole('button',{name:'Revoke'}).click();
+  await page.getByRole('dialog',{name:'Revoke Workshop kiosk?'}).getByRole('button',{name:'Revoke'}).click();
   await expect(kioskEdit).toHaveCount(0);
   await expect(renamedCard.getByText('Revoked',{exact:true})).toBeVisible();
   await expect(renamedCard.getByRole('button',{name:/Edit/})).toHaveCount(0);
@@ -431,15 +433,15 @@ test('the Kiosk number pad can pair, recover, and reload without a pointer',asyn
 
   approved=true;
   await page.keyboard.press('NumpadEnter');
-  await expect(badge).toHaveText('Standby');
+  await expect(badge).toHaveText('Disabled');
   unavailable=true;
   await page.keyboard.press('NumpadEnter');
   await expect(page.getByRole('button',{name:'Retry connection'})).toBeEnabled();
   unavailable=false;
   await page.keyboard.press('NumpadEnter');
-  await expect(badge).toHaveText('Standby');
+  await expect(badge).toHaveText('Disabled');
 
   await page.keyboard.press('NumpadAdd');
   await expect(page).toHaveURL(/stark_reload=/);
-  await expect(badge).toHaveText('Standby');
+  await expect(badge).toHaveText('Disabled');
 });

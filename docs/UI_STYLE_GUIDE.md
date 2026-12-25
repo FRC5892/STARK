@@ -25,10 +25,10 @@ Use established Grid, Flexbox and CSS columns, with ordinary gaps/margins where 
 
 - Admin and Enrollment follow system theme; Kiosk stays dark. Keep shell, header and theme colors consistent.
 - Use orange STARK followed by the neutral app name. Use one page heading and meaningful subordinate headings.
-- Add, enabled Save and Update use orange. Other header actions use neutral, soft backgrounds; destructive actions use red and clear labels. Keep icon buttons square, and use visible labels for Logout and Reset.
-- Use stock Radix Switch controls: jade for Active, amber for Test mode. Show the state in text as well as color. Admin badges use Active, Disabled, Pending (first sign-in) or Revoked. Kiosk separately shows setup, connection, active, standby and Test mode states.
+- Add, enabled Save, Apply, Approve and Update use the shared brand orange. Secondary actions use neutral, soft backgrounds. Confirm destructive actions in red with a clear label. Keep icon buttons square, and use visible labels for Logout and Reset.
+- Use stock Radix Switch controls: jade for Active, amber for Test mode. Show the state in text as well as color. Admin badges use Active, Disabled, Pending (first sign-in) or Revoked; student records use Active or Inactive. Kiosk uses the same jade, amber, gray and red meanings, with a distinct readiness label when check-in is closed, view-only or in Test mode.
 - Use clear verbs, plain English and concise copy. Omit the final period in UI labels, hints, empty states and messages; use punctuation between sentences. Use Users, Mentor, System Administrator and Settings consistently.
-- Use shared AdminEmptyState for empty lists and history. Distinguish an empty roster from no filter matches, no reviews from no audit history, and no data from failed loading. Explain what to do next if a screen is unavailable.
+- Use shared AdminLoading, AdminError and AdminEmptyState for loading, errors and empty lists/history. Distinguish an empty roster from no filter matches, no reviews from no audit history, and no data from failed loading. Explain what to do next if a screen is unavailable.
 - Keep contrast high, focus visible and motion optional. Don't rely on color alone. Announce real state changes, not background polling.
 
 ## App headers
@@ -54,26 +54,40 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ### Forms and lists
 
-- [Dialogs](../apps/admin/src/admin-dialog.tsx): labels above fields and switches; consistent field spacing. Separate the bottom action bar from the fields. Keep Cancel and Save together at the right; destructive actions at the left when present. Enrollment uses a larger full-width Submit button below its fields. Share the graduation-year dropdown; preserve historical values in staff forms.
+- [Dialogs](../apps/admin/src/admin-dialog.tsx): labels above fields and switches; consistent field spacing. Separate the bottom action bar from the fields. Keep Cancel and Save together at the right; destructive actions at the left when present. Enrollment uses a larger full-width Submit button below its fields. Share the graduation-year dropdown; preserve historical values in staff forms. Use “Preferred first name (optional)” across roster and enrollment forms. Edit students in the same dialog pattern as Users and Kiosks; put Cancel and Save together at the right. Use a jade status switch and explicit Active/Inactive student labels.
 - [Controls](../apps/admin/src/admin-controls.tsx): use stock Radix cards, tables, fields, switches, badges and buttons. Use one vertical alignment per table (center by default, top for stacked details); no content-dependent cell padding.
 - [Kiosks](../apps/admin/src/kiosks.tsx): keep status badges at the top right on phone cards and Edit at the bottom right. Keep Test mode inline; the barcode icon appears during a test. Enable/disable and Revoke are in Edit. Match Users card and dialog patterns.
-- Put History last in the relevant Radix kebab menu and open a contextual dialog. Use a tab-wide menu for tab-wide history and a record menu for student change history. Use shared Previous/Next paging, with bounded 25-record pages and return to the first page on reopening. Keep history records in compact Radix Data Lists with full-width Radix Separators rather than nested cards.
+- Use a shared Radix confirmation dialog for access changes, enabling/disabling or revoking kiosks, starting Test mode on an active kiosk, and closing/replacing/rejecting enrollment. Keep the existing unsaved-draft and app-reload guards. Put History last in the relevant Radix kebab menu and open a contextual dialog. Use a tab-wide menu for tab-wide history and a record menu for student change history. Use shared Previous/Next paging, with bounded 25-record pages and return to the first page on reopening. Keep history records in compact Radix Data Lists with full-width Radix Separators rather than nested cards.
 
 ![Phone kiosk card with a green Active badge, compact activity details, amber Test mode switch and right-aligned Edit](screenshots/style/admin-kiosk-card.png)
 
 ![Edit kiosk dialog in dark mode with labels above fields, active switch, red Revoke and orange Save actions](screenshots/style/admin-edit-dialog.png)
 
+![Desktop roster showing the same student status, details and Edit action in table rows](screenshots/style/admin-roster-table.png)
+
+![Edit student dialog with a status switch, History menu, Cancel and Save](screenshots/style/admin-edit-student.png)
+
+![Kiosk disable confirmation with a shared Radix dialog](screenshots/style/admin-confirmation.png)
+
+![Dismiss confirmation with a clearly marked destructive action](screenshots/style/admin-dismiss-dialog.png)
+
 ![Enrollment form with consistent Radix fields, graduation year dropdown and a large full-width Submit button](screenshots/style/enrollment-form.png)
 
 ### Kiosk
 
-- [Kiosk shell](../apps/kiosk/src/main.tsx): a single responsive screen. Refresh status and roster; Reset reloads with draft and pending-request safeguards. Keep paired device name and badge under the title.
-- Keep the scanner and keypad usable without a separate device-specific page. Follow the [input contract](PRD.md#barcode-and-numeric-entry). Barcode scans are one-step; manual entry shows the ID and requires confirmation. Show **Scan or use keypad** on touchscreens and a typing hint on non-touch displays.
-- [Roster](../apps/kiosk/src/checked-in-roster.tsx): put the orange-bordered count/scan tile first. Fill each column downward before starting another. Maintain consistent row spacing. Show the same student name or masked ID in the roster and confirmation.
-- [Scan feedback](../apps/kiosk/src/barcode-pilot.tsx): large green Checked In toast from the top, large red Checked Out toast from the bottom. Both use a down arrow, slide in and back out, and disappear after about three seconds. Respect reduced motion; do not block rapid scanning.
+- [Kiosk shell](../apps/kiosk/src/main.tsx): a single responsive screen. Refresh status and roster; Reset reloads with draft and pending-request safeguards. Keep paired device name and badge under the title. On narrow screens, wrap the device name without moving the badge onto a separate row. Active means ready for real check-in; show Check-in closed when a configured active kiosk cannot accept attendance, Disabled when it is not enabled, and Test mode or View only as applicable.
+- Keep the scanner and keypad usable without a separate device-specific page. Follow the [input contract](PRD.md#barcode-and-numeric-entry). Barcode scans are one-step; manual entry keeps the Student ID label visible, reviews identity and requires confirmation. Show **Scan or use keypad** on touchscreens and a typing hint on non-touch displays.
+- [Roster](../apps/kiosk/src/checked-in-roster.tsx): put the orange-bordered count/scan tile first, even before the first scan. Show counts of zero only after a successful roster response; distinguish loading and unavailable counts. Use the same primary scan action with or without entries. Match the Admin slate surfaces and soft status colors while retaining the native kiosk controls. Fill each column downward before starting another. Maintain consistent row spacing. Show the same student name or masked ID in the roster and confirmation.
+- [Scan feedback](../apps/kiosk/src/scan-feedback.tsx): large green Checked In toast from the top, large red Checked Out toast from the bottom. Both use a down arrow, slide in and back out, and disappear after about three seconds. Respect reduced motion; do not block rapid scanning.
 - The pre-launch active kiosk shows **Check-in isn’t open yet** without redundant title or keypad hints. Use meaningful status/recovery actions during pairing or connection failure.
 
+![Narrow kiosk header with a wrapping device name and an unbroken readiness badge](screenshots/style/kiosk-header-narrow.png)
+
+![Kiosk scan panel before the first scan with confirmed zero counts](screenshots/style/kiosk-empty.png)
+
 ![Kiosk count and scan tile above compact In and Out attendance rows](screenshots/style/kiosk-roster.png)
+
+![Kiosk keypad identity review with the same primary and secondary actions](screenshots/style/kiosk-keypad.png)
 
 ![Green Checked In feedback with an arrow above the student name](screenshots/style/kiosk-checked-in.png) ![Red Checked Out feedback with an arrow below the student name](screenshots/style/kiosk-checked-out.png)
 

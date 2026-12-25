@@ -1,10 +1,7 @@
-.students { container: student-layout / inline-size; }
-.student-workspace { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--stark-space-6); align-items:start; }
 .student-list-area { container: student-list / inline-size; }
 .student-filters { grid-template-columns:minmax(0,1fr); }
 .student-name-preview { overflow-wrap:anywhere; }
 .student-list { list-style:none; padding:0; margin:0; }
-.student-editor { order:-1; }
 @container student-list (min-width:348px) {
   .student-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .student-search { grid-column: 1 / -1; }
@@ -12,10 +9,6 @@
 @container student-list (min-width:560px) {
   .student-filters { grid-template-columns: minmax(0,2fr) minmax(8rem,1fr) minmax(11rem,1fr); }
   .student-search { grid-column: auto; }
-}
-@container student-layout (min-width:720px) {
-  .student-workspace:has(.student-editor) { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-  .student-editor { order:0; }
 }
 
 .enrollment-qr { display:block; max-width:100%; height:auto; }
