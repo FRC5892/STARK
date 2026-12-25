@@ -194,7 +194,7 @@ test('Admin and kiosk use the same header detail type and show status badges',as
   await page.goto('/admin/?view=admins');
   const admin=page.locator('.admin-heading');
   const adminName=admin.getByText('Casey Sample',{exact:true});
-  const adminRole=admin.getByText('System Administrator',{exact:true});
+  const adminRole=admin.getByText('System Admin',{exact:true});
   await expect(adminName).toHaveClass(/stark-header-subheading/);
   await expect(adminRole).toHaveClass(/rt-Badge/);
   const distanceBelowTitle=async (header:Locator,name:Locator)=>{

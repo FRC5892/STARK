@@ -1,3 +1,4 @@
+import {expectStandardFields} from './shared-form-checks';
 import {expect,test} from '@playwright/test';
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
@@ -33,12 +34,14 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(enrollmentItem).toBeFocused();
   await enrollmentItem.press('Enter');
   await expect(page.getByText('No enrollment links yet')).toBeVisible();
+  await expectStandardFields(page.getByRole('dialog',{name:'Enrollment',exact:true}),2);
   await page.getByLabel('Session name').fill(session.name);
   await page.getByRole('button',{name:'Open session'}).click();
   const sharing=page.getByRole('dialog',{name:'Share enrollment'});
   const img=sharing.getByRole('img',{name:'Enrollment QR code'});
   await expect(img).toHaveAttribute('src',/^data:image\/png;base64,/);
   await expect(sharing.getByRole('link',{name:'Download PNG'})).toHaveAttribute('download','stark-enrollment.png');
+  await expectStandardFields(sharing,1);
   const link=await sharing.getByLabel('Enrollment link').inputValue();
   expect(new URL(link).pathname).toBe('/enrollment/');
   expect(new URL(link).hash).toBe('#'+token);
@@ -69,6 +72,8 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await page.goto(link);
   await expect(page.getByRole('heading',{name:session.name})).toBeVisible();
   await expect(page.getByRole('checkbox',{name:/team-issued ID/i})).toHaveCount(0);
+  await expectStandardFields(page.locator('form'),5);
+  if(process.env.STARK_PREVIEW_DIR)await page.locator('form').screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment form.png',animations:'disabled'});
   const studentId=page.getByLabel('Student ID');
   await expect(studentId).toHaveAttribute('required','');
   await expect(studentId.locator('..')).toHaveClass(/rt-TextFieldRoot/);
@@ -135,6 +140,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   expect(headings.indexOf('Needs review')).toBeLessThan(headings.indexOf('Open a session'));
   await dialog.getByRole('button',{name:'Review',exact:true}).click();
   const review=page.getByRole('dialog',{name:'Review enrollment'});
+  await expectStandardFields(review,5);
   const year=review.getByRole('combobox',{name:'Graduation year',exact:true});
   await expect(year).toHaveText('2017');
   await year.click();await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();

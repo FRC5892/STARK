@@ -16,7 +16,7 @@ STARK (Student Time and Attendance Record Keeping) serves FRC teams 5892 and 624
 ## Non-negotiable behavior and security
 
 - Mount API routes under `/api`, with versioned `/api/v1` URLs. Enforce server-side authorization before accessing protected data. Health and version are public; Admin requires a human session and role permissions. OAuth, enrollment and device access have separate policies.
-- Mentors manage the roster, enrollment, attendance review and hours. System Administrators also manage users and kiosks.
+- Mentors manage the roster, enrollment, attendance review and hours. System Admins also manage users and kiosks.
 - Only an active, paired kiosk can create official attendance events. Multiple kiosks may be active; enabling one must not disable another. Commit the immutable request UUID, payload and outcome atomically with attendance. Replay is not a new toggle. Reconcile stale, disabled or interrupted requests according to the PRD; don't guess an ambiguous outcome.
 - No check-in means no credited hours. A missed checkout earns zero hours until approved; a dismissed check-in earns none. No administrative attendance creation, general corrections or direct hour adjustments in v1. See [PRD](docs/PRD.md) for the rationale. Preserve event timestamps, source, kiosk identity and audit history. Calculate exact durations before display rounding.
 - Student IDs are numeric strings; preserve leading zeros. Barcode scans are fast and one-step. Manual entry uses the same identity review in Test mode and official attendance, followed by the same toggle decision as a barcode; never ask the student to select or confirm an attendance action. Do not fabricate names or timestamps.

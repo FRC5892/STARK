@@ -1,3 +1,4 @@
+import {expectStandardFields} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const rows=[
@@ -80,6 +81,7 @@ for(const width of [320,1100]){
     await page.getByRole('button',{name:'Approve selected'}).click();
     const dialog=page.getByRole('dialog');
     await expect(dialog).toContainText('2 sessions for 2 students');
+    await expectStandardFields(dialog,1);
     expect(writes).toHaveLength(1);
     if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-bulk.png`});
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();

@@ -1,4 +1,4 @@
-import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
 import { Badge, Button, Checkbox, DropdownMenu, Flex, IconButton, Spinner, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
@@ -10,8 +10,6 @@ export function useTabActionSize() {
   return useMediaQuery('(max-width: 359px)')?'2':'3';
 }
 
-// Keep filter controls on a common Radix size and surface without restyling inputs.
-export const adminFilterFieldProps = {size:'3',variant:'surface'} as const;
 export const adminFilterLayoutProps = {gap:'3',align:'end'} as const;
 
 type DraftBaseline = {'data-reload-value'?: string};
@@ -22,6 +20,21 @@ export function AdminCheckbox({label,checked,disabled,onCheckedChange}:CheckProp
     <Checkbox checked={checked} disabled={disabled} onCheckedChange={value=>onCheckedChange(value===true)} />
     <Text size="2">{label}</Text>
   </label></Flex>;
+}
+
+// Keep the browser's native picker, with the same visible Radix control as
+// the other forms. File names stay in this dialog only.
+export function AdminFileField({label,accept,disabled,onChange}:{label:string;accept:string;disabled?:boolean;onChange:(event:ChangeEvent<HTMLInputElement>)=>void}) {
+  const input=useRef<HTMLInputElement>(null);
+  const nameId=useId();
+  const [name,setName]=useState('');
+  return <Flex direction="column" gap="1" align="start">
+    <input ref={input} hidden type="file" aria-label={label} accept={accept} disabled={disabled} onChange={event=>{
+      setName(event.currentTarget.files?.[0]?.name??'');onChange(event);
+    }}/>
+    <AdminButton size="3" aria-describedby={nameId} disabled={disabled} onClick={()=>input.current?.click()}>Choose {label}</AdminButton>
+    <Text as="div" size="2" color="gray" id={nameId} style={{overflowWrap:'anywhere',maxWidth:'100%'}}>{name||'No file selected'}</Text>
+  </Flex>;
 }
 
 export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLabel='Off',onLabel='On',onColor='jade',layout='inline'}:{

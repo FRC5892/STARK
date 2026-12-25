@@ -1,7 +1,7 @@
 import { Badge, Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
 import { useRef, useState, type FormEvent } from 'react';
 import { isReportSort, reportHoursPattern, reportHoursToMs, reportSearchMaxLength, type ReportSort } from '@stark/shared';
-import { AdminButton, AdminError, AdminFormActions, AdminPrimaryButton, AdminSelectField, AdminTextField, adminFilterFieldProps } from './admin-controls.js';
+import { AdminButton, AdminError, AdminFormActions, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -51,7 +51,7 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
     if(next){setDraft(filters);setError('');}
     setOpen(next);
   }
-  const button=<AdminButton ref={triggerRef} size={adminFilterFieldProps.size} aria-label="Hours filters"
+  const button=<AdminButton ref={triggerRef} size="3" aria-label="Hours filters"
       aria-haspopup={mobile?'dialog':undefined} aria-expanded={mobile?open:undefined} onClick={mobile?()=>changeOpen(true):undefined}>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       <path d="M2 3h12L9.5 8.5V13l-3-1.5v-3L2 3Z"/>
@@ -62,17 +62,17 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
       <Flex asChild direction="column" gap="3">
         <form noValidate data-reload-dirty={dirty} onSubmit={apply}>
           {!mobile&&<Text weight="bold" size="3">Filters and sorting</Text>}
-          <AdminTextField {...adminFilterFieldProps} label="Search students" type="search" value={draft.search} placeholder="Name or ID"
+          <AdminTextField label="Search students" type="search" value={draft.search} placeholder="Name or ID"
             maxLength={reportSearchMaxLength} autoComplete="off" onChange={event=>update({...draft,search:event.target.value})}/>
-          <AdminSelectField {...adminFilterFieldProps} label="Sort by" value={draft.sort}
+          <AdminSelectField label="Sort by" value={draft.sort}
             onValueChange={sort=>{if(isReportSort(sort))update({...draft,sort});}}>
             {Object.entries(sortLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </AdminSelectField>
           <Text size="2" weight="medium">Total hours</Text>
           <Grid columns="2" gap="3">
-            <AdminTextField {...adminFilterFieldProps} label="Minimum" inputMode="decimal" value={draft.min} placeholder="No minimum"
+            <AdminTextField label="Minimum" inputMode="decimal" value={draft.min} placeholder="No minimum"
               maxLength={9} onChange={event=>update({...draft,min:event.target.value})}/>
-            <AdminTextField {...adminFilterFieldProps} label="Maximum" inputMode="decimal" value={draft.max} placeholder="No maximum"
+            <AdminTextField label="Maximum" inputMode="decimal" value={draft.max} placeholder="No maximum"
               maxLength={9} onChange={event=>update({...draft,max:event.target.value})}/>
           </Grid>
           {error&&<AdminError>{error}</AdminError>}
