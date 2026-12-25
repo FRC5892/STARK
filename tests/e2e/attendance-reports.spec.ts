@@ -312,3 +312,52 @@ test('Mobile Hours dialog fits the keyboard visual viewport without auto-focusin
     await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Search: Avery');
   } finally {await context.close();}
 });
+
+for(const width of [320,951]) {
+  test('Last attended sort shows dates in range at '+width+'px',async({page})=>{
+    await page.setViewportSize({width,height:850});
+    await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
+    await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'dates-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
+    await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
+    const newest={...avery,lastAttendedDay:'2026-12-19'};
+    const older={...avery,id:'jordan',studentName:'Jordan Example',lastAttendedDay:'2026-12-15',totalMs:3600000,completedMs:3600000,approvedMs:0,pendingCount:0,meetingCount:1,sessionCount:1};
+    const none={...sage,lastAttendedDay:null};
+    await page.route('**/api/v1/admin/attendance/reports?*',route=>{
+      const p=new URL(route.request().url()).searchParams;
+      expect(p.get('from')).toBe('2026-12-01');
+      expect(p.get('to')).toBe('2026-12-21');
+      const rows=p.get('sort')==='date-asc'?[none,older,newest]:[newest,older,none];
+      return route.fulfill({json:{students:rows,hasMore:false}});
+    });
+    await page.goto('/admin/?view=reports');
+    const trigger=page.getByRole('button',{name:'Hours filters'});
+    const menu=page.getByRole('dialog',{name:'Filters and sorting'});
+    const badges=page.getByRole('group',{name:'Applied Hours filters'});
+    const report=page.getByRole('region',{name:'Attendance hours'});
+    const names=report.getByRole(width<900?'listitem':'rowheader');
+    await expect(names).toHaveCount(3);
+    await expect(report.getByText('Dec 19, 2026',{exact:false})).toHaveCount(0);
+    await trigger.click();
+    await menu.getByRole('combobox',{name:'Sort by'}).click();
+    await page.getByRole('option',{name:'Last attended: newest first'}).click();
+    if(process.env.STARK_PREVIEW_DIR&&width===320)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-date-sort-menu.png'});
+    const requested=page.waitForRequest(req=>new URL(req.url()).searchParams.get('sort')==='date-desc');
+    await menu.getByRole('button',{name:'Apply filters'}).click();
+    await requested;
+    await expect(badges).toContainText('Last attended: newest first');
+    await expect(names).toHaveText([/Avery Example.*Dec 19, 2026/s,/Jordan Example.*Dec 15, 2026/s,/Sage Example.*No attendance in range/s]);
+    await trigger.click();
+    await menu.getByRole('combobox',{name:'Sort by'}).click();
+    await page.getByRole('option',{name:'Last attended: oldest first'}).click();
+    await menu.getByRole('button',{name:'Apply filters'}).click();
+    await expect(badges).toContainText('Last attended: oldest first');
+    await expect(names).toHaveText([/Sage Example.*No attendance in range/s,/Jordan Example.*Dec 15, 2026/s,/Avery Example.*Dec 19, 2026/s]);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-last-attended-'+width+'.png'});
+    if(width===320){
+      await page.reload();
+      await expect(badges).toContainText('Last attended: oldest first');
+      await expect(names).toHaveText([/Sage Example.*No attendance in range/s,/Jordan Example.*Dec 15, 2026/s,/Avery Example.*Dec 19, 2026/s]);
+    }
+  });
+}

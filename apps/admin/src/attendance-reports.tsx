@@ -11,7 +11,7 @@ import { HoursFilterMenu,HoursFilterBadges,defaultHoursBounds,validHoursBounds,v
 type ReportRange={from:string;to:string};
 type ReportRow={
   id:string;studentName:string;completedMs:number;approvedMs:number;pendingCount:number;
-  totalMs:number;meetingCount:number;sessionCount:number;
+  totalMs:number;meetingCount:number;sessionCount:number;lastAttendedDay:string|null;
 };
 const central='America/Chicago';
 const centralDay=new Intl.DateTimeFormat('en-US',{timeZone:central,year:'numeric',month:'2-digit',day:'2-digit'});
@@ -55,7 +55,11 @@ function Participation({row}:{row:ReportRow}) {
   return <>{row.meetingCount} {row.meetingCount===1?'meeting':'meetings'} · {row.sessionCount} {row.sessionCount===1?'session':'sessions'}</>;
 }
 
-function ReportsTable({rows}:{rows:ReportRow[]}) {
+// Use the Central calendar day supplied by the report, never a device-local
+// date conversion. Older cached API responses may not yet include this field.
+const lastAttendedLabel=(row:ReportRow)=>validDate(row.lastAttendedDay)?displayDay(row.lastAttendedDay):'No attendance in range';
+
+function ReportsTable({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:boolean}) {
   return <Table.Root variant="surface" size="2">
     <caption className="admin-section-heading">Attendance totals by student</caption>
     <Table.Header><Table.Row>
@@ -67,7 +71,10 @@ function ReportsTable({rows}:{rows:ReportRow[]}) {
       <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
     </Table.Row></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
-      <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>
+      <Table.RowHeaderCell>{showLastAttended?<Flex direction="column" gap="1">
+        <Text weight="bold">{row.studentName}</Text>
+        <Text color="gray" size="2">{validDate(row.lastAttendedDay)?'Last attended: '+lastAttendedLabel(row):lastAttendedLabel(row)}</Text>
+      </Flex>:<Text weight="bold">{row.studentName}</Text>}</Table.RowHeaderCell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
@@ -77,7 +84,7 @@ function ReportsTable({rows}:{rows:ReportRow[]}) {
   </Table.Root>;
 }
 
-function ReportCards({rows}:{rows:ReportRow[]}) {
+function ReportCards({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:boolean}) {
   return <Flex direction="column" gap="3" role="list" aria-label="Attendance totals by student">
     {rows.map(row=><Card key={row.id} size="2" role="listitem" aria-label={row.studentName}>
       <Flex direction="column" gap="3">
@@ -90,6 +97,7 @@ function ReportCards({rows}:{rows:ReportRow[]}) {
           <DataList.Item><DataList.Label>Approved</DataList.Label><DataList.Value>{formatHours(row.approvedMs)}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Pending checkouts</DataList.Label><DataList.Value>{row.pendingCount}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Participation</DataList.Label><DataList.Value><Participation row={row}/></DataList.Value></DataList.Item>
+          {showLastAttended&&<DataList.Item><DataList.Label>Last attended</DataList.Label><DataList.Value>{lastAttendedLabel(row)}</DataList.Value></DataList.Item>}
         </DataList.Root>
       </Flex>
     </Card>)}
@@ -104,6 +112,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   const [sort,setSort]=useAdminFilter<ReportSort>(accountId,'hours.sort',()=> 'name',isReportSort);
   const [bounds,setBounds]=useAdminFilter(accountId,'hours.bounds',defaultHoursBounds,validHoursBounds);
   const filters:HoursFilters={...bounds,search,sort};
+  const showLastAttended=sort==='date-desc'||sort==='date-asc';
   const [page,setPage]=useState(1);
   const [dateError,setDateError]=useState('');
   const [exportError,setExportError]=useState('');
@@ -169,7 +178,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     {list.isPending&&!list.error?<AdminLoading>Loading attendance hours</AdminLoading>:
       list.error?<AdminError>Could not load attendance hours. Try reloading the app.</AdminError>:
         rows.length===0?<AdminEmptyState>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
-          wide?<ReportsTable rows={rows}/>:<ReportCards rows={rows}/>}
+          wide?<ReportsTable rows={rows} showLastAttended={showLastAttended}/>:<ReportCards rows={rows} showLastAttended={showLastAttended}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
       <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
       <Text size="2">Page {page}</Text>

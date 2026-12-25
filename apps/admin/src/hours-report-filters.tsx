@@ -16,6 +16,8 @@ const sortLabels:Record<ReportSort,string>={
   'total-asc':'Total hours: low to high',
   'participation-desc':'Participation: high to low',
   'participation-asc':'Participation: low to high',
+  'date-desc':'Last attended: newest first',
+  'date-asc':'Last attended: oldest first',
 };
 
 const validBound=(value:unknown):value is string=>typeof value==='string'&&(value===''||reportHoursPattern.test(value));

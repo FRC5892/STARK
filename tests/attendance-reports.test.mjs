@@ -72,12 +72,13 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     const {students:rows}=await result.json();
     const forStudent=(id)=>rows.find(row=>row.id===id);
     assert.deepEqual(forStudent(sage.id),{id:sage.id,studentName:'Sage Report Fixture',
-      completedMs:35_801,approvedMs:7_200_000,pendingCount:1,totalMs:7_235_801,meetingCount:4,sessionCount:5});
+      completedMs:35_801,approvedMs:7_200_000,pendingCount:1,totalMs:7_235_801,meetingCount:4,sessionCount:5,lastAttendedDay:'2026-12-19'});
     assert.deepEqual(forStudent(robin.id),{id:robin.id,studentName:'Robin Report Fixture',
-      completedMs:46_789,approvedMs:0,pendingCount:0,totalMs:46_789,meetingCount:1,sessionCount:1});
+      completedMs:46_789,approvedMs:0,pendingCount:0,totalMs:46_789,meetingCount:1,sessionCount:1,lastAttendedDay:'2026-12-18'});
     assert.deepEqual(forStudent(newStudent.id),{id:newStudent.id,studentName:'Ari Report Fixture',
-      completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0});
+      completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0,lastAttendedDay:null});
     assert.equal(forStudent(provisional.id).studentName,'ID '+provisional.externalId);
+    assert.equal(forStudent(provisional.id).lastAttendedDay,null);
     const integration=base.replace(/\/reports$/,'/integration/hours');
     assert.equal((await fetch(integration+query)).status,401);
     const feed=await fetch(integration+query,{headers:{'x-test-reader':'allowed'}});
@@ -88,11 +89,13 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.equal(published.to,'2026-12-19');
     assert.equal(published.page,1);
     assert.ok(!JSON.stringify(published).includes(provisional.externalId));
-    assert.deepEqual(published.rows,rows.map(({id,studentName,...totals})=>{
+    assert.deepEqual(published.rows,rows.map(({id,studentName,lastAttendedDay,...totals})=>{
       assert.ok(studentName);
+      assert.ok(lastAttendedDay===null||typeof lastAttendedDay==='string');
       return {studentKey:id,...totals};
     }));
     assert.equal((await fetch(integration+query+'&search=Ari',{headers:{'x-test-reader':'allowed'}})).status,400);
+    assert.equal((await fetch(integration+query+'&sort=date-desc',{headers:{'x-test-reader':'allowed'}})).status,400);
     const filtered=async(suffix)=>{
       const response=await get(query+suffix);
       assert.equal(response.status,200,await response.clone().text());
@@ -109,12 +112,19 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.deepEqual((await filtered('&minHours=2.01')).students,[]);
     assert.deepEqual((await filtered('&maxHours=0')).students.map(row=>row.id),[newStudent.id,provisional.id]);
     assert.deepEqual((await filtered('&sort=participation-desc')).students.slice(0,2).map(row=>row.id),[sage.id,robin.id]);
+    assert.deepEqual((await filtered('&sort=date-desc')).students.map(row=>row.id),[sage.id,robin.id,newStudent.id,provisional.id]);
+    assert.deepEqual((await filtered('&sort=date-asc')).students.map(row=>row.id),[newStudent.id,provisional.id,robin.id,sage.id]);
+    assert.deepEqual((await filtered('&sort=date-desc&maxHours=0')).students.map(row=>row.id),[newStudent.id,provisional.id]);
+    const centralDay=(await (await get('?from=2026-12-16&to=2026-12-16&sort=date-desc')).json()).students;
+    assert.equal(centralDay[0].id,sage.id);
+    assert.equal(centralDay[0].lastAttendedDay,'2026-12-16');
     const onlyLastDay=await get('?from=2026-12-19&to=2026-12-19','SYSTEM_ADMIN');
     assert.equal(onlyLastDay.status,200);
     const lastRows=(await onlyLastDay.json()).students;
     assert.ok(!lastRows.some(row=>row.id===robin.id));
     assert.equal(lastRows.find(row=>row.id===sage.id).totalMs,0);
     assert.equal(lastRows.find(row=>row.id===sage.id).pendingCount,0);
+    assert.equal(lastRows.find(row=>row.id===sage.id).lastAttendedDay,'2026-12-19');
 
     // Export is authorized, requires a range, and includes more than a single page.
     assert.equal((await fetch(base+'/export'+query)).status,401);
@@ -153,6 +163,15 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.equal(new Set([...highest.students,...highestNext.students].map(row=>row.id)).size,students.length);
     const lowest=await filtered('&sort=total-asc&page=2');
     assert.equal(lowest.students.at(-1).id,zed.id);
+    const newest=await filtered('&sort=date-desc');
+    assert.deepEqual(newest.students.slice(0,3).map(row=>row.id),[sage.id,robin.id,zed.id]);
+    assert.equal(newest.hasMore,true);
+    const newestNext=await filtered('&sort=date-desc&page=2');
+    assert.equal(new Set([...newest.students,...newestNext.students].map(row=>row.id)).size,students.length);
+    const oldestFirst=await filtered('&sort=date-asc');
+    assert.ok(oldestFirst.students.every(row=>row.lastAttendedDay===null));
+    const oldestNext=await filtered('&sort=date-asc&page=2');
+    assert.deepEqual(oldestNext.students.slice(-3).map(row=>row.id),[robin.id,zed.id,sage.id]);
     const beyondPage=await filtered('&search=ZZZ&minHours=3&maxHours=3&sort=total-desc');
     assert.deepEqual(beyondPage.students.map(row=>row.id),[zed.id]);
     assert.equal(beyondPage.hasMore,false);

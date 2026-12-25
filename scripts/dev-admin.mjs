@@ -73,14 +73,21 @@ async function installFixtures(context, origin, role) {
     }
     if(path==='admin/attendance/reports'&&method==='GET'){
       const from=url.searchParams.get('from'),to=url.searchParams.get('to');
-      return reply({students:students.filter(student=>student.active).map(student=>{
+      const rows=students.filter(student=>student.active).map(student=>{
         const sessions=reviews.filter(row=>row.studentId===student.id&&row.meetingDay>=from&&row.meetingDay<=to);
         const counted=sessions.filter(row=>row.decision?.kind!=='stray_scan');
         const approvedMs=counted.reduce((sum,row)=>sum+(row.decision?.hours??0)*3600000,0);
         return {id:student.id,studentName:[student.preferredName||student.firstName,student.lastName].filter(Boolean).join(' '),
           completedMs:0,approvedMs,pendingCount:counted.filter(row=>!row.decision).length,
-          meetingCount:new Set(counted.map(row=>row.meetingDay)).size,sessionCount:counted.length,totalMs:approvedMs};
-      }),hasMore:false});
+          meetingCount:new Set(counted.map(row=>row.meetingDay)).size,sessionCount:counted.length,totalMs:approvedMs,
+          lastAttendedDay:counted.map(row=>row.meetingDay).sort().at(-1)??null};
+      });
+      const sort=url.searchParams.get('sort');
+      if(sort==='date-desc'||sort==='date-asc')rows.sort((a,b)=>{
+        const order=(a.lastAttendedDay??'').localeCompare(b.lastAttendedDay??'');
+        return (sort==='date-desc'?-order:order)||a.studentName.localeCompare(b.studentName);
+      });
+      return reply({students:rows,hasMore:false});
     }
     if(path==='admin/enrollment/sessions/open'&&method==='GET')return reply({sessions:[],pendingReviewCount:0});
     if(path==='admin/enrollment/sessions'&&method==='GET')return reply({sessions:[],pending:[],activity:[]});
