@@ -2,17 +2,19 @@
 
 Use a Raspberry Pi 3B+ with Chromium, laptop or iPhone backup, an approved test administrator and synthetic records only. Don't change an operational device or record real student IDs, OAuth codes, cookies, pairing secrets or database URLs in test evidence.
 
-## 1. Sign-in and physical kiosk failover
+## 1. School network, sign-in and kiosk failover
 
-- [ ] On school Wi-Fi, verify Admin Google sign-in (including district-approved access) and kiosk domain reachability. Test Safari and the installed Home Screen Admin app. Reopen the app to confirm the session is recognized; test sign-out. CI checks the 24-hour and seven-day lifetimes; a short pilot doesn't verify elapsed expiry.
-- [ ] Open the Pi kiosk. Pair it via Admin → Settings → Kiosks → Add kiosk. It should show Standby on the kiosk and Disabled in Admin. Enable Kiosk status in Edit and verify Active.
-- [ ] After opening the kiosk URL, disconnect the full keyboard and mouse. With the actual keypad, use Enter to generate/check pairing and retry connection; use + to reload when idle, not during pairing. Record keypad model and Num Lock behavior.
-- [ ] Pair and enable the backup kiosk without disrupting the Pi. Both should be Active. Switch between them without an Admin action; check each device's audit entries.
-- [ ] Disconnect Pi Wi-Fi. Verify Offline, then Active only after reconnection and server verification. Restart/reload Chromium and confirm the device remains registered. Revoke the test backup and confirm Needs setup.
+- [ ] On school Wi-Fi, verify the kiosk URL loads on a school-managed device. A page-load check is not a scan test. Track domain reachability in [issue #112](https://github.com/FRC5892/STARK/issues/112).
+- [ ] Separately verify Admin Google sign-in using a district-approved account on school Wi-Fi ([issue #80](https://github.com/FRC5892/STARK/issues/80)). Test Safari and the installed Home Screen Admin app, session persistence and sign-out. CI checks the 24-hour and seven-day lifetimes; a short pilot doesn't verify elapsed expiry.
+- [ ] Open the Pi kiosk. Pair it through Admin → Settings → Kiosks → Add kiosk. The paired kiosk should show **Disabled** until enabled. Enabling it on the hosted synthetic release shows **Check-in closed**, not Active. In the isolated regular-attendance sandbox, an enabled and verified kiosk shows **Active**.
+- [ ] After opening the kiosk URL, disconnect the full keyboard and mouse. With the number pad, use Enter to generate/check pairing and retry connection; use + to reload when idle, not during pairing. Record keypad model and Num Lock behavior.
+- [ ] Pair and enable the backup kiosk without disrupting the Pi. Verify each device can run Test mode independently. In the local regular-attendance sandbox, both can be Active. Check device History in Admin → Settings → Kiosks → Kiosk actions menu.
+- [ ] Disconnect Pi Wi-Fi. Verify **Offline**, then the correct readiness badge only after reconnection and server verification. Restart/reload Chromium; confirm pairing persists and the first scan is accepted only after scanner readiness. Revoke the test backup and confirm **Needs setup**.
 - [ ] Record Pi/browser versions, idle and startup performance, and screenshots with synthetic data. Measure scan latency in the local sandbox.
-- [ ] Enable Test mode for a test device. Scan a synthetic badge and use the number pad to preview/confirm an ID, correct a typo and cancel. Verify the test roster and feedback, and that Pending and Hours are unchanged. Test rapid scans.
+- [ ] On the actual school network, enable Test mode for a paired test device. Verify the kiosk shows **Test mode**. Scan a synthetic badge; use the number pad to review/confirm an ID, correct a typo and cancel. Verify the test roster and feedback, and that Pending and Hours are unchanged.
+- [ ] With the actual hands-free scanner in presentation mode, scan several different synthetic IDs rapidly. Verify one confirmation per scan, in order, and the correct roster count. Hold one badge in view for 15 seconds; it must not check the student back out. If it does, adjust scanner presentation settings or use trigger mode and retest. Test the backup scanner too.
 
-The hosted configuration does not enable official attendance. Use the [local full-stack sandbox](DEVELOPMENT.md#full-stack-sandbox-without-google-credentials) for the following regular attendance checks.
+The hosted synthetic release does not enable official attendance. Use the [local full-stack sandbox](DEVELOPMENT.md#full-stack-sandbox-without-google-credentials) for the following regular attendance checks.
 
 ## 2. Attendance policy (local disposable full-stack rehearsal)
 
@@ -24,21 +26,21 @@ The hosted configuration does not enable official attendance. Use the [local ful
 
 ## 3. Backup and independent restore
 
-- [ ] Use a disposable PostgreSQL database. Apply all current migrations, seed synthetic roster and audit fixtures, and record the revision, PostgreSQL version, expected fixture counts and audit relationships. Never use the hosted database for this drill.
-- [ ] Create a custom-format PostgreSQL dump in approved encrypted storage. Confirm the target is a **different empty disposable database** before restoring.
-- [ ] Verify migration metadata, fixtures and audit relationships in the restored database. Point an isolated instance of the same app revision at it and check readiness, authorized sign-in, roster and audit. Record backup age, restore time and evidence. Remove the temporary copy under the test retention rule.
-- [ ] Separately confirm hosted backup schedule, retention, ownership and recovery objectives; a local restore does not verify those.
+- [ ] Use a disposable PostgreSQL database. Apply all current migrations, seed synthetic roster, attendance, enrollment and audit fixtures, and record the revision, PostgreSQL version and expected counts. Never use the hosted database for this drill.
+- [ ] Create a custom-format PostgreSQL dump in approved encrypted storage. Confirm the target is a **different empty disposable database** before restoring. Verify backup integrity and record backup age and restore time.
+- [ ] Verify the migration ledger, schema, all table counts and fixture relationships in the restored database. Point an isolated instance of the same app revision at it and check readiness, unauthenticated denial, authorized sign-in, roster, Hours and History. Remove temporary copies and encryption keys under the test retention rule.
+- [ ] Separately confirm hosted backup schedule, retention, point-in-time recovery, and who can restore. Agree on the maximum acceptable data loss and recovery time before real attendance. Arrange a named backup recovery administrator and a school-approved, encrypted backup strategy that covers the agreed recovery window. A local restore does not verify hosted recovery.
 
-> Historical local rehearsal, December 18, 2026: PostgreSQL 17.12. A dump restored the then-current migration SQL, ten application tables, a synthetic roster fixture and its audit relationship into a separate database. The rehearsal did not verify the current migration chain, Prisma migration ledger, restored app sign-in or hosted recovery. No physical-device results were recorded.
+> Latest synthetic restore rehearsal, December 25, 2026 (revision `da26e53`, PostgreSQL 17.12): applied all 12 migrations, encrypted a custom-format dump, restored it into a separate empty database, and matched all 21 tables (17 application and four migration metadata tables). Schema validation, fresh mocked Google sign-in, unauthorized denial, roster, enrollment, kiosk and audit relationships all passed. Hours showed two credited hours, including a missed-checkout approval; the original check-in was retained. Restore took approximately 0.6 seconds for this small fixture, not a production estimate. Both temporary databases, backup and key were removed. Hosted recovery was not performed. Repeat after relevant schema or recovery-process changes.
 
 ## 4. Record the go/no-go
 
-Record date/time (Central), reviewer, release, pass/fail and sanitized evidence for each step. Leave unrun items unchecked.
+Record date/time (Central), reviewer, release, pass/fail and sanitized evidence for each step. Leave unrun items unchecked; the dated rehearsal is evidence for the current schema, not a substitute for hardware and school-network tests.
 
-Before real data, obtain school/team approval, confirm retention and backup ownership, and complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback). Begin the January attendance period at zero hours. A roster import is optional; don't import historical HeroHours attendance or hours.
+Before real data, obtain school/team approval, confirm retention and recovery ownership, complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback), and get explicit approval to enable official attendance in a separate release. Verify the official path only after that release and a reachable, paired, enabled kiosk is ready; have a reachable backup. Agree on the first counted meeting in advance. Test scans are not attendance. Begin the January attendance period at zero hours. A roster import is optional; don't import historical HeroHours attendance or hours.
 
 ## Self-service enrollment
 
-- [ ] As Mentor, open Students → Enrollment from the menu. Open a named session. Download/share its QR or copy the link and open it on a signed-out phone.
+- [ ] As Mentor, open Students → roster operations menu → Enrollment. Open a named session. Download/share its QR or copy the link and open it on a signed-out phone.
 - [ ] Submit a new synthetic ID and an ID with provisional attendance. Verify both public receipts are identical. Review the existing provisional record without changing its attendance. Check the student count for the session and the independent Enrollment reviews prompt.
 - [ ] Close the session and verify its link stops accepting submissions. Review pending requests afterward in Admin. Confirm kiosk check-ins and Hours are unchanged; enrollment is not attendance.

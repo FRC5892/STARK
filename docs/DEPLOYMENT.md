@@ -1,13 +1,13 @@
 # Deploy and operate STARK
 
-STARK uses one Prisma Compute service and one Prisma Postgres database. The current hosted configuration is for synthetic validation; the regular attendance workflow is implemented but not enabled there. Complete the [pilot checklist](PILOT_CHECKLIST.md) before using real student data.
+STARK uses one production Prisma Compute service and one Composer-managed production Prisma Postgres database. The current hosted configuration is for synthetic validation; the regular attendance workflow is implemented but not enabled there. Complete the [pilot checklist](PILOT_CHECKLIST.md) before using real student data.
 
 ## Design
 
 - `module.mjs` defines the database and the web service. Composer applies reviewed migrations before releasing the dependent service. Keep the original Composer root; do not rename it to match the Console display name.
 - Node/Docker and Compute share the Express app, Prisma runtime and connection pool configuration. Compute runs the deployment artifact with Bun; local tests use Node.
 - The build packages all three frontend bundles into the server artifact.
-- GitHub Actions deploys only from `main`, and only after verification passes and `STARK_DEPLOY_ENABLED` is true. Deployments are serialized and reject an outdated main revision. No hosted previews or separate staging database are configured.
+- GitHub Actions deploys only from `main`, and only after verification passes and `STARK_DEPLOY_ENABLED` is true. Deployments are serialized and reject an outdated main revision. PR CI does not deploy preview apps; local disposable databases are used for testing. The connected project may list unused development resources or preview branch metadata.
 - The deploy job uses a short-lived OIDC workspace credential. No persistent deployment token or database URL is needed in GitHub.
 
 ## One-time owner setup
@@ -45,7 +45,7 @@ Never log raw exceptions, URLs, query strings, credentials, SQL, student details
 ## Release operation and rollback
 
 - Require PR review of migrations and compatibility. Configure the main branch to require the CI `verify` check and block direct or force pushes; don't require the `deploy` check on PRs. Verify protection in repository settings.
-- Inspect the exact release commit, readiness checks, and Console logs and resource versions. Rehearse cold wake, reconnect, session persistence and backup restoration with synthetic data.
+- Inspect the exact release commit, readiness checks, and Console logs and resource versions. Rehearse cold wake, reconnect, session persistence and backup restoration with synthetic data. Verify the plan’s actual backup schedule, retention and point-in-time recovery window; agree on recovery objectives and a second authorized recovery administrator before real attendance. Never restore over the production database during a drill.
 - Remove or disable `STARK_DEPLOY_ENABLED` to prevent future automatic releases. This does not stop a running deployment or shut down the app.
 - Fix failed releases forward with a reviewed PR. Roll back an app version only if it works with the current database schema. App rollback does not undo migrations or restore data.
 - Before rolling back to a version before multiple active kiosks, use the current Admin to leave at most one active kiosk. If that is unsafe, fix forward.
