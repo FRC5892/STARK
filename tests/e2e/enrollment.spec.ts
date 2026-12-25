@@ -138,6 +138,14 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(year).toHaveText('2017');
   await year.click();await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();
   await page.getByRole('option',{name:'2017',exact:true}).click();
+  const reject=review.getByRole('button',{name:'Reject',exact:true});
+  await reject.click();
+  const rejection=page.getByRole('dialog',{name:'Reject this enrollment request?'});
+  await expect(rejection).toContainText('No roster details will be changed');
+  await rejection.getByRole('button',{name:'Cancel'}).click();
+  await expect(reject).toBeFocused();
+  await expect(year).toHaveText('2017');
+  expect(reviewed).toBe(false);
   await review.getByRole('button',{name:'Approve',exact:true}).click();
   await expect(dialog.getByText('Nothing to review')).toBeVisible();
   await expect(summary).toHaveCount(0);
