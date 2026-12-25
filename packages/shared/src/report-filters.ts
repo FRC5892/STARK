@@ -1,4 +1,4 @@
-export const reportSorts=['name','total-desc','total-asc','participation-desc','participation-asc'] as const;
+export const reportSorts=['name','total-desc','total-asc','participation-desc','participation-asc','date-desc','date-asc'] as const;
 export type ReportSort=typeof reportSorts[number];
 export const reportSearchMaxLength=201;
 // Two decimal places convert to an exact integer count of milliseconds.

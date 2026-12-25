@@ -35,7 +35,8 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
           THEN r.hours::bigint * 3600000 ELSE 0 END) AS approved_ms,
         count(*) FILTER(WHERE r.session_id IS NULL AND s.open_slot = 'open' AND s.meeting_day < ${today}) AS pending_count,
         count(DISTINCT s.meeting_day) AS meeting_count,
-        count(*) AS session_count
+        count(*) AS session_count,
+        max(s.meeting_day) AS last_attended_day
       FROM attendance_sessions s
       LEFT JOIN attendance_reviews r ON r.session_id = s.id
       WHERE s.meeting_day BETWEEN ${from} AND ${to}
@@ -50,7 +51,8 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
       coalesce(t.approved_ms,0)::text AS "approvedMs",
       coalesce(t.pending_count,0)::text AS "pendingCount",
       coalesce(t.meeting_count,0)::text AS "meetingCount",
-      coalesce(t.session_count,0)::text AS "sessionCount"
+      coalesce(t.session_count,0)::text AS "sessionCount",
+      coalesce(t.last_attended_day,'') AS "lastAttendedDay"
     FROM students u
     LEFT JOIN totals t ON t.student_id = u.id
     WHERE (u.active OR t.student_id IS NOT NULL)
@@ -70,17 +72,19 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
       CASE WHEN ${sort}::text='participation-desc' THEN coalesce(t.session_count,0) END DESC,
       CASE WHEN ${sort}::text='participation-asc' THEN coalesce(t.meeting_count,0) END ASC,
       CASE WHEN ${sort}::text='participation-asc' THEN coalesce(t.session_count,0) END ASC,
+      CASE WHEN ${sort}::text='date-desc' THEN t.last_attended_day END DESC NULLS LAST,
+      CASE WHEN ${sort}::text='date-asc' THEN t.last_attended_day END ASC NULLS FIRST,
       lower(u.last_name) NULLS LAST,
       lower(coalesce(u.preferred_name,u.first_name)) NULLS LAST, u.external_id, u.id
     LIMIT NULLIF(${page===null?0:pageSize+1},0) OFFSET ${page===null?0:(page-1)*pageSize}
   `.returnsRow({id:'pg/text@1',externalId:'pg/text@1',firstName:'pg/text@1',lastName:'pg/text@1',preferredName:'pg/text@1',
     completedMs:'pg/text@1',approvedMs:'pg/text@1',pendingCount:'pg/text@1',
-    meetingCount:'pg/text@1',sessionCount:'pg/text@1'}).build());
+    meetingCount:'pg/text@1',sessionCount:'pg/text@1',lastAttendedDay:'pg/text@1'}).build());
   const students=(page===null?rows:rows.slice(0,pageSize)).map(row=>{
     const completedMs=Number(row.completedMs),approvedMs=Number(row.approvedMs);
     return {id:row.id,studentName:adminStudentLabel(row),completedMs,approvedMs,
       pendingCount:Number(row.pendingCount),meetingCount:Number(row.meetingCount),
-      sessionCount:Number(row.sessionCount),totalMs:completedMs+approvedMs};
+      sessionCount:Number(row.sessionCount),totalMs:completedMs+approvedMs,lastAttendedDay:row.lastAttendedDay||null};
   });
   return {students,hasMore:page!==null&&rows.length>pageSize};
 }

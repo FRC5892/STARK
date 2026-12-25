@@ -205,7 +205,7 @@ A future approved machine client must use HTTPS, scoped revocable authorization,
 
 Implemented:
 
-- Hours by inclusive start/end dates in Central time. Include active students with no attendance and inactive students with attendance in the selected range. Use Filters (a dialog on mobile) to search by name or ID, sort by last name, total hours or participation, and filter by inclusive minimum/maximum credited hours. Show badges for applied filters and sort; apply before paging and use exact totals, not rounded display values.
+- Hours by inclusive start/end dates in Central time. Include active students with no attendance and inactive students with attendance in the selected range. Use Filters (a dialog on mobile) to search by name or ID, sort by last name, total hours, participation or last attended, and filter by inclusive minimum/maximum credited hours. Show badges for applied filters and sort; apply before paging and use exact totals, not rounded display values. Last attended uses the latest non-dismissed meeting day in the selected range, including open check-ins. Show that date when sorting by it; oldest first puts students with no attendance in range first.
 - Show actual elapsed hours, reviewed hours, total, pending checkout count and meeting/session participation. Export all students for the applied date range, regardless of the display filters, sort or page.
 - Pending queue and decision audit; roster change, enrollment, security and kiosk activity audits.
 
