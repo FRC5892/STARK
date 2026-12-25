@@ -2,8 +2,8 @@ import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './a
 import { useMediaQuery } from './use-media-query.js';
 import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminPrimaryButton, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow } from './admin-controls.js';
-import { AdminDialog } from './admin-dialog.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow } from './admin-controls.js';
+import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
 import { HttpError } from 'ra-core';
 import { useQueryClient } from '@tanstack/react-query';
@@ -114,6 +114,7 @@ export function KioskManagement(){
   const {records:devices,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
+  const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [draft,setDraft]=useState<{id:string;original:string;value:string;wasEnabled:boolean;enabled:boolean;expectedActivationId:string|null}|null>(null);
   const editedDevice=devices?.find(device=>device.id===draft?.id);
   const editDirty=!!draft&&(draft.original!==draft.value.trim()||draft.wasEnabled!==draft.enabled);
@@ -156,7 +157,15 @@ export function KioskManagement(){
     const name=draft.value.trim();
     if(!name)return;
     const action=draft.enabled===draft.wasEnabled?null:draft.enabled?'activate':'deactivate';
-    if(action&&!window.confirm(action==='activate'?'Enable '+name+'? Other kiosks will stay as they are.':'Disable '+name+'? This kiosk will stop accepting scans.'))return;
+    if(action){
+      requestConfirmation({title:(action==='activate'?'Enable ':'Disable ')+name+'?',description:action==='activate'?'Other kiosks will stay as they are':'This kiosk will stop accepting scans',action:action==='activate'?'Enable':'Disable',onConfirm:saveConfirmed});
+    }else saveConfirmed();
+  }
+  function saveConfirmed(){
+    if(!draft||!editedDevice||editedDevice.status==='revoked'||busy||!editDirty)return;
+    const name=draft.value.trim();
+    if(!name)return;
+    const action=draft.enabled===draft.wasEnabled?null:draft.enabled?'activate':'deactivate';
     void run(async()=>{
       const renaming=name!==draft.original;
       if(renaming){
@@ -177,7 +186,11 @@ export function KioskManagement(){
     },'edit');
   }
   function revoke(device:Device){
-    if(busy||device.status==='revoked'||!window.confirm('Revoke '+device.label+'? This device will need to be paired again.'))return;
+    if(busy||device.status==='revoked')return;
+    requestConfirmation({title:'Revoke '+device.label+'?',description:'This device will need to be paired again',action:'Revoke',danger:true,onConfirm:()=>revokeConfirmed(device)});
+  }
+  function revokeConfirmed(device:Device){
+    if(busy||device.status==='revoked')return;
     void run(async()=>{
       await api('/'+device.id+'/revoke','POST',{expectedActivationId:device.activation?.id??null});
       await refreshAfterWrite();setDraft(null);showInfo('Kiosk revoked');
@@ -185,7 +198,12 @@ export function KioskManagement(){
   }
   function setTestMode(device:Device,test:KioskTest|null){
     if(busy)return;
-    if(!test&&device.status==='active'&&!window.confirm('Start test mode on this kiosk? Until the test ends, scans on this kiosk won’t count toward attendance.'))return;
+    if(!test&&device.status==='active'){
+      requestConfirmation({title:'Start test mode?',description:'Until the test ends, scans on this kiosk won’t count toward attendance',action:'Start test',onConfirm:()=>changeTestMode(device,test)});
+    }else changeTestMode(device,test);
+  }
+  function changeTestMode(device:Device,test:KioskTest|null){
+    if(busy)return;
     void run(async()=>{
       await api('/'+device.id+'/test','POST',{enabled:!test,expectedTestId:test?.id??null});
       await refreshAfterWrite();
@@ -204,7 +222,7 @@ export function KioskManagement(){
   }
   return <Flex asChild direction="column" gap="4">
     <section className="kiosk-management" aria-label="Kiosk management" data-stark-radix
-      data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label || editDirty}>
+      data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label || editDirty || !!confirmation}>
       <Flex asChild direction="column" gap="4">
         <header>
           <h2 className="admin-section-heading">Kiosks</h2>
@@ -218,7 +236,7 @@ export function KioskManagement(){
       <section aria-label="Registered kiosk devices">
         {feedback('list')}
         {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app.'}</AdminError>}
-        {!devices?(!listError&&<Text as="p" role="status">{isFetching?'Loading kiosks…':'Could not load kiosks'}</Text>):
+        {!devices?(!listError&&(isFetching?<AdminLoading>Loading kiosks…</AdminLoading>:<AdminError>Could not load kiosks</AdminError>)):
           devices.length===0?<AdminEmptyState>No kiosks yet</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
             {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Card size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
@@ -275,6 +293,7 @@ export function KioskManagement(){
           </form>
         </Flex>
       </AdminDialog>}
+      {confirmation&&<AdminConfirmationDialog id="kiosk-action-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}
     </section>
   </Flex>;
 }
