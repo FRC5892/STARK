@@ -173,7 +173,7 @@ Mentors open named sessions (1–168 hours, default 24), share a QR or URL, repl
 
 ## Admin dashboard
 
-Hours, Pending and Students are primary tabs. System Administrators also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours date range and Student filters in the same browser per account; clear student search text when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions.
+Hours, Pending and Students are primary tabs. System Administrators also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours dates, search, sort and total-hours bounds and Student filters in the same browser per account; clear student search text from both screens when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions.
 
 Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. A dedicated real-time Admin presence dashboard and individual session history remain future work.
 
@@ -205,8 +205,8 @@ A future approved machine client must use HTTPS, scoped revocable authorization,
 
 Implemented:
 
-- Hours by inclusive start/end dates in Central time. Include active students with no attendance and inactive students with attendance in the selected range.
-- Show actual elapsed hours, reviewed hours, total, pending checkout count and meeting/session participation. Export all students for the applied range, not only the currently visible page.
+- Hours by inclusive start/end dates in Central time. Include active students with no attendance and inactive students with attendance in the selected range. Use the Filters menu to search by name or ID, sort by last name, total hours or participation, and filter by inclusive minimum/maximum credited hours. Show badges for applied filters and sort; apply before paging and use exact totals, not rounded display values.
+- Show actual elapsed hours, reviewed hours, total, pending checkout count and meeting/session participation. Export all students for the applied date range, regardless of the display filters, sort or page.
 - Pending queue and decision audit; roster change, enrollment, security and kiosk activity audits.
 
 Future: named-period reports, detailed daily/session and exception reports, source-specific audit exports and Google Sheets reports. Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the common attendance transaction retains its existing kiosk source tag. The keypad review changes do not alter source attribution; a separate source tag can be added if audit reporting needs it. No need to show device attribution in daily lists until useful.

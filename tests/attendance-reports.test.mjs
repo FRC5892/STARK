@@ -63,7 +63,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     const get=(suffix,role='MENTOR')=>fetch(base+suffix,{headers:{'x-test-role':role}});
     assert.equal((await fetch(base+query)).status,401);
     assert.equal((await get(query,'OTHER')).status,403);
-    for(const bad of ['', '?from=2026-02-30&to=2026-03-02', '?from=2026-12-20&to=2026-12-19',query+'&page=-1',query+'&page=1&page=1']){
+    for(const bad of ['', '?from=2026-02-30&to=2026-03-02', '?from=2026-12-20&to=2026-12-19',query+'&page=-1',query+'&page=1&page=1',query+'&sort=bad',query+'&minHours=-1',query+'&maxHours=1e3',query+'&minHours=2&maxHours=1',query+'&minHours=0.001',query+'&search='+('x'.repeat(202)),query+'&maxHours=2&maxHours=3']){
       assert.equal((await get(bad)).status,400,bad);
     }
     const result=await get(query);
@@ -92,6 +92,23 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       assert.ok(studentName);
       return {studentKey:id,...totals};
     }));
+    assert.equal((await fetch(integration+query+'&search=Ari',{headers:{'x-test-reader':'allowed'}})).status,400);
+    const filtered=async(suffix)=>{
+      const response=await get(query+suffix);
+      assert.equal(response.status,200,await response.clone().text());
+      return response.json();
+    };
+    for(const search of ['ari report','avery report','REPORT FIXTURE Avery',newStudent.externalId]){
+      const result=await filtered('&search='+encodeURIComponent(search));
+      assert.deepEqual(result.students.map(row=>row.id),[newStudent.id],search);
+      assert.ok(!JSON.stringify(result).includes(newStudent.externalId));
+    }
+    assert.deepEqual((await filtered('&search=%25')).students,[]);
+    assert.deepEqual((await filtered('&minHours=2&maxHours=2.01')).students.map(row=>row.id),[sage.id]);
+    // Compare exact milliseconds, not the rounded 2.01 displayed in the report.
+    assert.deepEqual((await filtered('&minHours=2.01')).students,[]);
+    assert.deepEqual((await filtered('&maxHours=0')).students.map(row=>row.id),[newStudent.id,provisional.id]);
+    assert.deepEqual((await filtered('&sort=participation-desc')).students.slice(0,2).map(row=>row.id),[sage.id,robin.id]);
     const onlyLastDay=await get('?from=2026-12-19&to=2026-12-19','SYSTEM_ADMIN');
     assert.equal(onlyLastDay.status,200);
     const lastRows=(await onlyLastDay.json()).students;
@@ -102,7 +119,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     // Export is authorized, requires a range, and includes more than a single page.
     assert.equal((await fetch(base+'/export'+query)).status,401);
     assert.equal((await get('/export'+query,'OTHER')).status,403);
-    for(const bad of ['', '?from=2026-02-30&to=2026-03-02', '?from=2026-12-20&to=2026-12-19',query+'&page=1']){
+    for(const bad of ['', '?from=2026-02-30&to=2026-03-02', '?from=2026-12-20&to=2026-12-19',query+'&page=1',query+'&search=Ari',query+'&sort=total-desc',query+'&minHours=2']){
       assert.equal((await get('/export'+bad)).status,400,bad);
     }
     for(let i=0;i<27;i++)await student('Export '+String(i).padStart(2,'0'));
@@ -123,6 +140,22 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     for(let i=0;i<27;i++)assert.ok(body.includes('"Export '+String(i).padStart(2,'0')+' Report Fixture"'));
     assert.ok(!body.includes(sage.id));
     assert.ok(!body.includes(sage.externalId));
+    // Filtering/sorting must happen before the 25-row page boundary.
+    const zed=await student('ZZZ');
+    await closed(zed.id,'2026-12-18','2026-12-18T21:00:00.000Z',10_800_000);
+    const defaultFirst=await filtered('');
+    assert.ok(!defaultFirst.students.some(row=>row.id===zed.id));
+    const highest=await filtered('&sort=total-desc');
+    assert.deepEqual(highest.students.slice(0,3).map(row=>row.id),[zed.id,sage.id,robin.id]);
+    assert.equal(highest.hasMore,true);
+    const highestNext=await filtered('&sort=total-desc&page=2');
+    assert.equal(highestNext.hasMore,false);
+    assert.equal(new Set([...highest.students,...highestNext.students].map(row=>row.id)).size,students.length);
+    const lowest=await filtered('&sort=total-asc&page=2');
+    assert.equal(lowest.students.at(-1).id,zed.id);
+    const beyondPage=await filtered('&search=ZZZ&minHours=3&maxHours=3&sort=total-desc');
+    assert.deepEqual(beyondPage.students.map(row=>row.id),[zed.id]);
+    assert.equal(beyondPage.hasMore,false);
   } finally {
     if(server)await new Promise(resolve=>server.close(resolve));
     if(actor)await cleanup.query('DELETE FROM attendance_reviews WHERE actor_id=$1',[actor.id]);

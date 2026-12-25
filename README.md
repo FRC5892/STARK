@@ -21,7 +21,7 @@ All screenshots use synthetic sample data.
 
 **Admin · Attendance hours**
 
-![STARK Admin showing date-range attendance totals and pending checkouts](docs/screenshots/readme/admin-hours.png)
+![STARK Admin showing sorted and filtered date-range attendance totals and pending checkouts](docs/screenshots/readme/admin-hours.png)
 
 **Kiosk · Daily attendance**
 

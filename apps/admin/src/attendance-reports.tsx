@@ -5,6 +5,8 @@ import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminEr
 import { useAttendanceReportPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
+import { isReportSort,type ReportSort } from '@stark/shared';
+import { HoursFilterMenu,HoursFilterBadges,defaultHoursBounds,validHoursBounds,validHoursSearch,hasHoursFilters,type HoursFilters } from './hours-report-filters.js';
 
 type ReportRange={from:string;to:string};
 type ReportRow={
@@ -98,13 +100,24 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   const wide=useMediaQuery('(min-width: 900px)');
   const [range,setRange]=useAdminFilter(accountId,'hours.range',defaultRange,validStoredRange);
   const [draft,setDraft]=useState(range);
+  const [search,setSearch]=useAdminFilter(accountId,'hours.search',()=>'',validHoursSearch);
+  const [sort,setSort]=useAdminFilter<ReportSort>(accountId,'hours.sort',()=> 'name',isReportSort);
+  const [bounds,setBounds]=useAdminFilter(accountId,'hours.bounds',defaultHoursBounds,validHoursBounds);
+  const filters:HoursFilters={...bounds,search,sort};
   const [page,setPage]=useState(1);
   const [dateError,setDateError]=useState('');
   const [exportError,setExportError]=useState('');
   const [exporting,setExporting]=useState(false);
-  const list=useAttendanceReportPage<ReportRow>(range,page);
+  const list=useAttendanceReportPage<ReportRow>({...range,search:search||undefined,sort:sort==='name'?undefined:sort,
+    minHours:bounds.min||undefined,maxHours:bounds.max||undefined},page);
   const rows=list.data??[];
   const dirty=draft.from!==range.from||draft.to!==range.to;
+
+  function applyFilters(next:HoursFilters){
+    if(next.search!==search||next.sort!==sort||next.min!==bounds.min||next.max!==bounds.max){
+      setSearch(next.search);setSort(next.sort);setBounds({min:next.min,max:next.max});setPage(1);
+    }
+  }
 
   async function exportCsv(){
     if(exporting||dirty)return;
@@ -140,20 +153,22 @@ export function AttendanceReports({accountId}:{accountId:string}) {
           <ReportDateField label="To" value={draft.to} onChange={event=>{setDateError('');setDraft({...draft,to:event.target.value});}}/>
         </Grid>
         <AdminPrimaryButton type="submit" size={adminFilterFieldProps.size} disabled={!dirty||exporting}>Apply</AdminPrimaryButton>
-        <Box ml="auto">
+        <Flex ml="auto" align="center" gap="2">
+          <HoursFilterMenu filters={filters} onApply={applyFilters}/>
           <AdminOperationsMenu label="Hours actions">
-            <AdminOperationItem icon="export" disabled={dirty||exporting} onSelect={()=>void exportCsv()}>Export CSV</AdminOperationItem>
+            <AdminOperationItem icon="export" disabled={dirty||exporting} onSelect={()=>void exportCsv()}>{hasHoursFilters(filters)?'Export CSV (all students)':'Export CSV'}</AdminOperationItem>
           </AdminOperationsMenu>
-        </Box>
+        </Flex>
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>
     {exporting&&<AdminLoading>Exporting CSV</AdminLoading>}
     {exportError&&<AdminError>{exportError}</AdminError>}
+    <HoursFilterBadges filters={filters}/>
     {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
     {list.isPending&&!list.error?<AdminLoading>Loading attendance hours</AdminLoading>:
       list.error?<AdminError>Could not load attendance hours. Try reloading the app.</AdminError>:
-        rows.length===0?<AdminEmptyState>No students to show for these dates</AdminEmptyState>:
+        rows.length===0?<AdminEmptyState>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
           wide?<ReportsTable rows={rows}/>:<ReportCards rows={rows}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
       <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
