@@ -11,7 +11,8 @@ import { startTestReceiptRetention, testReceiptRetentionMs } from '../apps/serve
 import { recordKioskTest } from '../apps/server/dist/kiosk-test.js';
 import { previewKioskManual, recordKioskManual } from '../apps/server/dist/kiosk-manual.js';
 
-test('a test session is device-scoped, time-limited, replay-safe, and never records attendance',async()=>{
+test('a test session is device-scoped, time-limited, replay-safe, and never records attendance',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-22T18:00:00Z')});
   assert.ok(process.env.DATABASE_URL,'Set DATABASE_URL to a disposable test database');
   const db=createDatabase(process.env.DATABASE_URL);
   const pool=new Pool({connectionString:process.env.DATABASE_URL});
@@ -106,7 +107,7 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.deepEqual(await (await scan(request)).json(),{outcome:'checked_in'});
     assert.equal((await scan(request,0)).status,409);
     assert.deepEqual(await (await scan({...request,requestId:randomUUID()})).json(),{outcome:'duplicate_scan'});
-    await new Promise(r=>setTimeout(r,5200));
+    t.mock.timers.tick(5000);
     const checkout={...request,requestId:randomUUID(),capturedAt:new Date().toISOString()};
     assert.deepEqual(await (await scan(checkout)).json(),{outcome:'checked_out'});
     assert.equal(await Student.where({externalId:good}).first(),null);
@@ -184,7 +185,8 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
   }
 });
 
-test('the classroom roster is opt-in, active-only, current-day, and isolated from test runs',async()=>{
+test('the classroom roster is opt-in, active-only, current-day, and isolated from test runs',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-12-22T18:00:00Z')});
   assert.ok(process.env.DATABASE_URL,'Set DATABASE_URL to a disposable test database');
   const db=createDatabase(process.env.DATABASE_URL);
   const pool=new Pool({connectionString:process.env.DATABASE_URL});

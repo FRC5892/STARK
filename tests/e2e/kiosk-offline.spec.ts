@@ -52,17 +52,19 @@ test('a previously opened kiosk relaunches offline and reconnects before accepti
   await expect(badge(reopened)).toHaveText('Offline');
   if(process.env.STARK_PREVIEW_DIR)await reopened.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Kiosk offline launch.png'});
   failStatus=true;
+  const failed=reopened.waitForEvent('requestfailed',request=>request.url().endsWith('/api/v1/kiosk/status'));
   await context.setOffline(false);
-  await expect.poll(()=>requests).toBeGreaterThan(1);
+  await failed;
   await expect(badge(reopened)).toHaveText('Offline');
   holdStatus=true;
   failStatus=false;
   const baseline=requests;
-  await expect.poll(()=>requests).toBeGreaterThan(baseline);
-  await reopened.keyboard.type('STARK:00000000001234');
-  await reopened.keyboard.press('Enter');
-  expect(scans).toBe(0);
-  release();
+  try{
+    await expect.poll(()=>requests).toBeGreaterThan(baseline);
+    await reopened.keyboard.type('STARK:00000000001234');
+    await reopened.keyboard.press('Enter');
+    expect(scans).toBe(0);
+  }finally{release();}
   await expect(badge(reopened)).toHaveText('Test mode');
   // The scanner panel appears as soon as status returns, but barcode
   // capture stays disabled until the saved-scan queue has loaded from IndexedDB.

@@ -68,6 +68,14 @@ For schema changes, edit `apps/server/src/prisma/contract.prisma`, run `npm run 
 
 CI uses PostgreSQL 17, checks migration replay, builds the Composer service artifact, and exercises the headless preview, browser tests and full-stack sandbox. New commits cancel older CI runs on the same PR. Pushes to `main` and manually dispatched runs are independent. See [deployment operations](DEPLOYMENT.md) and [dependency policy](DEPENDENCIES.md).
 
+### Keep tests useful
+
+- Test attendance rules, time boundaries, permissions and data integrity in unit and database tests. Keep real database and full-stack tests; a mocked browser response cannot prove an API is secure.
+- Test user-visible actions, keyboard access, error recovery and responsive layouts in browser tests. Exercise each distinct mobile/desktop workflow once; check layout and contrast at other sizes without repeating every write.
+- Use a fixed clock for date or expiry rules, and wait for the actual ready state or response instead of a delay. Keep real-time waits only when an actual boundary in the full-stack workflow needs it.
+- Never run integration tests against a production or populated database. They require a fresh disposable database and may delete test records.
+- To investigate a browser failure, repeat the relevant test without retries: `npm run test:e2e -- --grep "test name" --repeat-each=10 --retries=0`. Use the same build version when testing automatic updates.
+
 ## Human identity foundation
 
 Approved User accounts bind a trusted Google subject to a verified email. Initial bootstrap requires the configured email, no existing users and no prior bootstrap marker. The identity service protects concurrent writes with a transaction lock, resolves the current role from the database, protects the last active System Administrator and audits changes.

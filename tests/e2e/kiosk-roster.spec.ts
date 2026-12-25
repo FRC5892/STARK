@@ -210,7 +210,7 @@ test('test roster reflects confirmed check-ins and checkouts and clears on stand
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
   await expect(page.getByText('Test mode',{exact:true})).toHaveCount(1);
   await expect(page.getByText(/Test ends at|No attendance recorded/)).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Scan or use keypad'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Scan or use keypad'})).toBeEnabled();
   await expect(page.getByText('Preparing scanner…',{exact:true})).toHaveCount(0);
   await expect(roster.getByLabel('0 checked in now')).toBeVisible();
   await page.keyboard.type('STARK:00000000001234');await page.keyboard.press('Enter');

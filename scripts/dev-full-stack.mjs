@@ -187,6 +187,7 @@ try {
     await expect(rosterEntry).toBeVisible();
     await kioskPage.reload();
     await expect(rosterEntry).toBeVisible();
+    await expect(kioskPage.getByRole('button', { name: 'Scan or use keypad' })).toBeEnabled();
     // The scanner intentionally rejects a repeated scan inside this window.
     await new Promise(resolve => setTimeout(resolve, duplicateScanMs + 100));
     await scanFromBrowser(knownId, 'checked_out', 'Checked Out');
@@ -227,7 +228,27 @@ try {
     assert.equal(hours.status(), 200);
     const totals = (await hours.json()).students.find(row => row.id === known.id);
     assert.ok(totals?.completedMs > 0 && totals.pendingCount === 1);
-    console.log('Full-stack sandbox passed: roles, pairing, regular check-in/checkout, keypad entry, persistence, Pending and Hours.');
+
+    // Complete one real review through the mentor UI, not a mocked response.
+    // Confirm the credit reaches Hours and the original check-in is retained.
+    const review = mentorPage.getByRole('button', { name: 'Approve', exact: true });
+    await expect(review).toBeVisible();
+    await review.click();
+    const reviewDialog = mentorPage.getByRole('dialog', { name: 'Approve hours' });
+    await expect(reviewDialog).toBeVisible();
+    await reviewDialog.getByRole('button', { name: 'Approve 1 hour', exact: true }).click();
+    await expect(mentorPage.getByText('No missed checkouts to review')).toBeVisible();
+    const afterReview = await get(mentor, '/admin/attendance/reports?from=' + meetingDay(yesterday) + '&to=' + meetingDay(new Date()));
+    assert.equal(afterReview.status(), 200);
+    const credited = (await afterReview.json()).students.find(row => row.id === known.id);
+    assert.equal(credited?.approvedMs, 3_600_000);
+    assert.equal(credited?.pendingCount, 0);
+    assert.equal(credited?.completedMs, totals.completedMs);
+    assert.equal(credited?.totalMs, totals.completedMs + 3_600_000);
+    const original = await AttendanceSession.where({id:missed.id}).first();
+    assert.equal(original?.checkInAt.toISOString(), yesterday.toISOString());
+    assert.equal(original?.checkOutAt, null);
+    console.log('Full-stack sandbox passed: roles, pairing, regular check-in/checkout, keypad entry, persistence, Pending approval and Hours.');
   } else {
     console.log('STARK sandbox: separate Chromium windows for System, Mentor, and Kiosk. Use synthetic IDs only. Closing all windows or pressing Ctrl+C removes the sandbox database.');
     await mentorPage.bringToFront();

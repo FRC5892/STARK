@@ -4,7 +4,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.setViewportSize({width:320,height:680});
   await page.emulateMedia({colorScheme:'dark'});
   const updatedAt='2026-12-17T16:00:00.000Z';
-  const nextYear=new Date().getFullYear()+1;
+  await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
+  const nextYear=2027;
   const student={id:'synthetic-student',externalId:'000123',firstName:'Synthetic',lastName:'Student',preferredName:'Test',graduationYear:2017,active:true,updatedAt};
   let students=[student];
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'mentor',email:'mentor@example.test',displayName:'Synthetic Mentor',role:'MENTOR'}}}));

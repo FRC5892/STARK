@@ -71,6 +71,9 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     expect(requests).toEqual([{from:'2026-12-01',to:'2026-12-31',page:'1'}]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reports-${width}.png`});
+    // Filtering and paging share behavior across widths; keep the flow on
+    // one card and one table layout, and layout/formatting on every width.
+    if(width!==390&&width!==951)return;
     await report.getByRole('button',{name:'Next'}).click();
     await expect(report.getByText('Page 2',{exact:true})).toBeVisible();
     await expect(list.getByRole(item).filter({hasText:'Sage Example'})).toBeVisible();

@@ -1,11 +1,12 @@
 import {expect,test} from '@playwright/test';
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
-  await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
+  const now=new Date('2026-12-21T18:00:00Z');
+  await page.clock.setFixedTime(now);
   const token='A'.repeat(43);
   const mentor={id:'synthetic-mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'};
-  const session={id:'demo-session',name:'January synthetic roster',createdAt:new Date().toISOString(),
-    expiresAt:new Date(Date.now()+3600000).toISOString(),closedAt:null};
+  const session={id:'demo-session',name:'January synthetic roster',createdAt:now.toISOString(),
+    expiresAt:new Date(now.getTime()+24*3600000).toISOString(),closedAt:null};
   let opened=false,submitted=false;
   await page.setViewportSize({width:390,height:844});
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:mentor}}));
