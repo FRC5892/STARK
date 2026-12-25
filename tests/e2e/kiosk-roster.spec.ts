@@ -135,7 +135,7 @@ test('kiosk status stays beside the station name at each width',async({page})=>{
 
 test('every kiosk status fits in the header at 320 pixels',async({page})=>{
   await page.setViewportSize({width:320,height:568});
-  const device={id:kioskId,label:'Backup classroom iPhone',activation:{id:activationId}};
+  const device={id:kioskId,label:'Backup classroom iPhone – east lab',activation:{id:activationId}};
   const testSession={id:testId,expiresAt:new Date(Date.now()+1800000).toISOString()};
   const states=[
     {label:'Active',body:{status:'active',device,attendanceAvailable:true}},

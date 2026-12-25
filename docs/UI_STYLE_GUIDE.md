@@ -75,11 +75,13 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ### Kiosk
 
-- [Kiosk shell](../apps/kiosk/src/main.tsx): a single responsive screen. Refresh status and roster; Reset reloads with draft and pending-request safeguards. Keep paired device name and badge under the title. Active means ready for real check-in; show Check-in closed when a configured active kiosk cannot accept attendance, Disabled when it is not enabled, and Test mode or View only as applicable.
+- [Kiosk shell](../apps/kiosk/src/main.tsx): a single responsive screen. Refresh status and roster; Reset reloads with draft and pending-request safeguards. Keep paired device name and badge under the title. On narrow screens, wrap the device name without moving the badge onto a separate row. Active means ready for real check-in; show Check-in closed when a configured active kiosk cannot accept attendance, Disabled when it is not enabled, and Test mode or View only as applicable.
 - Keep the scanner and keypad usable without a separate device-specific page. Follow the [input contract](PRD.md#barcode-and-numeric-entry). Barcode scans are one-step; manual entry keeps the Student ID label visible, reviews identity and requires confirmation. Show **Scan or use keypad** on touchscreens and a typing hint on non-touch displays.
 - [Roster](../apps/kiosk/src/checked-in-roster.tsx): put the orange-bordered count/scan tile first, even before the first scan. Show counts of zero only after a successful roster response; distinguish loading and unavailable counts. Use the same primary scan action with or without entries. Match the Admin slate surfaces and soft status colors while retaining the native kiosk controls. Fill each column downward before starting another. Maintain consistent row spacing. Show the same student name or masked ID in the roster and confirmation.
 - [Scan feedback](../apps/kiosk/src/scan-feedback.tsx): large green Checked In toast from the top, large red Checked Out toast from the bottom. Both use a down arrow, slide in and back out, and disappear after about three seconds. Respect reduced motion; do not block rapid scanning.
 - The pre-launch active kiosk shows **Check-in isn’t open yet** without redundant title or keypad hints. Use meaningful status/recovery actions during pairing or connection failure.
+
+![Narrow kiosk header with a wrapping device name and an unbroken readiness badge](screenshots/style/kiosk-header-narrow.png)
 
 ![Kiosk scan panel before the first scan with confirmed zero counts](screenshots/style/kiosk-empty.png)
 
