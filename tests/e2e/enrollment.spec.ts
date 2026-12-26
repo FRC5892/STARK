@@ -202,10 +202,31 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expectStandardFields(review,5);
   await expectLargeActions(review);
   await expectEvenControlRows(review,5);
-  await expect(review.getByText('Current last name: Previous',{exact:true})).toBeVisible();
-  await expect(review.getByText('Current graduation year: 2016',{exact:true})).toBeVisible();
+  const comparisons=[
+    ['Student ID','00007401'],['First name','Casey'],['Last name','Previous'],
+    ['Preferred first name (optional)','Not set'],['Graduation year','2016'],
+  ] as const;
+  for(const [label,current] of comparisons){
+    const field=review.getByLabel(label,{exact:true});
+    await expect(field).toHaveAccessibleDescription('Current: '+current);
+    const labelRow=review.locator('label').filter({hasText:label}).locator('..');
+    await expect(labelRow.getByText('Current: '+current,{exact:true})).toBeVisible();
+  }
+  await expect(review.getByLabel('Last name',{exact:true})).toHaveValue('Fixture');
+  await expect(review.getByText('Current last name: Previous',{exact:true})).toHaveCount(0);
+  await expect(review.getByLabel('Last name',{exact:true})).toHaveAccessibleName('Last name');
   await expect(review.getByLabel('Student ID',{exact:true})).toHaveJSProperty('readOnly',true);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review dialog.png',animations:'disabled'});
+  await page.setViewportSize({width:320,height:844});
+  await expect(review.getByLabel('Graduation year',{exact:true})).toHaveAccessibleDescription('Current: 2016');
+  expect(await review.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await review.evaluate(el=>el.clientWidth));
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review narrow.png',animations:'disabled'});
+  await page.setViewportSize({width:951,height:844});
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+  await expectEvenControlRows(review,5);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review wide.png',animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   const year=review.getByRole('combobox',{name:'Graduation year',exact:true});
   await expect(year).toHaveText('2017');
   await year.click();await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();
@@ -288,4 +309,32 @@ test('Enrollment deep link replaces and closes a session through guarded confirm
   await page.getByRole('link',{name:'Hours',exact:true}).click();
   await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(section.getByRole('radio',{name:'Roster'})).toBeChecked();
+});
+
+test('review labels wrap long current values and omit comparisons for unmatched students',async({page})=>{
+  const now='2026-12-22T18:00:00Z';
+  const session={id:'demo-session',name:'Roster registration',createdAt:now,expiresAt:now,closedAt:now,enrolledCount:0};
+  const longName='Alexandria'.repeat(9);
+  const matched={id:'matched',sessionId:session.id,externalId:'001234',firstName:'Alex',lastName:'Sample',preferredName:null,graduationYear:2028,reason:'existing',submittedAt:now,possibleMatches:[],
+    current:{id:'existing',externalId:'001234',firstName:longName,lastName:'Previous',preferredName:'',graduationYear:null,updatedAt:now,active:true}};
+  const unmatched={...matched,id:'unmatched',externalId:'004321',firstName:'Casey',lastName:'Other',reason:'possible_duplicate',current:null,possibleMatches:[{externalId:'001234',firstName:'Alex',lastName:'Sample'}]};
+  await page.setViewportSize({width:320,height:760});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:[],pendingReviewCount:2}}));
+  await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[session],pending:[matched,unmatched],activity:[]}}));
+  await page.goto('/admin/?view=enrollment');
+  const reviews=page.getByRole('region',{name:'Enrollment reviews'});
+  await reviews.getByRole('listitem').filter({hasText:'Alex Sample'}).getByRole('button',{name:'Review',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Review enrollment'});
+  const firstName=dialog.getByLabel('First name',{exact:true});
+  await expect(firstName).toHaveAccessibleDescription('Current: '+longName);
+  await expect(dialog.getByRole('combobox',{name:'Graduation year'})).toHaveAccessibleDescription('Current: Not set');
+  await expect(dialog.getByLabel('Preferred first name (optional)',{exact:true})).toHaveAccessibleDescription('Current: Not set');
+  expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await reviews.getByRole('listitem').filter({hasText:'Casey Other'}).getByRole('button',{name:'Review',exact:true}).click();
+  await expect(dialog.getByLabel('Student ID',{exact:true})).not.toHaveJSProperty('readOnly',true);
+  await expect(dialog.getByText(/^Current:/)).toHaveCount(0);
+  await expect(dialog.getByText(/Possible matches:/)).toBeVisible();
 });
