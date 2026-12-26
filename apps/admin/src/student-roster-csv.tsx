@@ -1,9 +1,9 @@
 import {officialStudentName} from '../../../packages/shared/src/student-identity.js';
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
-import { useState, type ChangeEvent, type RefObject } from 'react';
+import { useState, type ChangeEvent, type RefObject, type ReactNode } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson } from './admin-api.js';
-import { AdminButton, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
+import { AdminButton, AdminMenuFlow, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useAdminInfo } from './admin-notifications.js';
@@ -23,7 +23,7 @@ function postCsv<T>(action:string,data:unknown):Promise<T>{
   }});
 }
 
-export function StudentOperations({disabled,onImported,menuRef,onAdd}:{disabled:boolean;onImported:()=>void;menuRef:RefObject<HTMLButtonElement|null>;onAdd:()=>boolean|void}){
+export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{disabled:boolean;onImported:()=>void;menuRef:RefObject<HTMLButtonElement|null>;onAdd:()=>boolean|void;children:ReactNode}){
   const [open,setOpen]=useState(false);
   const [csv,setCsv]=useState('');
   const [preview,setPreview]=useState<Preview|null>(null);
@@ -81,12 +81,12 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd}:{disabled:
 
   const menuTrigger=()=>menuRef.current;
   return <Flex direction="column" gap="3">
-    <Flex role="group" aria-label="Student actions" align="center" justify="end" gap="3" wrap="wrap">
-    <AdminOperationsMenu label="Student roster operations" triggerRef={menuRef} addAction={{label:"Add student",disabled:disabled||busy,onSelect:onAdd}}>
+    <AdminMenuFlow label="Student actions" menu={<AdminOperationsMenu label="Student roster operations" triggerRef={menuRef} addAction={{label:"Add student",disabled:disabled||busy,onSelect:onAdd}}>
       <AdminOperationItem icon="import" disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</AdminOperationItem>
       <AdminOperationItem icon="export" disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</AdminOperationItem>
-    </AdminOperationsMenu>
-    </Flex>
+    </AdminOperationsMenu>}>
+      {children}
+    </AdminMenuFlow>
     {downloadError&&<AdminError>{downloadError}</AdminError>}
     {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"
       description="Choose a UTF-8 CSV with Student ID, First name, and Last name. Preferred name, Graduation year, and Active are optional."

@@ -103,6 +103,10 @@ html {
   pointer-events:auto;
 }
 
+/* Only layout is custom; Radix still owns the actual menu and its button. */
+.admin-menu-flow { display:flow-root; min-width:0; }
+.admin-menu-float { float:right; margin-left:var(--stark-space-3); margin-bottom:var(--stark-space-1); }
+
 .stark-ui .admin-section-heading {
   /* The active tab names the section visually; preserve heading navigation. */
   position: absolute;

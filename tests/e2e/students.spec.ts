@@ -118,7 +118,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
     await expect.poll(()=>studentActionsButtons.evaluate(button=>button.getBoundingClientRect().height)).toEqual(width<360?32:40);
     await expect.poll(async()=>{
       const [toolbar,menu]=await Promise.all([studentActions.boundingBox(),studentActionsButtons.boundingBox()]);
-      return !!toolbar&&!!menu&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1;
+      const count=await studentActions.getByText(/of .* students/).boundingBox();
+      return !!toolbar&&!!menu&&!!count&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1&&Math.abs(menu.y-count.y)<=1;
     }).toBe(true);
   }
   if(originalViewport) await page.setViewportSize(originalViewport);

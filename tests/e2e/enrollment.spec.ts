@@ -157,6 +157,9 @@ test('closed enrollment with pending review stays visible and history opens in a
   const reviews=management.getByRole('region',{name:'Enrollment reviews'});
   const sessions=management.getByRole('region',{name:'Enrollment sessions'});
   await expect(reviews).toContainText('Casey Fixture');
+  const reviewTitle=reviews.getByRole('heading',{name:'Needs review'});
+  const menuTrigger=management.getByRole('button',{name:'Enrollment actions menu'});
+  await expect.poll(async()=>{const [heading,menu]=await Promise.all([reviewTitle.boundingBox(),menuTrigger.boundingBox()]);return !!heading&&!!menu&&Math.abs(heading.y-menu.y)<=1;}).toBe(true);
   await expect(sessions).toContainText('Another roster');
   await expect(sessions).toContainText('4 enrolled');
   await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -102,14 +102,15 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const editButton=(s:Student)=><AdminEditButton target={(name(s)||"Details pending")+" ("+s.externalId+")"} disabled={saving||accessDenied} onClick={()=>open(s)}/>;
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
-    <StudentOperations disabled={saving||accessDenied} onImported={()=>void refetch()} menuRef={addMenu} onAdd={()=>open(null)}/>
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">
         <Grid {...adminFilterLayoutProps} className="student-filters" role="group" aria-label="Student filters">
           <AdminTextField className="student-search" label="Search students" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID" />
           <AdminSelectField label="Status" id="student-status-filter" value={filter} onValueChange={setFilter}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></AdminSelectField>
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </Grid>
-        {loading?<AdminLoading>Loading students…</AdminLoading>:<Text color="gray">{visible.length+" of "+students.length+" students"}</Text>}
+        <StudentOperations disabled={saving||accessDenied} onImported={()=>void refetch()} menuRef={addMenu} onAdd={()=>open(null)}>
+          {loading?<AdminLoading>Loading students…</AdminLoading>:<Text as="p" color="gray" m="0">{visible.length+" of "+students.length+" students"}</Text>}
+        </StudentOperations>
         {listError&&(!roster||accessDenied)&&<AdminError>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
         {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState>{students.length===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
         {visible.length>0&&(compact?<Flex direction="column" gap="3" role="list" aria-label="Students">

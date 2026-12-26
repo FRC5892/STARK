@@ -88,7 +88,9 @@ for(const width of [320,1100]){
     expect(writes).toHaveLength(1);
     if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-bulk.png`});
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
-    await expect(page.getByText('No missed checkouts to review')).toBeVisible();
+    const empty=page.getByText('No missed checkouts to review');
+    await expect(empty).toBeVisible();
+    await expect.poll(async()=>{const [copy,menu]=await Promise.all([empty.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
     const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});
     const history=page.getByRole('region',{name:'Review decisions'});
