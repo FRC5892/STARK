@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectEvenControlRows} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const rows=[
@@ -98,7 +98,7 @@ for(const width of [320,1100]){
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-audit-closed.png`});
     await trigger.click();
     await page.getByRole('menuitem',{name:'History',exact:true}).click();
-    await expect(page.getByRole('dialog',{name:'Review history'})).toBeVisible();
+    await expectHistoryHeader(page.getByRole('dialog',{name:'Review history'}),'Review history');
     await expect(history.getByRole('article',{name:/Sage Example/}).getByText('Dismissed',{exact:true})).toBeVisible();
     await expect(history.getByRole('article',{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();
     await expect(history.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
