@@ -41,6 +41,6 @@ Before real data, obtain school/team approval, confirm retention and recovery ow
 
 ## Self-service enrollment
 
-- [ ] As Mentor, open Students → roster operations menu → Enrollment. Open a named session. Download/share its QR or copy the link and open it on a signed-out phone.
-- [ ] Submit a new synthetic ID and an ID with provisional attendance. Verify both public receipts are identical. Review the existing provisional record without changing its attendance. Check the student count for the session and the independent Enrollment reviews prompt.
+- [ ] As Mentor, open Students → Enrollment → Add session. Open a named session. Download/share its QR or copy the link and open it on a signed-out phone.
+- [ ] Submit a new synthetic ID and an ID with provisional attendance. Verify both public receipts are identical. Review the existing provisional record without changing its attendance. Check the student count for the session and the Enrollment pending-review badge and independent review section.
 - [ ] Close the session and verify its link stops accepting submissions. Review pending requests afterward in Admin. Confirm kiosk check-ins and Hours are unchanged; enrollment is not attendance.

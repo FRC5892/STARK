@@ -37,8 +37,7 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   await expect(page.getByText('No kiosk activity yet',{exact:true})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-kiosk-audit.png'});
   await show('students','No students yet','empty-students');
-  await page.getByRole('button',{name:'Student roster operations'}).click();
-  await page.getByRole('menuitem',{name:'Enrollment',exact:true}).click();
+  await page.getByRole('radio',{name:'Enrollment',exact:true}).click();
   await expect(page.getByText('No enrollment links yet',{exact:true})).toBeVisible();
   await expect(page.getByText('Nothing to review',{exact:true})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-enrollment-management.png'});

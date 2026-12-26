@@ -100,7 +100,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const editButton=(s:Student)=><AdminEditButton target={(name(s)||"Details pending")+" ("+s.externalId+")"} disabled={saving||accessDenied} onClick={()=>open(s)}/>;
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
-    <StudentOperations disabled={saving||accessDenied} accessDenied={accessDenied} onImported={()=>void refetch()}>
+    <StudentOperations disabled={saving||accessDenied} onImported={()=>void refetch()}>
       <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
     </StudentOperations>
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">

@@ -114,7 +114,7 @@ The student route is `/enrollment/#TOKEN` (`/enroll/` redirects). Keep the token
 
 Require a numeric ID, first and last name and graduation year. A new nonconflicting record can enroll automatically. An exact unchanged active record is a no-op. Existing details, inactive records, provisional ID matches and possible duplicate names require review. Approval rechecks identity and revision, then updates or creates the roster entry with an audit record. If an existing identity was matched, approval preserves it and its attendance. Do not overwrite new details based on stale submissions. Team-issued ID requests are deferred.
 
-Students shows independent review and open-enrollment summaries. Session counts reflect distinct accepted students, including approved and unchanged records; they do not count retries or rejected submissions. Pending reviews remain available after sessions close or expire.
+Students has Roster and Enrollment sub-tabs. The Enrollment badge uses the lightweight pending-review count endpoint; the Enrollment page shows independent reviews and session lists. The QR token remains in memory within the authorized Students workspace. Session counts reflect distinct accepted students, including approved and unchanged records; they do not count retries or rejected submissions. Pending reviews remain available after sessions close or expire.
 
 # 11. REST API routes and access
 

@@ -43,10 +43,10 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ### Admin navigation and filters
 
-- [Admin shell](../apps/admin/src/main.tsx): Hours, Pending, Students; System Admins also see Settings with Users and Kiosks. Use Radix Tab Nav underline, divider and shell stickiness for the primary tabs. Within Settings, use a stock size-3 Radix SegmentedControl for Users/Kiosks, full-width on phones and natural width on wider screens; keep the existing deep-link routes and draft guard. Preserve routes on reload. Don't duplicate tab headings or add separate tab refresh controls.
+- [Admin shell](../apps/admin/src/main.tsx): Hours, Pending, Students; System Admins also see Settings with Users and Kiosks. Use Radix Tab Nav underline, divider and shell stickiness for the primary tabs. Within Settings and Students, use the shared stock size-3 Radix SegmentedControl for Users/Kiosks and Roster/Enrollment, full-width on phones and natural width on wider screens; keep the existing deep-link routes and draft guard. Preserve routes on reload. Don't duplicate tab headings or add separate tab refresh controls.
 - Use the shared size-3 surface Radix fields for filters and forms alike. Hours From, To and Apply share a row when space allows. Stacked date inputs and student-filter fields retain the standard vertical pitch. The Hours date-range toolbar is an exception to the dialog footer rule: when Apply, Filters and the operations menu wrap below the dates, leave only 12px between the last date field and the action row. Keep Hours search, sort and total-hours bounds in a stock Radix filter popover on desktop. Use the shared dialog on narrow or touch-first screens, aligned at the top. Constrain its scrollable content only when a focused editable field has a plausible keyboard-reduced visual viewport; fall back to the native modal when a device reports stale or collapsed viewport metrics. Focus its heading rather than opening the keyboard automatically. Show applied criteria in neutral badges; show a last-attended date within the selected range on rows/cards only when sorting by it. Apply filters commits and Reset restores defaults. Close with the top-right X to discard unapplied changes; use the same close control in the mobile dialog and desktop popover. Persist applied filters per account, clearing sensitive searches when access ends.
-- Keep Add on the left and the kebab menu on the right. Hours has Export CSV (all students in the applied date range); Students has Enrollment, Import CSV and Export CSV. Use stock Radix menu hover, spacing and matching icons.
-- Show pending enrollment reviews as an independent action above open enrollment sessions. Show student counts per enrollment; group the session name and date.
+- Keep Add on the left and the kebab menu on the right. Hours has Export CSV (all students in the applied date range); Roster has Import CSV and Export CSV; Enrollment has Add session and a History menu. Use stock Radix menu hover, spacing and matching icons.
+- Roster is the default Students sub-tab. Show a pending-review badge on Enrollment and independent review and session lists on its page. Show distinct student counts per session; use phone cards and wide tables, with Add session, Share enrollment, Review enrollment and History in shared dialogs.
 
 ![Hours navigation, date filters, applied filter badges and a compact table in light mode](screenshots/style/admin-navigation-filters.png)
 
@@ -56,7 +56,11 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ![Hours sorted by last attended with meeting dates and no-attendance status](screenshots/style/admin-hours-last-attended.png)
 
-![Stock Radix student operations menu with Enrollment, Import CSV and Export CSV icons](screenshots/style/admin-operations-menu.png)
+![Stock Radix roster operations menu with Import CSV and Export CSV icons](screenshots/style/admin-operations-menu.png)
+
+![Enrollment page on a phone, with a pending-review badge and separate review and session cards](screenshots/style/admin-enrollment-phone.png)
+
+![Enrollment page on a wide screen with compact review and session tables](screenshots/style/admin-enrollment-wide.png)
 
 ### Forms and lists
 
@@ -87,7 +91,7 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ![Approve hours with the shared credited-hours field and action row](screenshots/style/admin-approve-dialog.png)
 
-![Enrollment management uses the same evenly spaced session form](screenshots/style/admin-enrollment-dialog.png)
+![Add session uses the same evenly spaced dialog form](screenshots/style/admin-enrollment-dialog.png)
 
 ![Enrollment review groups the current roster details before evenly spaced editable fields](screenshots/style/admin-enrollment-review.png)
 

@@ -1,8 +1,8 @@
-import { Badge, Box, Card, Flex, SegmentedControl, Spinner, TabNav, Text, Theme } from '@radix-ui/themes';
+import { Badge, Card, Flex, SegmentedControl, Spinner, TabNav, Text, Theme } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
-import { AdminButton, AdminError, AdminCheckbox, AdminIconButton } from './admin-controls.js';
+import { AdminButton, AdminError, AdminCheckbox, AdminIconButton, AdminSectionNavigation } from './admin-controls.js';
 import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -11,7 +11,7 @@ import { CoreAdminContext } from 'ra-core';
 import { AdminNotifications } from './admin-notifications.js';
 import { AttendanceReviews, reviewCountKey } from './attendance-reviews.js';
 import { AttendanceReports } from './attendance-reports.js';
-import { StudentManagement } from './students.js';
+import { StudentWorkspace, type StudentView } from './student-workspace.js';
 import { KioskManagement } from './kiosks.js';
 import { AdminAccountsManagement } from './staff.js';
 import './admin.css';
@@ -27,7 +27,7 @@ interface HumanUser {
   role: AdminRole;
 }
 
-type OperationalView = 'students' | 'reviews' | 'reports';
+type OperationalView = StudentView | 'reviews' | 'reports';
 type ManageView = 'admins' | 'kiosks';
 type AdminView = OperationalView | ManageView;
 const isManageView = (view:AdminView):view is ManageView => view==='admins'||view==='kiosks';
@@ -67,7 +67,7 @@ function AuthHome() {
   const [view, setView] = useState<AdminView>(() => {
     const requested=new URLSearchParams(location.search).get('view');
     // Preserve existing Users, Kiosks, and former Settings bookmarks.
-    return requested==='students'||requested==='kiosks'||requested==='reviews'||requested==='reports'?requested:'admins';
+    return requested==='students'||requested==='enrollment'||requested==='kiosks'||requested==='reviews'||requested==='reports'?requested:'admins';
   });
   const [manageView,setManageView]=useState<ManageView>(()=>view==='kiosks'?'kiosks':'admins');
   function navigate(next: AdminView) {
@@ -230,25 +230,19 @@ function AuthHome() {
       state.status === 'signed-in' ? <>
         <div className="admin-nav-dock">
           <TabNav.Root aria-label="Admin navigation" data-stark-radix size={narrowNavigation?'1':'2'}>
-            {operationalTabs.map(([section,label])=>navLink(section,label,section===shownView))}
+            {operationalTabs.map(([section,label])=>navLink(section,label,section===shownView||(section==='students'&&shownView==='enrollment')))}
             {canManage&&navLink(manageView,'Settings',managing)}
           </TabNav.Root>
         </div>
         <div className="admin-tab-content" key={state.user.id+':'+state.user.role}>
-          {managing&&<Flex asChild direction="column" mb="5">
-            <nav aria-label="Settings navigation">
-              <Box width={{initial:'100%',sm:'max-content'}}>
-                <SegmentedControl.Root aria-label="Settings section" size="3" value={shownView} variant="surface"
-                  onValueChange={value=>{if(value==='admins'||value==='kiosks')navigate(value);}} style={{width:'100%'}}>
-                  {managementTabs.map(([section,label])=><SegmentedControl.Item key={section} value={section}>{label}</SegmentedControl.Item>)}
-                </SegmentedControl.Root>
-              </Box>
-            </nav>
-          </Flex>}
+          {managing&&<AdminSectionNavigation label="Settings" value={shownView}
+            onValueChange={value=>{if(value==='admins'||value==='kiosks')navigate(value);}}>
+            {managementTabs.map(([section,label])=><SegmentedControl.Item key={section} value={section}>{label}</SegmentedControl.Item>)}
+          </AdminSectionNavigation>}
           {shownView==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:
             shownView==='kiosks'?<KioskManagement/>:
             shownView==='reports'?<AttendanceReports accountId={state.user.id}/>:
-            shownView==='reviews'?<AttendanceReviews/>:<StudentManagement accountId={state.user.id}/>}
+            shownView==='reviews'?<AttendanceReviews/>:<StudentWorkspace accountId={state.user.id} view={shownView} navigate={navigate}/>}
         </div></> : null}
     </div>
   </main></Theme>;

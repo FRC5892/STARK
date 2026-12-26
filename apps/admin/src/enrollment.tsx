@@ -1,10 +1,12 @@
-import {useEffect,useMemo,useState,type FormEvent} from 'react';
-import {Badge,Card,Flex,Heading,Separator,Text} from '@radix-ui/themes';
+import {useMemo,useRef,useState,type FormEvent,type Dispatch,type SetStateAction} from 'react';
+import {Badge,Card,Flex,Heading,Separator,Table,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import {AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
+import {AdminAddButton,AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTableRow,AdminTextField,AdminTimestamp} from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
+import {useMediaQuery} from './use-media-query.js';
+import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
 import {AdminHistoryMenu,AuditRecordDetails,HistoryPagination,type HistoryPage} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
@@ -15,6 +17,7 @@ type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:s
 type SessionWithCount=Session&{enrolledCount:number};
 type OpenSession=Pick<SessionWithCount,'id'|'name'|'expiresAt'|'enrolledCount'>;
 const openSessionsKey=['openEnrollmentSessions'] as const;
+const enrollmentDataKey=['admin','enrollment-sessions'] as const;
 type Draft={externalId:string;firstName:string;lastName:string;preferredName:string;graduationYear:string};
 type Submission={id:string;sessionId:string;externalId:string|null;firstName:string;lastName:string;preferredName:string|null;
   graduationYear:number|null;reason:string;submittedAt:string;possibleMatches:{firstName:string|null;lastName:string|null;externalId:string}[];
@@ -39,7 +42,7 @@ function request<T>(path:string,body?:unknown):Promise<T>{
 export function useOpenEnrollments(enabled:boolean){
   return useQuery({
     queryKey:openSessionsKey,
-    queryFn:()=>request<{sessions:OpenSession[];pendingReviewCount:number}>('/sessions/open'),
+    queryFn:({signal})=>adminJson<{sessions:OpenSession[];pendingReviewCount:number}>(base+'/sessions/open',{signal,errorMessage:enrollmentError}),
     enabled,refetchInterval:30_000,refetchOnWindowFocus:true,retry:1,
   });
 }
@@ -81,7 +84,7 @@ function ShareEnrollment({url,name,onBack}:{url:string;name:string;onBack:()=>vo
       feedback={notice&&<Text role="status" size="2">{notice}</Text>}>
       <AdminTextField label="Enrollment link" readOnly value={url} onFocus={e=>e.target.select()}/>
     </AdminEvenControlPanel>
-    <AdminFormActions><AdminButton onClick={onBack}>Back to sessions</AdminButton></AdminFormActions>
+    <AdminFormActions><AdminButton onClick={onBack}>Close</AdminButton></AdminFormActions>
   </Flex>;
 }
 function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;busy:boolean;
@@ -100,7 +103,7 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
         </Flex>}
       </Flex>}
       leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}
-      actions={<><AdminButton disabled={busy} onClick={onBack}>Back</AdminButton>
+      actions={<><AdminButton disabled={busy} onClick={onBack}>Cancel</AdminButton>
         <AdminPrimaryButton type="submit" disabled={busy}>{busy?'Saving…':'Approve'}</AdminPrimaryButton></>}>
       {keys.map(([key,label])=>key==='graduationYear'?
         <FormGraduationYearField key={key} required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
@@ -113,111 +116,184 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
 
 }
 
-export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=false}:{open:boolean;onDismiss:()=>void;restoreFocus:()=>HTMLElement|null|undefined;reviewFirst?:boolean}){
+export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,string>;setTokens:Dispatch<SetStateAction<Record<string,string>>>}){
   const queryClient=useQueryClient();
+  const compact=useMediaQuery('(max-width: 699px)');
   const [busy,setBusy]=useState(false);
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
-  const [data,setData]=useState<EnrollmentData|null>(null),[error,setError]=useState('');
+  const list=useQuery({
+    queryKey:enrollmentDataKey,
+    queryFn:({signal})=>adminJson<EnrollmentData>(base+'/sessions',{signal,errorMessage:enrollmentError}),
+    refetchInterval:30_000,retry:false,gcTime:0,refetchOnWindowFocus:true,
+  });
+  const data=list.data;
+  const [error,setError]=useState('');
+  const [adding,setAdding]=useState(false);
   const [name,setName]=useState(''),[hours,setHours]=useState('24');
-  const [sharing,setSharing]=useState<Session|null>(null),[tokens,setTokens]=useState<Record<string,string>>({});
+  const [sharing,setSharing]=useState<Session|null>(null);
   const [selected,setSelected]=useState<Submission|null>(null);
-  async function read(){setData(await request('/sessions'));}
+  const addTrigger=useRef<HTMLButtonElement>(null);
+  const dialogTrigger=useRef<HTMLElement|null>(null);
+  function rememberTrigger(){
+    dialogTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  }
+  function restoreFocus(){
+    return dialogTrigger.current?.isConnected?dialogTrigger.current:addTrigger.current;
+  }
+  async function refresh(){
+    await Promise.all([queryClient.invalidateQueries({queryKey:enrollmentDataKey}),
+      queryClient.invalidateQueries({queryKey:openSessionsKey})]);
+  }
   function run(action:()=>Promise<void>){
+    if(busy)return;
     setBusy(true);setError('');
     void action().catch(e=>setError(e instanceof Error?e.message:'Enrollment request failed')).finally(()=>setBusy(false));
   }
-  useEffect(()=>{if(open)run(read);},[open]);
-  function dismiss(){if(!busy){onDismiss();setSelected(null);setSharing(null);}}
+  function startAdd(){
+    if(!canLeaveDraft())return;
+    rememberTrigger();setName('');setHours('24');setError('');setAdding(true);
+  }
+  function dismiss(){
+    if(busy)return;
+    // Sharing is read-only; dismissing it is intentional. Guard editable drafts.
+    if(!sharing&&!canLeaveDraft())return;
+    setAdding(false);setSelected(null);setSharing(null);setName('');setHours('24');setError('');
+  }
   function openSession(e:FormEvent){
     e.preventDefault();
     run(async()=>{
       const result=await request<{session:Session;token:string}>('/sessions',{name:name.trim(),expiresInHours:Number(hours)});
-      setTokens(t=>({...t,[result.session.id]:result.token}));setName('');setSharing(result.session);
-      await Promise.all([read(),queryClient.invalidateQueries({queryKey:openSessionsKey})]);
+      setTokens(t=>({...t,[result.session.id]:result.token}));setName('');setHours('24');setAdding(false);setSharing(result.session);
+      await refresh();
     });
   }
   function showShare(session:Session){
+    if(!canLeaveDraft())return;
+    rememberTrigger();setError('');
     if(tokens[session.id]){setSharing(session);return;}
     requestConfirmation({title:'Replace enrollment link?',description:'The old link and QR will stop accepting submissions',action:'Replace link',onConfirm:()=>run(async()=>{
       const result=await request<{token:string}>('/sessions/'+session.id+'/replace-link',{});
       setTokens(t=>({...t,[session.id]:result.token}));setSharing(session);
+      await refresh();
     })});
   }
   function closeSession(session:Session){
-    requestConfirmation({title:'Close '+session.name+'?',description:'Its link stops accepting submissions, but pending reviews remain',action:'Close session',danger:true,onConfirm:()=>run(async()=>{await request('/sessions/'+session.id+'/close',{});await Promise.all([read(),queryClient.invalidateQueries({queryKey:openSessionsKey})]);})});
+    requestConfirmation({title:'Close '+session.name+'?',description:'Its link stops accepting submissions, but pending reviews remain',action:'Close session',danger:true,onConfirm:()=>run(async()=>{
+      await request('/sessions/'+session.id+'/close',{});
+      setTokens(t=>{const next={...t};delete next[session.id];return next;});
+      await refresh();
+    })});
+  }
+  function startReview(item:Submission){
+    if(!canLeaveDraft())return;
+    rememberTrigger();setError('');setSelected(item);
   }
   function decide(item:Submission,draft:Draft|null){
     if(!draft){requestConfirmation({title:'Reject this enrollment request?',description:'No roster details will be changed',action:'Reject',danger:true,onConfirm:()=>decideConfirmed(item,null)});return;}
     decideConfirmed(item,draft);
   }
   function decideConfirmed(item:Submission,draft:Draft|null){
-    if(busy)return;
     run(async()=>{
       await request('/submissions/'+item.id+'/review',draft?{decision:'approve',
         expectedStudentId:item.current?.id??null,expectedUpdatedAt:item.current?.updatedAt??null,
         externalId:draft.externalId.trim(),firstName:draft.firstName.trim(),lastName:draft.lastName.trim(),
         preferredName:draft.preferredName.trim()||null,graduationYear:Number(draft.graduationYear),
       }:{decision:'reject'});
+      await Promise.all([refresh(),queryClient.invalidateQueries({queryKey:[studentsResource]})]);
       setSelected(null);
-      await Promise.all([read(),queryClient.invalidateQueries({queryKey:[studentsResource]}),queryClient.invalidateQueries({queryKey:openSessionsKey})]);
     });
   }
   const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
-  const reviews=<Flex direction="column" gap="3">
-        <Heading size="3">Needs review</Heading>
-        {data&&data.pending.length===0?<AdminEmptyState>Nothing to review</AdminEmptyState>:data?.pending.map(item=>
-          <Card key={item.id} size="2" variant="surface"><Flex direction="column" gap="2">
-            <Text weight="medium">{officialStudentName(item)}</Text>
-            <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>
-            <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
-            <Flex justify="end"><AdminButton disabled={busy} onClick={()=>setSelected(item)}>Review</AdminButton></Flex>
-          </Flex></Card>)}
+  const sessionStatus=(session:Session)=>session.closedAt?'Closed':Date.parse(session.expiresAt)<=Date.now()?'Expired':'Open';
+  const statusBadge=(session:Session)=><Badge color={sessionStatus(session)==='Open'?'jade':'gray'} size="1" radius="full">{sessionStatus(session)}</Badge>;
+  const enrolledBadge=(session:SessionWithCount)=><Badge color="jade" radius="full">{session.enrolledCount} enrolled</Badge>;
+  const dateText=(session:Session)=><>{session.closedAt?'Closed':'Expires'} <AdminTimestamp value={session.closedAt??session.expiresAt}/></>;
+  const sessionActions=(session:Session)=>sessionStatus(session)==='Open'&&<Flex justify="end" gap="2" wrap="wrap">
+    <AdminButton size="2" disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
+    <AdminButton size="2" disabled={busy} onClick={()=>showShare(session)}>{tokens[session.id]?'Share enrollment':'Replace link'}</AdminButton>
   </Flex>;
+  const reviewAction=(item:Submission)=><AdminButton size="2" disabled={busy} onClick={()=>startReview(item)}>Review</AdminButton>;
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
-  return open?<><AdminDialog id="enrollment-dialog" title={sharing?'Share enrollment':selected?'Review enrollment':'Enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
-      <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={!!name||hours!=='24'||Boolean(sharing)||!!confirmation}>
-      {shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={()=>setSharing(null)}/>:
-      selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
-        onReject={()=>decide(selected,null)} onBack={()=>{setSelected(null);setError('');}}/>:
-      <>
-        {data&&<Flex justify="end"><AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy}>
+  const dialogOpen=adding||!!selected||!!shareUrl;
+  return <Flex asChild direction="column" gap="4">
+    <section aria-label="Enrollment management" data-reload-busy={busy} data-reload-dirty={(adding&&(!!name||hours!=='24'))||!!sharing||!!confirmation}>
+      <h2 className="admin-section-heading">Enrollment</h2>
+      <Flex role="group" aria-label="Enrollment actions" gap="2" justify="between">
+        <AdminAddButton ref={addTrigger} disabled={busy||!data} onClick={startAdd}>Add session</AdminAddButton>
+        <AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy}>
           <EnrollmentHistory/>
-        </AdminHistoryMenu></Flex>}
-        {reviewFirst&&reviews}
-        <AdminEvenControlForm onSubmit={openSession} header={<Heading size="3">Open a session</Heading>}
-            actions={<AdminPrimaryButton type="submit" disabled={busy}>Open session</AdminPrimaryButton>}>
+        </AdminHistoryMenu>
+      </Flex>
+      {!dialogOpen&&error&&<AdminError>{error}</AdminError>}
+      {list.isError&&<Flex direction="column" gap="2" align="start"><AdminError>Could not load enrollment. Try reloading the app.</AdminError>
+        <AdminButton onClick={()=>void list.refetch()}>Retry</AdminButton></Flex>}
+      {!data&&list.isPending&&<AdminLoading>Loading enrollment…</AdminLoading>}
+      {data&&<>
+        <Flex asChild direction="column" gap="3"><section aria-label="Enrollment reviews">
+          <Heading as="h3" size="3">Needs review</Heading>
+          {data.pending.length===0?<AdminEmptyState>Nothing to review</AdminEmptyState>:compact?
+            <Flex direction="column" gap="3" role="list" aria-label="Enrollment submissions">
+              {data.pending.map(item=><Card key={item.id} size="2" variant="surface" role="listitem">
+                <Flex direction="column" gap="2">
+                  <Text weight="medium" style={{overflowWrap:'anywhere'}}>{officialStudentName(item)}</Text>
+                  <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>
+                  <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
+                  <Flex justify="end">{reviewAction(item)}</Flex>
+                </Flex>
+              </Card>)}
+            </Flex>:<Table.Root variant="surface" size="2">
+              <caption className="admin-section-heading">Enrollment submissions</caption>
+              <Table.Header><Table.Row><Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
+              <Table.Body>{data.pending.map(item=><AdminTableRow key={item.id} align="start">
+                <Table.RowHeaderCell><Text style={{overflowWrap:'anywhere'}}>{officialStudentName(item)}</Text></Table.RowHeaderCell>
+                <Table.Cell>{reasons[item.reason]??'Mentor review required'}</Table.Cell>
+                <Table.Cell><Text style={{overflowWrap:'anywhere'}}>{sessionNames.get(item.sessionId)??'Enrollment session'}</Text></Table.Cell>
+                <Table.Cell justify="end">{reviewAction(item)}</Table.Cell>
+              </AdminTableRow>)}</Table.Body>
+            </Table.Root>}
+        </section></Flex>
+        <Flex asChild direction="column" gap="3"><section aria-label="Enrollment sessions">
+          <Heading as="h3" size="3">Sessions</Heading>
+          {data.sessions.length===0?<AdminEmptyState>No enrollment links yet</AdminEmptyState>:compact?
+            <Flex direction="column" gap="3" role="list" aria-label="Sessions">
+              {data.sessions.map(session=><Card key={session.id} size="2" variant="surface" role="listitem">
+                <Flex direction="column" gap="2">
+                  <Flex justify="between" align="start" gap="2"><Text weight="medium" style={{overflowWrap:'anywhere'}}>{session.name}</Text>{statusBadge(session)}</Flex>
+                  <Flex justify="between" align="center" gap="2" wrap="wrap">
+                    <Text size="2" color="gray">{dateText(session)}</Text>{enrolledBadge(session)}
+                  </Flex>
+                  {sessionActions(session)}
+                </Flex>
+              </Card>)}
+            </Flex>:<Table.Root variant="surface" size="2">
+              <caption className="admin-section-heading">Sessions</caption>
+              <Table.Header><Table.Row><Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Enrolled</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Date</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
+              <Table.Body>{data.sessions.map(session=><AdminTableRow key={session.id} align="start">
+                <Table.RowHeaderCell><Text style={{overflowWrap:'anywhere'}}>{session.name}</Text></Table.RowHeaderCell>
+                <Table.Cell>{statusBadge(session)}</Table.Cell><Table.Cell>{enrolledBadge(session)}</Table.Cell>
+                <Table.Cell><Text color="gray">{dateText(session)}</Text></Table.Cell><Table.Cell>{sessionActions(session)}</Table.Cell>
+              </AdminTableRow>)}</Table.Body>
+            </Table.Root>}
+        </section></Flex>
+      </>}
+      {dialogOpen&&<AdminDialog id="enrollment-dialog" formLayout={adding||!!selected}
+        title={adding?'Add session':selected?'Review enrollment':'Share enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
+        {adding?<AdminEvenControlForm onSubmit={openSession}
+          data-reload-dirty={!!name||hours!=='24'} data-reload-busy={busy}
+          actions={<><AdminButton disabled={busy} onClick={dismiss}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy}>{busy?'Opening…':'Open session'}</AdminPrimaryButton></>}>
           <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
           <AdminTextField label="Expires in hours" type="number" min={1} max={168} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
-        </AdminEvenControlForm>
-        <Heading size="3">Sessions</Heading>
-        {!data?(busy?<AdminLoading>Loading enrollment…</AdminLoading>:error?null:<AdminEmptyState>Could not load enrollment</AdminEmptyState>):
-          data.sessions.length===0?<AdminEmptyState>No enrollment links yet</AdminEmptyState>:
-          data.sessions.map(session=>{
-            const status=session.closedAt?'Closed':Date.parse(session.expiresAt)<=Date.now()?'Expired':'Open';
-            return <Card key={session.id} size="2" variant="surface">
-              <Flex direction="column" gap="2">
-                <Flex direction="column" gap="0">
-                  <Flex justify="between" gap="2"><Text weight="medium">{session.name}</Text><Badge color={status==='Open'?'jade':'gray'}>{status}</Badge></Flex>
-                  <Flex justify="between" align="center" gap="2" wrap="wrap">
-                    <Text size="2" color="gray">{status==='Closed'?'Closed':'Expires'} {new Date(session.closedAt??session.expiresAt).toLocaleString()}</Text>
-                    <Badge color="jade" radius="full">{session.enrolledCount} enrolled</Badge>
-                  </Flex>
-                </Flex>
-                {status==='Open'&&<Flex justify="end" gap="3" wrap="wrap">
-                  <AdminButton disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
-                  <AdminButton disabled={busy} onClick={()=>showShare(session)}>{tokens[session.id]?'Share enrollment':'Replace link'}</AdminButton>
-                </Flex>}
-              </Flex>
-            </Card>;
-          })}
-        {!reviewFirst&&reviews}
-
-        <AdminFormActions><AdminButton disabled={busy} onClick={()=>run(read)}>Refresh</AdminButton>
-          <AdminButton disabled={busy} onClick={dismiss}>Done</AdminButton></AdminFormActions>
-      </>}
-      {error&&<AdminError>{error}</AdminError>}
-      </Flex>
-    </AdminDialog>{confirmation&&<AdminConfirmationDialog id="enrollment-action-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}</>:null;
+        </AdminEvenControlForm>:selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
+          onReject={()=>decide(selected,null)} onBack={dismiss}/>:
+          shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={dismiss}/>:null}
+        {error&&<AdminError>{error}</AdminError>}
+      </AdminDialog>}
+      {confirmation&&<AdminConfirmationDialog id="enrollment-action-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}
+    </section>
+  </Flex>;
 }
 
 function EnrollmentHistory(){

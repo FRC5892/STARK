@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Box, Button, Checkbox, DropdownMenu, Flex, IconButton, Spinner, Switch, Table, Text } from '@radix-ui/themes';
+import { Badge, Box, Button, Checkbox, DropdownMenu, Flex, IconButton, SegmentedControl, Spinner, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 import { FormPrimaryButton, FormEvenControlForm, FormEvenControlPanel, formSectionGap, formControlHeight } from '../../../packages/shared/ui/radix-form.js';
@@ -17,6 +17,24 @@ export function useTabActionSize() {
 
 export function AdminLargeActions({children}:{children:ReactNode}) {
   return <AdminActionSizeContext.Provider value={largeActionSize}>{children}</AdminActionSizeContext.Provider>;
+}
+
+// Use one stock segmented navigation layout for nested Admin sections.
+export function AdminSectionNavigation({label,value,onValueChange,children}:{label:string;value:string;onValueChange:(value:string)=>void;children:ReactNode}){
+  return <Flex asChild direction="column" mb="5"><nav aria-label={label+' navigation'}>
+    <Box width={{initial:'100%',sm:'max-content'}}>
+      <SegmentedControl.Root aria-label={label+' section'} size="3" value={value} variant="surface"
+        onValueChange={onValueChange} style={{width:'100%'}}>{children}</SegmentedControl.Root>
+    </Box>
+  </nav></Flex>;
+}
+
+const recentDateTime=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const olderDateTime=new Intl.DateTimeFormat(undefined,{year:'2-digit',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+export function AdminTimestamp({value}:{value:string}){
+  const date=new Date(value);
+  const format=date.getFullYear()===new Date().getFullYear()?recentDateTime:olderDateTime;
+  return <time dateTime={value}>{format.format(date)}</time>;
 }
 
 export const adminFilterLayoutProps = {gap:'3',gapY:formSectionGap,align:'end'} as const;
@@ -120,7 +138,7 @@ export function AdminTabDialogButton({primary=false,...props}:ComponentProps<typ
   return <ActionButton {...props} size={size} aria-haspopup="dialog"/>;
 }
 
-export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Button>,'children'|'aria-controls'|'disabled'|'onClick'>) {
+export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Button>,'children'|'aria-controls'|'disabled'|'onClick'|'ref'>) {
   return <AdminTabDialogButton {...props} primary>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10"/></svg>
     {children}
@@ -139,13 +157,11 @@ export function AdminCloseButton({label='Close',onClick}:{label?:string;onClick:
 }
 
 // Icons accompany visible labels; the stock Radix item handles spacing, focus and hover.
-export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'enrollment'|'import'|'export'|'history'}) {
+export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'import'|'export'|'history'}) {
   return <DropdownMenu.Item {...props}>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {icon==='history'?<path d="M1.75 7.5a6.25 6.25 0 1 1 1.5 4.6M1.75 3.5v4h4M8 5v3.25l2 1.25"/>:icon==='enrollment'?<>
-        <path d="M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM10 10h2v2h2v2h-4z"/>
-      </>:<>
+      {icon==='history'?<path d="M1.75 7.5a6.25 6.25 0 1 1 1.5 4.6M1.75 3.5v4h4M8 5v3.25l2 1.25"/>:<>
         <path d="M2.5 10v3.5h11V10"/>
         {icon==='import'?<path d="M8 2.5V10m-3-3 3 3 3-3"/>:<path d="M8 10V2.5m-3 3 3-3 3 3"/>}
       </>}
