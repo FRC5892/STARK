@@ -34,7 +34,7 @@ npx playwright install chromium
 npm run dev:full-stack
 ```
 
-Keep port 3000 free. The sandbox opens independent System Admin, Mentor and unpaired kiosk browser windows. It starts the real app and a freshly migrated, disposable PostgreSQL 17 database. Pair and enable the kiosk to test regular check-in, checkout, keypad entry, enrollment review, Pending and Hours with synthetic data. Edits persist across reloads and are discarded when the sandbox stops.
+Keep port 3000 free. The sandbox opens independent System Admin, Mentor and unpaired kiosk browser windows. It starts the real app and a freshly migrated, disposable PostgreSQL 17 database. Pair and activate the kiosk to test regular check-in, checkout, keypad entry, enrollment review, Pending and Hours with synthetic data. Edits persist across reloads and are discarded when the sandbox stops.
 
 The local harness simulates only Google's provider exchange; sessions, authorization, pairing and persistence use the real app. It binds to loopback, blocks external browser requests and doesn't use your production database or .env. Close the windows or press Ctrl+C to stop and clean up.
 
@@ -95,7 +95,7 @@ Integration tests simulate Google token and userinfo responses to verify PKCE, s
 1. Open `/kiosk/` on the target browser and generate its pairing code.
 2. In Admin as System Admin, open Settings → Kiosks → ⋮ → Add kiosk. Enter the code and device name.
 3. The original browser claims approval and shows Standby; use **Check approval** if needed.
-4. Open Edit, enable Kiosk status and save. The kiosk becomes Active. Use Refresh status and roster or wait for its automatic status check.
-5. Register another device the same way. Enabled kiosks can coexist without switching in Admin. Edit also allows renaming, disabling or revoking a device; revocation requires pairing again.
+4. Open Edit, turn on Kiosk status (Active), save and confirm Activate. The kiosk becomes Active. Use Refresh status and roster or wait for its automatic status check.
+5. Register another device the same way. Active kiosks can coexist without switching in Admin. Edit also allows renaming, disabling or revoking a device; revocation requires pairing again.
 
 Test mode is isolated from official attendance. See [local attendance flags](DEPLOYMENT.md#classroom-kiosk-roster) for a disposable regular-attendance rehearsal. Physical scanner, keypad, reconnect and browser credential persistence checks remain [pilot acceptance steps](PILOT_CHECKLIST.md).

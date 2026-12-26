@@ -139,7 +139,7 @@ export function KioskManagement(){
     setCode('');setLabel('');setShowAdd(false);
     if(feedbackArea==='pair'){setError('');}
   }
-  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refreshAfterWrite();setShowAdd(false);showInfo('Kiosk approved','Open Edit to enable it when ready');},'pair');}
+  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refreshAfterWrite();setShowAdd(false);showInfo('Kiosk approved','Open Edit to activate it when ready');},'pair');}
   function openEdit(device:Device){
     setError('');
     const enabled=device.status==='active';
@@ -158,7 +158,7 @@ export function KioskManagement(){
     if(!name)return;
     const action=draft.enabled===draft.wasEnabled?null:draft.enabled?'activate':'deactivate';
     if(action){
-      requestConfirmation({title:(action==='activate'?'Enable ':'Disable ')+name+'?',description:action==='activate'?'Other kiosks will stay as they are':'This kiosk will stop accepting scans',action:action==='activate'?'Enable':'Disable',onConfirm:saveConfirmed});
+      requestConfirmation({title:(action==='activate'?'Activate ':'Disable ')+name+'?',description:action==='activate'?'Other kiosks will stay as they are':'This kiosk will stop accepting scans',action:action==='activate'?'Activate':'Disable',onConfirm:saveConfirmed});
     }else saveConfirmed();
   }
   function saveConfirmed(){
@@ -227,7 +227,7 @@ export function KioskManagement(){
         <header>
           <h2 className="admin-section-heading">Kiosks</h2>
           <AdminMenuFlow label="Kiosk actions" menu={!accessDenied&&<KioskAudit devices={devices} menuRef={addMenu} addAction={{label:"Add kiosk",disabled:busy,onSelect:()=>setShowAdd(true)}}/>}>
-            <AdminPageText>Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Enable each kiosk you want ready to scan.</AdminPageText>
+            <AdminPageText>Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Activate each kiosk you want ready to scan</AdminPageText>
           </AdminMenuFlow>
         </header>
       </Flex>
