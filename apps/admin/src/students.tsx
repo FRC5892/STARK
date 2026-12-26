@@ -139,7 +139,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
           </AdminTableRow>)}</Table.Body>
         </Table.Root>)}
       </Grid>
-    {!accessDenied&&editing!==undefined&&<AdminDialog id={editing?"student-edit-dialog":"student-add-dialog"} title={editing?"Edit student":"Add student"} onDismiss={()=>open(undefined)}
+    {!accessDenied&&editing!==undefined&&<AdminDialog formLayout id={editing?"student-edit-dialog":"student-add-dialog"} title={editing?"Edit student":"Add student"} onDismiss={()=>open(undefined)}
       restoreFocus={()=>editorTrigger.current?.isConnected?editorTrigger.current:document.getElementById("student-status-filter")}
       titleActions={editing?<AdminHistoryMenu key={editing.id} label="Student actions menu" title="Student history" description={name(editing)||"Details pending"} disabled={saving}>
           <StudentHistory studentId={editing.id}/>

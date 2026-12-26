@@ -8,6 +8,7 @@ export { FormTextField as AdminTextField, FormSelectField as AdminSelectField } 
 
 // Tab-level actions and dialog actions share the stock large Radix size.
 const largeActionSize = '3';
+export const adminFormSectionGap = '5';
 const AdminActionSizeContext = createContext<ComponentProps<typeof Button>['size']>(undefined);
 
 export function useTabActionSize() {
@@ -86,16 +87,16 @@ export function AdminEditButton({target,...props}:{target:string}&Pick<Component
   return <AdminButton {...props} size="2" aria-label={'Edit '+target} aria-haspopup="dialog"><Text wrap="nowrap">Edit</Text></AdminButton>;
 }
 
-// Keep label/control groups together and use the same section gap for
-// Add and Edit forms. The outer form still separates its footer by 24px.
+// Keep label/control groups together on a 24px rhythm. The same section
+// gap separates the action row from the final input.
 export function AdminFormFields({children}:{children:ReactNode}) {
-  return <Flex direction="column" gap="4" minWidth="0" data-admin-form-fields>{children}</Flex>;
+  return <Flex direction="column" gap={adminFormSectionGap} minWidth="0" data-admin-form-fields>{children}</Flex>;
 }
 
 export function AdminFormActions({leading,children}:{leading?:ReactNode;children:ReactNode}) {
-  return <AdminLargeActions><Flex mt="3" gap="3" wrap="wrap" align="center" justify="end">
+  return <AdminLargeActions><Flex mt="3" gap="3" wrap="wrap" align="center" justify="end" data-admin-form-actions>
     {leading&&<Box mr="auto">{leading}</Box>}
-    <Flex gap="3" wrap="wrap" justify="end" minWidth="0" maxWidth="100%">{children}</Flex>
+    <Flex gap={adminFormSectionGap} wrap="wrap" justify="end" minWidth="0" maxWidth="100%" data-admin-trailing-actions>{children}</Flex>
   </Flex></AdminLargeActions>;
 }
 

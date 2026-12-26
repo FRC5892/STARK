@@ -1,5 +1,5 @@
 import { Badge, Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { isReportSort, reportHoursPattern, reportHoursToMs, reportSearchMaxLength, type ReportSort } from '@stark/shared';
 import { AdminButton, AdminError, AdminFormActions, AdminIconButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
 
@@ -30,6 +30,7 @@ export const validHoursSearch=(value:unknown):value is string=>typeof value==='s
 export const hasHoursFilters=({search,min,max}:HoursFilters)=>Boolean(search||min||max);
 
 export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:(filters:HoursFilters)=>void}) {
+  const boundsLabel=useId();
   const mobile=useMediaQuery('(max-width: 899px), (pointer: coarse)');
   const triggerRef=useRef<HTMLButtonElement>(null);
   const searchRef=useRef<HTMLInputElement>(null);
@@ -73,13 +74,15 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
             onValueChange={sort=>{if(isReportSort(sort))update({...draft,sort});}}>
             {Object.entries(sortLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
           </AdminSelectField>
-          <Text size="2" weight="medium">Total hours</Text>
-          <Grid columns="2" gap="3">
-            <AdminTextField label="Minimum" inputMode="decimal" value={draft.min} placeholder="No minimum"
-              maxLength={9} onChange={event=>update({...draft,min:event.target.value})}/>
-            <AdminTextField label="Maximum" inputMode="decimal" value={draft.max} placeholder="No maximum"
-              maxLength={9} onChange={event=>update({...draft,max:event.target.value})}/>
-          </Grid>
+          <Flex role="group" aria-labelledby={boundsLabel} direction="column" gap="1">
+            <Text id={boundsLabel} size="2" weight="medium">Total hours</Text>
+            <Grid columns="2" gap="3">
+              <AdminTextField label="Minimum" inputMode="decimal" value={draft.min} placeholder="No minimum"
+                maxLength={9} onChange={event=>update({...draft,min:event.target.value})}/>
+              <AdminTextField label="Maximum" inputMode="decimal" value={draft.max} placeholder="No maximum"
+                maxLength={9} onChange={event=>update({...draft,max:event.target.value})}/>
+            </Grid>
+          </Flex>
           {error&&<AdminError>{error}</AdminError>}
           <AdminFormActions leading={<AdminButton onClick={()=>update(defaultHoursFilters())}>Reset</AdminButton>}>
             <AdminPrimaryButton type="submit">Apply filters</AdminPrimaryButton>

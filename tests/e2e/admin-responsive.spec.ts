@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectFieldRhythm} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectFieldRhythm} from './shared-form-checks';
 import { test, expect, type Page } from '@playwright/test';
 
 const email = 'synthetic-'+'x'.repeat(55)+'@gmail.com';
@@ -149,7 +149,7 @@ for(const colorScheme of ['light','dark'] as const) {
         const addDialog=page.getByRole('dialog',{name:'Add user'});
         await expectStandardFields(addDialog,2);
         await expectLargeActions(addDialog);
-        await expectFieldRhythm(addDialog,2);
+        await expectAddDialogRhythm(addDialog);
         if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Add user '+width+'.png',animations:'disabled'});
         await addDialog.getByRole('button',{name:'Close',exact:true}).click();
         await expect(addTrigger).toBeFocused();

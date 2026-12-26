@@ -164,7 +164,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             </AdminTableRow>)}</Table.Body>
           </Table.Root>}
       </section>
-      {showAdd&&<AdminDialog id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent" onDismiss={closeAdd}>
+      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent" onDismiss={closeAdd}>
         <Flex asChild direction="column" gap="3"><form onSubmit={add} aria-labelledby="admin-add-dialog-title">
           <AdminFormFields>
             <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
@@ -174,7 +174,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           {feedback('approve')}
         </form></Flex>
       </AdminDialog>}
-      {draft&&<AdminDialog id="admin-edit-dialog" title="Edit user" description={draft.original.email} onDismiss={closeEdit}>
+      {draft&&<AdminDialog formLayout id="admin-edit-dialog" title="Edit user" description={draft.original.email} onDismiss={closeEdit}>
         <Flex asChild direction="column" gap="3"><form aria-labelledby="admin-edit-dialog-title" onSubmit={save}>
           <AdminFormFields>
             <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>

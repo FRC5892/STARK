@@ -267,7 +267,7 @@ export function KioskManagement(){
             </AdminTableRow>}</KioskListedTest>)}</Table.Body>
           </Table.Root>}
       </section>
-      {showAdd&&<AdminDialog id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>
+      {showAdd&&<AdminDialog formLayout id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>
         <Flex asChild direction="column" gap="3">
           <form aria-labelledby="kiosk-add-dialog-title" onSubmit={pair}>
             <AdminFormFields>
@@ -279,7 +279,7 @@ export function KioskManagement(){
           </form>
         </Flex>
       </AdminDialog>}
-      {draft&&<AdminDialog id="kiosk-edit-dialog" title="Edit kiosk" onDismiss={closeEdit}>
+      {draft&&<AdminDialog formLayout id="kiosk-edit-dialog" title="Edit kiosk" onDismiss={closeEdit}>
         <Flex asChild direction="column" gap="3">
           <form aria-labelledby="kiosk-edit-dialog-title" onSubmit={saveEdit}>
             <AdminFormFields>

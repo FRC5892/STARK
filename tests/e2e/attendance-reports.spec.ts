@@ -245,6 +245,10 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     const close=menu.getByRole('button',{name:'Close filters'});
     await expect(close).toHaveClass(/rt-IconButton/);
     await expect(close).toHaveCSS('height','40px');
+    const totalHours=menu.getByRole('group',{name:'Total hours',exact:true});
+    await expect(totalHours).toHaveCSS('row-gap','4px');
+    await expect(totalHours.getByLabel('Minimum',{exact:true})).toBeVisible();
+    await expect(totalHours.getByLabel('Maximum',{exact:true})).toBeVisible();
     await expect(menu.getByRole('button',{name:'Cancel',exact:true})).toHaveCount(0);
     if(width>=900)await expect(menu.getByRole('searchbox')).toBeFocused();
     await menu.getByRole('searchbox').fill('Discard this draft');

@@ -1,4 +1,4 @@
-import {expectLargeActions,expectStandardFields,expectFieldRhythm} from './shared-form-checks';
+import {expectLargeActions,expectStandardFields,expectAddDialogRhythm} from './shared-form-checks';
 import {test,expect} from '@playwright/test';
 
 test('Admin request errors retain their operation-specific messages and do not retry writes',async({page})=>{
@@ -20,7 +20,7 @@ test('Admin request errors retain their operation-specific messages and do not r
   const dialog=page.getByRole('dialog',{name:'Add kiosk'});
   await expectStandardFields(dialog,2);
   await expectLargeActions(dialog);
-  await expectFieldRhythm(dialog,2);
+  await expectAddDialogRhythm(dialog);
   await dialog.getByLabel('Pairing code').fill('demo123');
   await dialog.getByLabel('Kiosk name').fill('Synthetic kiosk');
   const add=dialog.getByRole('button',{name:'Add',exact:true});

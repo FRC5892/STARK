@@ -29,13 +29,29 @@ export async function expectLargeActions(scope:Locator){
   })).toBe(true);
 }
 
-// The field groups have an even 16px rhythm; measure after dialog animations.
+// The field groups have an even 24px rhythm; measure after dialog animations.
 export async function expectFieldRhythm(scope:Locator,count:number){
   const stack=scope.locator('[data-admin-form-fields]');
   await expect(stack.locator(':scope > *')).toHaveCount(count);
-  await expect(stack).toHaveCSS('row-gap','16px');
+  await expect(stack).toHaveCSS('row-gap','24px');
   await expect.poll(()=>stack.evaluate(el=>{
     const groups=[...el.children].map(child=>child.getBoundingClientRect());
-    return groups.slice(1).every((group,index)=>Math.abs(group.top-groups[index].bottom-16)<=1);
+    const footer=el.parentElement?.querySelector('[data-admin-form-actions]')?.getBoundingClientRect();
+    const closeEnough=groups.slice(1).every((group,index)=>Math.abs(group.top-groups[index].bottom-24)<=1);
+    return closeEnough&&!!footer&&Math.abs(footer.top-el.getBoundingClientRect().bottom-24)<=1;
+  })).toBe(true);
+}
+
+export async function expectAddDialogRhythm(scope:Locator){
+  await expectFieldRhythm(scope,2);
+  await expect(scope.locator('[data-admin-trailing-actions]')).toHaveCSS('column-gap','24px');
+  await expect.poll(()=>scope.evaluate(el=>{
+    const description=el.querySelector('[id$="-description"]');
+    const fields=el.querySelector('[data-admin-form-fields]');
+    const footer=el.querySelector('[data-admin-trailing-actions]');
+    if(!description||!fields||!footer)return false;
+    const controls=[...footer.children].map(child=>child.getBoundingClientRect());
+    return Math.abs(fields.getBoundingClientRect().top-description.getBoundingClientRect().bottom-24)<=1
+      &&controls.length===2&&Math.abs(controls[1].left-controls[0].right-24)<=1;
   })).toBe(true);
 }
