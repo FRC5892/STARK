@@ -57,7 +57,10 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       expect(endBox?.y).toBe(applyBox?.y);
       expect(endBox?.height).toBe(applyBox?.height);
     } else {
-      expect(applyBox!.y-endBox!.y-endBox!.height).toBeCloseTo(48,0);
+      // Compact toolbar exception: nestle the action row beneath the date inputs.
+      expect(applyBox!.y-endBox!.y-endBox!.height).toBeCloseTo(12,0);
+      const filtersBox=await report.getByRole('button',{name:'Hours filters'}).boundingBox();
+      expect(filtersBox!.y).toBeCloseTo(applyBox!.y,0);
       expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
