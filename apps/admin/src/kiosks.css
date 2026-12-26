@@ -1,6 +1,6 @@
 /* Content layout only: Radix owns the styling of its controls. */
 .kiosk-audit-list, .kiosk-test-barcodes figure { margin:0; }
-.kiosk-activity time { white-space:nowrap; }
+.kiosk-activity time, .kiosk-device-name time { white-space:nowrap; }
 .kiosk-audit-list { list-style:none; padding:0; }
 /* Square CSS pixels preserve crisp bars at common reader distances. */
 .kiosk-test-barcodes svg { display:block; width:213px; max-width:100%; height:auto; }
