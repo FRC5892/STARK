@@ -158,11 +158,17 @@ test('closed enrollment with pending review stays visible and history opens in a
   const sessions=management.getByRole('region',{name:'Enrollment sessions'});
   await expect(reviews).toContainText('Casey Fixture');
   const reviewTitle=reviews.getByRole('heading',{name:'Needs review'});
+  const intro=management.getByText('Open a session and share its QR code so students can enroll on their phones',{exact:true});
   const menuTrigger=management.getByRole('button',{name:'Enrollment actions menu'});
+  await expect(intro).toBeVisible();
+  await expect(intro).toHaveCSS('padding-left','16px');
+  await expect(intro).toHaveCSS('padding-right','16px');
+  await expect(intro).toHaveCSS('padding-top','8px');
+  await expect.poll(async()=>{const [copy,menu]=await Promise.all([intro.boundingBox(),menuTrigger.boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
   const expectReviewHeadingSpacing=async(content:import('@playwright/test').Locator)=>{
     await expect.poll(async()=>{
-      const [heading,menu,next]=await Promise.all([reviewTitle.boundingBox(),menuTrigger.boundingBox(),content.boundingBox()]);
-      return !!heading&&!!menu&&!!next&&Math.abs(heading.y+heading.height-menu.y-menu.height)<=1&&Math.abs(next.y-heading.y-heading.height-12)<=1;
+      const [heading,next]=await Promise.all([reviewTitle.boundingBox(),content.boundingBox()]);
+      return !!heading&&!!next&&Math.abs(next.y-heading.y-heading.height-12)<=1;
     }).toBe(true);
   };
   await expectReviewHeadingSpacing(reviews.getByRole('list',{name:'Enrollment submissions'}));

@@ -3,7 +3,7 @@ import {Badge,Card,Flex,Heading,Separator,Table,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import {AdminMenuFlow,AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTableRow,AdminTextField,AdminTimestamp} from './admin-controls.js';
+import {AdminPageText,AdminMenuFlow,AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTableRow,AdminTextField,AdminTimestamp} from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {useMediaQuery} from './use-media-query.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
@@ -218,18 +218,18 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   return <Flex asChild direction="column" gap="4">
     <section aria-label="Enrollment management" data-reload-busy={busy} data-reload-dirty={(adding&&(!!name||hours!=='24'))||!!sharing||!!confirmation}>
       <h2 className="admin-section-heading">Enrollment</h2>
-      <Flex asChild direction="column" gap="3"><section aria-label="Enrollment reviews">
-      <AdminMenuFlow label="Enrollment actions" heading={!!data&&!list.isError} menu={<AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy} menuRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>
+      <AdminMenuFlow label="Enrollment actions" menu={<AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy} menuRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>
           <EnrollmentHistory/>
         </AdminHistoryMenu>}>
-        {list.isError?<AdminError page>Could not load enrollment. Try reloading the app.</AdminError>:
-          !data&&list.isPending?<AdminLoading page>Loading enrollment…</AdminLoading>:
-          <Heading as="h3" size="3" className="admin-page-copy">Needs review</Heading>}
+        <AdminPageText>Open a session and share its QR code so students can enroll on their phones</AdminPageText>
       </AdminMenuFlow>
       {!dialogOpen&&error&&<AdminError page>{error}</AdminError>}
-      {list.isError&&<Flex align="start"><AdminButton onClick={()=>void list.refetch()}>Retry</AdminButton></Flex>}
-      {data&&data.pending.length===0&&<AdminEmptyState page>Nothing to review</AdminEmptyState>}
-      {data&&data.pending.length>0&&(compact?
+      {list.isError&&<Flex direction="column" gap="2" align="start"><AdminError page>Could not load enrollment. Try reloading the app.</AdminError>
+        <AdminButton onClick={()=>void list.refetch()}>Retry</AdminButton></Flex>}
+      {!data&&list.isPending&&<AdminLoading page>Loading enrollment…</AdminLoading>}
+      {data&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment reviews">
+      <Heading as="h3" size="3" className="admin-page-copy">Needs review</Heading>
+      {data.pending.length===0?<AdminEmptyState page>Nothing to review</AdminEmptyState>:compact?
             <Flex direction="column" gap="3" role="list" aria-label="Enrollment submissions">
               {data.pending.map(item=><Card key={item.id} size="2" variant="surface" role="listitem">
                 <Flex direction="column" gap="2">
@@ -249,8 +249,8 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 <Table.Cell><Text style={{overflowWrap:'anywhere'}}>{sessionNames.get(item.sessionId)??'Enrollment session'}</Text></Table.Cell>
                 <Table.Cell justify="end">{reviewAction(item)}</Table.Cell>
               </AdminTableRow>)}</Table.Body>
-            </Table.Root>)}
-      </section></Flex>
+            </Table.Root>}
+      </section></Flex>}
       {data&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment sessions">
           <Heading as="h3" size="3" className="admin-page-copy">Sessions</Heading>
           {data.sessions.length===0?<AdminEmptyState page>No enrollment links yet</AdminEmptyState>:compact?

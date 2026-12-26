@@ -186,8 +186,8 @@ export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus,
 
 // Text can flow alongside and below the operations button. Contain the
 // float so cards, table rows and forms always keep their full width.
-export function AdminMenuFlow({label,menu,children,heading=false}:{label:string;menu:ReactNode;children:ReactNode;heading?:boolean}) {
-  return <div className={"admin-menu-flow"+(heading?" admin-menu-heading":"")+(menu?" admin-menu-has-button":"")} role="group" aria-label={label}>
+export function AdminMenuFlow({label,menu,children}:{label:string;menu:ReactNode;children:ReactNode}) {
+  return <div className={"admin-menu-flow"+(menu?" admin-menu-has-button":"")} role="group" aria-label={label}>
     {menu&&<div className="admin-menu-float">{menu}</div>}
     {children}
   </div>;
