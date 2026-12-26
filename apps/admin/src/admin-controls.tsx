@@ -132,19 +132,6 @@ export function AdminPrimaryButton({size,...props}:ComponentProps<typeof Button>
   return <FormPrimaryButton {...props} size={size??defaultSize}/>;
 }
 
-export function AdminTabDialogButton({primary=false,...props}:ComponentProps<typeof AdminButton>&{primary?:boolean}) {
-  const size=useTabActionSize();
-  const ActionButton=primary?AdminPrimaryButton:AdminButton;
-  return <ActionButton {...props} size={size} aria-haspopup="dialog"/>;
-}
-
-export function AdminAddButton({children,...props}:Pick<ComponentProps<typeof Button>,'children'|'aria-controls'|'disabled'|'onClick'|'ref'>) {
-  return <AdminTabDialogButton {...props} primary>
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10"/></svg>
-    {children}
-  </AdminTabDialogButton>;
-}
-
 export function AdminIconButton({variant='soft',color='gray',size='3',...props}:ComponentProps<typeof IconButton>) {
   return <IconButton {...props} type="button" variant={variant} color={color} size={size}/>;
 }
@@ -157,11 +144,11 @@ export function AdminCloseButton({label='Close',onClick}:{label?:string;onClick:
 }
 
 // Icons accompany visible labels; the stock Radix item handles spacing, focus and hover.
-export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'import'|'export'|'history'}) {
+export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'add'|'import'|'export'|'history'}) {
   return <DropdownMenu.Item {...props}>
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {icon==='history'?<path d="M1.75 7.5a6.25 6.25 0 1 1 1.5 4.6M1.75 3.5v4h4M8 5v3.25l2 1.25"/>:<>
+      {icon==='add'?<path d="M8 3v10M3 8h10"/>:icon==='history'?<path d="M1.75 7.5a6.25 6.25 0 1 1 1.5 4.6M1.75 3.5v4h4M8 5v3.25l2 1.25"/>:<>
         <path d="M2.5 10v3.5h11V10"/>
         {icon==='import'?<path d="M8 2.5V10m-3-3 3 3 3-3"/>:<path d="M8 10V2.5m-3 3 3-3 3 3"/>}
       </>}
@@ -170,8 +157,10 @@ export function AdminOperationItem({icon,children,...props}:ComponentProps<typeo
   </DropdownMenu.Item>;
 }
 
-export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus}:{label:string;children:ReactNode;triggerRef?:ComponentProps<typeof IconButton>['ref'];onCloseAutoFocus?:ComponentProps<typeof DropdownMenu.Content>['onCloseAutoFocus']}) {
+export type AdminAddAction = {label:string;disabled?:boolean;onSelect:()=>boolean|void};
+export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus,addAction}:{label:string;children:ReactNode;triggerRef?:ComponentProps<typeof IconButton>['ref'];onCloseAutoFocus?:ComponentProps<typeof DropdownMenu.Content>['onCloseAutoFocus'];addAction?:AdminAddAction}) {
   const size=useTabActionSize();
+  const openingAdd=useRef(false);
   return <DropdownMenu.Root>
     <DropdownMenu.Trigger>
       <AdminIconButton ref={triggerRef} aria-label={label} size={size}>
@@ -180,8 +169,17 @@ export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus}
         </svg>
       </AdminIconButton>
     </DropdownMenu.Trigger>
-    <DropdownMenu.Content align="end" size="2" variant="soft" color="gray" onCloseAutoFocus={onCloseAutoFocus}>
-      <Flex direction="column" gap="2">{children}</Flex>
+    <DropdownMenu.Content align="end" size="2" variant="soft" color="gray" onCloseAutoFocus={event=>{
+      // A selected Add item launches a modal. Let that modal take focus.
+      if(openingAdd.current){event.preventDefault();openingAdd.current=false;}
+      onCloseAutoFocus?.(event);
+    }}>
+      <Flex direction="column" gap="2">
+        {addAction&&<AdminOperationItem icon="add" disabled={addAction.disabled} onSelect={()=>{
+          openingAdd.current=addAction.onSelect()!==false;
+        }}>{addAction.label}</AdminOperationItem>}
+        {children}
+      </Flex>
     </DropdownMenu.Content>
   </DropdownMenu.Root>;
 }

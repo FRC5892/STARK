@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { DataList, Flex, Separator, Text } from '@radix-ui/themes';
-import { useId, useRef, useState, type ReactNode } from 'react';
-import { AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminOperationItem, AdminOperationsMenu } from './admin-controls.js';
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminOperationItem, AdminOperationsMenu, type AdminAddAction } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 
@@ -57,15 +57,16 @@ function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntr
   </section></Flex>;
 }
 
-export function AdminHistoryMenu({label,title,description,disabled,children,actions}:{
-  label:string;title:string;description?:string;disabled?:boolean;children:ReactNode;actions?:ReactNode;
+export function AdminHistoryMenu({label,title,description,disabled,children,actions,addAction,menuRef}:{
+  label:string;title:string;description?:string;disabled?:boolean;children:ReactNode;actions?:ReactNode;addAction?:AdminAddAction;menuRef?:RefObject<HTMLButtonElement|null>;
 }){
   const id=useId();
-  const trigger=useRef<HTMLButtonElement>(null);
+  const internalTrigger=useRef<HTMLButtonElement>(null);
+  const trigger=menuRef??internalTrigger;
   const opening=useRef(false);
   const [open,setOpen]=useState(false);
   return <>
-    <AdminOperationsMenu label={label} triggerRef={trigger} onCloseAutoFocus={event=>{
+    <AdminOperationsMenu label={label} triggerRef={trigger} addAction={addAction} onCloseAutoFocus={event=>{
       if(opening.current){event.preventDefault();opening.current=false;}
     }}>
       {actions}
@@ -79,9 +80,9 @@ export function AdminHistoryMenu({label,title,description,disabled,children,acti
   </>;
 }
 
-export function AdminAudit<T extends {id:string}>(props:Props<T>){
+export function AdminAudit<T extends {id:string}>(props:Props<T>&{addAction?:AdminAddAction;menuRef?:RefObject<HTMLButtonElement|null>}){
   const kiosk=props.kind==='kiosk';
-  return <AdminHistoryMenu label={kiosk?'Kiosk actions menu':'User actions menu'} title={kiosk?'Kiosk history':'User history'}>
+  return <AdminHistoryMenu addAction={props.addAction} menuRef={props.menuRef} label={kiosk?'Kiosk actions menu':'User actions menu'} title={kiosk?'Kiosk history':'User history'}>
     <AuditEntries {...props}/>
   </AdminHistoryMenu>;
 }

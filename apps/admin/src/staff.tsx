@@ -2,10 +2,10 @@ import { Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminEvenControlForm, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
@@ -53,6 +53,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const loaded=accounts!==undefined;
   const queryClient=useQueryClient();
   const [showAdd,setShowAdd] = useState(false);
+  const addMenu=useRef<HTMLButtonElement>(null);
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [draft,setDraft] = useState<{original:AdminAccount;role:Role;active:boolean}|null>(null);
   const editDirty=!!draft&&(draft.role!==draft.original.role||draft.active!==draft.original.active);
@@ -124,9 +125,8 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty || !!confirmation}>
       <Flex asChild direction="column" gap="4"><header>
         <h2 className="admin-section-heading">Users</h2>
-        <Flex role="group" aria-label="User actions" gap="2" justify="between">
-          <AdminAddButton aria-controls={showAdd?'admin-add-dialog':undefined} disabled={busy} onClick={()=>setShowAdd(true)}>Add user</AdminAddButton>
-          {!accessDenied&&<AdminAudit kind="security" read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
+        <Flex role="group" aria-label="User actions" gap="2" justify="end">
+          {!accessDenied&&<AdminAudit kind="security" menuRef={addMenu} addAction={{label:"Add user",disabled:busy,onSelect:()=>setShowAdd(true)}} read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
             <AuditRecordDetails fields={[
               ['Time',new Date(log.occurredAt).toLocaleString()],
               ['Action',log.action.toLowerCase().replaceAll('_',' ').replaceAll('system admin',adminRoleLabels.SYSTEM_ADMIN)],
@@ -164,7 +164,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             </AdminTableRow>)}</Table.Body>
           </Table.Root>}
       </section>
-      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent" onDismiss={closeAdd}>
+      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent" onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
         <AdminEvenControlForm onSubmit={add} aria-labelledby="admin-add-dialog-title" feedback={feedback('approve')}
           actions={<><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
           <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />

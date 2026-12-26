@@ -16,7 +16,8 @@ test('Admin request errors retain their operation-specific messages and do not r
     return route.fulfill({status:503,contentType:'text/html',body:'Service unavailable'});
   });
   await page.goto('/admin/?view=kiosks');
-  await page.getByRole('button',{name:'Add kiosk',exact:true}).click();
+  await page.getByRole('button',{name:'Kiosk actions menu',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Add kiosk',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Add kiosk'});
   await expectStandardFields(dialog,2);
   await expectLargeActions(dialog);

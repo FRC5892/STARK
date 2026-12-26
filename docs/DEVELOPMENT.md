@@ -93,7 +93,7 @@ Integration tests simulate Google token and userinfo responses to verify PKCE, s
 ## Kiosk pairing and activation (synthetic only)
 
 1. Open `/kiosk/` on the target browser and generate its pairing code.
-2. In Admin as System Admin, open Settings → Kiosks → Add kiosk. Enter the code and device name.
+2. In Admin as System Admin, open Settings → Kiosks → ⋮ → Add kiosk. Enter the code and device name.
 3. The original browser claims approval and shows Standby; use **Check approval** if needed.
 4. Open Edit, enable Kiosk status and save. The kiosk becomes Active. Use Refresh status and roster or wait for its automatic status check.
 5. Register another device the same way. Enabled kiosks can coexist without switching in Admin. Edit also allows renaming, disabling or revoking a device; revocation requires pairing again.

@@ -3,7 +3,7 @@ import {Badge,Card,Flex,Heading,Separator,Table,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import {AdminAddButton,AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTableRow,AdminTextField,AdminTimestamp} from './admin-controls.js';
+import {AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTableRow,AdminTextField,AdminTimestamp} from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {useMediaQuery} from './use-media-query.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
@@ -150,8 +150,8 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
     void action().catch(e=>setError(e instanceof Error?e.message:'Enrollment request failed')).finally(()=>setBusy(false));
   }
   function startAdd(){
-    if(!canLeaveDraft())return;
-    rememberTrigger();setName('');setHours('24');setError('');setAdding(true);
+    if(!canLeaveDraft())return false;
+    dialogTrigger.current=addTrigger.current;setName('');setHours('24');setError('');setAdding(true);
   }
   function dismiss(){
     if(busy)return;
@@ -218,9 +218,8 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   return <Flex asChild direction="column" gap="4">
     <section aria-label="Enrollment management" data-reload-busy={busy} data-reload-dirty={(adding&&(!!name||hours!=='24'))||!!sharing||!!confirmation}>
       <h2 className="admin-section-heading">Enrollment</h2>
-      <Flex role="group" aria-label="Enrollment actions" gap="2" justify="between">
-        <AdminAddButton ref={addTrigger} disabled={busy||!data} onClick={startAdd}>Add session</AdminAddButton>
-        <AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy}>
+      <Flex role="group" aria-label="Enrollment actions" gap="2" justify="end">
+        <AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy} menuRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>
           <EnrollmentHistory/>
         </AdminHistoryMenu>
       </Flex>

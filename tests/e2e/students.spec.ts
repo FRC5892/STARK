@@ -109,25 +109,22 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByLabel('Search students').clear();
   const studentActions=page.getByRole('group',{name:'Student actions'});
   const studentActionsButtons=studentActions.getByRole('button');
-  await expect(studentActionsButtons).toHaveCount(2);
-  await expect(studentActionsButtons.nth(1)).toHaveAccessibleName('Student roster operations');
-  await expect(studentActionsButtons.nth(0)).toHaveAccessibleName('Add student');
-  await expect(studentActionsButtons.nth(0).locator('svg[aria-hidden="true"]')).toBeVisible();
-  await expect(studentActionsButtons.nth(1).locator('svg[aria-hidden="true"]')).toBeVisible();
+  await expect(studentActionsButtons).toHaveCount(1);
+  await expect(studentActionsButtons).toHaveAccessibleName('Student roster operations');
+  await expect(studentActionsButtons.locator('svg[aria-hidden="true"]')).toBeVisible();
   const originalViewport=page.viewportSize();
   for(const width of [320, 390, 1024]){
     await page.setViewportSize({width,height:800});
-    await expect.poll(()=>studentActionsButtons.evaluateAll(buttons=>
-      buttons.map(button=>button.getBoundingClientRect().height)
-    )).toEqual(width<360?[32,32]:[40,40]);
+    await expect.poll(()=>studentActionsButtons.evaluate(button=>button.getBoundingClientRect().height)).toEqual(width<360?32:40);
     await expect.poll(async()=>{
-      const [toolbar,add,menu]=await Promise.all([studentActions.boundingBox(),studentActionsButtons.nth(0).boundingBox(),studentActionsButtons.nth(1).boundingBox()]);
-      return !!toolbar&&!!add&&!!menu&&Math.abs(add.x-toolbar.x)<=1&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1;
+      const [toolbar,menu]=await Promise.all([studentActions.boundingBox(),studentActionsButtons.boundingBox()]);
+      return !!toolbar&&!!menu&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1;
     }).toBe(true);
   }
   if(originalViewport) await page.setViewportSize(originalViewport);
   await expect(studentActions.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
-  await studentActions.getByRole('button',{name:'Add student'}).click();
+  await page.getByRole('button',{name:'Student roster operations',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Add student',exact:true}).click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});
   await expect(addStudent).toBeVisible();
   await expectStandardFields(addStudent,5);
@@ -150,6 +147,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await studentId.fill('000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
+  await expect(studentActionsButtons).toBeFocused();
   const toast=page.getByRole('group',{name:'Student added',exact:true});
   await expect(toast).toBeVisible();
   await expect(toast.getByRole('button',{name:'Dismiss notification'})).toBeVisible();
@@ -203,12 +201,16 @@ test('student operations offer CSV preview, explicit confirmation and export on 
   await menu.press('ArrowDown');
   const importItem=page.getByRole('menuitem',{name:'Import CSV'});
   const exportItem=page.getByRole('menuitem',{name:'Export CSV'});
+  const addItem=page.getByRole('menuitem',{name:'Add student'});
+  await expect(page.getByRole('menuitem')).toHaveText(['Add student','Import CSV','Export CSV']);
+  await expect(addItem).toBeFocused();
+  await addItem.press('ArrowDown');
   await expect(importItem).toBeFocused();
   await importItem.press('ArrowDown');
   await expect(exportItem).toBeFocused();
   await importItem.hover();
   await expect(importItem).toHaveAttribute('data-highlighted','');
-  for(const item of [importItem,exportItem]) {
+  for(const item of [addItem,importItem,exportItem]) {
     await expect(item.locator('svg[aria-hidden="true"]')).toBeVisible();
   }
   const gap=await page.getByRole('menu').evaluate(el=>{

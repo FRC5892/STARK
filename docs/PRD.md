@@ -168,12 +168,12 @@ Mentors open named sessions (1–168 hours, default 24), share a QR or URL, repl
 - Collect numeric student ID, first and last name, optional preferred name and graduation year. Students choose from this year's graduating class through five years ahead. Staff may also retain historical years.
 - Accept nonconflicting new IDs; leave identical existing active records unchanged. Send edits, reactivations, provisional identities and potential conflicts to mentor review. On approval, preserve existing attendance and the same permanent identity.
 - Never disclose existing data or attendance to the public submitter. Use a uniform receipt, rate-limit and validate requests, and prevent duplicate creation atomically.
-- Students contains Roster (default) and Enrollment sub-tabs. Enrollment has session counts and closing dates, an Add session dialog, sharing and review dialogs, and a paged History menu. The Enrollment badge shows pending reviews even after a session closes; reviews remain independent of open sessions.
+- Students contains Roster (default) and Enrollment sub-tabs. Enrollment has session counts and closing dates, Add session first and History last in the operations menu, and shared creation, sharing and review dialogs. The Enrollment badge shows pending reviews even after a session closes; reviews remain independent of open sessions.
 - Offer copy, PNG download and native Share where available. Enrollment is separate from attendance and cannot submit scans or return hours.
 
 ## Admin dashboard
 
-Hours, Pending and Students are primary tabs. System Admins also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours dates, search, sort and total-hours bounds and Student filters in the same browser per account; clear student search text from both screens when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions.
+Hours, Pending and Students are primary tabs. System Admins also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours dates, search, sort and total-hours bounds and Student filters in the same browser per account; clear student search text from both screens when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
 
 Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. A dedicated real-time Admin presence dashboard and individual session history remain future work.
 
