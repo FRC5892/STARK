@@ -1,7 +1,7 @@
-import { Badge, Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
+import { Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { isReportSort, reportHoursPattern, reportHoursToMs, reportSearchMaxLength, type ReportSort } from '@stark/shared';
-import { AdminButton, AdminError, AdminEvenControlForm, AdminCloseButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminDataBadge, AdminButton, AdminError, AdminEvenControlForm, AdminCloseButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -102,8 +102,8 @@ export function HoursFilterBadges({filters}:{filters:HoursFilters}){
   const {search,sort,min,max}=filters;
   const bounds=min&&max?min+'–'+max+' h':min?min+' h or more':max?max+' h or less':null;
   return <Flex wrap="wrap" align="center" gap="2" role="group" aria-label="Applied Hours filters">
-    <Badge color="gray" variant="soft" size="2">Sort: {sortLabels[sort]}</Badge>
-    {search&&<Box maxWidth="100%" minWidth="0"><Badge color="gray" variant="soft" size="2" style={{maxWidth:'100%'}} title={'Search: '+search}><Text truncate>Search: {search}</Text></Badge></Box>}
-    {bounds&&<Badge color="gray" variant="soft" size="2">Total: {bounds}</Badge>}
+    <AdminDataBadge>Sort: {sortLabels[sort]}</AdminDataBadge>
+    {search&&<Box maxWidth="100%" minWidth="0"><AdminDataBadge style={{maxWidth:'100%'}} title={'Search: '+search}><Text truncate>Search: {search}</Text></AdminDataBadge></Box>}
+    {bounds&&<AdminDataBadge>Total: {bounds}</AdminDataBadge>}
   </Flex>;
 }

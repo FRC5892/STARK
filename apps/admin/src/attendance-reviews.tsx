@@ -1,7 +1,7 @@
 import { Badge, Card, Checkbox, DataList, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminPageText, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow } from './admin-controls.js';
+import { AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
@@ -209,7 +209,7 @@ export function AttendanceReviews() {
       {list.isPending&&!list.error?<AdminLoading page>Loading reviews</AdminLoading>:
         list.error?<AdminError page>Could not load reviews. Try reloading the app.</AdminError>:
         rows.length===0?<AdminEmptyState page>No missed checkouts to review</AdminEmptyState>:
-          <AdminPageText color="gray">{rows.length} pending {rows.length===1?'review':'reviews'}{page>1||list.pageInfo?.hasNextPage?' on this page':''}</AdminPageText>}
+          <AdminResultBadge>{rows.length} pending {rows.length===1?'review':'reviews'}{page>1||list.pageInfo?.hasNextPage?' on this page':''}</AdminResultBadge>}
     </AdminMenuFlow>
     {chosen.length>0&&<Card size="1"><Flex align="center" justify="between" gap="2" wrap="wrap">
       <Text size="2">{chosen.length} selected</Text>

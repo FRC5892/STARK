@@ -193,6 +193,18 @@ export function AdminMenuFlow({label,menu,children}:{label:string;menu:ReactNode
   </div>;
 }
 
+// Data summaries share the same neutral stock badge as applied filters.
+export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'variant'|'size'>) {
+  return <Badge {...props} color="gray" variant="soft" size="2"/>;
+}
+
+export function AdminResultBadge({children}:{children:ReactNode}) {
+  const menuSize=useTabActionSize();
+  return <Flex align="center" minHeight={menuSize==="2"?"32px":"40px"} minWidth="0">
+    <AdminDataBadge style={{maxWidth:"100%"}}><Text size="1" style={{whiteSpace:"normal",overflowWrap:"anywhere"}}>{children}</Text></AdminDataBadge>
+  </Flex>;
+}
+
 // Page copy lines up with the content inside cards, not their outer edges.
 export function AdminPageText({children,color,weight,size='3'}:Pick<ComponentProps<typeof Text>,'children'|'color'|'weight'|'size'>) {
   return <Text as="p" className="admin-page-copy" size={size} m="0" color={color} weight={weight}>{children}</Text>;

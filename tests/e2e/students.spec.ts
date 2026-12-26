@@ -116,14 +116,15 @@ test('mentor can manage student roster on phone and wider display',async({page})
   for(const width of [320, 390, 1024]){
     await page.setViewportSize({width,height:800});
     await expect.poll(()=>studentActionsButtons.evaluate(button=>button.getBoundingClientRect().height)).toEqual(width<360?32:40);
-    const summary=studentActions.getByText(/of .* students/);
-    await expect(summary).toHaveCSS('padding-left','16px');
-    await expect(summary).toHaveCSS('padding-right','16px');
-    await expect(summary).toHaveCSS('padding-top',width<360?'4px':'8px');
+    const summary=studentActions.locator('.rt-Badge').filter({hasText:/of .* students/});
+    await expect(summary).toBeVisible();
+    await expect(summary).toHaveClass(/rt-variant-soft/);
+    await expect(summary).toHaveClass(/rt-r-size-2/);
+    await expect(summary).toHaveAttribute('data-accent-color','gray');
     await expect.poll(async()=>{
       const [toolbar,menu]=await Promise.all([studentActions.boundingBox(),studentActionsButtons.boundingBox()]);
       const count=await summary.boundingBox();
-      return !!toolbar&&!!menu&&!!count&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1&&Math.abs(menu.y-count.y)<=1;
+      return !!toolbar&&!!menu&&!!count&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1&&Math.abs(menu.y+menu.height/2-count.y-count.height/2)<=1&&Math.abs(toolbar.x-count.x)<=1;
     }).toBe(true);
   }
   if(originalViewport) await page.setViewportSize(originalViewport);

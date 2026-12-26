@@ -2,7 +2,7 @@ import { StudentOperations } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminPageText, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminResultBadge, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
 import { useQuery } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -109,7 +109,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </Grid>
         <StudentOperations disabled={saving||accessDenied} onImported={()=>void refetch()} menuRef={addMenu} onAdd={()=>open(null)}>
-          {loading?<AdminLoading page>Loading students…</AdminLoading>:<AdminPageText color="gray">{visible.length+" of "+students.length+" students"}</AdminPageText>}
+          {loading?<AdminLoading page>Loading students…</AdminLoading>:<AdminResultBadge>{visible.length+" of "+students.length+" students"}</AdminResultBadge>}
         </StudentOperations>
         {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
         {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page>{students.length===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
