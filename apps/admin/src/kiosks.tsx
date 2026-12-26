@@ -2,7 +2,7 @@ import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './a
 import { useMediaQuery } from './use-media-query.js';
 import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, type AdminAddAction, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow, AdminTimestamp } from './admin-controls.js';
+import { AdminPageText, AdminMenuFlow, AdminPrimaryButton, AdminLoading, AdminEmptyState, type AdminAddAction, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow, AdminTimestamp } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useEffect,useRef,useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { HttpError } from 'ra-core';
@@ -212,7 +212,7 @@ export function KioskManagement(){
     });
   }
   function feedback(area:'pair'|'list'|'edit'){
-    return feedbackArea===area&&error&&<AdminError>{error}</AdminError>;
+    return feedbackArea===area&&error&&<AdminError page={area==='list'}>{error}</AdminError>;
   }
   function testControl(device:Device,test:KioskTest|null){
     return <KioskTestControl device={device} test={test} busy={busy} compact={compact} setTestMode={setTestMode}/>;
@@ -226,17 +226,16 @@ export function KioskManagement(){
       <Flex asChild direction="column" gap="4">
         <header>
           <h2 className="admin-section-heading">Kiosks</h2>
-          <Flex role="group" aria-label="Kiosk actions" gap="2" justify="end">
-            {!accessDenied&&<KioskAudit devices={devices} menuRef={addMenu} addAction={{label:"Add kiosk",disabled:busy,onSelect:()=>setShowAdd(true)}}/>}
-          </Flex>
-          <Text as="p">Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Enable each kiosk you want ready to scan.</Text>
+          <AdminMenuFlow label="Kiosk actions" menu={!accessDenied&&<KioskAudit devices={devices} menuRef={addMenu} addAction={{label:"Add kiosk",disabled:busy,onSelect:()=>setShowAdd(true)}}/>}>
+            <AdminPageText>Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Enable each kiosk you want ready to scan.</AdminPageText>
+          </AdminMenuFlow>
         </header>
       </Flex>
       <section aria-label="Registered kiosk devices">
         {feedback('list')}
-        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app.'}</AdminError>}
-        {!devices?(!listError&&(isFetching?<AdminLoading>Loading kiosks…</AdminLoading>:<AdminError>Could not load kiosks</AdminError>)):
-          devices.length===0?<AdminEmptyState>No kiosks yet</AdminEmptyState>:
+        {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app.'}</AdminError>}
+        {!devices?(!listError&&(isFetching?<AdminLoading page>Loading kiosks…</AdminLoading>:<AdminError page>Could not load kiosks</AdminError>)):
+          devices.length===0?<AdminEmptyState page>No kiosks yet</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
             {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Card size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
               <Flex direction="column" gap="3">

@@ -157,6 +157,21 @@ test('closed enrollment with pending review stays visible and history opens in a
   const reviews=management.getByRole('region',{name:'Enrollment reviews'});
   const sessions=management.getByRole('region',{name:'Enrollment sessions'});
   await expect(reviews).toContainText('Casey Fixture');
+  const reviewTitle=reviews.getByRole('heading',{name:'Needs review'});
+  const intro=management.getByText('Open a session and share its QR code so students can enroll on their phones',{exact:true});
+  const menuTrigger=management.getByRole('button',{name:'Enrollment actions menu'});
+  await expect(intro).toBeVisible();
+  await expect(intro).toHaveCSS('padding-left','16px');
+  await expect(intro).toHaveCSS('padding-right','16px');
+  await expect(intro).toHaveCSS('padding-top','8px');
+  await expect.poll(async()=>{const [copy,menu]=await Promise.all([intro.boundingBox(),menuTrigger.boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
+  const expectReviewHeadingSpacing=async(content:import('@playwright/test').Locator)=>{
+    await expect.poll(async()=>{
+      const [heading,next]=await Promise.all([reviewTitle.boundingBox(),content.boundingBox()]);
+      return !!heading&&!!next&&Math.abs(next.y-heading.y-heading.height-12)<=1;
+    }).toBe(true);
+  };
+  await expectReviewHeadingSpacing(reviews.getByRole('list',{name:'Enrollment submissions'}));
   await expect(sessions).toContainText('Another roster');
   await expect(sessions).toContainText('4 enrolled');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -170,6 +185,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
   await expect(management.getByRole('table',{name:'Sessions',exact:true})).toBeVisible();
   await expect(management.getByRole('table',{name:'Enrollment submissions'})).toBeVisible();
+  await expectReviewHeadingSpacing(management.getByRole('table',{name:'Enrollment submissions'}));
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment page wide.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:844});
@@ -205,6 +221,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   expect(reviewed).toBe(false);
   await review.getByRole('button',{name:'Approve',exact:true}).click();
   await expect(reviews.getByText('Nothing to review')).toBeVisible();
+  await expectReviewHeadingSpacing(reviews.getByText('Nothing to review'));
   await expect(enrollment).toHaveAccessibleName('Enrollment');
   const audit=management.getByRole('button',{name:'Enrollment actions menu',exact:true});
   await expect(audit).toHaveAttribute('aria-expanded','false');

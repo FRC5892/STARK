@@ -184,12 +184,40 @@ export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus,
   </DropdownMenu.Root>;
 }
 
-export function AdminEmptyState({children}:{children:ReactNode}) {
-  return <Text as="p" size="3">{children}</Text>;
+// Text can flow alongside and below the operations button. Contain the
+// float so cards, table rows and forms always keep their full width.
+export function AdminMenuFlow({label,menu,children}:{label:string;menu:ReactNode;children:ReactNode}) {
+  return <div className={"admin-menu-flow"+(menu?" admin-menu-has-button":"")} role="group" aria-label={label}>
+    {menu&&<div className="admin-menu-float">{menu}</div>}
+    {children}
+  </div>;
 }
 
-export function AdminError(props:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>) {
-  return <Text as="p" role="alert" color="red" highContrast {...props}/>;
+// Informational data pills share the same orange outline as applied filters.
+export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'variant'|'size'|'radius'>) {
+  return <Badge {...props} color="orange" variant="outline" radius="full" size="2" highContrast/>;
+}
+
+export function AdminResultBadge({children}:{children:ReactNode}) {
+  const menuSize=useTabActionSize();
+  return <Flex align="center" minHeight={menuSize==="2"?"32px":"40px"} minWidth="0">
+    <AdminDataBadge style={{maxWidth:"100%"}}><Text size="1" style={{whiteSpace:"normal",overflowWrap:"anywhere"}}>{children}</Text></AdminDataBadge>
+  </Flex>;
+}
+
+// Page copy lines up with the content inside cards, not their outer edges.
+export function AdminPageText({children,color,weight,size='3'}:Pick<ComponentProps<typeof Text>,'children'|'color'|'weight'|'size'>) {
+  return <Text as="p" className="admin-page-copy" size={size} m="0" color={color} weight={weight}>{children}</Text>;
+}
+
+export function AdminEmptyState({children,page=false}:{children:ReactNode;page?:boolean}) {
+  return page?<AdminPageText>{children}</AdminPageText>:<Text as="p" size="3">{children}</Text>;
+}
+
+export function AdminError({page=false,className,...props}:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>&{page?:boolean}) {
+  return <Text as="p" role="alert" color="red" highContrast
+    className={page?["admin-page-copy",className].filter(Boolean).join(" "):className}
+    m={page?"0":undefined} {...props}/>;
 }
 
 
@@ -199,6 +227,6 @@ export function AdminTableRow({align='center',...props}:ComponentProps<typeof Ta
   return <Table.Row {...props} align={align}/>;
 }
 
-export function AdminLoading({children}:{children:ReactNode}) {
-  return <Flex align="center" gap="2" role="status"><Spinner/><Text>{children}</Text></Flex>;
+export function AdminLoading({children,page=false}:{children:ReactNode;page?:boolean}) {
+  return <Flex className={page?"admin-page-copy":undefined} align="center" gap="2" role="status"><Spinner/><Text>{children}</Text></Flex>;
 }

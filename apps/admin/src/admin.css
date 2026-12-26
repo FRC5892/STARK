@@ -103,6 +103,18 @@ html {
   pointer-events:auto;
 }
 
+/* Only layout is custom; Radix still owns the actual menu and its button. */
+.admin-menu-flow { display:flow-root; min-width:0; }
+.admin-menu-float { float:right; margin-left:var(--stark-space-4); }
+.admin-page-copy { padding-inline:var(--stark-space-4); }
+/* Stock menu heights are 40px (32px on narrow phones); size-3 copy
+   has a 24px line box, so these insets center the first line. */
+.admin-menu-has-button .admin-page-copy { padding-block:var(--stark-space-2); }
+@media (max-width:359px) {
+  .admin-menu-has-button .admin-page-copy { padding-block:var(--stark-space-1); }
+}
+
+
 .stark-ui .admin-section-heading {
   /* The active tab names the section visually; preserve heading navigation. */
   position: absolute;

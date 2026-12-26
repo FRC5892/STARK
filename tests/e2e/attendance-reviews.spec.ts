@@ -38,6 +38,13 @@ for(const width of [320,1100]){
     });
     await page.goto('/admin/');
     await page.getByRole('link',{name:/Pending/}).click();
+    const summary=page.getByRole('group',{name:'Review actions'}).locator('.rt-Badge').filter({hasText:'3 pending reviews'});
+    await expect(summary).toBeVisible();
+    await expect(summary).toHaveClass(/rt-variant-outline/);
+    await expect(summary).toHaveClass(/rt-r-size-2/);
+    await expect(summary).toHaveAttribute('data-radius','full');
+    await expect(summary).toHaveAttribute('data-accent-color','orange');
+    await expect.poll(async()=>{const [badge,menu]=await Promise.all([summary.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!badge&&!!menu&&Math.abs(badge.y+badge.height/2-menu.y-menu.height/2)<=1;}).toBe(true);
     const entryRole=width===320?'article':'row';
     if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();
     const sage=page.getByRole(entryRole,{name:/Sage Example/});
@@ -68,6 +75,7 @@ for(const width of [320,1100]){
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss.png`});
     await page.getByRole('dialog').getByRole('button',{name:'Dismiss'}).click();
     await expect(sage).toHaveCount(0);
+    await expect(page.getByRole('group',{name:'Review actions'}).locator('.rt-Badge')).toHaveText('2 pending reviews');
     const avery=page.getByRole(entryRole,{name:/Avery Example/});
     const checkbox=avery.getByRole('checkbox',{name:'Select Avery Example'});
     const name=avery.getByText('Avery Example',{exact:true});
@@ -88,7 +96,12 @@ for(const width of [320,1100]){
     expect(writes).toHaveLength(1);
     if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-bulk.png`});
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
-    await expect(page.getByText('No missed checkouts to review')).toBeVisible();
+    const empty=page.getByText('No missed checkouts to review');
+    await expect(empty).toBeVisible();
+    await expect(empty).toHaveCSS('padding-left','16px');
+    await expect(empty).toHaveCSS('padding-right','16px');
+    await expect(empty).toHaveCSS('padding-top',width<360?'4px':'8px');
+    await expect.poll(async()=>{const [copy,menu]=await Promise.all([empty.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
     const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});
     const history=page.getByRole('region',{name:'Review decisions'});

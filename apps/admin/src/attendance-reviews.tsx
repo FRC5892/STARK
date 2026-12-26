@@ -1,7 +1,7 @@
 import { Badge, Card, Checkbox, DataList, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow } from './admin-controls.js';
+import { AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
@@ -205,7 +205,12 @@ export function AttendanceReviews() {
     onReview:()=>choose('individual',[row]),onDismiss:()=>choose('stray_scan',[row]),
   }));
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reviews" data-reload-busy={busy} data-reload-dirty={draft!==null}>
-    <Flex justify="end"><AdminHistoryMenu label="Review actions menu" title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryMenu></Flex>
+    <AdminMenuFlow label="Review actions" menu={<AdminHistoryMenu label="Review actions menu" title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryMenu>}>
+      {list.isPending&&!list.error?<AdminLoading page>Loading reviews</AdminLoading>:
+        list.error?<AdminError page>Could not load reviews. Try reloading the app.</AdminError>:
+        rows.length===0?<AdminEmptyState page>No missed checkouts to review</AdminEmptyState>:
+          <AdminResultBadge>{rows.length} pending {rows.length===1?'review':'reviews'}{page>1||list.pageInfo?.hasNextPage?' on this page':''}</AdminResultBadge>}
+    </AdminMenuFlow>
     {chosen.length>0&&<Card size="1"><Flex align="center" justify="between" gap="2" wrap="wrap">
       <Text size="2">{chosen.length} selected</Text>
       <Flex gap="2" wrap="wrap">
@@ -213,12 +218,9 @@ export function AttendanceReviews() {
         <AdminPrimaryButton size="2" onClick={()=>choose('bulk',chosen)}>Approve selected</AdminPrimaryButton>
       </Flex>
     </Flex></Card>}
-    {!draft&&error&&<AdminError>{error}</AdminError>}
-    {list.isPending&&!list.error?<AdminLoading>Loading reviews</AdminLoading>:
-      list.error?<AdminError>Could not load reviews. Try reloading the app.</AdminError>:
-        rows.length===0?<AdminEmptyState>No missed checkouts to review</AdminEmptyState>:
-          wide?<ReviewTable entries={entries} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
-            entries.map(props=><ReviewCard key={props.row.id} {...props}/>)}
+    {!draft&&error&&<AdminError page>{error}</AdminError>}
+    {!list.isPending&&!list.error&&rows.length>0&&(wide?<ReviewTable entries={entries} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
+            entries.map(props=><ReviewCard key={props.row.id} {...props}/>))}
     <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
       onPage={next=>{setPage(next);clearSelection();}}/>
     {draft&&<AdminDialog formLayout={draft.kind!=='stray_scan'} id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}

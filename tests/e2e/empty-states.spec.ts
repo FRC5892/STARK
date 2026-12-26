@@ -17,7 +17,10 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   const preview=process.env.STARK_PREVIEW_DIR;
   async function show(view:string,copy:string,filename:string){
     await page.goto('/admin/?view='+view);
-    await expect(page.getByText(copy,{exact:true})).toBeVisible();
+    const text=page.getByText(copy,{exact:true});
+    await expect(text).toBeVisible();
+    await expect(text).toHaveCSS('padding-left','16px');
+    await expect(text).toHaveCSS('padding-right','16px');
     if(preview)await page.screenshot({path:preview+'/'+filename+'.png'});
   }
   await show('reports','No students to show for these dates','empty-hours');
@@ -40,6 +43,11 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   await page.getByRole('radio',{name:'Enrollment',exact:true}).click();
   await expect(page.getByText('No enrollment links yet',{exact:true})).toBeVisible();
   await expect(page.getByText('Nothing to review',{exact:true})).toBeVisible();
+  for(const copy of ['No enrollment links yet','Nothing to review']){
+    const text=page.getByText(copy,{exact:true});
+    await expect(text).toHaveCSS('padding-left','16px');
+    await expect(text).toHaveCSS('padding-right','16px');
+  }
   if(preview)await page.screenshot({path:preview+'/empty-enrollment-management.png'});
   await page.goto('/enrollment/');
   await expect(page.getByRole('heading',{name:'You need an enrollment link'})).toBeVisible();

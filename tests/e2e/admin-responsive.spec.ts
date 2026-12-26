@@ -445,7 +445,7 @@ test('admin sign-out icon retains the authenticated logout flow',async({page})=>
   expect(attempts).toBe(2);
 });
 
-test('tab actions align above the summaries on narrow and wide screens',async ({page})=>{
+test('Settings summaries flow beside and below the right-aligned menu on narrow and wide screens',async ({page})=>{
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin]}}));
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
@@ -468,9 +468,34 @@ test('tab actions align above the summaries on narrow and wide screens',async ({
       await expect(summary).toBeVisible();
       await expect(actions).toBeVisible();
       await expect.poll(async()=>{
-        const [copy,toolbar]=await Promise.all([summary.boundingBox(),actions.boundingBox()]);
-        return copy&&toolbar?Math.round(copy.y-toolbar.y-toolbar.height):null;
-      }).toBe(16);
+        const [copy,menu,toolbar]=await Promise.all([summary.boundingBox(),actions.getByRole('button').boundingBox(),actions.boundingBox()]);
+        return !!copy&&!!menu&&!!toolbar&&Math.abs(menu.y-copy.y)<=1&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1;
+      }).toBe(true);
+      await expect(summary).toHaveCSS('padding-left','16px');
+      await expect(summary).toHaveCSS('padding-right','16px');
+      await expect(summary).toHaveCSS('padding-top',width<360?'4px':'8px');
+      const lines=await summary.evaluate(el=>{
+        const r=document.createRange();
+        r.selectNodeContents(el);
+        return [...r.getClientRects()].filter(rect=>rect.width>0).map(rect=>({top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right}));
+      });
+      const menu=(await actions.getByRole('button').boundingBox())!;
+      expect(lines.some(line=>line.top<menu.y+menu.height)).toBe(true);
+      const first=lines[0];
+      expect(Math.abs((first.top+first.bottom)/2-(menu.y+menu.height/2))).toBeLessThanOrEqual(2);
+      const toolbar=(await actions.boundingBox())!;
+      for(const line of lines){
+        expect(line.left).toBeGreaterThanOrEqual(toolbar.x+15);
+        expect(line.right).toBeLessThanOrEqual(toolbar.x+toolbar.width-15);
+      }
+      for(const line of lines.filter(line=>line.top<menu.y+menu.height&&line.bottom>menu.y)){
+        expect(line.right).toBeLessThanOrEqual(menu.x-15);
+      }
+      if(width===305){
+        // Text should continue beneath the menu, using the reclaimed width.
+        expect(lines.some(line=>line.top>=menu.y+menu.height)).toBe(true);
+      }
+      if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/'+tab.name+'-flow-'+width+'.png',animations:'disabled'});
     }
     await page.getByRole('link',{name:'Students',exact:true}).click();
     await expect(page.getByRole('group',{name:'Student actions'})).toBeVisible();
