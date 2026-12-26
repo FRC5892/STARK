@@ -86,6 +86,12 @@ export function AdminEditButton({target,...props}:{target:string}&Pick<Component
   return <AdminButton {...props} size="2" aria-label={'Edit '+target} aria-haspopup="dialog"><Text wrap="nowrap">Edit</Text></AdminButton>;
 }
 
+// Keep label/control groups together and use the same section gap for
+// Add and Edit forms. The outer form still separates its footer by 24px.
+export function AdminFormFields({children}:{children:ReactNode}) {
+  return <Flex direction="column" gap="4" minWidth="0" data-admin-form-fields>{children}</Flex>;
+}
+
 export function AdminFormActions({leading,children}:{leading?:ReactNode;children:ReactNode}) {
   return <AdminLargeActions><Flex mt="3" gap="3" wrap="wrap" align="center" justify="end">
     {leading&&<Box mr="auto">{leading}</Box>}

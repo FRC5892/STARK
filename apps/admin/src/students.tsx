@@ -2,7 +2,7 @@ import { StudentOperations } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminButton, AdminFormActions, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminButton, AdminFormActions, AdminFormFields, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
 import { useQuery } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -75,15 +75,17 @@ export function StudentManagement({accountId}:{accountId:string}) {
   }
   const submitLabel=editing?(saving?'Saving…':'Save'):(saving?'Adding…':'Add');
   const rosterForm = <Grid asChild columns="minmax(0, 1fr)" gap="3"><form onSubmit={save}>
-          {field('externalId','Student ID',true)}
-          {field('firstName','First name',true)}
-          {field('lastName','Last name',true)}
-          <Grid columns="minmax(0, 1fr)" gap="2">
-            {field('preferredName','Preferred first name (optional)')}
-            {draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}
-          </Grid>
-          <FormGraduationYearField allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
-          <AdminBinaryControl label="Student status" layout="field" onLabel="Active" offLabel="Inactive" checked={draft.active} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
+          <AdminFormFields>
+            {field('externalId','Student ID',true)}
+            {field('firstName','First name',true)}
+            {field('lastName','Last name',true)}
+            <Grid columns="minmax(0, 1fr)" gap="2">
+              {field('preferredName','Preferred first name (optional)')}
+              {draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}
+            </Grid>
+            <FormGraduationYearField allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
+            <AdminBinaryControl label="Student status" layout="field" onLabel="Active" offLabel="Inactive" checked={draft.active} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
+          </AdminFormFields>
           {error&&<AdminError>{error}</AdminError>}
           <AdminFormActions>
             <AdminButton disabled={saving} onClick={()=>open(undefined)}>Cancel</AdminButton>

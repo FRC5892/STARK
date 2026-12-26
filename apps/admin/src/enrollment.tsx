@@ -3,7 +3,7 @@ import {Badge,Card,Flex,Heading,Separator,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import {AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
+import {AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions, AdminFormFields,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {AdminHistoryMenu,AuditRecordDetails,HistoryPagination,type HistoryPage} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
@@ -94,15 +94,17 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
       <Text>{reasons[item.reason]??'Mentor review required'}</Text>
       {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record</Text>}
       {item.current&&<Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance</Text>}
-      {keys.map(([key,label])=><Flex key={key} direction="column" gap="1">
-        {item.current&&<Text size="1" color="gray">Current {label.toLowerCase()}: {item.current[key]??'Not set'}</Text>}
-        {key==='graduationYear'?<FormGraduationYearField required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
-          value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>:
-          <AdminTextField label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
-          inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
-          maxLength={key==='externalId'?studentIdMaxLength:100} required={key!=='preferredName'}
-          readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>} 
-      </Flex>)}
+      <AdminFormFields>
+        {keys.map(([key,label])=><Flex key={key} direction="column" gap="1">
+          {item.current&&<Text size="1" color="gray">Current {label.toLowerCase()}: {item.current[key]??'Not set'}</Text>}
+          {key==='graduationYear'?<FormGraduationYearField required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
+            value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>:
+            <AdminTextField label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
+            inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
+            maxLength={key==='externalId'?studentIdMaxLength:100} required={key!=='preferredName'}
+            readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>}
+        </Flex>)}
+      </AdminFormFields>
       <AdminFormActions leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}>
         <AdminButton disabled={busy} onClick={onBack}>Back</AdminButton>
         <AdminPrimaryButton type="submit" disabled={busy}>{busy?'Saving…':'Approve'}</AdminPrimaryButton>
@@ -185,8 +187,10 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
         <form onSubmit={openSession}>
           <Flex direction="column" gap="3">
             <Heading size="3">Open a session</Heading>
-            <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
-            <AdminTextField label="Expires in hours" type="number" min={1} max={168} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
+            <AdminFormFields>
+              <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
+              <AdminTextField label="Expires in hours" type="number" min={1} max={168} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
+            </AdminFormFields>
             <AdminFormActions><AdminPrimaryButton type="submit" disabled={busy}>Open session</AdminPrimaryButton></AdminFormActions>
           </Flex>
         </form>

@@ -48,7 +48,7 @@ export function AdminDialog({id,title,description,onDismiss,children,light=false
         const previous=restoreFocus?.()??trigger.current;
         if(previous instanceof HTMLElement&&previous.isConnected)previous.focus({preventScroll:true});
       }}>
-      {titleActions?<Flex align="center" justify="between" gap="2"><Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb="0">{title}</Dialog.Title>{titleActions}</Flex>:<Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined}>{title}</Dialog.Title>}
+      {titleActions?<Flex align="center" justify="between" gap="2" mb="3"><Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb="0">{title}</Dialog.Title>{titleActions}</Flex>:<Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined}>{title}</Dialog.Title>}
       {description&&<Dialog.Description id={id+'-description'} size="2" mb="4">{description}</Dialog.Description>}
       <AdminLargeActions><Flex direction="column" gap="3">{children}</Flex></AdminLargeActions>
     </Dialog.Content>

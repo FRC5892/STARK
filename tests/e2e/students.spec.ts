@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectFieldRhythm} from './shared-form-checks';
 import {test,expect} from '@playwright/test';
 
 test('mentor can manage student roster on phone and wider display',async({page})=>{
@@ -60,6 +60,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(editStudent).toBeVisible();
   await expectStandardFields(editStudent,5);
   await expectLargeActions(editStudent);
+  await expectFieldRhythm(editStudent,6);
   const activeStudent=editStudent.getByRole('switch',{name:'Student status'});
   await expect(activeStudent).toBeChecked();
   await expect.poll(async()=>{
@@ -123,6 +124,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(addStudent).toBeVisible();
   await expectStandardFields(addStudent,5);
   await expectLargeActions(addStudent);
+  await expectFieldRhythm(addStudent,6);
   const studentId=addStudent.getByRole('textbox',{name:'Student ID',exact:true});
   await expect(studentId).toHaveAttribute('inputmode','numeric');
   await expect(studentId).toHaveAttribute('pattern','[0-9]+');

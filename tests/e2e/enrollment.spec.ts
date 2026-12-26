@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectFieldRhythm} from './shared-form-checks';
 import {expect,test} from '@playwright/test';
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
@@ -36,6 +36,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(page.getByText('No enrollment links yet')).toBeVisible();
   await expectStandardFields(page.getByRole('dialog',{name:'Enrollment',exact:true}),2);
   await expectLargeActions(page.getByRole('dialog',{name:'Enrollment',exact:true}));
+  await expectFieldRhythm(page.getByRole('dialog',{name:'Enrollment',exact:true}),2);
   await page.getByLabel('Session name').fill(session.name);
   await page.getByRole('button',{name:'Open session'}).click();
   const sharing=page.getByRole('dialog',{name:'Share enrollment'});
@@ -144,6 +145,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   const review=page.getByRole('dialog',{name:'Review enrollment'});
   await expectStandardFields(review,5);
   await expectLargeActions(review);
+  await expectFieldRhythm(review,5);
   const year=review.getByRole('combobox',{name:'Graduation year',exact:true});
   await expect(year).toHaveText('2017');
   await year.click();await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();

@@ -1,7 +1,7 @@
 import { Badge, Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
 import { useRef, useState, type FormEvent } from 'react';
 import { isReportSort, reportHoursPattern, reportHoursToMs, reportSearchMaxLength, type ReportSort } from '@stark/shared';
-import { AdminButton, AdminError, AdminFormActions, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminButton, AdminError, AdminFormActions, AdminIconButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -32,6 +32,7 @@ export const hasHoursFilters=({search,min,max}:HoursFilters)=>Boolean(search||mi
 export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:(filters:HoursFilters)=>void}) {
   const mobile=useMediaQuery('(max-width: 899px), (pointer: coarse)');
   const triggerRef=useRef<HTMLButtonElement>(null);
+  const searchRef=useRef<HTMLInputElement>(null);
   const [open,setOpen]=useState(false);
   const [draft,setDraft]=useState(filters);
   const [error,setError]=useState('');
@@ -58,11 +59,15 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
     </svg>
     Filters
   </AdminButton>;
+  const closeButton=<AdminIconButton aria-label="Close filters" onClick={()=>changeOpen(false)}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+      strokeLinecap="round" aria-hidden="true" focusable="false"><path d="m4 4 8 8m0-8-8 8"/></svg>
+  </AdminIconButton>;
   const form=
       <Flex asChild direction="column" gap="3">
         <form noValidate data-reload-dirty={dirty} onSubmit={apply}>
-          {!mobile&&<Text weight="bold" size="3">Filters and sorting</Text>}
-          <AdminTextField label="Search students" type="search" value={draft.search} placeholder="Name or ID"
+          {!mobile&&<Flex align="center" justify="between" gap="2"><Text weight="bold" size="3">Filters and sorting</Text>{closeButton}</Flex>}
+          <AdminTextField ref={searchRef} label="Search students" type="search" value={draft.search} placeholder="Name or ID"
             maxLength={reportSearchMaxLength} autoComplete="off" onChange={event=>update({...draft,search:event.target.value})}/>
           <AdminSelectField label="Sort by" value={draft.sort}
             onValueChange={sort=>{if(isReportSort(sort))update({...draft,sort});}}>
@@ -77,19 +82,19 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
           </Grid>
           {error&&<AdminError>{error}</AdminError>}
           <AdminFormActions leading={<AdminButton onClick={()=>update(defaultHoursFilters())}>Reset</AdminButton>}>
-            <AdminButton onClick={()=>setOpen(false)}>Cancel</AdminButton>
             <AdminPrimaryButton type="submit">Apply filters</AdminPrimaryButton>
           </AdminFormActions>
         </form>
       </Flex>;
   if(mobile)return <>
     {button}
-    {open&&<AdminDialog id="hours-filter-dialog" title="Filters and sorting" keyboardSafe
+    {open&&<AdminDialog id="hours-filter-dialog" title="Filters and sorting" keyboardSafe titleActions={closeButton}
       restoreFocus={()=>triggerRef.current} onDismiss={()=>changeOpen(false)}>{form}</AdminDialog>}
   </>;
   return <Popover.Root open={open} onOpenChange={changeOpen}>
     <Popover.Trigger>{button}</Popover.Trigger>
-    <Popover.Content align="end" width="360px" maxWidth="calc(100vw - 24px)" size="3" aria-label="Filters and sorting">
+    <Popover.Content align="end" width="320px" maxWidth="calc(100vw - 24px)" size="3" aria-label="Filters and sorting"
+      onOpenAutoFocus={event=>{event.preventDefault();searchRef.current?.focus();}}>
       {form}
     </Popover.Content>
   </Popover.Root>;
