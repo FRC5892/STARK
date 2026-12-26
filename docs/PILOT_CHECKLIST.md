@@ -6,7 +6,7 @@ Use a Raspberry Pi 3B+ with Chromium, laptop or iPhone backup, an approved test 
 
 - [ ] On school Wi-Fi, verify the kiosk URL loads on a school-managed device. A page-load check is not a scan test. Track domain reachability in [issue #112](https://github.com/FRC5892/STARK/issues/112).
 - [ ] Separately verify Admin Google sign-in using a district-approved account on school Wi-Fi ([issue #80](https://github.com/FRC5892/STARK/issues/80)). Test Safari and the installed Home Screen Admin app, session persistence and sign-out. CI checks the 24-hour and seven-day lifetimes; a short pilot doesn't verify elapsed expiry.
-- [ ] Open the Pi kiosk. Pair it through Admin → Settings → Kiosks → Add kiosk. The paired kiosk should show **Disabled** until enabled. Enabling it on the hosted synthetic release shows **Check-in closed**, not Active. In the isolated regular-attendance sandbox, an enabled and verified kiosk shows **Active**.
+- [ ] Open the Pi kiosk. Pair it through Admin → Settings → Kiosks → ⋮ → Add kiosk. The paired kiosk should show **Disabled** until enabled. Enabling it on the hosted synthetic release shows **Check-in closed**, not Active. In the isolated regular-attendance sandbox, an enabled and verified kiosk shows **Active**.
 - [ ] After opening the kiosk URL, disconnect the full keyboard and mouse. With the number pad, use Enter to generate/check pairing and retry connection; use + to reload when idle, not during pairing. Record keypad model and Num Lock behavior.
 - [ ] Pair and enable the backup kiosk without disrupting the Pi. Verify each device can run Test mode independently. In the local regular-attendance sandbox, both can be Active. Check device History in Admin → Settings → Kiosks → Kiosk actions menu.
 - [ ] Disconnect Pi Wi-Fi. Verify **Offline**, then the correct readiness badge only after reconnection and server verification. Restart/reload Chromium; confirm pairing persists and the first scan is accepted only after scanner readiness. Revoke the test backup and confirm **Needs setup**.
@@ -41,6 +41,6 @@ Before real data, obtain school/team approval, confirm retention and recovery ow
 
 ## Self-service enrollment
 
-- [ ] As Mentor, open Students → Enrollment → Add session. Open a named session. Download/share its QR or copy the link and open it on a signed-out phone.
+- [ ] As Mentor, open Students → Enrollment → ⋮ → Add session. Open a named session. Download/share its QR or copy the link and open it on a signed-out phone.
 - [ ] Submit a new synthetic ID and an ID with provisional attendance. Verify both public receipts are identical. Review the existing provisional record without changing its attendance. Check the student count for the session and the Enrollment pending-review badge and independent review section.
 - [ ] Close the session and verify its link stops accepting submissions. Review pending requests afterward in Admin. Confirm kiosk check-ins and Hours are unchanged; enrollment is not attendance.

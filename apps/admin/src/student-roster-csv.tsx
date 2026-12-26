@@ -1,6 +1,6 @@
 import {officialStudentName} from '../../../packages/shared/src/student-identity.js';
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
-import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type RefObject } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson } from './admin-api.js';
 import { AdminButton, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
@@ -23,8 +23,7 @@ function postCsv<T>(action:string,data:unknown):Promise<T>{
   }});
 }
 
-export function StudentOperations({disabled,onImported,children}:{disabled:boolean;onImported:()=>void;children:ReactNode}){
-  const menuRef=useRef<HTMLDivElement>(null);
+export function StudentOperations({disabled,onImported,menuRef,onAdd}:{disabled:boolean;onImported:()=>void;menuRef:RefObject<HTMLButtonElement|null>;onAdd:()=>boolean|void}){
   const [open,setOpen]=useState(false);
   const [csv,setCsv]=useState('');
   const [preview,setPreview]=useState<Preview|null>(null);
@@ -80,14 +79,13 @@ export function StudentOperations({disabled,onImported,children}:{disabled:boole
     }finally{setBusy(false);}
   }
 
-  const menuTrigger=()=>menuRef.current?.querySelector('button');
+  const menuTrigger=()=>menuRef.current;
   return <Flex direction="column" gap="3">
-    <Flex role="group" aria-label="Student actions" align="center" justify="between" gap="3" wrap="wrap">
-    {children}
-    <div ref={menuRef}><AdminOperationsMenu label="Student roster operations">
+    <Flex role="group" aria-label="Student actions" align="center" justify="end" gap="3" wrap="wrap">
+    <AdminOperationsMenu label="Student roster operations" triggerRef={menuRef} addAction={{label:"Add student",disabled:disabled||busy,onSelect:onAdd}}>
       <AdminOperationItem icon="import" disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</AdminOperationItem>
       <AdminOperationItem icon="export" disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</AdminOperationItem>
-    </AdminOperationsMenu></div>
+    </AdminOperationsMenu>
     </Flex>
     {downloadError&&<AdminError>{downloadError}</AdminError>}
     {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"

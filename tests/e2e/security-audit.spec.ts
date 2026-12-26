@@ -28,6 +28,9 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
 
   await trigger.press('Space');
   await expect(page.getByRole('menu',{name:'User actions menu'})).toBeVisible();
+  const addItem=page.getByRole('menuitem',{name:'Add user',exact:true});
+  await expect(addItem).toBeFocused();
+  await addItem.press('ArrowDown');
   await page.getByRole('menuitem',{name:'History',exact:true}).press('Enter');
   await expect(page.getByRole('dialog',{name:'User history'})).toBeVisible();
   await expect(activity.getByRole('alert')).toHaveText('Could not load security activity');

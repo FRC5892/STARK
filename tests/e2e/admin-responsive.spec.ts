@@ -52,10 +52,10 @@ for(const colorScheme of ['light','dark'] as const) {
       await expect(tabHeading).toHaveCSS('clip-path','inset(50%)');
       const tabActions=page.getByRole('group',{name:'User actions'});
       await expect.poll(async()=>{
-        const [add,toolbar]=await Promise.all([
-          tabActions.getByRole('button',{name:'Add user'}).boundingBox(),tabActions.boundingBox(),
+        const [menu,toolbar]=await Promise.all([
+          tabActions.getByRole('button',{name:'User actions menu'}).boundingBox(),tabActions.boundingBox(),
         ]);
-        return !!add&&!!toolbar&&Math.abs(add.x-toolbar.x)<=1;
+        return !!menu&&!!toolbar&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1;
       }).toBe(true);
       const title=page.getByRole('heading',{name:'STARK Admin',level:1});
       const titleBox=await title.boundingBox();
@@ -144,8 +144,11 @@ for(const colorScheme of ['light','dark'] as const) {
       const capture=process.env.STARK_PREVIEW_DIR&&[320,390,768].includes(width)&&colorScheme==='dark';
       if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix User accounts '+width+'.png'});
       if((width===320&&colorScheme==='dark')||(width===951&&colorScheme==='light')){
-        const addTrigger=tabActions.getByRole('button',{name:'Add user'});
+        const addTrigger=tabActions.getByRole('button',{name:'User actions menu'});
         await addTrigger.click();
+        await expect(page.getByRole('menuitem')).toHaveText(['Add user','History']);
+        if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Users-menu-'+width+'.png',animations:'disabled'});
+        await page.getByRole('menuitem',{name:'Add user'}).click();
         const addDialog=page.getByRole('dialog',{name:'Add user'});
         await expectStandardFields(addDialog,2);
         await expectLargeActions(addDialog);
@@ -232,9 +235,8 @@ for(const colorScheme of ['light','dark'] as const) {
         await edit.getByRole('button',{name:'Cancel'}).click();
         await expect(edit).toHaveCount(0);
       }
-      const addAdmin=tabActions.getByRole('button',{name:'Add user',exact:true});
-      await expect(addAdmin).toHaveClass(/rt-variant-solid/);
-      await expect(addAdmin.locator('svg[aria-hidden="true"]')).toBeVisible();
+      await expect(tabActions.getByRole('button')).toHaveCount(1);
+      await expect(tabActions.getByRole('button',{name:'User actions menu'})).toHaveClass(/rt-variant-soft/);
       await expect(tabActions.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&width===320)
         await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Users narrow toolbar.png',animations:'disabled'});
@@ -315,7 +317,8 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
   await page.goto('/admin/');
   await expect(page.getByRole('list',{name:'User accounts'})).toBeVisible();
-  await page.getByRole('button',{name:'Add user',exact:true}).click();
+  await page.getByRole('button',{name:'User actions menu',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Add user',exact:true}).click();
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
   // Duo viewport changes (outer, inner, landscape and back) without reloading.
   for(const scheme of ['dark','light'] as const) {

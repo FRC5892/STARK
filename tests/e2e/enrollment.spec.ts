@@ -34,8 +34,12 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(page.getByRole('link',{name:'Students',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByText('No enrollment links yet')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const add=page.getByRole('button',{name:'Add session'});
+  const add=page.getByRole('button',{name:'Enrollment actions menu'});
+  await expect(page.getByRole('group',{name:'Enrollment actions'}).getByRole('button')).toHaveCount(1);
   await add.click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Add session','History']);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment-operations-menu.png',animations:'disabled'});
+  await page.getByRole('menuitem',{name:'Add session'}).click();
   const addDialog=page.getByRole('dialog',{name:'Add session',exact:true});
   await expectStandardFields(addDialog,2);
   await expectLargeActions(addDialog);

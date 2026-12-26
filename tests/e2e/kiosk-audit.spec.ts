@@ -41,6 +41,9 @@ test('the kiosk audit opens a dialog and only loads when selected',async({page})
     await trigger.press('Space');
     await expect(page.getByRole('menu',{name:'Kiosk actions menu'})).toBeVisible();
     const historyItem=page.getByRole('menuitem',{name:'History',exact:true});
+    const addItem=page.getByRole('menuitem',{name:'Add kiosk',exact:true});
+    await expect(addItem).toBeFocused();
+    await addItem.press('ArrowDown');
     await expect(historyItem).toBeFocused();
     expect(reads).toBe(0);
     if(preview)await page.screenshot({path:preview+'/Kiosk history menu.png',animations:'disabled'});

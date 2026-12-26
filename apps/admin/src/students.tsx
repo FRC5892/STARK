@@ -2,7 +2,7 @@ import { StudentOperations } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
 import { useQuery } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -42,11 +42,13 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const showInfo=useAdminInfo();
   const compact=useMediaQuery('(max-width: 699px)');
   const editorTrigger=useRef<HTMLElement|null>(null);
+  const addMenu=useRef<HTMLButtonElement>(null);
   const baseline=editing?toDraft(editing):empty;
   const dirty=editing!==undefined&&JSON.stringify(draft)!==JSON.stringify(baseline);
   function open(student:Student|null|undefined) {
-    if(!canLeaveDraft())return;
-    if(student!==undefined)editorTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    if(!canLeaveDraft())return false;
+    if(student===null)editorTrigger.current=addMenu.current;
+    else if(student!==undefined)editorTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
     setEditing(student);setDraft(student?toDraft(student):empty);setError('');
   }
   async function save(e:FormEvent) {
@@ -100,9 +102,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const editButton=(s:Student)=><AdminEditButton target={(name(s)||"Details pending")+" ("+s.externalId+")"} disabled={saving||accessDenied} onClick={()=>open(s)}/>;
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
-    <StudentOperations disabled={saving||accessDenied} onImported={()=>void refetch()}>
-      <AdminAddButton aria-controls={editing===null?'student-add-dialog':undefined} disabled={saving||accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>
-    </StudentOperations>
+    <StudentOperations disabled={saving||accessDenied} onImported={()=>void refetch()} menuRef={addMenu} onAdd={()=>open(null)}/>
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">
         <Grid {...adminFilterLayoutProps} className="student-filters" role="group" aria-label="Student filters">
           <AdminTextField className="student-search" label="Search students" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or ID" />

@@ -115,7 +115,8 @@ test('session rechecks preserve a draft during an outage, then clear the old sco
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.goto('/admin/?view=admins');
   await expect(page.getByText('cached@example.test',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Add user',exact:true}).click();
+  await page.getByRole('button',{name:'User actions menu',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Add user',exact:true}).click();
   const input=page.getByLabel('Google email');
   await expect(input).toBeEditable();
   await input.fill('draft@example.test');
