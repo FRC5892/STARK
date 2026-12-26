@@ -1,4 +1,4 @@
-import {expectStandardFields} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows} from './shared-form-checks';
 import { test, expect, type Page } from '@playwright/test';
 
 const email = 'synthetic-'+'x'.repeat(55)+'@gmail.com';
@@ -148,6 +148,8 @@ for(const colorScheme of ['light','dark'] as const) {
         await addTrigger.click();
         const addDialog=page.getByRole('dialog',{name:'Add user'});
         await expectStandardFields(addDialog,2);
+        await expectLargeActions(addDialog);
+        await expectAddDialogRhythm(addDialog);
         if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Add user '+width+'.png',animations:'disabled'});
         await addDialog.getByRole('button',{name:'Close',exact:true}).click();
         await expect(addTrigger).toBeFocused();
@@ -155,6 +157,8 @@ for(const colorScheme of ['light','dark'] as const) {
       await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();
       const edit=page.getByRole('dialog',{name:'Edit user'});
       await expectStandardFields(edit,1);
+      await expectLargeActions(edit);
+      await expectEvenControlRows(edit,2);
       const access=edit.getByRole('switch',{name:'Account status'});
       const saveAccess=edit.getByRole('button',{name:'Save'});
       await expect(access).toBeChecked();
@@ -203,6 +207,7 @@ for(const colorScheme of ['light','dark'] as const) {
         await saveAccess.click();
         const confirmAccess=page.getByRole('dialog',{name:'Save access changes?'});
         await expect(confirmAccess).toBeVisible();
+        await expectLargeActions(confirmAccess);
         await confirmAccess.getByRole('button',{name:'Cancel'}).click();
         await expect(saveAccess).toBeFocused();
         await saveAccess.click();
@@ -218,6 +223,7 @@ for(const colorScheme of ['light','dark'] as const) {
         const historyDialog=page.getByRole('dialog',{name:'User history'});
         const auditList=historyDialog.getByRole('list',{name:'User history'});
         await expect(auditList).toBeVisible();
+        await expectLargeActions(historyDialog);
         await expect(auditList.getByRole('term').first()).toHaveText('Time');
         if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark')await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/User history '+page.viewportSize()?.width+'.png',animations:'disabled'});
         await historyDialog.getByRole('button',{name:'Close',exact:true}).click();

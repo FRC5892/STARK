@@ -2,7 +2,7 @@ import { StudentOperations } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminButton, AdminFormActions, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
 import { useQuery } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -11,7 +11,7 @@ import { HttpError, useCreate, useUpdate } from 'ra-core';
 import { studentsResource, useAdminList } from './data-provider.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson } from './admin-api.js';
-import { FormGraduationYearField } from '../../../packages/shared/ui/radix-form.js';
+import { FormGraduationYearField, FormFieldHint } from '../../../packages/shared/ui/radix-form.js';
 import {displayStudentName as name,studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
 import { useMediaQuery } from './use-media-query.js';
 import './students.css';
@@ -74,22 +74,19 @@ export function StudentManagement({accountId}:{accountId:string}) {
         maxLength={key==='externalId'?studentIdMaxLength:100} autoComplete="off" />;
   }
   const submitLabel=editing?(saving?'Saving…':'Save'):(saving?'Adding…':'Add');
-  const rosterForm = <Grid asChild columns="minmax(0, 1fr)" gap="3"><form onSubmit={save}>
-          {field('externalId','Student ID',true)}
-          {field('firstName','First name',true)}
-          {field('lastName','Last name',true)}
-          <Grid columns="minmax(0, 1fr)" gap="2">
-            {field('preferredName','Preferred first name (optional)')}
-            {draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}
-          </Grid>
-          <FormGraduationYearField allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
-          <AdminBinaryControl label="Student status" layout="field" onLabel="Active" offLabel="Inactive" checked={draft.active} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
-          {error&&<AdminError>{error}</AdminError>}
-          <AdminFormActions>
-            <AdminButton disabled={saving} onClick={()=>open(undefined)}>Cancel</AdminButton>
-            <AdminPrimaryButton type="submit" disabled={saving||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminPrimaryButton>
-          </AdminFormActions>
-        </form></Grid>;
+  const rosterForm = <AdminEvenControlForm onSubmit={save} beforeActions={error&&<AdminError>{error}</AdminError>}
+      actions={<><AdminButton disabled={saving} onClick={()=>open(undefined)}>Cancel</AdminButton>
+        <AdminPrimaryButton type="submit" disabled={saving||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminPrimaryButton></>}>
+      {field('externalId','Student ID',true)}
+      {field('firstName','First name',true)}
+      {field('lastName','Last name',true)}
+      <Flex direction="column">
+        {field('preferredName','Preferred first name (optional)')}
+        <FormFieldHint>{draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}</FormFieldHint>
+        <FormGraduationYearField allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
+      </Flex>
+      <AdminBinaryControl label="Student status" layout="field" onLabel="Active" offLabel="Inactive" checked={draft.active} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
+    </AdminEvenControlForm>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students.filter(s=>(filter==='all'||s.active===(filter==='active'))&&
     [s.externalId,[s.firstName,s.lastName].join(' '),[s.lastName,s.firstName].join(' '),name(s),String(s.graduationYear??'')].some(v=>v.toLocaleLowerCase().includes(query)))
@@ -137,7 +134,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
           </AdminTableRow>)}</Table.Body>
         </Table.Root>)}
       </Grid>
-    {!accessDenied&&editing!==undefined&&<AdminDialog id={editing?"student-edit-dialog":"student-add-dialog"} title={editing?"Edit student":"Add student"} onDismiss={()=>open(undefined)}
+    {!accessDenied&&editing!==undefined&&<AdminDialog formLayout id={editing?"student-edit-dialog":"student-add-dialog"} title={editing?"Edit student":"Add student"} onDismiss={()=>open(undefined)}
       restoreFocus={()=>editorTrigger.current?.isConnected?editorTrigger.current:document.getElementById("student-status-filter")}
       titleActions={editing?<AdminHistoryMenu key={editing.id} label="Student actions menu" title="Student history" description={name(editing)||"Details pending"} disabled={saving}>
           <StudentHistory studentId={editing.id}/>
@@ -157,7 +154,7 @@ function StudentHistory({studentId}:{studentId:string}){
   const content=audit.isPending?<AdminLoading>Loading student history…</AdminLoading>:
     audit.isError?<Flex direction="column" gap="2" align="start">
     <AdminError>Could not load student history</AdminError>
-    <AdminButton size="2" onClick={()=>void audit.refetch()}>Retry</AdminButton>
+    <AdminButton onClick={()=>void audit.refetch()}>Retry</AdminButton>
   </Flex>:
     !audit.data.logs.length?<AdminEmptyState>No changes yet</AdminEmptyState>:
     <Flex asChild direction="column" gap="3"><ul className="student-list" aria-label="Student change history">{audit.data.logs.map(a=><li key={a.id}><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</DataList.Value></DataList.Item>)}</DataList.Root></li>)}</ul></Flex>;

@@ -1,5 +1,6 @@
 import { pilotIds, pilotPrefix } from '../../../packages/shared/src/barcode-pilot.js';
-import { Button, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
+import { AdminButton, AdminFormActions } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 
 // Pre-encoded Code 128 run widths for the two fixed test fixtures (including checksums).
@@ -34,7 +35,7 @@ export function KioskTestBarcodes({id,onDismiss}:{id:string;onDismiss:()=>void})
           </svg>
         </figure>;
       })}
-      <Flex justify="end"><Button variant="soft" color="gray" onClick={onDismiss}>Close</Button></Flex>
     </Flex>
+    <AdminFormActions><AdminButton onClick={onDismiss}>Close</AdminButton></AdminFormActions>
   </AdminDialog>;
 }

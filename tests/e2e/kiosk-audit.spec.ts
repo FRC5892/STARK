@@ -1,3 +1,4 @@
+import {expectLargeActions,expectStandardFields,expectEvenControlRows} from './shared-form-checks';
 import { expect, test, type Page } from '@playwright/test';
 
 const sampleUser={id:'sample-admin',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN',active:true,bound:true};
@@ -112,6 +113,9 @@ test('kiosk history shows a new entry after an edit',async({page})=>{
   await page.getByRole('button',{name:'Edit Workshop kiosk'}).click();
   const edit=page.getByRole('dialog',{name:'Edit kiosk'});
   await expect(edit.getByText('Active',{exact:true})).toBeVisible();
+  await expectStandardFields(edit,1);
+  await expectLargeActions(edit);
+  await expectEvenControlRows(edit,2);
   await expect.poll(async()=>{
     const [field,button]=await Promise.all([edit.getByRole('switch',{name:'Kiosk status'}).boundingBox(),edit.getByRole('button',{name:'Save'}).boundingBox()]);
     return field&&button?button.y-field.y-field.height:0;
@@ -141,6 +145,7 @@ test('History pages reset on reopen and reach older records without loading them
   await open();
   const dialog=page.getByRole('dialog',{name:'Kiosk history'});
   await expect(dialog.getByRole('listitem')).toHaveCount(25);
+  await expectLargeActions(dialog);
   await expect(dialog.getByRole('button',{name:'Previous'})).toBeDisabled();
   expect(pages).toEqual(['1']);
   await dialog.getByRole('button',{name:'Next'}).click();

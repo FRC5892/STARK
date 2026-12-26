@@ -1,16 +1,25 @@
-import { useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Button, Checkbox, DropdownMenu, Flex, IconButton, Spinner, Switch, Table, Text } from '@radix-ui/themes';
+import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
+import { Badge, Box, Button, Checkbox, DropdownMenu, Flex, IconButton, Spinner, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
-import { FormPrimaryButton } from '../../../packages/shared/ui/radix-form.js';
+import { FormPrimaryButton, FormEvenControlForm, FormEvenControlPanel, formSectionGap, formControlHeight } from '../../../packages/shared/ui/radix-form.js';
 
 export { FormTextField as AdminTextField, FormSelectField as AdminSelectField } from '../../../packages/shared/ui/radix-form.js';
 
+// Tab-level actions and dialog actions share the stock large Radix size.
+const largeActionSize = '3';
+export const adminFormSectionGap = formSectionGap;
+const AdminActionSizeContext = createContext<ComponentProps<typeof Button>['size']>(undefined);
+
 export function useTabActionSize() {
-  return useMediaQuery('(max-width: 359px)')?'2':'3';
+  return useMediaQuery('(max-width: 359px)')?'2':largeActionSize;
 }
 
-export const adminFilterLayoutProps = {gap:'3',align:'end'} as const;
+export function AdminLargeActions({children}:{children:ReactNode}) {
+  return <AdminActionSizeContext.Provider value={largeActionSize}>{children}</AdminActionSizeContext.Provider>;
+}
+
+export const adminFilterLayoutProps = {gap:'3',gapY:formSectionGap,align:'end'} as const;
 
 type DraftBaseline = {'data-reload-value'?: string};
 type CheckProps = {label:string;checked?:boolean;disabled?:boolean;onCheckedChange:(checked:boolean)=>void} & DraftBaseline;
@@ -32,8 +41,8 @@ export function AdminFileField({label,accept,disabled,onChange}:{label:string;ac
     <input ref={input} hidden type="file" aria-label={label} accept={accept} disabled={disabled} onChange={event=>{
       setName(event.currentTarget.files?.[0]?.name??'');onChange(event);
     }}/>
-    <AdminButton size="3" aria-describedby={nameId} disabled={disabled} onClick={()=>input.current?.click()}>Choose {label}</AdminButton>
     <Text as="div" size="2" color="gray" id={nameId} style={{overflowWrap:'anywhere',maxWidth:'100%'}}>{name||'No file selected'}</Text>
+    <AdminButton size="3" aria-describedby={nameId} disabled={disabled} onClick={()=>input.current?.click()}>Choose {label}</AdminButton>
   </Flex>;
 }
 
@@ -44,7 +53,7 @@ export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLa
   const id=useId();
   const isField=layout==='field';
   const state=<Text size="2" color={checked?onColor:'gray'}>{checked?onLabel:offLabel}</Text>;
-  const control=<Flex align="center" gap="2">
+  const control=<Flex align="center" gap="2" minHeight={isField?formControlHeight:undefined} data-form-control-slot={isField||undefined}>
     {!isField&&state}
     <Switch id={id} aria-label={isField?undefined:label} size="3" variant="surface" color={onColor} checked={checked}
       disabled={disabled} onCheckedChange={onCheckedChange}/>
@@ -78,20 +87,31 @@ export function AdminEditButton({target,...props}:{target:string}&Pick<Component
   return <AdminButton {...props} size="2" aria-label={'Edit '+target} aria-haspopup="dialog"><Text wrap="nowrap">Edit</Text></AdminButton>;
 }
 
-export function AdminFormActions({leading,children}:{leading?:ReactNode;children:ReactNode}) {
-  return <Flex mt="3" gap="3" wrap="wrap" align="center" justify={leading?'between':'end'}>
-    {leading}
-    <Flex gap="3" justify="end">{children}</Flex>
-  </Flex>;
+export function AdminFormActions({leading,children,embedded=false}:{leading?:ReactNode;children:ReactNode;embedded?:boolean}) {
+  return <AdminLargeActions><Flex mt={embedded?'0':'3'} gap={formSectionGap} gapY="8" wrap="wrap" align="start" justify="end">
+    {leading&&<Box mr="auto">{leading}</Box>}
+    <Flex gap={formSectionGap} gapY="8" wrap="wrap" justify="end" minWidth="0" maxWidth="100%" data-admin-trailing-actions>{children}</Flex>
+  </Flex></AdminLargeActions>;
 }
 
-export function AdminButton({type='button',variant,color,highContrast,...props}:ComponentProps<typeof Button>) {
-  return <Button {...props} type={type} variant={variant??(type==='submit'?'solid':'soft')}
+type AdminEvenActions = {actions:ReactNode;leading?:ReactNode};
+export function AdminEvenControlForm({actions,leading,...props}:ComponentProps<typeof FormEvenControlForm>&AdminEvenActions) {
+  return <FormEvenControlForm {...props} actions={<AdminFormActions embedded leading={leading}>{actions}</AdminFormActions>}/>;
+}
+
+export function AdminEvenControlPanel({actions,leading,...props}:ComponentProps<typeof FormEvenControlPanel>&AdminEvenActions) {
+  return <FormEvenControlPanel {...props} actions={<AdminFormActions embedded leading={leading}>{actions}</AdminFormActions>}/>;
+}
+
+export function AdminButton({type='button',variant,color,highContrast,size,...props}:ComponentProps<typeof Button>) {
+  const defaultSize=useContext(AdminActionSizeContext);
+  return <Button {...props} size={size??defaultSize} type={type} variant={variant??(type==='submit'?'solid':'soft')}
     color={color??(type==='submit'?'orange':'gray')} highContrast={highContrast??(type==='submit')}/>;
 }
 
-export function AdminPrimaryButton(props:ComponentProps<typeof Button>) {
-  return <FormPrimaryButton {...props}/>;
+export function AdminPrimaryButton({size,...props}:ComponentProps<typeof Button>) {
+  const defaultSize=useContext(AdminActionSizeContext);
+  return <FormPrimaryButton {...props} size={size??defaultSize}/>;
 }
 
 export function AdminTabDialogButton({primary=false,...props}:ComponentProps<typeof AdminButton>&{primary?:boolean}) {

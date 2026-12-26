@@ -1,4 +1,4 @@
-import {expectStandardFields} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const rows=[
@@ -63,6 +63,7 @@ for(const width of [320,1100]){
     if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});
     await sage.getByRole('button',{name:'Dismiss'}).click();
     await expect(page.getByRole('dialog')).toContainText('will receive zero hours');
+    await expectLargeActions(page.getByRole('dialog'));
     await expect(page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true})).toHaveAttribute('data-accent-color','red');
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss.png`});
     await page.getByRole('dialog').getByRole('button',{name:'Dismiss'}).click();
@@ -82,6 +83,8 @@ for(const width of [320,1100]){
     const dialog=page.getByRole('dialog');
     await expect(dialog).toContainText('2 sessions for 2 students');
     await expectStandardFields(dialog,1);
+    await expectEvenControlRows(dialog,1);
+    await expectLargeActions(dialog);
     expect(writes).toHaveLength(1);
     if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-bulk.png`});
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();

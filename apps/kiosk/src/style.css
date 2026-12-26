@@ -79,6 +79,13 @@
   margin-right:var(--stark-space-1); color:var(--stark-fg);
 }
 .barcode-student-id-label { display:block; text-align:left; font-size:.875rem; font-weight:500; margin-bottom:var(--stark-space-1); }
+/* Manual entry uses uniformly sized native controls; retain larger touch
+   targets and allow the instruction/review content to expand between rows. */
+.stark-ui .barcode-pilot-form input.barcode-pilot-input,
+.stark-ui .barcode-manual-actions button {
+  min-height:3.25rem;
+  min-height:max(var(--stark-control-height),3.25rem);
+}
 /* The visible text input is reserved for manual entry. */
 .stark-ui .barcode-pilot-form input.barcode-pilot-input {
   display:block; width:100%; text-align:center;
@@ -112,7 +119,7 @@
 .barcode-manual-review:empty { margin:0; }
 .barcode-manual-review strong, .barcode-manual-review span { display:block; }
 .barcode-manual-review strong { color:var(--stark-fg); font-size:1.125rem; }
-.barcode-manual-actions { margin-top:var(--stark-space-3); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-gap:var(--stark-space-2); }
+.barcode-manual-actions { margin-top:var(--stark-space-6); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-gap:var(--stark-space-6); }
 .barcode-pilot-feedback { min-height:6.25rem; padding-top:var(--stark-space-4); }
 .barcode-pilot-feedback .barcode-pilot-result { display:block; padding:var(--stark-space-3); }
 .barcode-pilot-result strong { display:block; font-size:1.35rem; }

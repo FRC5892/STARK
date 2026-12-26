@@ -1,7 +1,7 @@
 import { Badge, Card, Checkbox, DataList, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminSelectField, AdminTableRow } from './admin-controls.js';
+import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
@@ -221,20 +221,24 @@ export function AttendanceReviews() {
             entries.map(props=><ReviewCard key={props.row.id} {...props}/>)}
     <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
       onPage={next=>{setPage(next);clearSelection();}}/>
-    {draft&&<AdminDialog id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}
+    {draft&&<AdminDialog formLayout={draft.kind!=='stray_scan'} id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}
       description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive zero hours. The original scan stays in the history.`:
         draft.kind==='bulk'?`Apply the same hours to ${draft.rows.length} ${draft.rows.length===1?'session':'sessions'} for ${studentsLabel(new Set(draft.rows.map(row=>row.studentId)).size)}`:
         `Set credited hours for ${draft.rows[0]?.studentName}. The original check-in stays unchanged.`}
       onDismiss={()=>{if(!busy){setDraft(null);setError('');}}}>
-      {draft.kind!=='stray_scan'&&<AdminSelectField label="Credited hours" value={hours} onValueChange={setHours} disabled={busy}>
-        {Array.from({length:8},(_,index)=><option key={index} value={String(index+1)}>{hoursLabel(index+1)}</option>)}
-      </AdminSelectField>}
-      {error&&<AdminError>{error}</AdminError>}
-      <AdminFormActions>
-        <AdminButton disabled={busy} onClick={()=>{setDraft(null);setError('');}}>Cancel</AdminButton>
-        {draft.kind==='stray_scan'?<AdminButton color="red" variant="solid" loading={busy} onClick={()=>void submit()}>Dismiss</AdminButton>:
-          <AdminPrimaryButton loading={busy} onClick={()=>void submit()}>Approve {hoursLabel(Number(hours))}</AdminPrimaryButton>}
-      </AdminFormActions>
+      {draft.kind==='stray_scan'?<>
+        {error&&<AdminError>{error}</AdminError>}
+        <AdminFormActions>
+          <AdminButton disabled={busy} onClick={()=>{setDraft(null);setError('');}}>Cancel</AdminButton>
+          <AdminButton color="red" variant="solid" loading={busy} onClick={()=>void submit()}>Dismiss</AdminButton>
+        </AdminFormActions>
+      </>:<AdminEvenControlPanel beforeActions={error&&<AdminError>{error}</AdminError>}
+        actions={<><AdminButton disabled={busy} onClick={()=>{setDraft(null);setError('');}}>Cancel</AdminButton>
+          <AdminPrimaryButton loading={busy} onClick={()=>void submit()}>Approve {hoursLabel(Number(hours))}</AdminPrimaryButton></>}>
+        <AdminSelectField label="Credited hours" value={hours} onValueChange={setHours} disabled={busy}>
+          {Array.from({length:8},(_,index)=><option key={index} value={String(index+1)}>{hoursLabel(index+1)}</option>)}
+        </AdminSelectField>
+      </AdminEvenControlPanel>}
     </AdminDialog>}
   </section></Flex>;
 }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, DataList, Flex, Separator, Text } from '@radix-ui/themes';
+import { DataList, Flex, Separator, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu } from './admin-controls.js';
 
@@ -22,9 +22,9 @@ export function HistoryPagination({page,busy,hasNext,onPage}:{
   page:number;busy:boolean;hasNext?:boolean;onPage:(page:number)=>void;
 }) {
   if(page===1&&!hasNext)return null;
-  return <Flex justify="between" align="center" gap="2">
+  return <Flex justify="between" align="center" gap="2" wrap="wrap">
     <AdminButton disabled={page===1||busy} onClick={()=>onPage(page-1)}>Previous</AdminButton>
-    <Text size="2" aria-live="polite">Page {page}</Text>
+    <Text size="2" wrap="nowrap" aria-live="polite">Page {page}</Text>
     <AdminButton disabled={!hasNext||busy} onClick={()=>onPage(page+1)}>Next</AdminButton>
   </Flex>;
 }
@@ -44,7 +44,7 @@ function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntr
     {audit.isFetching||audit.isPending?<AdminLoading>Loading {kind} activity…</AdminLoading>:
       audit.isError?<Flex direction="column" gap="2" align="start">
         <AdminError>Could not load {kind} activity</AdminError>
-        <Button type="button" size="2" variant="soft" color="gray" onClick={()=>void audit.refetch()}>Retry</Button>
+        <AdminButton onClick={()=>void audit.refetch()}>Retry</AdminButton>
       </Flex>:
       !audit.data.logs.length?<AdminEmptyState>{kind==='kiosk'?'No kiosk activity yet':'No account activity yet'}</AdminEmptyState>:
       <Flex asChild direction="column" gap="3"><ul className={listClassName} aria-label={title}>
@@ -73,7 +73,7 @@ export function AdminHistoryMenu({label,title,description,disabled,children,acti
     </AdminOperationsMenu>
     {open&&<AdminDialog id={id} title={title} description={description} onDismiss={()=>setOpen(false)} restoreFocus={()=>trigger.current}>
       {children}
-      <AdminFormActions><Button type="button" variant="soft" color="gray" onClick={()=>setOpen(false)}>Close</Button></AdminFormActions>
+      <AdminFormActions><AdminButton onClick={()=>setOpen(false)}>Close</AdminButton></AdminFormActions>
     </AdminDialog>}
   </>;
 }

@@ -1,3 +1,4 @@
+import {expectLargeActions} from './shared-form-checks';
 import { expect,test } from '@playwright/test';
 
 const activeId='87cf00a6-f73f-4599-b484-598565ccadb1';
@@ -178,6 +179,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     await expect(barcode).toBeVisible();
     if(preview)await barcode.screenshot({path:preview+'/badge-'+badge+'.png',scale:'device'});
   }
+  await expectLargeActions(barcodes);
   const badges=barcodes.getByRole('figure');
   // Measure settled layout; the opening animation temporarily scales the gap.
   await expect.poll(async()=>{

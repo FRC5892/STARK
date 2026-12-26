@@ -208,6 +208,12 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   expect(headerGap).toBeGreaterThanOrEqual(0);
   expect(headerGap).toBeLessThanOrEqual(24);
   expect(inputBox!.y).toBeGreaterThanOrEqual(labelBox!.y+labelBox!.height);
+  const manualControls=page.locator('.barcode-manual-actions button');
+  for(const button of await manualControls.all()){
+    await expect(button).toHaveCSS('min-height','52px');
+    const bounds=await button.boundingBox();
+    expect(Math.abs(bounds!.height-inputBox!.height)).toBeLessThanOrEqual(1);
+  }
   expect(hintBox!.y-inputBox!.y-inputBox!.height).toBeGreaterThanOrEqual(8);
   expect(hintBox!.y+hintBox!.height).toBeLessThanOrEqual(actionsBox!.y);
   await expect(legend.locator('.barcode-manual-legend > span > span')).toHaveText(['Backspace','Cancel','Review']);
