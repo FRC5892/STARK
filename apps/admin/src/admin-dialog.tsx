@@ -1,6 +1,6 @@
 import { Box, Dialog, Flex, Theme } from '@radix-ui/themes';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AdminButton, AdminFormActions, AdminLargeActions, AdminPrimaryButton, adminFormSectionGap } from './admin-controls.js';
+import { AdminButton, AdminCloseButton, AdminFormActions, AdminLargeActions, AdminPrimaryButton, adminFormSectionGap } from './admin-controls.js';
 
 // Mobile Safari can preserve the layout viewport when the keyboard opens,
 // and can report stale VisualViewport dimensions during a fold/resize.
@@ -60,20 +60,24 @@ function useKeyboardDialogViewport(enabled:boolean,dialog:RefObject<HTMLDivEleme
 const historyLayoutHeight=(unit:'vh'|'dvh')=>
   `max(8rem, calc(100${unit} - var(--space-6) - max(var(--space-6), 6${unit}) - var(--dialog-content-padding) - var(--dialog-content-padding)))`;
 
-export function AdminDialog({id,title,description,onDismiss,children,light=false,restoreFocus,titleActions,keyboardSafe=false,formLayout=false,fixedHeader=false}:{id:string;title:string;description?:string;onDismiss:()=>void;children:ReactNode;light?:boolean;restoreFocus?:()=>HTMLElement|null|undefined;titleActions?:ReactNode;keyboardSafe?:boolean;formLayout?:boolean;fixedHeader?:boolean}){
+export function AdminDialog({id,title,description,onDismiss,children,light=false,restoreFocus,titleActions,closeButtonLabel,keyboardSafe=false,formLayout=false,fixedHeader=false}:{id:string;title:string;description?:string;onDismiss:()=>void;children:ReactNode;light?:boolean;restoreFocus?:()=>HTMLElement|null|undefined;titleActions?:ReactNode;closeButtonLabel?:string;keyboardSafe?:boolean;formLayout?:boolean;fixedHeader?:boolean}){
   const trigger=useRef(document.activeElement);
   const titleRef=useRef<HTMLHeadingElement>(null);
   const dialogRef=useRef<HTMLDivElement>(null);
   const viewport=useKeyboardDialogViewport(keyboardSafe,dialogRef);
   const headerGap=fixedHeader&&!description?'0':formLayout&&!description?adminFormSectionGap:'3';
+  // The shared X opt-in also enables Radix's normal outside-pointer dismissal.
+  // A title menu alone does not opt a guarded form into outside dismissal.
+  const closeButton=closeButtonLabel?<AdminCloseButton label={closeButtonLabel} onClick={onDismiss}/>:null;
+  const headerActions=titleActions&&closeButton?<Flex gap="2">{titleActions}{closeButton}</Flex>:titleActions||closeButton;
   const heading=<>
-    {titleActions?<Flex align="center" justify="between" gap="2" mb={headerGap}><Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb="0">{title}</Dialog.Title>{titleActions}</Flex>:<Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb={headerGap}>{title}</Dialog.Title>}
+    {headerActions?<Flex align="center" justify="between" gap="2" mb={headerGap}><Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb="0">{title}</Dialog.Title>{headerActions}</Flex>:<Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb={headerGap}>{title}</Dialog.Title>}
     {description&&<Dialog.Description id={id+'-description'} size="2" mb={fixedHeader?'0':formLayout?adminFormSectionGap:'4'}>{description}</Dialog.Description>}
   </>;
   const content=<Dialog.Root open onOpenChange={open=>{if(!open)onDismiss();}}>
     <Dialog.Content ref={dialogRef} id={id} data-stark-radix maxWidth="520px" size={keyboardSafe?{initial:'2',xs:'3'}:undefined} align={keyboardSafe?'start':'center'} maxHeight={viewport?.maxHeight} style={viewport?{marginTop:viewport.marginTop}:undefined} aria-labelledby={id+'-title'}
       aria-describedby={description?id+'-description':undefined}
-      onInteractOutside={event=>event.preventDefault()}
+      onInteractOutside={closeButtonLabel?undefined:event=>event.preventDefault()}
       onOpenAutoFocus={keyboardSafe?event=>{
         // Focus a non-editable title so the keyboard only opens when requested.
         event.preventDefault();

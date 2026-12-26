@@ -70,6 +70,10 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await activeStudent.click();
   await expect(activeStudent).not.toBeChecked();
   await expect(page.locator('.students')).toHaveAttribute('data-reload-dirty','true');
+  await page.mouse.click(2,2);
+  await expect(editStudent).toBeVisible();
+  await expect(editStudent.getByLabel('First name',{exact:true})).toHaveValue('Corrected');
+  await expect(activeStudent).not.toBeChecked();
   page.once('dialog',dialog=>dialog.dismiss());
   await editStudent.getByRole('button',{name:'Cancel',exact:true}).click();
   await expect(editStudent).toBeVisible();
@@ -94,7 +98,10 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const history=historyDialog.getByRole('list',{name:'Student change history'});
   await expect(history.getByRole('definition').filter({hasText:'Synthetic → Corrected'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await history.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student audit details.png'});
-  await historyDialog.getByRole('button',{name:'Close',exact:true}).click();
+  // Clicking outside the nested X-dialog closes only History, not the editor.
+  await page.mouse.click(2,2);
+  await expect(historyDialog).toHaveCount(0);
+  await expect(editStudent).toBeVisible();
   await expect(studentMenu).toBeFocused();
   await editStudent.getByRole('button',{name:'Cancel',exact:true}).click();
   await expect(editStudent).toHaveCount(0);

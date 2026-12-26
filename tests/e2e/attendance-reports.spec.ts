@@ -391,6 +391,16 @@ test('Wide touch Hours dialog ignores stale collapsed visual viewport measuremen
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
     await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Search: Avery');
+    await setHeight(720,0);
+    await trigger.tap();
+    await search.fill('Discarded draft');
+    await page.touchscreen.tap(2,2);
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Search: Avery');
+    await trigger.tap();
+    await expect(search).toHaveValue('Avery');
+    await dialog.getByRole('button',{name:'Close filters'}).tap();
   } finally {await context.close();}
 });
 
