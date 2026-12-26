@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectEvenControlRows} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 import {expect,test} from '@playwright/test';
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
@@ -174,7 +174,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   const historyDialog=page.getByRole('dialog',{name:'Enrollment history'});
   const history=historyDialog.getByRole('region',{name:'Recent enrollment activity'});
   await expect(history.getByRole('listitem')).toHaveCount(1);
-  await expectLargeActions(historyDialog);
+  await expectHistoryHeader(historyDialog,'Enrollment history');
   await expect(history).toContainText('Casey Fixture');
   await expect(history).toContainText('Approved');
   await expect(history.getByRole('term').first()).toHaveText('Student');

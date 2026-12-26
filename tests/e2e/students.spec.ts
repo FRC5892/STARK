@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectEvenControlRows} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 import {test,expect} from '@playwright/test';
 
 test('mentor can manage student roster on phone and wider display',async({page})=>{
@@ -90,6 +90,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await studentMenu.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
   const historyDialog=page.getByRole('dialog',{name:'Student history'});
+  await expectHistoryHeader(historyDialog,'Student history');
   const history=historyDialog.getByRole('list',{name:'Student change history'});
   await expect(history.getByRole('definition').filter({hasText:'Synthetic → Corrected'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await history.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student audit details.png'});

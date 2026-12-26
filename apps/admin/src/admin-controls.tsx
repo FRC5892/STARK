@@ -131,6 +131,13 @@ export function AdminIconButton({variant='soft',color='gray',size='3',...props}:
   return <IconButton {...props} type="button" variant={variant} color={color} size={size}/>;
 }
 
+export function AdminCloseButton({label='Close',onClick}:{label?:string;onClick:()=>void}) {
+  return <AdminIconButton aria-label={label} onClick={onClick}>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+      strokeLinecap="round" aria-hidden="true" focusable="false"><path d="m4 4 8 8m0-8-8 8"/></svg>
+  </AdminIconButton>;
+}
+
 // Icons accompany visible labels; the stock Radix item handles spacing, focus and hover.
 export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'enrollment'|'import'|'export'|'history'}) {
   return <DropdownMenu.Item {...props}>

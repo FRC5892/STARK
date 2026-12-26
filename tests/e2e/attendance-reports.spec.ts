@@ -57,7 +57,10 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       expect(endBox?.y).toBe(applyBox?.y);
       expect(endBox?.height).toBe(applyBox?.height);
     } else {
-      expect(applyBox!.y-endBox!.y-endBox!.height).toBeCloseTo(48,0);
+      // Compact toolbar exception: nestle the action row beneath the date inputs.
+      expect(applyBox!.y-endBox!.y-endBox!.height).toBeCloseTo(12,0);
+      const filtersBox=await report.getByRole('button',{name:'Hours filters'}).boundingBox();
+      expect(filtersBox!.y).toBeCloseTo(applyBox!.y,0);
       expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
@@ -337,6 +340,54 @@ test('Mobile Hours dialog fits the keyboard visual viewport without auto-focusin
       return !!box&&box.y>=80&&box.y+box.height<=400;
     }).toBe(true);
     await dialog.getByRole('button',{name:'Apply filters'}).click();
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Search: Avery');
+  } finally {await context.close();}
+});
+
+test('Wide touch Hours dialog ignores stale collapsed visual viewport measurements',async({browser,baseURL})=>{
+  const context=await browser.newContext({baseURL,viewport:{width:951,height:690},isMobile:true,hasTouch:true,colorScheme:'dark'});
+  const page=await context.newPage();
+  try {
+    await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'wide-touch-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
+    await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
+    await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[avery],hasMore:false}}));
+    await page.goto('/admin/?view=reports');
+    const trigger=page.getByRole('button',{name:'Hours filters'});
+    const setHeight=async(height:number,top:number)=>page.evaluate(({height,top})=>{
+      const viewport=window.visualViewport!;
+      Object.defineProperty(viewport,'height',{configurable:true,get:()=>height});
+      Object.defineProperty(viewport,'offsetTop',{configurable:true,get:()=>top});
+      viewport.dispatchEvent(new Event('resize'));
+      viewport.dispatchEvent(new Event('scroll'));
+    },{height,top});
+    // A fold/resize can leave the visual viewport reporting only a sliver
+    // while the layout viewport is still tall. No keyboard has been opened.
+    await setHeight(112,0);
+    await trigger.tap();
+    const dialog=page.getByRole('dialog',{name:'Filters and sorting'});
+    const search=dialog.getByRole('searchbox',{name:'Search students'});
+    const apply=dialog.getByRole('button',{name:'Apply filters'});
+    await expect(dialog.getByRole('heading',{name:'Filters and sorting'})).toBeFocused();
+    await expect(search).toBeInViewport({ratio:1});
+    await expect(apply).toBeInViewport({ratio:1});
+    await expect(dialog.getByRole('button',{name:'Close filters'})).toBeInViewport({ratio:1});
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-dialog-wide-touch.png',animations:'disabled'});
+    // A legitimate keyboard resize remains bounded. Then simulate a stale
+    // measurement after unfolding, without losing the draft or trapping focus.
+    await search.tap();
+    await search.fill('Avery');
+    await setHeight(320,0);
+    await expect.poll(async()=>{
+      const bounds=await dialog.boundingBox();
+      return !!bounds&&bounds.y>=0&&bounds.y+bounds.height<=320;
+    }).toBe(true);
+    await page.setViewportSize({width:1000,height:720});
+    await setHeight(112,0);
+    await expect(search).toHaveValue('Avery');
+    await expect(apply).toBeInViewport({ratio:1});
+    await apply.tap();
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
     await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Search: Avery');

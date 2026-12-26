@@ -69,3 +69,16 @@ export async function expectAddDialogRhythm(scope:Locator){
       &&Math.abs(controls[1].left-controls[0].right-24)<=1;
   })).toBe(true);
 }
+
+// All five history entry points share the same header and independently
+// scrolling records; closing must not require reaching the bottom.
+export async function expectHistoryHeader(scope:Locator,title:string){
+  const close=scope.getByRole('button',{name:'Close',exact:true});
+  const records=scope.getByRole('region',{name:title+' records',exact:true});
+  await expect(scope.getByRole('heading',{name:title,exact:true})).toBeInViewport({ratio:1});
+  await expect(close).toHaveClass(/rt-IconButton/);
+  await expect(close).toHaveCSS('height','40px');
+  await expect(close).toBeInViewport({ratio:1});
+  await expect(records).toHaveCSS('overflow-y','auto');
+  await expect(records.getByRole('button',{name:'Close',exact:true})).toHaveCount(0);
+}

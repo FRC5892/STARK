@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { DataList, Flex, Separator, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type ReactNode } from 'react';
-import { AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminOperationItem, AdminOperationsMenu } from './admin-controls.js';
+import { AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminCloseButton, AdminOperationItem, AdminOperationsMenu } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 
@@ -71,9 +71,10 @@ export function AdminHistoryMenu({label,title,description,disabled,children,acti
       {actions}
       <AdminOperationItem icon="history" disabled={disabled} onSelect={()=>{opening.current=true;setOpen(true);}}>History</AdminOperationItem>
     </AdminOperationsMenu>
-    {open&&<AdminDialog id={id} title={title} description={description} onDismiss={()=>setOpen(false)} restoreFocus={()=>trigger.current}>
+    {open&&<AdminDialog id={id} title={title} description={description} fixedHeader
+      titleActions={<AdminCloseButton onClick={()=>setOpen(false)}/>}
+      onDismiss={()=>setOpen(false)} restoreFocus={()=>trigger.current}>
       {children}
-      <AdminFormActions><AdminButton onClick={()=>setOpen(false)}>Close</AdminButton></AdminFormActions>
     </AdminDialog>}
   </>;
 }

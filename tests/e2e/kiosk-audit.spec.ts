@@ -1,4 +1,4 @@
-import {expectLargeActions,expectStandardFields,expectEvenControlRows} from './shared-form-checks';
+import {expectLargeActions,expectStandardFields,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 import { expect, test, type Page } from '@playwright/test';
 
 const sampleUser={id:'sample-admin',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN',active:true,bound:true};
@@ -130,8 +130,9 @@ test('kiosk history shows a new entry after an edit',async({page})=>{
 });
 
 
-test('History pages reset on reopen and reach older records without loading them first',async({page})=>{
+test('History header remains visible while paging and closing long records',async({page})=>{
   await setup(page);
+  await page.setViewportSize({width:320,height:540});
   const pages:string[]=[];
   await page.route('**/api/v1/admin/kiosks/audit?*',route=>{
     const number=new URL(route.request().url()).searchParams.get('page')??'';
@@ -146,6 +147,23 @@ test('History pages reset on reopen and reach older records without loading them
   const dialog=page.getByRole('dialog',{name:'Kiosk history'});
   await expect(dialog.getByRole('listitem')).toHaveCount(25);
   await expectLargeActions(dialog);
+  await expectHistoryHeader(dialog,'Kiosk history');
+  const records=dialog.getByRole('region',{name:'Kiosk history records',exact:true});
+  const title=dialog.getByRole('heading',{name:'Kiosk history',exact:true});
+  const close=dialog.getByRole('button',{name:'Close',exact:true});
+  const headingY=(await title.boundingBox())!.y;
+  const closeY=(await close.boundingBox())!.y;
+  async function scrollRecords(){
+    await records.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    await expect.poll(()=>records.evaluate(el=>el.scrollTop)).toBeGreaterThan(100);
+    await expect(title).toBeInViewport({ratio:1});
+    await expect(close).toBeInViewport({ratio:1});
+    expect((await title.boundingBox())!.y).toBeCloseTo(headingY,0);
+    expect((await close.boundingBox())!.y).toBeCloseTo(closeY,0);
+    expect(await dialog.evaluate(el=>el.scrollTop)).toBe(0);
+  }
+  await scrollRecords();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/History fixed header scrolled.png',animations:'disabled'});
   await expect(dialog.getByRole('button',{name:'Previous'})).toBeDisabled();
   expect(pages).toEqual(['1']);
   await dialog.getByRole('button',{name:'Next'}).click();
@@ -154,7 +172,8 @@ test('History pages reset on reopen and reach older records without loading them
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/History mobile page 2.png',animations:'disabled'});
   await dialog.getByRole('button',{name:'Previous'}).click();
   await expect(dialog.getByRole('listitem')).toHaveCount(25);
-  await dialog.getByRole('button',{name:'Close'}).click();
+  await scrollRecords();
+  await close.click();
   await expect(menu).toBeFocused();
   await open();
   await expect(dialog.getByText('Page 1',{exact:true})).toBeVisible();

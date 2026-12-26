@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 import { test, expect, type Page } from '@playwright/test';
 
 const email = 'synthetic-'+'x'.repeat(55)+'@gmail.com';
@@ -223,7 +223,7 @@ for(const colorScheme of ['light','dark'] as const) {
         const historyDialog=page.getByRole('dialog',{name:'User history'});
         const auditList=historyDialog.getByRole('list',{name:'User history'});
         await expect(auditList).toBeVisible();
-        await expectLargeActions(historyDialog);
+        await expectHistoryHeader(historyDialog,'User history');
         await expect(auditList.getByRole('term').first()).toHaveText('Time');
         if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark')await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/User history '+page.viewportSize()?.width+'.png',animations:'disabled'});
         await historyDialog.getByRole('button',{name:'Close',exact:true}).click();

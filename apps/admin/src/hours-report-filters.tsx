@@ -1,7 +1,7 @@
 import { Badge, Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { isReportSort, reportHoursPattern, reportHoursToMs, reportSearchMaxLength, type ReportSort } from '@stark/shared';
-import { AdminButton, AdminError, AdminEvenControlForm, AdminIconButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminButton, AdminError, AdminEvenControlForm, AdminCloseButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -60,10 +60,7 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
     </svg>
     Filters
   </AdminButton>;
-  const closeButton=<AdminIconButton aria-label="Close filters" onClick={()=>changeOpen(false)}>
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-      strokeLinecap="round" aria-hidden="true" focusable="false"><path d="m4 4 8 8m0-8-8 8"/></svg>
-  </AdminIconButton>;
+  const closeButton=<AdminCloseButton label="Close filters" onClick={()=>changeOpen(false)}/>;
   const form=<AdminEvenControlForm noValidate data-reload-dirty={dirty} onSubmit={apply}
       beforeActions={error&&<AdminError>{error}</AdminError>}
       leading={<AdminButton onClick={()=>update(defaultHoursFilters())}>Reset</AdminButton>}
