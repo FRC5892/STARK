@@ -182,7 +182,7 @@ try {
       await expect(kioskPage.getByText(receiptText, { exact: true })).toBeVisible();
       return data;
     }
-    assert.equal((await scanFromBrowser(knownId, 'checked_in', 'Checked In')).detailsPending, false);
+    assert.equal((await scanFromBrowser(knownId, 'checked_in', 'Checked in')).detailsPending, false);
     const rosterEntry = kioskPage.locator('.kiosk-roster-entry').filter({ hasText: /^Synthetic Student$/ });
     await expect(rosterEntry).toBeVisible();
     await kioskPage.reload();
@@ -190,7 +190,7 @@ try {
     await expect(kioskPage.getByRole('button', { name: 'Scan or use keypad' })).toBeEnabled();
     // The scanner intentionally rejects a repeated scan inside this window.
     await new Promise(resolve => setTimeout(resolve, duplicateScanMs + 100));
-    await scanFromBrowser(knownId, 'checked_out', 'Checked Out');
+    await scanFromBrowser(knownId, 'checked_out', 'Checked out');
     const completed = await AttendanceSession.where({ studentId: known.id }).first();
     assert.ok(completed?.checkOutAt && completed.creditedMs > 0n);
 
