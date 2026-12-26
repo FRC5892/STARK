@@ -92,23 +92,25 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
   const [draft,setDraft]=useState(()=>draftFor(item));
   const keys=[['externalId','Student ID'],['firstName','First name'],['lastName','Last name'],
     ['preferredName','Preferred first name (optional)'],['graduationYear','Graduation year']] as const;
+  const currentDetail=(key:keyof Draft)=>{
+    if(!item.current)return undefined;
+    const value=item.current[key];
+    return 'Current: '+(value==null||value===''?'Not set':String(value));
+  };
   return <AdminEvenControlForm onSubmit={e=>{e.preventDefault();onApprove(draft);}}
       data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}
       header={<Flex direction="column" gap="2">
         <Text>{reasons[item.reason]??'Needs mentor review'}</Text>
         {item.possibleMatches.length>0&&<Text size="2">Possible matches: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Check the roster before adding a student</Text>}
-        {item.current&&<Flex direction="column" gap="1">
-          <Text size="2">Current student details: {item.current.active?'Active':'Inactive'}. Approving updates the student’s details without changing attendance</Text>
-          {keys.map(([key,label])=><Text key={key} size="1" color="gray">Current {label.toLowerCase()}: {item.current?.[key]??'Not set'}</Text>)}
-        </Flex>}
+        {item.current&&<Text size="2">Student status: {item.current.active?'Active':'Inactive'}. Approving updates the student’s details without changing attendance</Text>}
       </Flex>}
       leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}
       actions={<><AdminButton disabled={busy} onClick={onBack}>Cancel</AdminButton>
         <AdminPrimaryButton type="submit" disabled={busy}>{busy?'Saving…':'Approve'}</AdminPrimaryButton></>}>
       {keys.map(([key,label])=>key==='graduationYear'?
-        <FormGraduationYearField key={key} required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
+        <FormGraduationYearField key={key} labelDetail={currentDetail(key)} required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
           value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>:
-        <AdminTextField key={key} label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
+        <AdminTextField key={key} label={label} labelDetail={currentDetail(key)} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
           inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
           maxLength={key==='externalId'?studentIdMaxLength:100} required={key!=='preferredName'}
           readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>)}

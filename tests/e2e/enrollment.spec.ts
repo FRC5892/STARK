@@ -201,11 +201,77 @@ test('closed enrollment with pending review stays visible and history opens in a
   const review=page.getByRole('dialog',{name:'Review enrollment'});
   await expectStandardFields(review,5);
   await expectLargeActions(review);
-  await expectEvenControlRows(review,5);
-  await expect(review.getByText('Current last name: Previous',{exact:true})).toBeVisible();
-  await expect(review.getByText('Current graduation year: 2016',{exact:true})).toBeVisible();
+  // Label details may wrap at different widths depending on the installed
+  // system font. Enforce the shared gaps relative to the actual label row,
+  // not a fixed 88px pitch when a label legitimately takes two lines.
+  const expectReviewRhythm=async()=>{
+    await expect(review.locator('[data-form-fields]')).toHaveCSS('row-gap','24px');
+    await expect.poll(()=>review.evaluate(el=>{
+      const fields=el.querySelector('[data-form-fields]')!;
+      const footer=el.querySelector('[data-form-actions]')!;
+      const rows=[...fields.children].map(row=>({
+        group:row.getBoundingClientRect(),
+        label:row.querySelector('label')!.parentElement!.getBoundingClientRect(),
+        control:row.querySelector('.rt-TextFieldRoot, .rt-SelectTrigger')!.getBoundingClientRect(),
+      }));
+      const actions=[...footer.querySelectorAll('.rt-Button')].map(button=>button.getBoundingClientRect());
+      const actionRows=[...new Set(actions.map(rect=>Math.round(rect.top)))].sort((a,b)=>a-b);
+      const close=(actual:number,expected:number)=>Math.abs(actual-expected)<=1;
+      return {
+        count:rows.length,
+        controls:rows.every(row=>close(row.control.height,40)),
+        labelGap:rows.every(row=>close(row.control.top-row.label.bottom,4)),
+        rowGap:rows.every((row,index)=>index===0||close(row.group.top-rows[index-1]!.group.bottom,24)),
+        actionGap:close(actionRows[0]!-rows.at(-1)!.control.bottom,48),
+        wrappedActions:actionRows.every((top,index)=>index===0||close(top-actionRows[index-1]!,88)),
+      };
+    })).toEqual({count:5,controls:true,labelGap:true,rowGap:true,actionGap:true,wrappedActions:true});
+  };
+  await expectReviewRhythm();
+  const comparisons=[
+    ['Student ID','00007401'],['First name','Casey'],['Last name','Previous'],
+    ['Preferred first name (optional)','Not set'],['Graduation year','2016'],
+  ] as const;
+  for(const [label,current] of comparisons){
+    const field=review.getByLabel(label,{exact:true});
+    await expect(field).toHaveAccessibleDescription('Current: '+current);
+    const labelRow=review.locator('label').filter({hasText:label}).locator('..');
+    await expect(labelRow.getByText('Current: '+current,{exact:true})).toBeVisible();
+  }
+  await expect(review.getByLabel('Last name',{exact:true})).toHaveValue('Fixture');
+  await expect(review.getByText('Current last name: Previous',{exact:true})).toHaveCount(0);
+  await expect(review.getByLabel('Last name',{exact:true})).toHaveAccessibleName('Last name');
   await expect(review.getByLabel('Student ID',{exact:true})).toHaveJSProperty('readOnly',true);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review dialog.png',animations:'disabled'});
+  await page.setViewportSize({width:320,height:844});
+  await expectReviewRhythm();
+  // This label plus its detail cannot fit the narrow field width. The whole
+  // current value moves below the label, not just its final word.
+  const preferredLabel=review.locator('label').filter({hasText:'Preferred first name (optional)'});
+  const preferredDetail=preferredLabel.locator('..').getByText('Current: Not set',{exact:true});
+  await expect.poll(()=>preferredDetail.evaluate(el=>{
+    const label=el.parentElement!.querySelector('label')!;
+    const a=label.getBoundingClientRect(),b=el.getBoundingClientRect();
+    const range=document.createRange();
+    range.selectNodeContents(el);
+    const lines=[...range.getClientRects()].filter(r=>r.width>0);
+    return b.top>=a.bottom-1&&Math.abs(b.left-a.left)<=1&&lines.length===1;
+  })).toBe(true);
+  // Shorter label/detail pairs remain inline even at the narrow width.
+  const lastLabel=review.locator('label').filter({hasText:'Last name'});
+  await expect.poll(()=>lastLabel.locator('..').getByText('Current: Previous',{exact:true}).evaluate(el=>{
+    const a=el.parentElement!.querySelector('label')!.getBoundingClientRect(),b=el.getBoundingClientRect();
+    return Math.abs(a.top-b.top)<=1&&b.left>a.right;
+  })).toBe(true);
+  await expect(review.getByLabel('Graduation year',{exact:true})).toHaveAccessibleDescription('Current: 2016');
+  expect(await review.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await review.evaluate(el=>el.clientWidth));
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review narrow.png',animations:'disabled'});
+  await page.setViewportSize({width:951,height:844});
+  await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+  await expectEvenControlRows(review,5);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review wide.png',animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   const year=review.getByRole('combobox',{name:'Graduation year',exact:true});
   await expect(year).toHaveText('2017');
   await year.click();await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();
@@ -288,4 +354,39 @@ test('Enrollment deep link replaces and closes a session through guarded confirm
   await page.getByRole('link',{name:'Hours',exact:true}).click();
   await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(section.getByRole('radio',{name:'Roster'})).toBeChecked();
+});
+
+test('review labels wrap long current values and omit comparisons for unmatched students',async({page})=>{
+  const now='2026-12-22T18:00:00Z';
+  const session={id:'demo-session',name:'Roster registration',createdAt:now,expiresAt:now,closedAt:now,enrolledCount:0};
+  const longName='Alexandria'.repeat(9);
+  const matched={id:'matched',sessionId:session.id,externalId:'001234',firstName:'Alex',lastName:'Sample',preferredName:null,graduationYear:2028,reason:'existing',submittedAt:now,possibleMatches:[],
+    current:{id:'existing',externalId:'001234',firstName:longName,lastName:'Previous',preferredName:'',graduationYear:null,updatedAt:now,active:true}};
+  const unmatched={...matched,id:'unmatched',externalId:'004321',firstName:'Casey',lastName:'Other',reason:'possible_duplicate',current:null,possibleMatches:[{externalId:'001234',firstName:'Alex',lastName:'Sample'}]};
+  await page.setViewportSize({width:320,height:760});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:[],pendingReviewCount:2}}));
+  await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[session],pending:[matched,unmatched],activity:[]}}));
+  await page.goto('/admin/?view=enrollment');
+  const reviews=page.getByRole('region',{name:'Enrollment reviews'});
+  await reviews.getByRole('listitem').filter({hasText:'Alex Sample'}).getByRole('button',{name:'Review',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Review enrollment'});
+  const firstName=dialog.getByLabel('First name',{exact:true});
+  await expect(firstName).toHaveAccessibleDescription('Current: '+longName);
+  const longDetail=dialog.getByText('Current: '+longName,{exact:true});
+  await expect.poll(()=>longDetail.evaluate(el=>{
+    const label=el.parentElement!.querySelector('label')!;
+    const a=label.getBoundingClientRect(),b=el.getBoundingClientRect(),row=el.parentElement!.getBoundingClientRect();
+    const range=document.createRange();range.selectNodeContents(el);
+    return b.top>=a.bottom-1&&Math.abs(b.left-a.left)<=1&&b.right<=row.right+1&&range.getClientRects().length>1;
+  })).toBe(true);
+  await expect(dialog.getByRole('combobox',{name:'Graduation year'})).toHaveAccessibleDescription('Current: Not set');
+  await expect(dialog.getByLabel('Preferred first name (optional)',{exact:true})).toHaveAccessibleDescription('Current: Not set');
+  expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await reviews.getByRole('listitem').filter({hasText:'Casey Other'}).getByRole('button',{name:'Review',exact:true}).click();
+  await expect(dialog.getByLabel('Student ID',{exact:true})).not.toHaveJSProperty('readOnly',true);
+  await expect(dialog.getByText(/^Current:/)).toHaveCount(0);
+  await expect(dialog.getByText(/Possible matches:/)).toBeVisible();
 });
