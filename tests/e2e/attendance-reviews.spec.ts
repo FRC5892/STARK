@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const rows=[
@@ -83,6 +83,7 @@ for(const width of [320,1100]){
     const dialog=page.getByRole('dialog');
     await expect(dialog).toContainText('2 sessions for 2 students');
     await expectStandardFields(dialog,1);
+    await expectEvenControlRows(dialog,1);
     await expectLargeActions(dialog);
     expect(writes).toHaveLength(1);
     if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-bulk.png`});

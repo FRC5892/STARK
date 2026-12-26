@@ -3,7 +3,7 @@ import {Badge,Card,Flex,Heading,Separator,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import {AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions, AdminFormFields,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
+import {AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTextField} from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {AdminHistoryMenu,AuditRecordDetails,HistoryPagination,type HistoryPage} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
@@ -74,13 +74,13 @@ function ShareEnrollment({url,name,onBack}:{url:string;name:string;onBack:()=>vo
     <Heading size="3">{name}</Heading>
     <Text size="2">Share this link only with students who should enroll. Creating a replacement later invalidates this QR</Text>
     <Flex justify="center"><img src={png} alt="Enrollment QR code" width="256" height="256" className="enrollment-qr"/></Flex>
-    <AdminTextField label="Enrollment link" readOnly value={url} onFocus={e=>e.target.select()}/>
-    <Flex gap="3" wrap="wrap">
-      <AdminButton onClick={()=>void copy()}>Copy link</AdminButton>
-      <AdminButton asChild><a href={png} download="stark-enrollment.png">Download PNG</a></AdminButton>
-      {typeof navigator.share==='function'&&<AdminButton onClick={()=>void share()}>Share</AdminButton>}
-    </Flex>
-    {notice&&<Text role="status" size="2">{notice}</Text>}
+    <AdminEvenControlPanel
+      leading={<AdminButton onClick={()=>void copy()}>Copy link</AdminButton>}
+      actions={<><AdminButton asChild><a href={png} download="stark-enrollment.png">Download PNG</a></AdminButton>
+        {typeof navigator.share==='function'&&<AdminButton onClick={()=>void share()}>Share</AdminButton>}</>}
+      feedback={notice&&<Text role="status" size="2">{notice}</Text>}>
+      <AdminTextField label="Enrollment link" readOnly value={url} onFocus={e=>e.target.select()}/>
+    </AdminEvenControlPanel>
     <AdminFormActions><AdminButton onClick={onBack}>Back to sessions</AdminButton></AdminFormActions>
   </Flex>;
 }
@@ -89,28 +89,28 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
   const [draft,setDraft]=useState(()=>draftFor(item));
   const keys=[['externalId','Student ID'],['firstName','First name'],['lastName','Last name'],
     ['preferredName','Preferred first name (optional)'],['graduationYear','Graduation year']] as const;
-  return <form onSubmit={e=>{e.preventDefault();onApprove(draft);}}>
-    <Flex direction="column" gap="3" data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}>
-      <Text>{reasons[item.reason]??'Mentor review required'}</Text>
-      {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record</Text>}
-      {item.current&&<Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance</Text>}
-      <AdminFormFields>
-        {keys.map(([key,label])=><Flex key={key} direction="column" gap="1">
-          {item.current&&<Text size="1" color="gray">Current {label.toLowerCase()}: {item.current[key]??'Not set'}</Text>}
-          {key==='graduationYear'?<FormGraduationYearField required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
-            value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>:
-            <AdminTextField label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
-            inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
-            maxLength={key==='externalId'?studentIdMaxLength:100} required={key!=='preferredName'}
-            readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>}
-        </Flex>)}
-      </AdminFormFields>
-      <AdminFormActions leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}>
-        <AdminButton disabled={busy} onClick={onBack}>Back</AdminButton>
-        <AdminPrimaryButton type="submit" disabled={busy}>{busy?'Saving…':'Approve'}</AdminPrimaryButton>
-      </AdminFormActions>
-    </Flex>
-  </form>;
+  return <AdminEvenControlForm onSubmit={e=>{e.preventDefault();onApprove(draft);}}
+      data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}
+      header={<Flex direction="column" gap="2">
+        <Text>{reasons[item.reason]??'Mentor review required'}</Text>
+        {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record</Text>}
+        {item.current&&<Flex direction="column" gap="1">
+          <Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance</Text>
+          {keys.map(([key,label])=><Text key={key} size="1" color="gray">Current {label.toLowerCase()}: {item.current?.[key]??'Not set'}</Text>)}
+        </Flex>}
+      </Flex>}
+      leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}
+      actions={<><AdminButton disabled={busy} onClick={onBack}>Back</AdminButton>
+        <AdminPrimaryButton type="submit" disabled={busy}>{busy?'Saving…':'Approve'}</AdminPrimaryButton></>}>
+      {keys.map(([key,label])=>key==='graduationYear'?
+        <FormGraduationYearField key={key} required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
+          value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>:
+        <AdminTextField key={key} label={label} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
+          inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
+          maxLength={key==='externalId'?studentIdMaxLength:100} required={key!=='preferredName'}
+          readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>)}
+    </AdminEvenControlForm>;
+
 }
 
 export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=false}:{open:boolean;onDismiss:()=>void;restoreFocus:()=>HTMLElement|null|undefined;reviewFirst?:boolean}){
@@ -184,16 +184,11 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
           <EnrollmentHistory/>
         </AdminHistoryMenu></Flex>}
         {reviewFirst&&reviews}
-        <form onSubmit={openSession}>
-          <Flex direction="column" gap="3">
-            <Heading size="3">Open a session</Heading>
-            <AdminFormFields>
-              <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
-              <AdminTextField label="Expires in hours" type="number" min={1} max={168} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
-            </AdminFormFields>
-            <AdminFormActions><AdminPrimaryButton type="submit" disabled={busy}>Open session</AdminPrimaryButton></AdminFormActions>
-          </Flex>
-        </form>
+        <AdminEvenControlForm onSubmit={openSession} header={<Heading size="3">Open a session</Heading>}
+            actions={<AdminPrimaryButton type="submit" disabled={busy}>Open session</AdminPrimaryButton>}>
+          <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
+          <AdminTextField label="Expires in hours" type="number" min={1} max={168} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
+        </AdminEvenControlForm>
         <Heading size="3">Sessions</Heading>
         {!data?(busy?<AdminLoading>Loading enrollment…</AdminLoading>:error?null:<AdminEmptyState>Could not load enrollment</AdminEmptyState>):
           data.sessions.length===0?<AdminEmptyState>No enrollment links yet</AdminEmptyState>:

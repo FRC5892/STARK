@@ -3,7 +3,7 @@ import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson } from './admin-api.js';
-import { AdminButton, AdminCheckbox, AdminError, AdminFileField, AdminFormActions, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
+import { AdminButton, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
 import { EnrollmentManagement, useOpenEnrollments } from './enrollment.js';
@@ -140,11 +140,16 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
     {!accessDenied&&openEnrollments.isError&&<Text size="2" color="gray">Can’t check enrollment status</Text>}
     <EnrollmentManagement open={enrollmentOpen} reviewFirst={reviewFirst} onDismiss={()=>setEnrollmentOpen(false)} restoreFocus={enrollmentTrigger}/>
     {downloadError&&<AdminError>{downloadError}</AdminError>}
-    {open&&<AdminDialog id="student-import-dialog" title="Import student roster"
+    {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"
       description="Choose a UTF-8 CSV with Student ID, First name, and Last name. Preferred name, Graduation year, and Active are optional."
       onDismiss={close} restoreFocus={menuTrigger}>
-      <Flex direction="column" gap="3" data-reload-busy={busy} data-reload-dirty={Boolean(csv)}>
-        <AdminFileField label="CSV file" accept=".csv,text/csv" disabled={busy} onChange={event=>void chooseFile(event)}/>
+      <AdminEvenControlPanel data-reload-busy={busy} data-reload-dirty={Boolean(csv)}
+        leading={<AdminButton disabled={busy} onClick={close}>Close</AdminButton>}
+        actions={<>{!preview&&csv&&<AdminButton disabled={busy} onClick={()=>void inspect(csv)}>Preview again</AdminButton>}
+          <AdminPrimaryButton disabled={busy||!preview||!writeCount||counts.invalid>0} onClick={()=>void commit()}>
+            {writeCount?`Import ${writeCount} ${writeCount===1?'student':'students'}`:'Import'}
+          </AdminPrimaryButton></>}
+        beforeActions={error||busy||preview?<Flex direction="column" gap="3">
         {error&&<AdminError>{error}</AdminError>}
         {busy&&<Text size="2" role="status">{preview?'Importing…':'Checking file…'}</Text>}
         {preview&&<>
@@ -168,13 +173,9 @@ export function StudentOperations({disabled,accessDenied,onImported,children}:{d
           </ScrollArea>
           {counts.complete>0&&<AdminCheckbox label="Complete the ID-only records shown above" checked={complete} disabled={busy} onCheckedChange={setComplete}/>}
         </>}
-        <AdminFormActions leading={<AdminButton disabled={busy} onClick={close}>Close</AdminButton>}>
-          {!preview&&csv&&<AdminButton disabled={busy} onClick={()=>void inspect(csv)}>Preview again</AdminButton>}
-          <AdminPrimaryButton disabled={busy||!preview||!writeCount||counts.invalid>0} onClick={()=>void commit()}>
-            {writeCount?`Import ${writeCount} ${writeCount===1?'student':'students'}`:'Import'}
-          </AdminPrimaryButton>
-        </AdminFormActions>
-      </Flex>
+        </Flex>:undefined}>
+        <AdminFileField label="CSV file" accept=".csv,text/csv" disabled={busy} onChange={event=>void chooseFile(event)}/>
+      </AdminEvenControlPanel>
     </AdminDialog>}
   </Flex>;
 }

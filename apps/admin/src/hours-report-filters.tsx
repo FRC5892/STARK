@@ -1,7 +1,7 @@
 import { Badge, Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { isReportSort, reportHoursPattern, reportHoursToMs, reportSearchMaxLength, type ReportSort } from '@stark/shared';
-import { AdminButton, AdminError, AdminFormActions, AdminIconButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminButton, AdminError, AdminEvenControlForm, AdminIconButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -64,31 +64,26 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
       strokeLinecap="round" aria-hidden="true" focusable="false"><path d="m4 4 8 8m0-8-8 8"/></svg>
   </AdminIconButton>;
-  const form=
-      <Flex asChild direction="column" gap="3">
-        <form noValidate data-reload-dirty={dirty} onSubmit={apply}>
-          {!mobile&&<Flex align="center" justify="between" gap="2"><Text weight="bold" size="3">Filters and sorting</Text>{closeButton}</Flex>}
-          <AdminTextField ref={searchRef} label="Search students" type="search" value={draft.search} placeholder="Name or ID"
-            maxLength={reportSearchMaxLength} autoComplete="off" onChange={event=>update({...draft,search:event.target.value})}/>
-          <AdminSelectField label="Sort by" value={draft.sort}
-            onValueChange={sort=>{if(isReportSort(sort))update({...draft,sort});}}>
-            {Object.entries(sortLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-          </AdminSelectField>
-          <Flex role="group" aria-labelledby={boundsLabel} direction="column" gap="1">
-            <Text id={boundsLabel} size="2" weight="medium">Total hours</Text>
-            <Grid columns="2" gap="3">
-              <AdminTextField label="min" inlineLabel inputMode="decimal" value={draft.min}
-                maxLength={9} onChange={event=>update({...draft,min:event.target.value})}/>
-              <AdminTextField label="max" inlineLabel inputMode="decimal" value={draft.max}
-                maxLength={9} onChange={event=>update({...draft,max:event.target.value})}/>
-            </Grid>
-          </Flex>
-          {error&&<AdminError>{error}</AdminError>}
-          <AdminFormActions leading={<AdminButton onClick={()=>update(defaultHoursFilters())}>Reset</AdminButton>}>
-            <AdminPrimaryButton type="submit">Apply filters</AdminPrimaryButton>
-          </AdminFormActions>
-        </form>
-      </Flex>;
+  const form=<AdminEvenControlForm noValidate data-reload-dirty={dirty} onSubmit={apply}
+      beforeActions={error&&<AdminError>{error}</AdminError>}
+      leading={<AdminButton onClick={()=>update(defaultHoursFilters())}>Reset</AdminButton>}
+      actions={<AdminPrimaryButton type="submit">Apply filters</AdminPrimaryButton>}>
+    <AdminTextField ref={searchRef} label="Search students" type="search" value={draft.search} placeholder="Name or ID"
+      maxLength={reportSearchMaxLength} autoComplete="off" onChange={event=>update({...draft,search:event.target.value})}/>
+    <AdminSelectField label="Sort by" value={draft.sort}
+      onValueChange={sort=>{if(isReportSort(sort))update({...draft,sort});}}>
+      {Object.entries(sortLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
+    </AdminSelectField>
+    <Flex role="group" aria-labelledby={boundsLabel} direction="column" gap="1">
+      <Text id={boundsLabel} size="2" weight="medium">Total hours</Text>
+      <Grid columns="2" gap="3">
+        <AdminTextField label="min" inlineLabel inputMode="decimal" value={draft.min}
+          maxLength={9} onChange={event=>update({...draft,min:event.target.value})}/>
+        <AdminTextField label="max" inlineLabel inputMode="decimal" value={draft.max}
+          maxLength={9} onChange={event=>update({...draft,max:event.target.value})}/>
+      </Grid>
+    </Flex>
+  </AdminEvenControlForm>;
   if(mobile)return <>
     {button}
     {open&&<AdminDialog id="hours-filter-dialog" title="Filters and sorting" keyboardSafe titleActions={closeButton}
@@ -98,7 +93,10 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
     <Popover.Trigger>{button}</Popover.Trigger>
     <Popover.Content align="end" width="320px" maxWidth="calc(100vw - 24px)" size="3" aria-label="Filters and sorting"
       onOpenAutoFocus={event=>{event.preventDefault();searchRef.current?.focus();}}>
-      {form}
+      <Flex direction="column" gap="3">
+        <Flex align="center" justify="between" gap="2"><Text weight="bold" size="3">Filters and sorting</Text>{closeButton}</Flex>
+        {form}
+      </Flex>
     </Popover.Content>
   </Popover.Root>;
 }

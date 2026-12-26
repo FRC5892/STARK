@@ -2,7 +2,7 @@ import { Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminAddForm, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminFormFields, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminEvenControlForm, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useState, type FormEvent } from 'react';
@@ -165,25 +165,22 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           </Table.Root>}
       </section>
       {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent" onDismiss={closeAdd}>
-        <AdminAddForm onSubmit={add} aria-labelledby="admin-add-dialog-title" feedback={feedback('approve')}
+        <AdminEvenControlForm onSubmit={add} aria-labelledby="admin-add-dialog-title" feedback={feedback('approve')}
           actions={<><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
           <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
           <AdminSelectField label="Role" value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
-        </AdminAddForm>
+        </AdminEvenControlForm>
       </AdminDialog>}
       {draft&&<AdminDialog formLayout id="admin-edit-dialog" title="Edit user" description={draft.original.email} onDismiss={closeEdit}>
-        <Flex asChild direction="column" gap="3"><form aria-labelledby="admin-edit-dialog-title" onSubmit={save}>
-          <AdminFormFields>
+        <AdminEvenControlForm aria-labelledby="admin-edit-dialog-title" onSubmit={save} feedback={feedback('edit')}
+          actions={<><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
+            <AdminPrimaryButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminPrimaryButton></>}>
             <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>
               <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
             </AdminSelectField>
             <AdminAvailabilityField label="Account status" checked={draft.active}
               disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
-          </AdminFormFields>
-          <AdminFormActions><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
-            <AdminPrimaryButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminPrimaryButton></AdminFormActions>
-          {feedback('edit')}
-        </form></Flex>
+        </AdminEvenControlForm>
       </AdminDialog>}
       {confirmation&&<AdminConfirmationDialog id="user-access-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}
     </section>

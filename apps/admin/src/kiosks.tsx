@@ -2,7 +2,7 @@ import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './a
 import { useMediaQuery } from './use-media-query.js';
 import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminAddForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminFormFields, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
 import { HttpError } from 'ra-core';
@@ -268,29 +268,23 @@ export function KioskManagement(){
           </Table.Root>}
       </section>
       {showAdd&&<AdminDialog formLayout id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>
-        <AdminAddForm aria-labelledby="kiosk-add-dialog-title" onSubmit={pair} feedback={feedback('pair')}
+        <AdminEvenControlForm aria-labelledby="kiosk-add-dialog-title" onSubmit={pair} feedback={feedback('pair')}
           actions={<><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
           <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>
           <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
-        </AdminAddForm>
+        </AdminEvenControlForm>
       </AdminDialog>}
       {draft&&<AdminDialog formLayout id="kiosk-edit-dialog" title="Edit kiosk" onDismiss={closeEdit}>
-        <Flex asChild direction="column" gap="3">
-          <form aria-labelledby="kiosk-edit-dialog-title" onSubmit={saveEdit}>
-            <AdminFormFields>
+        <AdminEvenControlForm aria-labelledby="kiosk-edit-dialog-title" onSubmit={saveEdit} feedback={feedback('edit')}
+          leading={<AdminButton color="red" disabled={busy||!editedDevice||editedDevice.status==='revoked'}
+              onClick={()=>{if(editedDevice)revoke(editedDevice);}}>Revoke</AdminButton>}
+          actions={<><AdminButton disabled={actionBusy} onClick={closeEdit}>Cancel</AdminButton>
+              <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton></>}>
               <AdminTextField label="Kiosk name" value={draft.value} data-reload-value={draft.original}
                   onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'}/>
               <AdminAvailabilityField label="Kiosk status" checked={draft.enabled}
                 disabled={busy||!editedDevice||editedDevice.status==='revoked'} onCheckedChange={enabled=>setDraft({...draft,enabled})}/>
-            </AdminFormFields>
-            <AdminFormActions leading={<AdminButton color="red" disabled={busy||!editedDevice||editedDevice.status==='revoked'}
-              onClick={()=>{if(editedDevice)revoke(editedDevice);}}>Revoke</AdminButton>}>
-              <AdminButton disabled={actionBusy} onClick={closeEdit}>Cancel</AdminButton>
-              <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton>
-            </AdminFormActions>
-            {feedback('edit')}
-          </form>
-        </Flex>
+        </AdminEvenControlForm>
       </AdminDialog>}
       {confirmation&&<AdminConfirmationDialog id="kiosk-action-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}
     </section>

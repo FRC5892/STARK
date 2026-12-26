@@ -1,8 +1,8 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Button,Flex,Text,Theme} from '@radix-ui/themes';
+import {Button,Text,Theme} from '@radix-ui/themes';
 import '@radix-ui/themes/styles.css';
-import {FormPrimaryButton,FormGraduationYearField,FormTextField} from '../../../packages/shared/ui/radix-form.js';
+import {FormEvenControlForm,FormPrimaryButton,FormGraduationYearField,FormTextField} from '../../../packages/shared/ui/radix-form.js';
 import {useMediaQuery} from '../../../packages/shared/ui/use-media-query.js';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
 import {studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
@@ -80,11 +80,13 @@ function Enrollment(){
       {screen==='loading'?<p role="status">Checking enrollment link…</p>:
       screen==='closed'?<><h2>You need an enrollment link</h2><p>Ask a mentor for a new link</p></>:
       screen==='unavailable'?<><h2>Can’t open enrollment</h2><p>Check your connection and try again</p>
-        <Button variant="soft" color="gray" onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</Button></>:
+        <Button size="3" variant="soft" color="gray" onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</Button></>:
       screen==='sent'?<><h2 tabIndex={-1} ref={node=>node?.focus()}>Enrollment received</h2>
         <p>A mentor may check your details. This doesn’t check you in for attendance.</p></>:
       <><h2>{session?.name}</h2><p>Enter your details for the team roster</p>
-        <Flex asChild direction="column" gap="3"><form onSubmit={send}>
+        <FormEvenControlForm onSubmit={send}
+          beforeActions={error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}
+          actions={<FormPrimaryButton type="submit" size="3" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</FormPrimaryButton>}>
           <FormTextField label="Student ID" required inputMode="numeric" pattern={studentIdPattern} autoComplete="off" maxLength={studentIdMaxLength}
             value={draft.externalId} disabled={saving} onChange={e=>update('externalId',e.target.value)}/>
           <FormTextField label="First name" required autoComplete="given-name" maxLength={100}
@@ -94,9 +96,7 @@ function Enrollment(){
           <FormTextField label="Preferred first name (optional)" autoComplete="nickname" maxLength={100}
             value={draft.preferredName} disabled={saving} onChange={e=>update('preferredName',e.target.value)}/>
           <FormGraduationYearField required value={draft.graduationYear} disabled={saving} onValueChange={value=>update('graduationYear',value)}/>
-          {error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}
-          <FormPrimaryButton type="submit" size="4" mt="5" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</FormPrimaryButton>
-        </form></Flex>
+        </FormEvenControlForm>
       </>}
     </section>
   </main></Theme>;

@@ -114,9 +114,15 @@ for(const width of [320,390,951]) {
       await expect(control).toBeVisible();
       expect((await control.boundingBox())!.height).toBe(height);
     }
-    const [statusBox,sortBox]=await Promise.all([status.boundingBox(),sort.boundingBox()]);
-    if(width===320)expect(sortBox!.y).toBeGreaterThan(statusBox!.y);
-    else expect(sortBox!.y).toBe(statusBox!.y);
+    const [searchBox,statusBox,sortBox]=await Promise.all([search.boundingBox(),status.boundingBox(),sort.boundingBox()]);
+    if(width===320){
+      expect(statusBox!.y-searchBox!.y-searchBox!.height).toBeCloseTo(48,0);
+      expect(sortBox!.y-statusBox!.y-statusBox!.height).toBeCloseTo(48,0);
+    }else{
+      expect(sortBox!.y).toBe(statusBox!.y);
+      if(width===390)expect(statusBox!.y-searchBox!.y-searchBox!.height).toBeCloseTo(48,0);
+      else expect(statusBox!.y).toBe(searchBox!.y);
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/student-filters-${width}.png`});
   });

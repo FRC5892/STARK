@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectFieldRhythm} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows} from './shared-form-checks';
 import { test, expect, type Page } from '@playwright/test';
 
 const email = 'synthetic-'+'x'.repeat(55)+'@gmail.com';
@@ -158,7 +158,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const edit=page.getByRole('dialog',{name:'Edit user'});
       await expectStandardFields(edit,1);
       await expectLargeActions(edit);
-      await expectFieldRhythm(edit,2);
+      await expectEvenControlRows(edit,2);
       const access=edit.getByRole('switch',{name:'Account status'});
       const saveAccess=edit.getByRole('button',{name:'Save'});
       await expect(access).toBeChecked();

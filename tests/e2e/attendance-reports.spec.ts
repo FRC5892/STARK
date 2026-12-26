@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const avery={id:'avery',studentName:'Avery Example',completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
@@ -41,7 +41,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     expect(startBox).not.toBeNull();
     expect(endBox).not.toBeNull();
     if(width===320) {
-      expect(endBox!.y).toBeGreaterThan(startBox!.y+startBox!.height);
+      expect(endBox!.y-startBox!.y-startBox!.height).toBeCloseTo(48,0);
       expect(endBox!.x).toBe(startBox!.x);
     } else {
       expect(endBox!.y).toBe(startBox!.y);
@@ -57,7 +57,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       expect(endBox?.y).toBe(applyBox?.y);
       expect(endBox?.height).toBe(applyBox?.height);
     } else {
-      expect(applyBox!.y).toBeGreaterThan(endBox!.y+endBox!.height);
+      expect(applyBox!.y-endBox!.y-endBox!.height).toBeCloseTo(48,0);
       expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
@@ -249,6 +249,7 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     await expect(totalHours).toHaveCSS('row-gap','4px');
     await expect(totalHours.getByLabel('min',{exact:true})).toBeVisible();
     await expect(totalHours.getByLabel('max',{exact:true})).toBeVisible();
+    await expectEvenControlRows(menu,3);
     // The labels live in the fields, not on a separate row.
     await expect(totalHours.locator('.rt-TextFieldRoot label')).toHaveText(['min','max']);
     await expect.poll(()=>totalHours.evaluate(el=>{

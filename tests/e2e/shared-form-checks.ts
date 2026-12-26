@@ -29,35 +29,43 @@ export async function expectLargeActions(scope:Locator){
   })).toBe(true);
 }
 
-// The field groups have an even 24px rhythm; measure after dialog animations.
-export async function expectFieldRhythm(scope:Locator,count:number,footerGap=24){
-  const stack=scope.locator('[data-admin-form-fields]');
-  await expect(stack.locator(':scope > *')).toHaveCount(count);
-  await expect(stack).toHaveCSS('row-gap','24px');
-  await expect.poll(()=>stack.evaluate((el,gap)=>{
-    const groups=[...el.children].map(child=>child.getBoundingClientRect());
-    const footer=el.parentElement?.querySelector('[data-admin-form-actions]')?.getBoundingClientRect();
-    const closeEnough=groups.slice(1).every((group,index)=>Math.abs(group.top-groups[index].bottom-24)<=1);
-    return closeEnough&&!!footer&&Math.abs(footer.top-el.getBoundingClientRect().bottom-gap)<=1;
-  },footerGap)).toBe(true);
+// Each distinct row has 40px controls on an identical 88px pitch.
+// For Hours, the bounds and action rows each hold two side-by-side controls.
+export async function expectEvenControlRows(scope:Locator,count:number){
+  await expect(scope.locator('[data-form-fields]')).toHaveCSS('row-gap','24px');
+  await expect.poll(()=>scope.evaluate((el,rowCount)=>{
+    const fields=el.querySelector('[data-form-fields]');
+    const footer=el.querySelector('[data-form-actions]');
+    if(!fields||!footer)return false;
+    const selector='.rt-TextFieldRoot, .rt-SelectTrigger, [data-form-control-slot], .rt-Button';
+    const controls=[...fields.querySelectorAll(selector)].map(control=>control.getBoundingClientRect());
+    const actions=[...footer.querySelectorAll('.rt-Button')].map(control=>control.getBoundingClientRect());
+    if(!controls.length||!actions.length)return false;
+    const tops:number[]=[];
+    for(const control of controls)if(!tops.some(top=>Math.abs(top-control.top)<=1))tops.push(control.top);
+    tops.sort((a,b)=>a-b);
+    if(tops.length!==rowCount)return false;
+    const start=tops[0];
+    const actionTops:number[]=[];
+    for(const action of actions)if(!actionTops.some(top=>Math.abs(top-action.top)<=1))actionTops.push(action.top);
+    actionTops.sort((a,b)=>a-b);
+    return [...controls,...actions].every(control=>Math.abs(control.height-40)<=1)
+      &&tops.every((top,index)=>Math.abs(top-start-index*88)<=1)
+      &&actionTops.every((top,index)=>Math.abs(top-start-(rowCount+index)*88)<=1);
+  },count)).toBe(true);
 }
 
 export async function expectAddDialogRhythm(scope:Locator){
-  await expectFieldRhythm(scope,2,48);
+  await expectEvenControlRows(scope,2);
   await expect(scope.locator('[data-admin-trailing-actions]')).toHaveCSS('column-gap','24px');
   await expect.poll(()=>scope.evaluate(el=>{
     const description=el.querySelector('[id$="-description"]');
-    const fields=el.querySelector('[data-admin-form-fields]');
+    const fields=el.querySelector('[data-form-fields]');
     const footer=el.querySelector('[data-admin-trailing-actions]');
     if(!description||!fields||!footer)return false;
     const controls=[...footer.children].map(child=>child.getBoundingClientRect());
-    const inputs=[...fields.querySelectorAll('.rt-TextFieldRoot, .rt-SelectTrigger')].map(field=>field.getBoundingClientRect());
-    if(inputs.length!==2||controls.length!==2)return false;
-    const pitch=inputs[1].top-inputs[0].top;
+    if(controls.length!==2)return false;
     return Math.abs(fields.getBoundingClientRect().top-description.getBoundingClientRect().bottom-24)<=1
-      &&Math.abs(controls[1].left-controls[0].right-24)<=1
-      &&Math.abs(controls[1].top-controls[0].top)<=1
-      &&Math.abs(controls[0].top-inputs[1].top-pitch)<=1
-      &&[...inputs,...controls].every(control=>Math.abs(control.height-40)<=1);
+      &&Math.abs(controls[1].left-controls[0].right-24)<=1;
   })).toBe(true);
 }
