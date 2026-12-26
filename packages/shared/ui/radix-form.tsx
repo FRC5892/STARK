@@ -43,11 +43,12 @@ export function FormFieldHint({children}:{children?:ReactNode}) {
 }
 
 // Optional read-only context stays next to the label without becoming the
-// field's accessible name. Long values can wrap within the field width.
+// field's accessible name. Keep the entire detail on one flex line when it
+// fits the field width; only values wider than a full row may wrap internally.
 function FormFieldLabel({id,label,detail,detailId}:{id:string;label:string;detail?:string;detailId?:string}){
   const text=<Text as="label" size="2" weight="medium" htmlFor={id}>{label}</Text>;
   return detail===undefined?text:<Flex align="baseline" wrap="wrap" gapX="2" gapY="0" minWidth="0">
-    {text}<Text size="2" color="gray" id={detailId} style={{overflowWrap:'anywhere',minWidth:0,maxWidth:'100%'}}>{detail}</Text>
+    {text}<Text size="2" color="gray" id={detailId} style={{flex:'0 0 auto',width:'max-content',maxWidth:'100%',overflowWrap:'anywhere'}}>{detail}</Text>
   </Flex>;
 }
 

@@ -218,6 +218,24 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(review.getByLabel('Student ID',{exact:true})).toHaveJSProperty('readOnly',true);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review dialog.png',animations:'disabled'});
   await page.setViewportSize({width:320,height:844});
+  // This label plus its detail cannot fit the narrow field width. The whole
+  // current value moves below the label, not just its final word.
+  const preferredLabel=review.locator('label').filter({hasText:'Preferred first name (optional)'});
+  const preferredDetail=preferredLabel.locator('..').getByText('Current: Not set',{exact:true});
+  await expect.poll(()=>preferredDetail.evaluate(el=>{
+    const label=el.parentElement!.querySelector('label')!;
+    const a=label.getBoundingClientRect(),b=el.getBoundingClientRect();
+    const range=document.createRange();
+    range.selectNodeContents(el);
+    const lines=[...range.getClientRects()].filter(r=>r.width>0);
+    return b.top>=a.bottom-1&&Math.abs(b.left-a.left)<=1&&lines.length===1;
+  })).toBe(true);
+  // Shorter label/detail pairs remain inline even at the narrow width.
+  const lastLabel=review.locator('label').filter({hasText:'Last name'});
+  await expect.poll(()=>lastLabel.locator('..').getByText('Current: Previous',{exact:true}).evaluate(el=>{
+    const a=el.parentElement!.querySelector('label')!.getBoundingClientRect(),b=el.getBoundingClientRect();
+    return Math.abs(a.top-b.top)<=1&&b.left>a.right;
+  })).toBe(true);
   await expect(review.getByLabel('Graduation year',{exact:true})).toHaveAccessibleDescription('Current: 2016');
   expect(await review.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await review.evaluate(el=>el.clientWidth));
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review narrow.png',animations:'disabled'});
@@ -329,6 +347,13 @@ test('review labels wrap long current values and omit comparisons for unmatched 
   const dialog=page.getByRole('dialog',{name:'Review enrollment'});
   const firstName=dialog.getByLabel('First name',{exact:true});
   await expect(firstName).toHaveAccessibleDescription('Current: '+longName);
+  const longDetail=dialog.getByText('Current: '+longName,{exact:true});
+  await expect.poll(()=>longDetail.evaluate(el=>{
+    const label=el.parentElement!.querySelector('label')!;
+    const a=label.getBoundingClientRect(),b=el.getBoundingClientRect(),row=el.parentElement!.getBoundingClientRect();
+    const range=document.createRange();range.selectNodeContents(el);
+    return b.top>=a.bottom-1&&Math.abs(b.left-a.left)<=1&&b.right<=row.right+1&&range.getClientRects().length>1;
+  })).toBe(true);
   await expect(dialog.getByRole('combobox',{name:'Graduation year'})).toHaveAccessibleDescription('Current: Not set');
   await expect(dialog.getByLabel('Preferred first name (optional)',{exact:true})).toHaveAccessibleDescription('Current: Not set');
   expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
