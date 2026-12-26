@@ -163,6 +163,11 @@ test('History header remains visible while paging and closing long records',asyn
     expect(await dialog.evaluate(el=>el.scrollTop)).toBe(0);
   }
   await scrollRecords();
+  // Separate pagination from the last record while keeping it within the scroll area.
+  await expect.poll(async()=>{
+    const [record,previous]=await Promise.all([dialog.getByRole('listitem').last().boundingBox(),dialog.getByRole('button',{name:'Previous'}).boundingBox()]);
+    return record&&previous?previous.y-record.y-record.height:0;
+  }).toBeGreaterThanOrEqual(23);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/History fixed header scrolled.png',animations:'disabled'});
   await expect(dialog.getByRole('button',{name:'Previous'})).toBeDisabled();
   expect(pages).toEqual(['1']);

@@ -22,7 +22,7 @@ export function HistoryPagination({page,busy,hasNext,onPage}:{
   page:number;busy:boolean;hasNext?:boolean;onPage:(page:number)=>void;
 }) {
   if(page===1&&!hasNext)return null;
-  return <Flex justify="between" align="center" gap="2" wrap="wrap">
+  return <Flex justify="between" align="center" gap="2" wrap="wrap" mt="3">
     <AdminButton disabled={page===1||busy} onClick={()=>onPage(page-1)}>Previous</AdminButton>
     <Text size="2" wrap="nowrap" aria-live="polite">Page {page}</Text>
     <AdminButton disabled={!hasNext||busy} onClick={()=>onPage(page+1)}>Next</AdminButton>
