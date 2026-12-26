@@ -201,7 +201,33 @@ test('closed enrollment with pending review stays visible and history opens in a
   const review=page.getByRole('dialog',{name:'Review enrollment'});
   await expectStandardFields(review,5);
   await expectLargeActions(review);
-  await expectEvenControlRows(review,5);
+  // Label details may wrap at different widths depending on the installed
+  // system font. Enforce the shared gaps relative to the actual label row,
+  // not a fixed 88px pitch when a label legitimately takes two lines.
+  const expectReviewRhythm=async()=>{
+    await expect(review.locator('[data-form-fields]')).toHaveCSS('row-gap','24px');
+    await expect.poll(()=>review.evaluate(el=>{
+      const fields=el.querySelector('[data-form-fields]')!;
+      const footer=el.querySelector('[data-form-actions]')!;
+      const rows=[...fields.children].map(row=>({
+        group:row.getBoundingClientRect(),
+        label:row.querySelector('label')!.parentElement!.getBoundingClientRect(),
+        control:row.querySelector('.rt-TextFieldRoot, .rt-SelectTrigger')!.getBoundingClientRect(),
+      }));
+      const actions=[...footer.querySelectorAll('.rt-Button')].map(button=>button.getBoundingClientRect());
+      const actionRows=[...new Set(actions.map(rect=>Math.round(rect.top)))].sort((a,b)=>a-b);
+      const close=(actual:number,expected:number)=>Math.abs(actual-expected)<=1;
+      return {
+        count:rows.length,
+        controls:rows.every(row=>close(row.control.height,40)),
+        labelGap:rows.every(row=>close(row.control.top-row.label.bottom,4)),
+        rowGap:rows.every((row,index)=>index===0||close(row.group.top-rows[index-1]!.group.bottom,24)),
+        actionGap:close(actionRows[0]!-rows.at(-1)!.control.bottom,48),
+        wrappedActions:actionRows.every((top,index)=>index===0||close(top-actionRows[index-1]!,88)),
+      };
+    })).toEqual({count:5,controls:true,labelGap:true,rowGap:true,actionGap:true,wrappedActions:true});
+  };
+  await expectReviewRhythm();
   const comparisons=[
     ['Student ID','00007401'],['First name','Casey'],['Last name','Previous'],
     ['Preferred first name (optional)','Not set'],['Graduation year','2016'],
@@ -218,6 +244,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(review.getByLabel('Student ID',{exact:true})).toHaveJSProperty('readOnly',true);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review dialog.png',animations:'disabled'});
   await page.setViewportSize({width:320,height:844});
+  await expectReviewRhythm();
   // This label plus its detail cannot fit the narrow field width. The whole
   // current value moves below the label, not just its final word.
   const preferredLabel=review.locator('label').filter({hasText:'Preferred first name (optional)'});
