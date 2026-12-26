@@ -4,14 +4,17 @@ import { Button, Flex, Select, Text, TextField } from '@radix-ui/themes';
 // Use the same 40px stock Radix fields in Admin dialogs, filters and
 // public enrollment. The shared components own size and surface, not callers.
 const fieldAppearance = {size:'3',variant:'surface'} as const;
-type TextFieldProps = {label:string;className?:string;'data-reload-value'?:string} & Omit<ComponentProps<typeof TextField.Root>,'size'|'variant'>;
+type TextFieldProps = {label:string;inlineLabel?:boolean;className?:string;'data-reload-value'?:string} & Omit<ComponentProps<typeof TextField.Root>,'size'|'variant'>;
 
-export function FormTextField({label,className,id,...props}:TextFieldProps) {
+export function FormTextField({label,inlineLabel=false,className,id,children,...props}:TextFieldProps) {
   const generated=useId();
   const inputId=id??generated;
   return <Flex direction="column" gap="1" className={className}>
-    <Text as="label" size="2" weight="medium" htmlFor={inputId}>{label}</Text>
-    <TextField.Root id={inputId} {...props} {...fieldAppearance}/>
+    {!inlineLabel&&<Text as="label" size="2" weight="medium" htmlFor={inputId}>{label}</Text>}
+    <TextField.Root id={inputId} {...props} {...fieldAppearance}>
+      {inlineLabel&&<TextField.Slot><Text as="label" size="2" weight="medium" htmlFor={inputId}>{label}</Text></TextField.Slot>}
+      {children}
+    </TextField.Root>
   </Flex>;
 }
 

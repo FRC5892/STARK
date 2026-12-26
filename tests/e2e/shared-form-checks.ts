@@ -30,20 +30,20 @@ export async function expectLargeActions(scope:Locator){
 }
 
 // The field groups have an even 24px rhythm; measure after dialog animations.
-export async function expectFieldRhythm(scope:Locator,count:number){
+export async function expectFieldRhythm(scope:Locator,count:number,footerGap=24){
   const stack=scope.locator('[data-admin-form-fields]');
   await expect(stack.locator(':scope > *')).toHaveCount(count);
   await expect(stack).toHaveCSS('row-gap','24px');
-  await expect.poll(()=>stack.evaluate(el=>{
+  await expect.poll(()=>stack.evaluate((el,gap)=>{
     const groups=[...el.children].map(child=>child.getBoundingClientRect());
     const footer=el.parentElement?.querySelector('[data-admin-form-actions]')?.getBoundingClientRect();
     const closeEnough=groups.slice(1).every((group,index)=>Math.abs(group.top-groups[index].bottom-24)<=1);
-    return closeEnough&&!!footer&&Math.abs(footer.top-el.getBoundingClientRect().bottom-24)<=1;
-  })).toBe(true);
+    return closeEnough&&!!footer&&Math.abs(footer.top-el.getBoundingClientRect().bottom-gap)<=1;
+  },footerGap)).toBe(true);
 }
 
 export async function expectAddDialogRhythm(scope:Locator){
-  await expectFieldRhythm(scope,2);
+  await expectFieldRhythm(scope,2,48);
   await expect(scope.locator('[data-admin-trailing-actions]')).toHaveCSS('column-gap','24px');
   await expect.poll(()=>scope.evaluate(el=>{
     const description=el.querySelector('[id$="-description"]');
@@ -51,7 +51,13 @@ export async function expectAddDialogRhythm(scope:Locator){
     const footer=el.querySelector('[data-admin-trailing-actions]');
     if(!description||!fields||!footer)return false;
     const controls=[...footer.children].map(child=>child.getBoundingClientRect());
+    const inputs=[...fields.querySelectorAll('.rt-TextFieldRoot, .rt-SelectTrigger')].map(field=>field.getBoundingClientRect());
+    if(inputs.length!==2||controls.length!==2)return false;
+    const pitch=inputs[1].top-inputs[0].top;
     return Math.abs(fields.getBoundingClientRect().top-description.getBoundingClientRect().bottom-24)<=1
-      &&controls.length===2&&Math.abs(controls[1].left-controls[0].right-24)<=1;
+      &&Math.abs(controls[1].left-controls[0].right-24)<=1
+      &&Math.abs(controls[1].top-controls[0].top)<=1
+      &&Math.abs(controls[0].top-inputs[1].top-pitch)<=1
+      &&[...inputs,...controls].every(control=>Math.abs(control.height-40)<=1);
   })).toBe(true);
 }

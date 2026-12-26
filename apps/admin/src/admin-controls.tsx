@@ -93,11 +93,22 @@ export function AdminFormFields({children}:{children:ReactNode}) {
   return <Flex direction="column" gap={adminFormSectionGap} minWidth="0" data-admin-form-fields>{children}</Flex>;
 }
 
-export function AdminFormActions({leading,children}:{leading?:ReactNode;children:ReactNode}) {
-  return <AdminLargeActions><Flex mt="3" gap="3" wrap="wrap" align="center" justify="end" data-admin-form-actions>
+export function AdminFormActions({leading,children,alignControlRows=false}:{leading?:ReactNode;children:ReactNode;alignControlRows?:boolean}) {
+  return <AdminLargeActions><Flex mt={alignControlRows?adminFormSectionGap:'3'} gap="3" wrap="wrap" align="center" justify="end" data-admin-form-actions>
     {leading&&<Box mr="auto">{leading}</Box>}
     <Flex gap={adminFormSectionGap} wrap="wrap" justify="end" minWidth="0" maxWidth="100%" data-admin-trailing-actions>{children}</Flex>
   </Flex></AdminLargeActions>;
+}
+
+// In short Add forms, each field has a 24px label track above the
+// 40px control. Reserve that same track before the button row, so every
+// control has equal height and equal vertical pitch.
+export function AdminAddForm({children,actions,feedback,...props}:ComponentProps<'form'>&{actions:ReactNode;feedback?:ReactNode}) {
+  return <Flex asChild direction="column" gap={adminFormSectionGap}><form {...props}>
+    <AdminFormFields>{children}</AdminFormFields>
+    <AdminFormActions alignControlRows>{actions}</AdminFormActions>
+    {feedback}
+  </form></Flex>;
 }
 
 export function AdminButton({type='button',variant,color,highContrast,size,...props}:ComponentProps<typeof Button>) {

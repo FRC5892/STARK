@@ -77,9 +77,9 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
           <Flex role="group" aria-labelledby={boundsLabel} direction="column" gap="1">
             <Text id={boundsLabel} size="2" weight="medium">Total hours</Text>
             <Grid columns="2" gap="3">
-              <AdminTextField label="Minimum" inputMode="decimal" value={draft.min} placeholder="No minimum"
+              <AdminTextField label="min" inlineLabel inputMode="decimal" value={draft.min}
                 maxLength={9} onChange={event=>update({...draft,min:event.target.value})}/>
-              <AdminTextField label="Maximum" inputMode="decimal" value={draft.max} placeholder="No maximum"
+              <AdminTextField label="max" inlineLabel inputMode="decimal" value={draft.max}
                 maxLength={9} onChange={event=>update({...draft,max:event.target.value})}/>
             </Grid>
           </Flex>

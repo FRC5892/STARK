@@ -172,14 +172,14 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   await menu.getByRole('searchbox',{name:'Search students'}).fill('Avery');
   await menu.getByRole('combobox',{name:'Sort by'}).click();
   await page.getByRole('option',{name:'Total hours: high to low'}).click();
-  await menu.getByLabel('Minimum',{exact:true}).fill('5');
-  await menu.getByLabel('Maximum',{exact:true}).fill('3');
+  await menu.getByLabel('min',{exact:true}).fill('5');
+  await menu.getByLabel('max',{exact:true}).fill('3');
   await menu.getByRole('button',{name:'Apply filters'}).click();
   await expect(menu.getByRole('alert')).toBeVisible();
   // The modal hides background content from assistive tech, but the applied
   // criteria must still be unchanged until a valid submission.
   await expect(page.locator('[aria-label="Applied Hours filters"]')).toHaveText('Sort: Last name');
-  await menu.getByLabel('Minimum',{exact:true}).fill('1');
+  await menu.getByLabel('min',{exact:true}).fill('1');
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-menu-mobile.png'});
   const requested=page.waitForRequest(req=>{
     const p=new URL(req.url()).searchParams;
@@ -218,7 +218,7 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   // Persist numeric/sort preferences but remove search on access change.
   await trigger.click();
   await menu.getByRole('searchbox').fill('Avery');
-  await menu.getByLabel('Maximum',{exact:true}).fill('3');
+  await menu.getByLabel('max',{exact:true}).fill('3');
   await menu.getByRole('combobox').click();
   await page.getByRole('option',{name:'Total hours: low to high'}).click();
   await menu.getByRole('button',{name:'Apply filters'}).click();
@@ -247,8 +247,14 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     await expect(close).toHaveCSS('height','40px');
     const totalHours=menu.getByRole('group',{name:'Total hours',exact:true});
     await expect(totalHours).toHaveCSS('row-gap','4px');
-    await expect(totalHours.getByLabel('Minimum',{exact:true})).toBeVisible();
-    await expect(totalHours.getByLabel('Maximum',{exact:true})).toBeVisible();
+    await expect(totalHours.getByLabel('min',{exact:true})).toBeVisible();
+    await expect(totalHours.getByLabel('max',{exact:true})).toBeVisible();
+    // The labels live in the fields, not on a separate row.
+    await expect(totalHours.locator('.rt-TextFieldRoot label')).toHaveText(['min','max']);
+    await expect.poll(()=>totalHours.evaluate(el=>{
+      const controls=[...el.querySelectorAll('.rt-TextFieldRoot')].map(control=>control.getBoundingClientRect());
+      return controls.length===2&&Math.abs(controls[0].top-controls[1].top)<=1;
+    })).toBe(true);
     await expect(menu.getByRole('button',{name:'Cancel',exact:true})).toHaveCount(0);
     if(width>=900)await expect(menu.getByRole('searchbox')).toBeFocused();
     await menu.getByRole('searchbox').fill('Discard this draft');
@@ -261,7 +267,7 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     await menu.getByRole('searchbox').fill('Example');
     await menu.getByRole('combobox').click();
     await page.getByRole('option',{name:'Total hours: high to low'}).click();
-    await menu.getByLabel('Maximum',{exact:true}).fill('5');
+    await menu.getByLabel('max',{exact:true}).fill('5');
     await expectLargeActions(menu);
     const box=await menu.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);

@@ -2,7 +2,7 @@ import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './a
 import { useMediaQuery } from './use-media-query.js';
 import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminFormFields, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminAddForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminFormActions, AdminFormFields, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
 import { HttpError } from 'ra-core';
@@ -268,16 +268,11 @@ export function KioskManagement(){
           </Table.Root>}
       </section>
       {showAdd&&<AdminDialog formLayout id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd}>
-        <Flex asChild direction="column" gap="3">
-          <form aria-labelledby="kiosk-add-dialog-title" onSubmit={pair}>
-            <AdminFormFields>
-              <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>
-              <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
-            </AdminFormFields>
-            <AdminFormActions><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></AdminFormActions>
-            {feedback('pair')}
-          </form>
-        </Flex>
+        <AdminAddForm aria-labelledby="kiosk-add-dialog-title" onSubmit={pair} feedback={feedback('pair')}
+          actions={<><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
+          <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>
+          <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
+        </AdminAddForm>
       </AdminDialog>}
       {draft&&<AdminDialog formLayout id="kiosk-edit-dialog" title="Edit kiosk" onDismiss={closeEdit}>
         <Flex asChild direction="column" gap="3">
