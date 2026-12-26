@@ -29,7 +29,7 @@ All screenshots use synthetic sample data.
 
 **Admin · Mobile roster**
 
-<img src="docs/screenshots/readme/admin-students-mobile.png" width="320" alt="STARK Admin on a phone showing student search, filters and roster cards">
+<img src="docs/screenshots/readme/admin-students-mobile.png" width="320" alt="STARK Admin on a phone showing Roster and Enrollment tabs, filters and roster cards">
 
 ## Try it locally
 

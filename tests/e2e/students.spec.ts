@@ -176,7 +176,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
       Math.abs(statusBox.y-sortBox.y)<=1&&statusBox.x>=query.x+query.width&&sortBox.x>=statusBox.x+statusBox.width;
   }).toBe(true);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students wide.png',animations:'disabled'});
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students wide.png',fullPage:true,animations:'disabled'});
 });
 
 test('student operations offer CSV preview, explicit confirmation and export on phone',async({page})=>{
@@ -201,9 +201,6 @@ test('student operations offer CSV preview, explicit confirmation and export on 
   const menu=page.getByRole('button',{name:'Student roster operations'});
   await menu.focus();
   await menu.press('ArrowDown');
-  const enrollmentItem=page.getByRole('menuitem',{name:'Enrollment'});
-  await expect(enrollmentItem).toBeFocused();
-  await enrollmentItem.press('ArrowDown');
   const importItem=page.getByRole('menuitem',{name:'Import CSV'});
   const exportItem=page.getByRole('menuitem',{name:'Export CSV'});
   await expect(importItem).toBeFocused();
@@ -211,7 +208,7 @@ test('student operations offer CSV preview, explicit confirmation and export on 
   await expect(exportItem).toBeFocused();
   await importItem.hover();
   await expect(importItem).toHaveAttribute('data-highlighted','');
-  for(const item of [enrollmentItem,importItem,exportItem]) {
+  for(const item of [importItem,exportItem]) {
     await expect(item.locator('svg[aria-hidden="true"]')).toBeVisible();
   }
   const gap=await page.getByRole('menu').evaluate(el=>{

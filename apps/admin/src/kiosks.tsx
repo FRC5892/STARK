@@ -2,7 +2,7 @@ import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './a
 import { useMediaQuery } from './use-media-query.js';
 import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow } from './admin-controls.js';
+import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminAddButton, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow, AdminTimestamp } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useEffect,useState, type FormEvent, type ReactNode } from 'react';
 import { HttpError } from 'ra-core';
@@ -17,13 +17,6 @@ type KioskTest={id:string;expiresAt:string};
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
   revokedAt:string|null;activation:{id:string;openedAt:string}|null;test?:KioskTest|null};
 type Audit = {id:string;deviceId:string;actorId:string;action:string;detail:string|null;occurredAt:string};
-const recentDateTime=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-const olderDateTime=new Intl.DateTimeFormat(undefined,{year:'2-digit',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-function KioskTimestamp({value}:{value:string}){
-  const date=new Date(value);
-  const format=date.getFullYear()===new Date().getFullYear()?recentDateTime:olderDateTime;
-  return <time dateTime={value}>{format.format(date)}</time>;
-}
 const messages:Record<string,string> = {
   pairing_invalid:'The pairing code is invalid, expired or already used. Ask the kiosk for a new code.',
   test_changed:'Test mode changed on this kiosk. Refresh the list and try again.',
@@ -58,14 +51,14 @@ function KioskStatus({device}:{device:Device}){
 function KioskIdentity({device,compact=false}:{device:Device;compact?:boolean}){
   return <Flex direction="column" gap="1" minWidth="0" className="kiosk-device-name">
     {compact?<Heading as="h3" size="3">{device.label}</Heading>:<Text weight="medium">{device.label}</Text>}
-    <Text size="2" color="gray" weight="regular">Last seen: {device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</Text>
+    <Text size="2" color="gray" weight="regular">Last seen: {device.lastSeenAt?<AdminTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</Text>
   </Flex>;
 }
 
 function KioskActivity({device}:{device:Device}){
   return <DataList.Root size="1" className="kiosk-activity">
-    <DataList.Item><DataList.Label minWidth="0">Registered</DataList.Label><DataList.Value><KioskTimestamp value={device.registeredAt}/></DataList.Value></DataList.Item>
-    {device.activation&&<DataList.Item><DataList.Label minWidth="0">Activated</DataList.Label><DataList.Value><KioskTimestamp value={device.activation.openedAt}/></DataList.Value></DataList.Item>}
+    <DataList.Item><DataList.Label minWidth="0">Registered</DataList.Label><DataList.Value><AdminTimestamp value={device.registeredAt}/></DataList.Value></DataList.Item>
+    {device.activation&&<DataList.Item><DataList.Label minWidth="0">Activated</DataList.Label><DataList.Value><AdminTimestamp value={device.activation.openedAt}/></DataList.Value></DataList.Item>}
   </DataList.Root>;
 }
 
