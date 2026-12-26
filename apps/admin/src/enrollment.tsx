@@ -168,7 +168,7 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
             <Text weight="medium">{officialStudentName(item)}</Text>
             <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>
             <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
-            <Flex justify="end"><AdminButton size="2" disabled={busy} onClick={()=>setSelected(item)}>Review</AdminButton></Flex>
+            <Flex justify="end"><AdminButton disabled={busy} onClick={()=>setSelected(item)}>Review</AdminButton></Flex>
           </Flex></Card>)}
   </Flex>;
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
@@ -205,8 +205,8 @@ export function EnrollmentManagement({open,onDismiss,restoreFocus,reviewFirst=fa
                   </Flex>
                 </Flex>
                 {status==='Open'&&<Flex justify="end" gap="3" wrap="wrap">
-                  <AdminButton size="2" disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
-                  <AdminButton size="2" disabled={busy} onClick={()=>showShare(session)}>{tokens[session.id]?'Share enrollment':'Replace link'}</AdminButton>
+                  <AdminButton disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
+                  <AdminButton disabled={busy} onClick={()=>showShare(session)}>{tokens[session.id]?'Share enrollment':'Replace link'}</AdminButton>
                 </Flex>}
               </Flex>
             </Card>;

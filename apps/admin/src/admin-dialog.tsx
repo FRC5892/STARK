@@ -1,6 +1,6 @@
 import { Dialog, Flex, Theme } from '@radix-ui/themes';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AdminButton, AdminFormActions, AdminPrimaryButton } from './admin-controls.js';
+import { AdminButton, AdminFormActions, AdminLargeActions, AdminPrimaryButton } from './admin-controls.js';
 
 // Mobile Safari keeps its layout viewport when the keyboard opens. Use the
 // visible viewport to bound the stock dialog's scrollable content.
@@ -50,7 +50,7 @@ export function AdminDialog({id,title,description,onDismiss,children,light=false
       }}>
       {titleActions?<Flex align="center" justify="between" gap="2"><Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb="0">{title}</Dialog.Title>{titleActions}</Flex>:<Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined}>{title}</Dialog.Title>}
       {description&&<Dialog.Description id={id+'-description'} size="2" mb="4">{description}</Dialog.Description>}
-      <Flex direction="column" gap="3">{children}</Flex>
+      <AdminLargeActions><Flex direction="column" gap="3">{children}</Flex></AdminLargeActions>
     </Dialog.Content>
   </Dialog.Root>;
   return light?<Theme appearance="light" hasBackground={false}>{content}</Theme>:content;

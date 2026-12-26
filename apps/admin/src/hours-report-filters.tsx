@@ -89,7 +89,7 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
   </>;
   return <Popover.Root open={open} onOpenChange={changeOpen}>
     <Popover.Trigger>{button}</Popover.Trigger>
-    <Popover.Content align="end" width="320px" maxWidth="calc(100vw - 24px)" size="3" aria-label="Filters and sorting">
+    <Popover.Content align="end" width="360px" maxWidth="calc(100vw - 24px)" size="3" aria-label="Filters and sorting">
       {form}
     </Popover.Content>
   </Popover.Root>;

@@ -1,4 +1,4 @@
-import {expectStandardFields} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions} from './shared-form-checks';
 import {test,expect} from '@playwright/test';
 
 test('mentor can manage student roster on phone and wider display',async({page})=>{
@@ -59,6 +59,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const editStudent=page.getByRole('dialog',{name:'Edit student'});
   await expect(editStudent).toBeVisible();
   await expectStandardFields(editStudent,5);
+  await expectLargeActions(editStudent);
   const activeStudent=editStudent.getByRole('switch',{name:'Student status'});
   await expect(activeStudent).toBeChecked();
   await expect.poll(async()=>{
@@ -121,6 +122,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const addStudent=page.getByRole('dialog',{name:'Add student'});
   await expect(addStudent).toBeVisible();
   await expectStandardFields(addStudent,5);
+  await expectLargeActions(addStudent);
   const studentId=addStudent.getByRole('textbox',{name:'Student ID',exact:true});
   await expect(studentId).toHaveAttribute('inputmode','numeric');
   await expect(studentId).toHaveAttribute('pattern','[0-9]+');
@@ -211,6 +213,7 @@ test('student operations offer CSV preview, explicit confirmation and export on 
   await importItem.click();
   const dialog=page.getByRole('dialog',{name:'Import student roster'});
   await expect(dialog.getByRole('button',{name:'Import',exact:true})).toBeDisabled();
+  await expectLargeActions(dialog);
   const fileChooser=page.waitForEvent('filechooser');
   const choose=dialog.getByRole('button',{name:'Choose CSV file',exact:true});
   await expect(choose).toHaveClass(/rt-r-size-3/);

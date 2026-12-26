@@ -1,4 +1,4 @@
-import {expectStandardFields} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const avery={id:'avery',studentName:'Avery Example',completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
@@ -168,6 +168,7 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   await expect(page.getByText('Page 2')).toBeVisible();
   await trigger.click();
   await expectStandardFields(menu,4);
+  await expectLargeActions(menu);
   await menu.getByRole('searchbox',{name:'Search students'}).fill('Avery');
   await menu.getByRole('combobox',{name:'Sort by'}).click();
   await page.getByRole('option',{name:'Total hours: high to low'}).click();
@@ -243,6 +244,7 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     await menu.getByRole('combobox').click();
     await page.getByRole('option',{name:'Total hours: high to low'}).click();
     await menu.getByLabel('Maximum',{exact:true}).fill('5');
+    await expectLargeActions(menu);
     const box=await menu.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
@@ -274,6 +276,7 @@ test('Mobile Hours dialog fits the keyboard visual viewport without auto-focusin
     const search=dialog.getByRole('searchbox',{name:'Search students'});
     const title=dialog.getByRole('heading',{name:'Filters and sorting'});
     await expect(title).toBeFocused();
+    await expectLargeActions(dialog);
     await expect(search).not.toBeFocused();
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-dialog-mobile.png',animations:'disabled'});
     await search.tap();

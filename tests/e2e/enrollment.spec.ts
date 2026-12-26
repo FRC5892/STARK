@@ -1,4 +1,4 @@
-import {expectStandardFields} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions} from './shared-form-checks';
 import {expect,test} from '@playwright/test';
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
@@ -35,6 +35,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await enrollmentItem.press('Enter');
   await expect(page.getByText('No enrollment links yet')).toBeVisible();
   await expectStandardFields(page.getByRole('dialog',{name:'Enrollment',exact:true}),2);
+  await expectLargeActions(page.getByRole('dialog',{name:'Enrollment',exact:true}));
   await page.getByLabel('Session name').fill(session.name);
   await page.getByRole('button',{name:'Open session'}).click();
   const sharing=page.getByRole('dialog',{name:'Share enrollment'});
@@ -42,6 +43,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(img).toHaveAttribute('src',/^data:image\/png;base64,/);
   await expect(sharing.getByRole('link',{name:'Download PNG'})).toHaveAttribute('download','stark-enrollment.png');
   await expectStandardFields(sharing,1);
+  await expectLargeActions(sharing);
   const link=await sharing.getByLabel('Enrollment link').inputValue();
   expect(new URL(link).pathname).toBe('/enrollment/');
   expect(new URL(link).hash).toBe('#'+token);
@@ -141,6 +143,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await dialog.getByRole('button',{name:'Review',exact:true}).click();
   const review=page.getByRole('dialog',{name:'Review enrollment'});
   await expectStandardFields(review,5);
+  await expectLargeActions(review);
   const year=review.getByRole('combobox',{name:'Graduation year',exact:true});
   await expect(year).toHaveText('2017');
   await year.click();await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();
@@ -149,6 +152,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await reject.click();
   const rejection=page.getByRole('dialog',{name:'Reject this enrollment request?'});
   await expect(rejection).toContainText('No roster details will be changed');
+  await expectLargeActions(rejection);
   await rejection.getByRole('button',{name:'Cancel'}).click();
   await expect(reject).toBeFocused();
   await expect(year).toHaveText('2017');
@@ -163,6 +167,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   const historyDialog=page.getByRole('dialog',{name:'Enrollment history'});
   const history=historyDialog.getByRole('region',{name:'Recent enrollment activity'});
   await expect(history.getByRole('listitem')).toHaveCount(1);
+  await expectLargeActions(historyDialog);
   await expect(history).toContainText('Casey Fixture');
   await expect(history).toContainText('Approved');
   await expect(history.getByRole('term').first()).toHaveText('Student');

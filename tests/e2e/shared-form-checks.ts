@@ -11,3 +11,20 @@ export async function expectStandardFields(scope:Locator,count:number){
     await expect(field).toHaveCSS('height','40px');
   }
 }
+
+// Exercise the shared action size on real dialogs, including narrow layouts.
+export async function expectLargeActions(scope:Locator){
+  const actions=scope.locator('.rt-Button');
+  expect(await actions.count()).toBeGreaterThan(0);
+  for(const action of await actions.all()){
+    await expect(action).toHaveClass(/rt-r-size-3/);
+    await expect(action).toHaveCSS('height','40px');
+  }
+  await expect.poll(()=>scope.evaluate(el=>{
+    const bounds=el.getBoundingClientRect();
+    return [...el.querySelectorAll('.rt-Button')].every(button=>{
+      const rect=button.getBoundingClientRect();
+      return rect.left>=bounds.left-1&&rect.right<=bounds.right+1;
+    });
+  })).toBe(true);
+}

@@ -157,7 +157,7 @@ function StudentHistory({studentId}:{studentId:string}){
   const content=audit.isPending?<AdminLoading>Loading student history…</AdminLoading>:
     audit.isError?<Flex direction="column" gap="2" align="start">
     <AdminError>Could not load student history</AdminError>
-    <AdminButton size="2" onClick={()=>void audit.refetch()}>Retry</AdminButton>
+    <AdminButton onClick={()=>void audit.refetch()}>Retry</AdminButton>
   </Flex>:
     !audit.data.logs.length?<AdminEmptyState>No changes yet</AdminEmptyState>:
     <Flex asChild direction="column" gap="3"><ul className="student-list" aria-label="Student change history">{audit.data.logs.map(a=><li key={a.id}><strong>{a.action.replaceAll('_',' ').toLowerCase()}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{String(a.before[k]??'—')} → </>}{String(a.after[k]??'—')}</DataList.Value></DataList.Item>)}</DataList.Root></li>)}</ul></Flex>;

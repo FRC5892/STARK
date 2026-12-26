@@ -1,13 +1,21 @@
-import { useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Button, Checkbox, DropdownMenu, Flex, IconButton, Spinner, Switch, Table, Text } from '@radix-ui/themes';
+import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
+import { Badge, Box, Button, Checkbox, DropdownMenu, Flex, IconButton, Spinner, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 import { FormPrimaryButton } from '../../../packages/shared/ui/radix-form.js';
 
 export { FormTextField as AdminTextField, FormSelectField as AdminSelectField } from '../../../packages/shared/ui/radix-form.js';
 
+// Tab-level actions and dialog actions share the stock large Radix size.
+const largeActionSize = '3';
+const AdminActionSizeContext = createContext<ComponentProps<typeof Button>['size']>(undefined);
+
 export function useTabActionSize() {
-  return useMediaQuery('(max-width: 359px)')?'2':'3';
+  return useMediaQuery('(max-width: 359px)')?'2':largeActionSize;
+}
+
+export function AdminLargeActions({children}:{children:ReactNode}) {
+  return <AdminActionSizeContext.Provider value={largeActionSize}>{children}</AdminActionSizeContext.Provider>;
 }
 
 export const adminFilterLayoutProps = {gap:'3',align:'end'} as const;
@@ -79,19 +87,21 @@ export function AdminEditButton({target,...props}:{target:string}&Pick<Component
 }
 
 export function AdminFormActions({leading,children}:{leading?:ReactNode;children:ReactNode}) {
-  return <Flex mt="3" gap="3" wrap="wrap" align="center" justify={leading?'between':'end'}>
-    {leading}
-    <Flex gap="3" justify="end">{children}</Flex>
-  </Flex>;
+  return <AdminLargeActions><Flex mt="3" gap="3" wrap="wrap" align="center" justify="end">
+    {leading&&<Box mr="auto">{leading}</Box>}
+    <Flex gap="3" wrap="wrap" justify="end" minWidth="0" maxWidth="100%">{children}</Flex>
+  </Flex></AdminLargeActions>;
 }
 
-export function AdminButton({type='button',variant,color,highContrast,...props}:ComponentProps<typeof Button>) {
-  return <Button {...props} type={type} variant={variant??(type==='submit'?'solid':'soft')}
+export function AdminButton({type='button',variant,color,highContrast,size,...props}:ComponentProps<typeof Button>) {
+  const defaultSize=useContext(AdminActionSizeContext);
+  return <Button {...props} size={size??defaultSize} type={type} variant={variant??(type==='submit'?'solid':'soft')}
     color={color??(type==='submit'?'orange':'gray')} highContrast={highContrast??(type==='submit')}/>;
 }
 
-export function AdminPrimaryButton(props:ComponentProps<typeof Button>) {
-  return <FormPrimaryButton {...props}/>;
+export function AdminPrimaryButton({size,...props}:ComponentProps<typeof Button>) {
+  const defaultSize=useContext(AdminActionSizeContext);
+  return <FormPrimaryButton {...props} size={size??defaultSize}/>;
 }
 
 export function AdminTabDialogButton({primary=false,...props}:ComponentProps<typeof AdminButton>&{primary?:boolean}) {
