@@ -46,7 +46,7 @@ type AuthState = { status: 'loading' | 'signed-out' | 'unavailable' | 'wrong-ori
 function SignInForm() {
   const [remember, setRemember] = useState(false);
   return <Flex asChild direction="column" align="center" gap="4"><form action="/api/v1/auth/google" method={remember?'post':'get'}>
-    {new URLSearchParams(location.search).get('auth') === 'denied' && <AdminError align="center">Sign-in was declined or this account is not approved</AdminError>}
+    {new URLSearchParams(location.search).get('auth') === 'denied' && <AdminError align="center">Sign-in did not complete or this account is not approved</AdminError>}
     <AdminButton type="submit" size="3">Sign in with Google</AdminButton>
     <Flex direction="column" align="center" gap="1">
       <AdminCheckbox label="Keep me signed in" checked={remember} onCheckedChange={setRemember} />
@@ -179,7 +179,7 @@ function AuthHome() {
       const response = await appFetch('/api/v1/auth/logout', { method:'POST', credentials:'same-origin' });
       if (!response.ok) throw new Error('Sign-out failed');
       window.dispatchEvent(new Event(adminAccessEndedEvent));
-    } catch { setError('Could not sign out. Please retry.'); }
+    } catch { setError('Could not sign out. Try again'); }
     finally { logoutInProgress.current=false;setPending(false); }
   }
 
@@ -196,7 +196,7 @@ function AuthHome() {
         navigate(section);
       }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <Badge ml="1" color="amber" size="1">{reviewCount.data}</Badge></>}</TabNav.Link>;
   }
-  const reload=()=>setReloadMessage(reloadApp() ? '' : 'Wait for the current operation to finish before reloading');
+  const reload=()=>setReloadMessage(reloadApp() ? '' : 'Wait for the current action to finish before reloading');
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';
   return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={showAuthLayout?'stark-heading admin-heading admin-heading-auth':'stark-heading admin-heading'}>
@@ -208,7 +208,7 @@ function AuthHome() {
           <RefreshIcon/>
         </AdminIconButton>
         {state.status === 'signed-in' && <AdminButton variant="soft" size="3" color="gray"
-          disabled={pending} aria-busy={pending||undefined} onClick={() => void signOut()}>Logout</AdminButton>}
+          disabled={pending} aria-busy={pending||undefined} onClick={() => void signOut()}>Sign out</AdminButton>}
       </div>
       {state.status === 'signed-in' && <div className="stark-header-meta admin-identity">
         <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>
@@ -225,7 +225,7 @@ function AuthHome() {
         </Flex>
       </Card></Flex> :
       state.status === 'unavailable' ? <><h2>Can’t open Admin</h2><p>Sign-in isn’t available right now</p></> :
-      state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK admin portal</a> :
+      state.status === 'wrong-origin' ? <a href="https://app.energy-stark.com/admin/">Open the official STARK Admin page</a> :
       state.status === 'signed-out' ? <SignInForm /> :
       state.status === 'signed-in' ? <>
         <div className="admin-nav-dock">

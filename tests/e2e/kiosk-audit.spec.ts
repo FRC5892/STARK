@@ -5,8 +5,8 @@ const sampleUser={id:'sample-admin',email:'admin@example.test',displayName:'Samp
 const sampleDevice={id:'sample-kiosk',label:'Workshop kiosk',status:'active',registeredAt:'2026-12-20T03:57:00Z',
   lastSeenAt:'2026-12-20T04:32:00Z',revokedAt:null,activation:{id:'demo-active',openedAt:'2026-12-20T04:21:00Z'}};
 const logs=[
-  {id:'log-1',deviceId:sampleDevice.id,actorId:'Sample Admin',action:'Kiosk_activated',detail:null,occurredAt:'2026-12-20T04:21:00Z'},
-  {id:'log-2',deviceId:sampleDevice.id,actorId:'Sample Admin',action:'Kiosk_registered',detail:null,occurredAt:'2026-12-20T03:57:00Z'},
+  {id:'log-1',deviceId:sampleDevice.id,actorId:'sample-admin',actor:'Sample Admin',action:'KIOSK_ACTIVATED',detail:'demo-active',occurredAt:'2026-12-20T04:21:00Z'},
+  {id:'log-2',deviceId:sampleDevice.id,actorId:'sample-admin',actor:'Sample Admin',action:'KIOSK_RENAMED',detail:JSON.stringify({from:'Old kiosk',to:'Workshop kiosk'}),occurredAt:'2026-12-20T03:57:00Z'},
 ];
 async function setup(page:Page){
   await page.setViewportSize({width:390,height:844});
@@ -28,7 +28,7 @@ test('the kiosk audit opens a dialog and only loads when selected',async({page})
     await route.fulfill({json:{logs}});
   });
   const trigger=page.getByRole('button',{name:'Kiosk actions menu',exact:true});
-  const activity=page.getByRole('region',{name:'Recent kiosk activity'});
+  const activity=page.getByRole('region',{name:'Kiosk history entries'});
   const preview=process.env.STARK_PREVIEW_DIR;
   try{
     await page.goto('/admin/?view=kiosks');
@@ -50,11 +50,16 @@ test('the kiosk audit opens a dialog and only loads when selected',async({page})
     await historyItem.press('Enter');
     const dialog=page.getByRole('dialog',{name:'Kiosk history'});
     await expect(dialog.getByRole('button',{name:'Close'})).toBeFocused();
-    await expect(activity.getByRole('status')).toHaveText('Loading kiosk activity…');
+    await expect(activity.getByRole('status')).toHaveText('Loading kiosk history…');
     await expect.poll(()=>reads).toBe(1);
     release();
     await expect(activity.getByRole('listitem')).toHaveCount(2);
     await expect(activity.getByText('Kiosk activated',{exact:true})).toBeVisible();
+    await expect(activity.getByText('Changed by',{exact:true})).toHaveCount(2);
+    await expect(activity.getByText('Sample Admin',{exact:true})).toHaveCount(2);
+    await expect(activity.getByText('Kiosk renamed',{exact:true})).toBeVisible();
+    await expect(activity.getByText('Old kiosk → Workshop kiosk',{exact:true})).toBeVisible();
+    await expect(activity.getByText('demo-active',{exact:true})).toHaveCount(0);
     if(preview)await page.screenshot({path:preview+'/Kiosk audit open.png',fullPage:true,animations:'disabled'});
     await page.keyboard.press('Escape');
     await expect(trigger).toBeFocused();
@@ -75,14 +80,14 @@ test('the kiosk audit stays open on failure and retries only on request',async({
   });
   await page.goto('/admin/?view=kiosks');
   const trigger=page.getByRole('button',{name:'Kiosk actions menu',exact:true});
-  const activity=page.getByRole('region',{name:'Recent kiosk activity'});
+  const activity=page.getByRole('region',{name:'Kiosk history entries'});
   await trigger.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
-  await expect(activity.getByRole('alert')).toHaveText('Could not load kiosk activity');
+  await expect(activity.getByRole('alert')).toHaveText('Could not load kiosk history');
   expect(reads).toBe(1);
   await expect(page.getByRole('dialog',{name:'Kiosk history'})).toBeVisible();
   await activity.getByRole('button',{name:'Retry',exact:true}).click();
-  await expect(activity.getByText('No kiosk activity yet',{exact:true})).toBeVisible();
+  await expect(activity.getByText('No kiosk history yet',{exact:true})).toBeVisible();
   await expect(activity.getByRole('alert')).toHaveCount(0);
   expect(reads).toBe(2);
 });
@@ -103,12 +108,12 @@ test('kiosk history shows a new entry after an edit',async({page})=>{
   await page.route('**/api/v1/admin/kiosks/audit?*',route=>{
     reads++;
     return route.fulfill({json:{logs:renamed?[{
-      ...logs[0],id:'log-3',action:'Kiosk_renamed',occurredAt:'2026-12-20T04:32:00Z',
+      ...logs[0],id:'log-3',action:'KIOSK_RENAMED',detail:JSON.stringify({from:'Workshop kiosk',to:'Lab kiosk'}),occurredAt:'2026-12-20T04:32:00Z',
     },...logs]:logs}});
   });
   await page.goto('/admin/?view=kiosks');
   const trigger=page.getByRole('button',{name:'Kiosk actions menu',exact:true});
-  const activity=page.getByRole('region',{name:'Recent kiosk activity'});
+  const activity=page.getByRole('region',{name:'Kiosk history entries'});
   await trigger.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(activity.getByRole('listitem')).toHaveCount(2);
@@ -128,7 +133,8 @@ test('kiosk history shows a new entry after an edit',async({page})=>{
   await expect(edit).toHaveCount(0);
   await trigger.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
-  await expect(activity.getByText('Kiosk renamed',{exact:true})).toBeVisible();
+  await expect(activity.getByText('Kiosk renamed',{exact:true})).toHaveCount(2);
+  await expect(activity.getByText('Workshop kiosk → Lab kiosk',{exact:true})).toBeVisible();
   expect(reads).toBe(2);
 });
 

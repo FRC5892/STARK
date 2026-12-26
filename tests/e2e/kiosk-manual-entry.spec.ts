@@ -43,8 +43,8 @@ test(`attendance receipts distinguish check-in and checkout at ${width}px`,async
   await page.setViewportSize({width,height:844});
   const viewport=page.viewportSize()!;
   for(const [outcome,label,edge,color] of [
-    ['checked_in','Checked In','top','rgb(149, 229, 177)'],
-    ['checked_out','Checked Out','bottom','rgb(180, 35, 55)'],
+    ['checked_in','Checked in','top','rgb(149, 229, 177)'],
+    ['checked_out','Checked out','bottom','rgb(180, 35, 55)'],
   ] as const){
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.unroute('**/api/v1/kiosk/attendance/test');
@@ -108,7 +108,7 @@ test('rapid scans keep showing confirmed students and drain the buffer in order'
     for(const id of ids)await scan(id);
     await expect.poll(()=>sent).toEqual([badgeId,ids[0]]);
     await expect(toast).toContainText('Casey Sample');
-    await expect(page.getByText(/wait for saved requests/i)).toHaveCount(0);
+    await expect(page.getByText(/wait for saved scans/i)).toHaveCount(0);
   }finally{
     release();
   }
@@ -249,7 +249,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   expect(confirmations).toEqual([]);
   if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-confirm.png'});
   await page.keyboard.press('NumpadEnter');
-  await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([{requestId,testId,externalId:badgeId,
     confirmation:'fixture-confirmation',capturedAt:expect.any(String)}]);
   await expect(page.getByRole('textbox',{name:'Student ID'})).toHaveCount(0);
@@ -282,7 +282,7 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   await input.focus();
   await page.keyboard.type('STARK:'+badgeId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked Out',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
   expect(confirmations).toEqual([]);
   expect(scans).toHaveLength(1);
 });
@@ -305,14 +305,14 @@ test('a lost manual receipt retries the same saved request after reload',async({
   await input.press('Enter');
   await expect(page.getByText('Confirm student',{exact:true})).toBeVisible();
   await input.press('Enter');
-  await expect(page.getByText('Request not confirmed · Retry when connected',{exact:true})).toBeVisible();
+  await expect(page.getByText('Attendance not confirmed · Retry saved scan when connected',{exact:true})).toBeVisible();
   expect(sent.length).toBeGreaterThanOrEqual(1);
   // Standby after reload still reconciles the persisted body with the original UUID and proof.
   reloaded=true;
   await page.reload();
   await expect.poll(()=>sent.length).toBeGreaterThanOrEqual(2);
   for(const body of sent)expect(body).toEqual(sent[0]);
-  await expect(page.getByText('Saved scans are waiting for the original kiosk connection',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Saved scans are waiting for this kiosk to reconnect',{exact:true})).toHaveCount(0);
 });
 
 test('full keyboard Backspace erases a digit and invalidates the review',async({page})=>{
@@ -385,7 +385,7 @@ test.describe('non-touch keypad kiosk',()=>{
     expect(previewBodies).toHaveLength(1);
     expect(confirmations).toHaveLength(0);
     await page.keyboard.press('NumpadEnter');
-    await expect(page.getByText('Checked In',{exact:true})).toBeVisible();
+    await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
     expect(confirmations).toHaveLength(1);
     await manualButton.focus();
     await expect(manualButton).toHaveCSS('position','static');
@@ -400,7 +400,7 @@ test('an unprefixed student barcode is captured in Test mode without a focused f
   await page.getByRole('button',{name:'Reset screen'}).focus();
   await page.keyboard.type(externalId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked Out',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
   await expect(page.locator('.kiosk-attendance-toast')).toContainText('ID ••••4321');
   await expect(page.locator('.kiosk-attendance-toast')).not.toContainText(externalId);
   expect(scans).toEqual([{testId,externalId,requestId:expect.any(String),capturedAt:expect.any(String)}]);
@@ -442,7 +442,7 @@ test('official and Test keypad review the same identity and confirm without choo
     expect(confirms).toHaveLength(nextMode==='test'?0:1);
     if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-review-'+nextMode+'.png',animations:'disabled'});
     await input.press('Enter');
-    await expect(page.getByText(nextMode==='test'?'Checked In':'Checked Out',{exact:true})).toBeVisible();
+    await expect(page.getByText(nextMode==='test'?'Checked in':'Checked out',{exact:true})).toBeVisible();
     await expect(input).toHaveCount(0);
     // An unknown ID uses the same masked identity and never records on cancel.
     await scanButton.click();

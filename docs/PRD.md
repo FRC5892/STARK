@@ -139,7 +139,7 @@ Select multiple pending sessions and apply a shared 1–8 hour amount after conf
 - Correctly closed sessions count exact elapsed time; sum without premature rounding.
 - Pending sessions and dismissed stray scans credit zero hours.
 - Review-approved sessions count only the approved amount.
-- Reports show normal hours, approved missing-checkout hours, total hours, pending checkouts and participation (meeting/session counts). Dismissed stray scans do not count toward participation.
+- Reports show normal hours, approved missing-checkout hours, total hours, missed checkouts (unresolved prior-day sessions) and participation (meeting/session counts). Dismissed stray scans do not count toward participation.
 - Never rewrite the original scan history. Review decisions are separate and final in v1.
 
 ## Attendance corrections

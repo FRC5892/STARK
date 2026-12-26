@@ -32,18 +32,18 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   await show('admins','No users yet','empty-users');
   await page.getByRole('button',{name:'User actions menu',exact:true}).click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
-  await expect(page.getByText('No account activity yet',{exact:true})).toBeVisible();
+  await expect(page.getByText('No user history yet',{exact:true})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-account-audit.png'});
   await show('kiosks','No kiosks yet','empty-kiosks');
   await page.getByRole('button',{name:'Kiosk actions menu',exact:true}).click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
-  await expect(page.getByText('No kiosk activity yet',{exact:true})).toBeVisible();
+  await expect(page.getByText('No kiosk history yet',{exact:true})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-kiosk-audit.png'});
   await show('students','No students yet','empty-students');
   await page.getByRole('radio',{name:'Enrollment',exact:true}).click();
-  await expect(page.getByText('No enrollment links yet',{exact:true})).toBeVisible();
+  await expect(page.getByText('No enrollment sessions yet',{exact:true})).toBeVisible();
   await expect(page.getByText('Nothing to review',{exact:true})).toBeVisible();
-  for(const copy of ['No enrollment links yet','Nothing to review']){
+  for(const copy of ['No enrollment sessions yet','Nothing to review']){
     const text=page.getByText(copy,{exact:true});
     await expect(text).toHaveCSS('padding-left','16px');
     await expect(text).toHaveCSS('padding-right','16px');
@@ -61,9 +61,9 @@ test('failed loads never claim a roster is empty',async({page})=>{
   await page.route('**/api/v1/admin/users',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
   await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
   for(const [view,error,empty,duplicate] of [
-    ['students','Could not load students. Try reloading the app.','No students yet','No students match your filters'],
-    ['admins','Could not load user accounts. Try reloading the app.','No users yet','Could not load users'],
-    ['kiosks','Could not load kiosks. Try reloading the app.','No kiosks yet','Could not load kiosks'],
+    ['students','Could not load students. Try reloading the app','No students yet','No students match your filters'],
+    ['admins','Could not load users. Try reloading the app','No users yet','Could not load users'],
+    ['kiosks','Could not load kiosks. Try reloading the app','No kiosks yet','Could not load kiosks'],
   ]){
     await page.goto('/admin/?view='+view);
     await expect(page.getByRole('alert').filter({hasText:error})).toBeVisible();

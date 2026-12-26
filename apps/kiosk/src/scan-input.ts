@@ -71,7 +71,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     const id=input.current?.value??'';
     if(!id)return;
     if(!isTestStudentId(id)){
-      setMessage('Enter a numeric student ID');
+      setMessage('Enter a student ID using numbers only');
       return;
     }
     if(review){
@@ -83,7 +83,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       return;
     }
     if(hasPendingId(id)){
-      setMessage('Wait for this ID’s saved request to finish');return;
+      setMessage('Wait for this student’s saved scan to finish');return;
     }
     const controller=new AbortController();
     lookup.current=controller;setLooking(true);setMessage('');
@@ -115,7 +115,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       if(manual)cancelManual();
       void enqueue(id);
     }else{
-      setResult(null);setMessage(destination?.kind==='test'?'Scan a numeric student badge or STARK test barcode':destination?.kind==='live'?'Scan a numeric student badge':'Use a STARK test barcode · Real student IDs are off');
+      setResult(null);setMessage(destination?.kind==='test'?'Scan a student badge with a numeric ID or a STARK test barcode':destination?.kind==='live'?'Scan a student badge with a numeric ID':'Use a STARK test barcode · Real student IDs are off');
     }
   }
   function capture(event:FormEvent<HTMLFormElement>){
@@ -126,7 +126,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   }
   function manualInput(value:string){
     resetLookup();setMessage('');setDigits(value);
-    if(/[^0-9]/.test(value))setMessage('IDs contain digits only');
+    if(/[^0-9]/.test(value))setMessage('Student IDs contain numbers only');
   }
 
   // HID scanners send key events followed by Enter. Capture the short

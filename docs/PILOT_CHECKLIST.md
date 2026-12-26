@@ -37,7 +37,7 @@ The hosted synthetic release does not enable official attendance. Use the [local
 
 Record date/time (Central), reviewer, release, pass/fail and sanitized evidence for each step. Leave unrun items unchecked; the dated rehearsal is evidence for the current schema, not a substitute for hardware and school-network tests.
 
-Before real data, obtain school/team approval, confirm retention and recovery ownership, complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback), and get explicit approval to enable official attendance in a separate release. Verify the official path only after that release and a reachable, paired, enabled kiosk is ready; have a reachable backup. Agree on the first counted meeting in advance. Test scans are not attendance. Begin the January attendance period at zero hours. A roster import is optional; don't import historical HeroHours attendance or hours.
+Before real data, obtain school/team approval, confirm retention and recovery ownership, complete the [production gates](DEPLOYMENT.md#release-operation-and-rollback), and get explicit approval to enable official attendance in a separate release. Verify the official path only after that release and a reachable, paired, active kiosk is ready; have a reachable backup. Agree on the first counted meeting in advance. Test scans are not attendance. Begin the January attendance period at zero hours. A roster import is optional; don't import historical HeroHours attendance or hours.
 
 ## Self-service enrollment
 

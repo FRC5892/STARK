@@ -108,7 +108,7 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,viewOnly=f
             {hasCounts&&<span className="stark-header-pill kiosk-status-badge" data-state="active" aria-label={checkedIn+' checked in now'}>{checkedIn}</span>}
           </div>
           {hasCounts?<p className="stark-muted"><strong>{entries.length}</strong> checked in today</p>:
-            <p role="status" className="stark-muted">{current?.problem?"Can’t load today’s check-ins. Trying again.":"Loading today’s check-ins…"}</p>}
+            <p role="status" className="stark-muted">{current?.problem?"Can’t load today’s check-ins. Trying again":"Loading today’s check-ins…"}</p>}
         </div>}
         {viewOnly&&current?.entries?.length===0&&<p role="status">No one has checked in today</p>}
         {children}

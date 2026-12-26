@@ -43,7 +43,7 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
     event.preventDefault();
     event.stopPropagation();
     if(!validHoursBounds(draft)){
-      setError('Enter nonnegative hours with up to two decimal places. Maximum must be at least minimum');
+      setError('Enter hours of 0 or more, with up to two decimal places. Max must be at least min');
       return;
     }
     onApply({...draft,search:draft.search.trim()});

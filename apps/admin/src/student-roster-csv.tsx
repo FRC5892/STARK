@@ -2,7 +2,7 @@ import {officialStudentName} from '../../../packages/shared/src/student-identity
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useState, type ChangeEvent, type RefObject, type ReactNode } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminJson } from './admin-api.js';
+import { adminJson,adminFailure,AdminDisplayError } from './admin-api.js';
 import { AdminButton, AdminMenuFlow, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -12,14 +12,14 @@ type Row = {row:number;externalId:string;firstName:string;lastName:string;prefer
   graduationYear:number|null;active:boolean|null;action:'add'|'complete'|'unchanged'|'conflict'|'invalid';detail:string};
 type Preview={rows:Row[];revision:string};
 const base='/api/v1/admin/students/';
-const labels={add:'New',complete:'ID-only',unchanged:'Unchanged',conflict:'Conflict',invalid:'Invalid'} as const;
+const labels={add:'New',complete:'Missing details',unchanged:'Unchanged',conflict:'Conflict',invalid:'Invalid'} as const;
 const colors={add:'jade',complete:'blue',unchanged:'gray',conflict:'amber',invalid:'red'} as const;
 
 function postCsv<T>(action:string,data:unknown):Promise<T>{
   return adminJson<T>(base+'import/'+action,{method:'POST',body:data,empty:'null',errorMessage:(status,body)=>{
     if(status===401||(status===403&&body?.error==='forbidden'))return 'You no longer have access to manage students';
-    if(body?.error==='stale_preview')return 'The roster changed. Preview the file again before importing.';
-    return typeof body?.message==='string'?body.message:'Could not process the CSV. Try previewing the file again.';
+    if(body?.error==='stale_preview')return 'The roster changed. Preview the file again before importing';
+    return body?.error==='invalid_csv'&&typeof body.message==='string'?body.message:'Could not read the CSV file. Preview it again';
   }});
 }
 
@@ -40,13 +40,13 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{
   async function download(){
     setDownloadBusy(true);setDownloadError('');
     try{await downloadAdminCsv(base+'export.csv','stark-student-roster.csv');}
-    catch{setDownloadError('Could not download the student roster. Try again.');}
+    catch{setDownloadError('Could not download the student roster. Try again');}
     finally{setDownloadBusy(false);}
   }
   async function inspect(source:string){
     setPreview(null);setComplete(false);setError('');setBusy(true);
     try{setPreview(await postCsv<Preview>('preview',{csv:source}));}
-    catch(cause){setError(cause instanceof Error?cause.message:'Could not preview the CSV');}
+    catch(cause){setError(adminFailure(cause,{},'Could not preview the CSV. Try again'));}
     finally{setBusy(false);}
   }
   async function chooseFile(event:ChangeEvent<HTMLInputElement>){
@@ -55,14 +55,14 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{
     if(!file)return;
     setBusy(true);
     try{
-      if(file.size>65_536)throw new Error('Choose a CSV file no larger than 64 KB');
+      if(file.size>65_536)throw new AdminDisplayError('Choose a CSV file no larger than 64 KB');
       let source:string;
       try{source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());}
-      catch{throw new Error('Save the CSV using UTF-8 encoding and try again');}
+      catch{throw new AdminDisplayError('Save the file as a CSV (UTF-8) and try again');}
       setCsv(source);
       await inspect(source);
     }catch(cause){
-      setError(cause instanceof Error?cause.message:'Could not read the CSV');
+      setError(adminFailure(cause,{},'Could not read the CSV file. Try again'));
       setBusy(false);
     }
   }
@@ -75,7 +75,7 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{
       setOpen(false);setCsv('');setPreview(null);setComplete(false);onImported();
       showInfo(`Roster imported: ${result.added} added, ${result.completed} completed, ${result.skipped} skipped`);
     }catch(cause){
-      setPreview(null);setError(cause instanceof Error?cause.message:'Could not confirm the import. Preview the file again.');
+      setPreview(null);setError(adminFailure(cause,{},'Could not confirm the import. Preview the file again'));
     }finally{setBusy(false);}
   }
 
@@ -89,7 +89,7 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{
     </AdminMenuFlow>
     {downloadError&&<AdminError page>{downloadError}</AdminError>}
     {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"
-      description="Choose a UTF-8 CSV with Student ID, First name, and Last name. Preferred name, Graduation year, and Active are optional."
+      description="Choose a CSV file with Student ID, First name and Last name columns. Preferred name, Graduation year and Active are optional"
       onDismiss={close} restoreFocus={menuTrigger}>
       <AdminEvenControlPanel data-reload-busy={busy} data-reload-dirty={Boolean(csv)}
         leading={<AdminButton disabled={busy} onClick={close}>Close</AdminButton>}
@@ -101,9 +101,9 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{
         {error&&<AdminError>{error}</AdminError>}
         {busy&&<Text size="2" role="status">{preview?'Importing…':'Checking file…'}</Text>}
         {preview&&<>
-          <Text size="2" role="status">{counts.add} new · {counts.complete} ID-only · {counts.unchanged} unchanged · {counts.conflict} conflicts · {counts.invalid} invalid</Text>
+          <Text size="2" role="status">{counts.add} new · {counts.complete} missing details · {counts.unchanged} unchanged · {counts.conflict} conflicts · {counts.invalid} invalid</Text>
           {counts.invalid>0&&<AdminError>Fix invalid rows and select the file again before importing</AdminError>}
-          {counts.conflict>0&&<Text size="2">Conflicts will be skipped. To change an existing student, use Edit on the roster.</Text>}
+          {counts.conflict>0&&<Text size="2">Students with different details will be skipped. Use Edit on the roster to make changes</Text>}
           <ScrollArea type="auto" scrollbars="vertical" style={{maxHeight:'min(35vh, 20rem)'}}>
             <Flex direction="column" gap="2" role="list" aria-label="Import preview">
               {preview.rows.map(row=><Card key={row.row} size="1" role="listitem">
@@ -119,7 +119,7 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{
               </Card>)}
             </Flex>
           </ScrollArea>
-          {counts.complete>0&&<AdminCheckbox label="Complete the ID-only records shown above" checked={complete} disabled={busy} onCheckedChange={setComplete}/>}
+          {counts.complete>0&&<AdminCheckbox label="Fill in missing student details" checked={complete} disabled={busy} onCheckedChange={setComplete}/>}
         </>}
         </Flex>:undefined}>
         <AdminFileField label="CSV file" accept=".csv,text/csv" disabled={busy} onChange={event=>void chooseFile(event)}/>

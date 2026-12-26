@@ -2,7 +2,7 @@ import {useMemo,useRef,useState,type FormEvent,type Dispatch,type SetStateAction
 import {Badge,Card,Flex,Heading,Separator,Table,Text} from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
-import {adminJson,mappedAdminError} from './admin-api.js';
+import {adminJson,mappedAdminError,adminFailure} from './admin-api.js';
 import {AdminPageText,AdminMenuFlow,AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTableRow,AdminTextField,AdminTimestamp} from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {useMediaQuery} from './use-media-query.js';
@@ -24,18 +24,18 @@ type Submission={id:string;sessionId:string;externalId:string|null;firstName:str
   current:null|{id:string;externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;updatedAt:string;active:boolean}};
 type History={id:string;sessionId:string;sessionName:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
 type EnrollmentData={sessions:SessionWithCount[];pending:Submission[];activity:History[]};
-const reasons:Record<string,string>={provisional:'ID already has attendance, but no roster details',existing:'Changes to an existing student',
+const reasons:Record<string,string>={provisional:'Student ID already has attendance but is missing student details',existing:'Changes to an existing student',
   inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
 const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
-const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this submission. Refresh to see the decision',
-  duplicate_id:'That ID belongs to another student. Use an unused ID or refresh to review a new match',
-  stale_student:'The roster record changed. Refresh and review the latest details before approving',
-  matched_id_locked:'This submission is linked to an existing student ID. Review that record without changing its ID',
+const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this request. Reload to see the decision',
+  duplicate_id:'That student ID belongs to another student. Use a different ID or reload to review the match',
+  stale_student:'The student’s details changed. Reload and review them before approving',
+  matched_id_locked:'This request matches an existing student. Review the details without changing the student ID',
   invalid_input:'Check the name, numeric student ID, and graduation year',
-  not_found:'That session or submission is no longer available',
+  not_found:'That session or enrollment request is no longer available',
   forbidden:'You no longer have permission to manage enrollment'};
 
-const enrollmentError=mappedAdminError(errors,'Could not complete the enrollment request. Try again');
+const enrollmentError=mappedAdminError(errors,'Could not complete enrollment. Try again');
 function request<T>(path:string,body?:unknown):Promise<T>{
   return adminJson<T>(base+path,{method:body===undefined?'GET':'POST',body,empty:'object',errorMessage:enrollmentError});
 }
@@ -71,15 +71,15 @@ function ShareEnrollment({url,name,onBack}:{url:string;name:string;onBack:()=>vo
   }
   async function share(){
     try{await navigator.share({title:'STARK Enrollment',url});}
-    catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setNotice('Could not open Share. Copy the link instead');}
+    catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setNotice('Could not share the link. Copy it instead');}
   }
   return <Flex direction="column" gap="3">
     <Heading size="3">{name}</Heading>
-    <Text size="2">Share this link only with students who should enroll. Creating a replacement later invalidates this QR</Text>
+    <Text size="2">Share this link only with students who should enroll. Replacing the link also replaces the QR code</Text>
     <Flex justify="center"><img src={png} alt="Enrollment QR code" width="256" height="256" className="enrollment-qr"/></Flex>
     <AdminEvenControlPanel
       leading={<AdminButton onClick={()=>void copy()}>Copy link</AdminButton>}
-      actions={<><AdminButton asChild><a href={png} download="stark-enrollment.png">Download PNG</a></AdminButton>
+      actions={<><AdminButton asChild><a href={png} download="stark-enrollment.png">Download QR code</a></AdminButton>
         {typeof navigator.share==='function'&&<AdminButton onClick={()=>void share()}>Share</AdminButton>}</>}
       feedback={notice&&<Text role="status" size="2">{notice}</Text>}>
       <AdminTextField label="Enrollment link" readOnly value={url} onFocus={e=>e.target.select()}/>
@@ -95,10 +95,10 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
   return <AdminEvenControlForm onSubmit={e=>{e.preventDefault();onApprove(draft);}}
       data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}
       header={<Flex direction="column" gap="2">
-        <Text>{reasons[item.reason]??'Mentor review required'}</Text>
-        {item.possibleMatches.length>0&&<Text size="2">Possible existing students: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Compare the roster before creating a new record</Text>}
+        <Text>{reasons[item.reason]??'Needs mentor review'}</Text>
+        {item.possibleMatches.length>0&&<Text size="2">Possible matches: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Check the roster before adding a student</Text>}
         {item.current&&<Flex direction="column" gap="1">
-          <Text size="2">Current roster record: {item.current.active?'Active':'Inactive'}. Approval updates this record without changing attendance</Text>
+          <Text size="2">Current student details: {item.current.active?'Active':'Inactive'}. Approving updates the student’s details without changing attendance</Text>
           {keys.map(([key,label])=><Text key={key} size="1" color="gray">Current {label.toLowerCase()}: {item.current?.[key]??'Not set'}</Text>)}
         </Flex>}
       </Flex>}
@@ -147,7 +147,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   function run(action:()=>Promise<void>){
     if(busy)return;
     setBusy(true);setError('');
-    void action().catch(e=>setError(e instanceof Error?e.message:'Enrollment request failed')).finally(()=>setBusy(false));
+    void action().catch(e=>setError(adminFailure(e,errors,'Could not confirm the enrollment change. Reload the app before trying again'))).finally(()=>setBusy(false));
   }
   function startAdd(){
     if(!canLeaveDraft())return false;
@@ -171,14 +171,14 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
     if(!canLeaveDraft())return;
     rememberTrigger();setError('');
     if(tokens[session.id]){setSharing(session);return;}
-    requestConfirmation({title:'Replace enrollment link?',description:'The old link and QR will stop accepting submissions',action:'Replace link',onConfirm:()=>run(async()=>{
+    requestConfirmation({title:'Replace enrollment link?',description:'Students can no longer use the old link or QR code',action:'Replace link',onConfirm:()=>run(async()=>{
       const result=await request<{token:string}>('/sessions/'+session.id+'/replace-link',{});
       setTokens(t=>({...t,[session.id]:result.token}));setSharing(session);
       await refresh();
     })});
   }
   function closeSession(session:Session){
-    requestConfirmation({title:'Close '+session.name+'?',description:'Its link stops accepting submissions, but pending reviews remain',action:'Close session',danger:true,onConfirm:()=>run(async()=>{
+    requestConfirmation({title:'Close '+session.name+'?',description:'Students can no longer enroll using this link. You can still review existing requests',action:'Close session',danger:true,onConfirm:()=>run(async()=>{
       await request('/sessions/'+session.id+'/close',{});
       setTokens(t=>{const next={...t};delete next[session.id];return next;});
       await refresh();
@@ -224,7 +224,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
         <AdminPageText>Open a session and share its QR code so students can enroll on their phones</AdminPageText>
       </AdminMenuFlow>
       {!dialogOpen&&error&&<AdminError page>{error}</AdminError>}
-      {list.isError&&<Flex direction="column" gap="2" align="start"><AdminError page>Could not load enrollment. Try reloading the app.</AdminError>
+      {list.isError&&<Flex direction="column" gap="2" align="start"><AdminError page>Could not load enrollment. Try reloading the app</AdminError>
         <AdminButton onClick={()=>void list.refetch()}>Retry</AdminButton></Flex>}
       {!data&&list.isPending&&<AdminLoading page>Loading enrollment…</AdminLoading>}
       {data&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment reviews">
@@ -234,7 +234,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
               {data.pending.map(item=><Card key={item.id} size="2" variant="surface" role="listitem">
                 <Flex direction="column" gap="2">
                   <Text weight="medium" style={{overflowWrap:'anywhere'}}>{officialStudentName(item)}</Text>
-                  <Text size="2" color="gray">{reasons[item.reason]??'Mentor review required'}</Text>
+                  <Text size="2" color="gray">{reasons[item.reason]??'Needs mentor review'}</Text>
                   <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
                   <Flex justify="end">{reviewAction(item)}</Flex>
                 </Flex>
@@ -245,7 +245,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
               <Table.Body>{data.pending.map(item=><AdminTableRow key={item.id} align="start">
                 <Table.RowHeaderCell><Text style={{overflowWrap:'anywhere'}}>{officialStudentName(item)}</Text></Table.RowHeaderCell>
-                <Table.Cell>{reasons[item.reason]??'Mentor review required'}</Table.Cell>
+                <Table.Cell>{reasons[item.reason]??'Needs mentor review'}</Table.Cell>
                 <Table.Cell><Text style={{overflowWrap:'anywhere'}}>{sessionNames.get(item.sessionId)??'Enrollment session'}</Text></Table.Cell>
                 <Table.Cell justify="end">{reviewAction(item)}</Table.Cell>
               </AdminTableRow>)}</Table.Body>
@@ -253,7 +253,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
       </section></Flex>}
       {data&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment sessions">
           <Heading as="h3" size="3" className="admin-page-copy">Sessions</Heading>
-          {data.sessions.length===0?<AdminEmptyState page>No enrollment links yet</AdminEmptyState>:compact?
+          {data.sessions.length===0?<AdminEmptyState page>No enrollment sessions yet</AdminEmptyState>:compact?
             <Flex direction="column" gap="3" role="list" aria-label="Sessions">
               {data.sessions.map(session=><Card key={session.id} size="2" variant="surface" role="listitem">
                 <Flex direction="column" gap="2">
@@ -300,10 +300,10 @@ function EnrollmentHistory(){
     queryFn:({signal})=>adminJson<HistoryPage<History>>(base+'/history?page='+page,{signal,errorMessage:enrollmentError}),
     retry:false,gcTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false,
   });
-  return <Flex direction="column" gap="3" role="region" aria-label="Recent enrollment activity">
-            {history.isPending?<AdminLoading>Loading enrollment history</AdminLoading>:
+  return <Flex direction="column" gap="3" role="region" aria-label="Enrollment history entries">
+            {history.isPending?<AdminLoading>Loading enrollment history…</AdminLoading>:
             history.isError?<Flex direction="column" align="start" gap="2"><AdminError>Could not load enrollment history</AdminError><AdminButton onClick={()=>void history.refetch()}>Retry</AdminButton></Flex>:
-            history.data.logs.length===0?<AdminEmptyState>No enrollment activity yet</AdminEmptyState>:
+            history.data.logs.length===0?<AdminEmptyState>No enrollment history yet</AdminEmptyState>:
               <Flex direction="column" gap="3" role="list" aria-label="Enrollment history">
                 {history.data.logs.map((item,index)=><Flex key={item.id} direction="column" gap="3" role="listitem">
                   {index>0&&<Separator size="4"/>}

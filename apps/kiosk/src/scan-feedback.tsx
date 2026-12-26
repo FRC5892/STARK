@@ -2,11 +2,11 @@ import type { ScanPanelProps,Outcome } from './scan-types.js';
 import type { useScanQueue } from './scan-queue.js';
 
 const copy:Record<Outcome,string>={
-  checked_in:'Checked In',checked_out:'Checked Out',duplicate_scan:'Already scanned',
-  inactive_student:'Student inactive',review_required:'Scan needs review',
-  test_ended:'Test ended · Nothing recorded',test_scan_expired:'Request expired · Try again',
-  manual_expired:'Confirmation expired · Enter the ID again',manual_changed:'Student confirmation changed · Enter the ID again',
-  test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Student confirmation changed · Enter the ID again',
+  checked_in:'Checked in',checked_out:'Checked out',duplicate_scan:'Already scanned',
+  inactive_student:'Inactive student',review_required:'Scan needs review',
+  test_ended:'Test ended · Nothing recorded',test_scan_expired:'Scan expired · Try again',
+  manual_expired:'Confirmation expired · Enter the ID again',manual_changed:'Student details changed · Enter the ID again',
+  test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Student details changed · Enter the ID again',
 };
 
 export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelProps,'destination'|'online'|'retryRef'>&{queue:ReturnType<typeof useScanQueue>}){
@@ -26,11 +26,11 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
       </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
         <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p className="stark-warning">{message}</p>}
-      {storageError&&<p className="stark-error">Scanner storage unavailable · No new scans accepted</p>}
+      {storageError&&<p className="stark-error">Cannot save scans on this device. No new scans accepted</p>}
       {unconfirmed&&<p className="stark-warning">{unconfirmed}</p>}
-      {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning">Saved scans are waiting for the original kiosk connection</p>}
-      {foreign&&!obsolete&&<p className="stark-warning">Saved scans belong to another kiosk registration</p>}
-      {cleared&&<><p className="stark-warning">Saved scans from a previous kiosk registration could not be confirmed and were cleared</p>
+      {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning">Saved scans are waiting for this kiosk to reconnect</p>}
+      {foreign&&!obsolete&&<p className="stark-warning">Saved scans belong to a different kiosk setup</p>}
+      {cleared&&<><p className="stark-warning">Saved scans from an earlier kiosk setup were cleared. Their attendance could not be confirmed</p>
         <button ref={!unconfirmed?retryRef:undefined} type="button" onClick={dismissCleared}>Dismiss warning</button></>}
     </div>
     {unconfirmed&&<button ref={retryRef} type="button" disabled={!online||sending} onClick={retry}>Retry saved scan</button>}

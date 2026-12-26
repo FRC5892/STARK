@@ -13,6 +13,7 @@ test('Admin request errors retain their operation-specific messages and do not r
     attempts++;
     if(attempts===1)return route.fulfill({status:400,json:{error:'pairing_invalid'}});
     if(attempts===3)return route.fulfill({status:400,json:{error:'constructor'}});
+    if(attempts===4)return route.abort('failed');
     return route.fulfill({status:503,contentType:'text/html',body:'Service unavailable'});
   });
   await page.goto('/admin/?view=kiosks');
@@ -26,13 +27,16 @@ test('Admin request errors retain their operation-specific messages and do not r
   await dialog.getByLabel('Kiosk name').fill('Synthetic kiosk');
   const add=dialog.getByRole('button',{name:'Add',exact:true});
   await add.click();
-  await expect(dialog.getByRole('alert')).toHaveText('The pairing code is invalid, expired or already used. Ask the kiosk for a new code.');
+  await expect(dialog.getByRole('alert')).toHaveText('The pairing code is invalid, expired or already used. Generate a new code on the kiosk');
   expect(attempts).toBe(1);
   await add.click();
-  await expect(dialog.getByRole('alert')).toHaveText('Could not complete the request. Try again.');
+  await expect(dialog.getByRole('alert')).toHaveText('Could not complete the action. Try again');
   expect(attempts).toBe(2);
   await add.click();
   await expect.poll(()=>attempts).toBe(3);
-  await expect(dialog.getByRole('alert')).toHaveText('Could not complete the request. Try again.');
+  await expect(dialog.getByRole('alert')).toHaveText('Could not complete the action. Try again');
+  await add.click();
+  await expect(dialog.getByRole('alert')).toHaveText('Could not confirm the kiosk change. Reload the app before trying again');
+  expect(attempts).toBe(4);
   await expect(dialog.getByLabel('Kiosk name')).toHaveValue('Synthetic kiosk');
 });

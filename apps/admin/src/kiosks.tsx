@@ -1,3 +1,4 @@
+import { historyActionLabel,kioskHistoryDetails } from './history-language.js';
 import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { useMediaQuery } from './use-media-query.js';
 import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
@@ -5,27 +6,26 @@ import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
 import { AdminPageText, AdminMenuFlow, AdminPrimaryButton, AdminLoading, AdminEmptyState, type AdminAddAction, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow, AdminTimestamp } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useEffect,useRef,useState, type FormEvent, type ReactNode, type RefObject } from 'react';
-import { HttpError } from 'ra-core';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
 import './kiosks.css';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminJson, mappedAdminError } from './admin-api.js';
+import { adminJson, mappedAdminError,adminFailure,AdminDisplayError } from './admin-api.js';
 
 type KioskTest={id:string;expiresAt:string};
 type Device = {id:string;label:string;status:'active'|'standby'|'revoked';registeredAt:string;lastSeenAt:string|null;
   revokedAt:string|null;activation:{id:string;openedAt:string}|null;test?:KioskTest|null};
-type Audit = {id:string;deviceId:string;actorId:string;action:string;detail:string|null;occurredAt:string};
+type Audit = {id:string;deviceId:string;actorId:string;actor?:string;action:string;detail:string|null;occurredAt:string};
 const messages:Record<string,string> = {
-  pairing_invalid:'The pairing code is invalid, expired or already used. Ask the kiosk for a new code.',
-  test_changed:'Test mode changed on this kiosk. Refresh the list and try again.',
-  activation_changed:'This kiosk’s status has changed. Refresh the list before trying again.',
+  pairing_invalid:'The pairing code is invalid, expired or already used. Generate a new code on the kiosk',
+  test_changed:'Test mode changed on this kiosk. Reload the app and try again',
+  activation_changed:'This kiosk’s status changed. Reload the app before trying again',
   invalid_input:'Check the pairing code and kiosk name',
   not_found:'This kiosk is unavailable or revoked',
-  rate_limited:'Too many attempts. Wait a minute and try again.',
+  rate_limited:'Too many attempts. Wait a minute, then try again',
 };
-const kioskError=mappedAdminError(messages,'Could not complete the request. Try again.');
+const kioskError=mappedAdminError(messages,'Could not complete the action. Try again');
 function api<T>(path='',method='GET',body?:unknown,signal?:AbortSignal):Promise<T> {
   return adminJson<T>('/api/v1/admin/kiosks'+path,{method,body,signal,empty:'object',errorMessage:kioskError});
 }
@@ -99,10 +99,10 @@ function KioskAudit({devices,addAction,menuRef}:{devices:Device[]|undefined;addA
   return <AdminAudit kind="kiosk" addAction={addAction} menuRef={menuRef} read={readKioskAudit} listClassName="kiosk-audit-list" renderEntry={log=>
     <AuditRecordDetails fields={[
       ['Time',new Date(log.occurredAt).toLocaleString()],
-      ['Action',log.action.replaceAll('_',' ')],
-      ['Actor',log.actorId],
+      ['Action',historyActionLabel(log.action)],
+      ['Changed by',log.actor??log.actorId],
       ['Kiosk',devices?.find(device=>device.id===log.deviceId)?.label||log.deviceId],
-      ...(log.detail?[['Details',log.detail] as const]:[]),
+      ...(kioskHistoryDetails(log.action,log.detail)?[['Details',kioskHistoryDetails(log.action,log.detail)] as const]:[]),
     ]}/>
   }/>;
 }
@@ -131,7 +131,7 @@ export function KioskManagement(){
   async function run(action:()=>Promise<void>,area:'pair'|'list'|'edit'='list'){
     setFeedbackArea(area);setActionBusy(true);setError('');
     try{await action();}
-    catch(e){setError(e instanceof HttpError?messages[e.message]||'Could not load kiosks. Please refresh.':e instanceof Error?e.message:'Request failed');}
+    catch(e){setError(adminFailure(e,messages,'Could not confirm the kiosk change. Reload the app before trying again'));}
     finally{setActionBusy(false);}
   }
   function closeAdd(){
@@ -139,7 +139,7 @@ export function KioskManagement(){
     setCode('');setLabel('');setShowAdd(false);
     if(feedbackArea==='pair'){setError('');}
   }
-  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refreshAfterWrite();setShowAdd(false);showInfo('Kiosk approved','Open Edit to activate it when ready');},'pair');}
+  function pair(e:FormEvent){e.preventDefault();void run(async()=>{await api('/pair','POST',{code:code.trim().toUpperCase(),label});setCode('');setLabel('');await refreshAfterWrite();setShowAdd(false);showInfo('Kiosk added','Open Edit to activate it when ready');},'pair');}
   function openEdit(device:Device){
     setError('');
     const enabled=device.status==='active';
@@ -177,7 +177,7 @@ export function KioskManagement(){
         catch(e){
           if(renaming){
             await refreshAfterWrite();
-            throw new Error('Name saved, but the status didn’t change. '+(e instanceof Error?e.message:'Try again.'));
+            throw new AdminDisplayError('Name saved, but the status didn’t change. '+adminFailure(e,messages,'Reload the app before trying again'));
           }
           throw e;
         }
@@ -187,7 +187,7 @@ export function KioskManagement(){
   }
   function revoke(device:Device){
     if(busy||device.status==='revoked')return;
-    requestConfirmation({title:'Revoke '+device.label+'?',description:'This device will need to be paired again',action:'Revoke',danger:true,onConfirm:()=>revokeConfirmed(device)});
+    requestConfirmation({title:'Revoke '+device.label+'?',description:'You’ll need to pair this kiosk again before it can scan',action:'Revoke',danger:true,onConfirm:()=>revokeConfirmed(device)});
   }
   function revokeConfirmed(device:Device){
     if(busy||device.status==='revoked')return;
@@ -233,7 +233,7 @@ export function KioskManagement(){
       </Flex>
       <section aria-label="Registered kiosk devices">
         {feedback('list')}
-        {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app.'}</AdminError>}
+        {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app'}</AdminError>}
         {!devices?(!listError&&(isFetching?<AdminLoading page>Loading kiosks…</AdminLoading>:<AdminError page>Could not load kiosks</AdminError>)):
           devices.length===0?<AdminEmptyState page>No kiosks yet</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
@@ -265,9 +265,9 @@ export function KioskManagement(){
             </AdminTableRow>}</KioskListedTest>)}</Table.Body>
           </Table.Root>}
       </section>
-      {showAdd&&<AdminDialog formLayout id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes." onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
+      {showAdd&&<AdminDialog formLayout id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes" onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
         <AdminEvenControlForm aria-labelledby="kiosk-add-dialog-title" onSubmit={pair} feedback={feedback('pair')}
-          actions={<><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
+          actions={<><AdminButton disabled={busy} onClick={closeAdd}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
           <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>
           <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
         </AdminEvenControlForm>

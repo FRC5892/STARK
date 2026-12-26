@@ -37,14 +37,14 @@ function rosterPlan(csv:string, students:RosterStudent[]) {
       previous.active===data.active&&previous.preferredName===data.preferredName&&previous.graduationYear===data.graduationYear;
     const parsed=fields.safeParse(data);
     let action:ImportAction, detail:string;
-    if(malformed){action='invalid';detail='Check the number of cells and remove control characters';}
+    if(malformed){action='invalid';detail='Check the number of columns and remove unsupported characters';}
     else if((counts.get(data.externalId)??0)>1){action='invalid';detail='Duplicate student ID in this file';}
-    else if(blankProvisional){action='unchanged';detail='Existing ID-only record';}
-    else if(!parsed.success){action='invalid';detail='Check the numeric ID, names, graduation year (1900–2200) and Active (true or false)';}
+    else if(blankProvisional){action='unchanged';detail='Student details are missing';}
+    else if(!parsed.success){action='invalid';detail='Check Student ID (numbers only), names, Graduation year (1900–2200) and Active (true or false)';}
     else if(!previous){action='add';detail='Add new student';}
     else if(JSON.stringify(snapshot(previous))===JSON.stringify(snapshot(parsed.data))){action='unchanged';detail='Matches existing student';}
-    else if(previous.active&&parsed.data.active&&previous.firstName===null&&previous.lastName===null&&previous.preferredName===null&&previous.graduationYear===null){action='complete';detail='Complete existing ID-only record; keep its attendance';}
-    else{action='conflict';detail='Existing roster differs. Edit the student separately if needed.';}
+    else if(previous.active&&parsed.data.active&&previous.firstName===null&&previous.lastName===null&&previous.preferredName===null&&previous.graduationYear===null){action='complete';detail='Fill in missing student details and keep existing attendance';}
+    else{action='conflict';detail='Student details differ from the roster. Edit the student on the roster if needed';}
     return {view:{row,externalId:data.externalId,firstName:data.firstName,lastName:data.lastName,
       preferredName:data.preferredName,graduationYear:data.graduationYear,active:data.active,action,detail},
       data:parsed.data,previous};

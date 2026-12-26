@@ -161,7 +161,7 @@ test('logout removes saved student searches but preserves non-sensitive preferen
     localStorage.setItem(key+'hours.search',JSON.stringify('Synthetic name'));
     localStorage.setItem(key+'hours.sort',JSON.stringify('total-asc'));
   },prefix);
-  await page.getByRole('button',{name:'Logout',exact:true}).click();
+  await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   expect(await page.evaluate(key=>localStorage.getItem(key+'students.search'),prefix)).toBeNull();
   expect(await page.evaluate(key=>localStorage.getItem(key+'hours.search'),prefix)).toBeNull();

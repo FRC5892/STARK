@@ -404,6 +404,10 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     assert.equal(await open(pi.id),null);
     assert.equal((await open(phone.id)).id,phoneActive.id);
     const kioskAudit=JSON.parse((await send(server,devices+'/audit',remaining)).body).logs;
+    const kioskAdmin=JSON.parse((await send(server,'/api/v1/auth/me',remaining)).body).user;
+    const renamed=kioskAudit.find(log=>log.action==='KIOSK_RENAMED');
+    assert.equal(renamed.actorId,kioskAdmin.id);
+    assert.equal(renamed.actor,kioskAdmin.displayName??kioskAdmin.email);
     for(const action of ['KIOSK_REGISTERED','KIOSK_ACTIVATED','KIOSK_ACTIVATION_CLOSED','KIOSK_RENAMED','KIOSK_REVOKED'])assert.ok(kioskAudit.some(log=>log.action===action),action);
     const logout = await send(server,'/api/v1/auth/logout',{cookie,method:'POST',requestOrigin:origin});
     assert.equal(logout.status,204);
