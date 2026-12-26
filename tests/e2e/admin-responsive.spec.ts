@@ -455,7 +455,7 @@ test('Settings summaries flow beside and below the right-aligned menu on narrow 
     await page.goto('/admin/');
     for(const tab of [
       {name:'Users',summary:/Mentors manage team operations/,actions:'User actions'},
-      {name:'Kiosks',summary:/Enable each kiosk you want ready to scan/,actions:'Kiosk actions'},
+      {name:'Kiosks',summary:/Activate each kiosk you want ready to scan/,actions:'Kiosk actions'},
     ]){
       const link=page.getByRole('navigation',{name:'Settings navigation'}).getByRole('radio',{name:tab.name,exact:true});
       await expect(link).toBeVisible();

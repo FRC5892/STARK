@@ -175,7 +175,7 @@ test('administrator can pair and enable or disable from mobile device management
   await kiosksTab.click();
   await expect(kiosksTab).toHaveAttribute('aria-checked','true');
   const kioskActions=page.getByRole('group',{name:'Kiosk actions'});
-  await expect(page.getByText('Enable each kiosk you want ready to scan.',{exact:false})).toBeVisible();
+  await expect(page.getByText('Activate each kiosk you want ready to scan',{exact:false})).toBeVisible();
   const kioskActionsButtons=kioskActions.getByRole('button');
   await expect(kioskActionsButtons).toHaveCount(1);
   await expect(kioskActionsButtons).toHaveAccessibleName('Kiosk actions menu');
@@ -232,12 +232,13 @@ test('administrator can pair and enable or disable from mobile device management
   await expect(kioskEdit.getByRole('switch',{name:'Test mode'})).toHaveCount(0);
   await expect(kioskEdit.getByRole('button',{name:'Revoke'})).toBeVisible();
   await saveKiosk.click();
-  const enableConfirm=page.getByRole('dialog',{name:'Enable Synthetic Pi?'});
-  await enableConfirm.getByRole('button',{name:'Cancel'}).click();
+  const activateConfirm=page.getByRole('dialog',{name:'Activate Synthetic Pi?'});
+  if(process.env.STARK_PREVIEW_DIR)await activateConfirm.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Activate kiosk confirmation.png',animations:'disabled'});
+  await activateConfirm.getByRole('button',{name:'Cancel'}).click();
   await expect(kioskEdit).toBeVisible();
   await expect(saveKiosk).toBeFocused();
   await saveKiosk.click();
-  await enableConfirm.getByRole('button',{name:'Enable'}).click();
+  await activateConfirm.getByRole('button',{name:'Activate'}).click();
   await expect(kioskEdit).toHaveCount(0);
   await expect(kioskCard.getByText('Active',{exact:true})).toHaveClass(/rt-Badge/);
   await expect(backupCard.getByText('Active',{exact:true})).toBeVisible();
