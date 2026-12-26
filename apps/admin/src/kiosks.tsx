@@ -55,11 +55,17 @@ function KioskStatus({device}:{device:Device}){
   return <AdminStatusBadge state={device.status==='standby'?'disabled':device.status}/>;
 }
 
+function KioskIdentity({device,compact=false}:{device:Device;compact?:boolean}){
+  return <Flex direction="column" gap="1" minWidth="0" className="kiosk-device-name">
+    {compact?<Heading as="h3" size="3">{device.label}</Heading>:<Text weight="medium">{device.label}</Text>}
+    <Text size="2" color="gray" weight="regular">Last seen: {device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</Text>
+  </Flex>;
+}
+
 function KioskActivity({device}:{device:Device}){
   return <DataList.Root size="1" className="kiosk-activity">
     <DataList.Item><DataList.Label minWidth="0">Registered</DataList.Label><DataList.Value><KioskTimestamp value={device.registeredAt}/></DataList.Value></DataList.Item>
     {device.activation&&<DataList.Item><DataList.Label minWidth="0">Activated</DataList.Label><DataList.Value><KioskTimestamp value={device.activation.openedAt}/></DataList.Value></DataList.Item>}
-    <DataList.Item><DataList.Label minWidth="0">Last seen</DataList.Label><DataList.Value>{device.lastSeenAt?<KioskTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</DataList.Value></DataList.Item>
   </DataList.Root>;
 }
 
@@ -241,7 +247,7 @@ export function KioskManagement(){
           compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
             {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Card size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
               <Flex direction="column" gap="3">
-                <Flex align="center" justify="between" gap="3"><Heading className="kiosk-device-name" as="h3" size="3">{device.label}</Heading><KioskStatus device={device}/></Flex>
+                <Flex align="start" justify="between" gap="3"><KioskIdentity device={device} compact/><KioskStatus device={device}/></Flex>
                 <Separator size="4"/>
                 <KioskActivity device={device}/>
                 {testControl(device,test)}
@@ -259,7 +265,7 @@ export function KioskManagement(){
               <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
             </Table.Row></Table.Header>
             <Table.Body>{devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><AdminTableRow align="start" data-kiosk-record={device.id}>
-              <Table.RowHeaderCell className="kiosk-device-name">{device.label}</Table.RowHeaderCell>
+              <Table.RowHeaderCell><KioskIdentity device={device}/></Table.RowHeaderCell>
               <Table.Cell><KioskStatus device={device}/></Table.Cell>
               <Table.Cell><KioskActivity device={device}/></Table.Cell>
               <Table.Cell>{testControl(device,test)}</Table.Cell>

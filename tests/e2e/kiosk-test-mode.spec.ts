@@ -123,6 +123,14 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     await expect(add.locator('svg[aria-hidden="true"]')).toBeVisible();
     const [buttonHeight,badgeHeight]=await Promise.all([add,active].map(locator=>locator.evaluate(el=>el.getBoundingClientRect().height)));
     expect(buttonHeight).toBeGreaterThan(badgeHeight);
+    const identity=main.locator('.kiosk-device-name');
+    await expect(identity.getByText('Main check-in kiosk',{exact:true})).toBeVisible();
+    const lastSeen=identity.getByText('Last seen:',{exact:false});
+    await expect(lastSeen).toBeVisible();
+    await expect(lastSeen.getByRole('time')).toHaveAttribute('datetime',now);
+    await expect(main.locator('.kiosk-activity')).not.toContainText('Last seen');
+    const [nameBounds,lastSeenBounds]=await Promise.all([identity.getByText('Main check-in kiosk',{exact:true}).boundingBox(),lastSeen.boundingBox()]);
+    expect(lastSeenBounds!.y).toBeGreaterThanOrEqual(nameBounds!.y+nameBounds!.height);
     const dates=main.getByRole('time');
     await expect(dates).toHaveCount(3);
     for(const timestamp of await dates.all()){
@@ -261,6 +269,7 @@ test('Admin keeps the Disabled badge and closes test barcodes when the kiosk tes
   const trigger=page.getByRole('button',{name:'Show test barcodes'});
   const badge=page.locator('[data-kiosk-record]').locator('.rt-Badge');
   await expect(badge).toHaveText('Disabled');
+  await expect(page.getByText('Last seen: Not connected yet',{exact:true})).toBeVisible();
   await expect(page.getByRole('switch',{name:'Test mode'})).toBeChecked();
   await trigger.click();
   const dialog=page.getByRole('dialog',{name:'Test barcodes'});
