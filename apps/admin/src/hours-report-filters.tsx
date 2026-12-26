@@ -83,7 +83,7 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
   </AdminEvenControlForm>;
   if(mobile)return <>
     {button}
-    {open&&<AdminDialog id="hours-filter-dialog" title="Filters and sorting" keyboardSafe titleActions={closeButton}
+    {open&&<AdminDialog id="hours-filter-dialog" title="Filters and sorting" keyboardSafe closeButtonLabel="Close filters"
       restoreFocus={()=>triggerRef.current} onDismiss={()=>changeOpen(false)}>{form}</AdminDialog>}
   </>;
   return <Popover.Root open={open} onOpenChange={changeOpen}>

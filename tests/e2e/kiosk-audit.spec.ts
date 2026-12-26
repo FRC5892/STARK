@@ -182,4 +182,7 @@ test('History header remains visible while paging and closing long records',asyn
   await expect(menu).toBeFocused();
   await open();
   await expect(dialog.getByText('Page 1',{exact:true})).toBeVisible();
+  await page.mouse.click(2,2);
+  await expect(dialog).toHaveCount(0);
+  await expect(menu).toBeFocused();
 });
