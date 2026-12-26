@@ -222,13 +222,13 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
       <AdminMenuFlow label="Enrollment actions" heading={!!data&&!list.isError} menu={<AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy} menuRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>
           <EnrollmentHistory/>
         </AdminHistoryMenu>}>
-        {list.isError?<AdminError>Could not load enrollment. Try reloading the app.</AdminError>:
-          !data&&list.isPending?<AdminLoading>Loading enrollment…</AdminLoading>:
-          <Heading as="h3" size="3">Needs review</Heading>}
+        {list.isError?<AdminError page>Could not load enrollment. Try reloading the app.</AdminError>:
+          !data&&list.isPending?<AdminLoading page>Loading enrollment…</AdminLoading>:
+          <Heading as="h3" size="3" className="admin-page-copy">Needs review</Heading>}
       </AdminMenuFlow>
-      {!dialogOpen&&error&&<AdminError>{error}</AdminError>}
+      {!dialogOpen&&error&&<AdminError page>{error}</AdminError>}
       {list.isError&&<Flex align="start"><AdminButton onClick={()=>void list.refetch()}>Retry</AdminButton></Flex>}
-      {data&&data.pending.length===0&&<AdminEmptyState>Nothing to review</AdminEmptyState>}
+      {data&&data.pending.length===0&&<AdminEmptyState page>Nothing to review</AdminEmptyState>}
       {data&&data.pending.length>0&&(compact?
             <Flex direction="column" gap="3" role="list" aria-label="Enrollment submissions">
               {data.pending.map(item=><Card key={item.id} size="2" variant="surface" role="listitem">
@@ -252,8 +252,8 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
             </Table.Root>)}
       </section></Flex>
       {data&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment sessions">
-          <Heading as="h3" size="3">Sessions</Heading>
-          {data.sessions.length===0?<AdminEmptyState>No enrollment links yet</AdminEmptyState>:compact?
+          <Heading as="h3" size="3" className="admin-page-copy">Sessions</Heading>
+          {data.sessions.length===0?<AdminEmptyState page>No enrollment links yet</AdminEmptyState>:compact?
             <Flex direction="column" gap="3" role="list" aria-label="Sessions">
               {data.sessions.map(session=><Card key={session.id} size="2" variant="surface" role="listitem">
                 <Flex direction="column" gap="2">

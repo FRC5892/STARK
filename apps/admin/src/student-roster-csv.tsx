@@ -87,7 +87,7 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{
     </AdminOperationsMenu>}>
       {children}
     </AdminMenuFlow>
-    {downloadError&&<AdminError>{downloadError}</AdminError>}
+    {downloadError&&<AdminError page>{downloadError}</AdminError>}
     {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"
       description="Choose a UTF-8 CSV with Student ID, First name, and Last name. Preferred name, Graduation year, and Active are optional."
       onDismiss={close} restoreFocus={menuTrigger}>

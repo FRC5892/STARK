@@ -187,18 +187,25 @@ export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus,
 // Text can flow alongside and below the operations button. Contain the
 // float so cards, table rows and forms always keep their full width.
 export function AdminMenuFlow({label,menu,children,heading=false}:{label:string;menu:ReactNode;children:ReactNode;heading?:boolean}) {
-  return <div className={heading?"admin-menu-flow admin-menu-heading":"admin-menu-flow"} role="group" aria-label={label}>
+  return <div className={"admin-menu-flow"+(heading?" admin-menu-heading":"")+(menu?" admin-menu-has-button":"")} role="group" aria-label={label}>
     {menu&&<div className="admin-menu-float">{menu}</div>}
     {children}
   </div>;
 }
 
-export function AdminEmptyState({children}:{children:ReactNode}) {
-  return <Text as="p" size="3">{children}</Text>;
+// Page copy lines up with the content inside cards, not their outer edges.
+export function AdminPageText({children,color,weight,size='3'}:Pick<ComponentProps<typeof Text>,'children'|'color'|'weight'|'size'>) {
+  return <Text as="p" className="admin-page-copy" size={size} m="0" color={color} weight={weight}>{children}</Text>;
 }
 
-export function AdminError(props:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>) {
-  return <Text as="p" role="alert" color="red" highContrast {...props}/>;
+export function AdminEmptyState({children,page=false}:{children:ReactNode;page?:boolean}) {
+  return page?<AdminPageText>{children}</AdminPageText>:<Text as="p" size="3">{children}</Text>;
+}
+
+export function AdminError({page=false,className,...props}:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>&{page?:boolean}) {
+  return <Text as="p" role="alert" color="red" highContrast
+    className={page?["admin-page-copy",className].filter(Boolean).join(" "):className}
+    m={page?"0":undefined} {...props}/>;
 }
 
 
@@ -208,6 +215,6 @@ export function AdminTableRow({align='center',...props}:ComponentProps<typeof Ta
   return <Table.Row {...props} align={align}/>;
 }
 
-export function AdminLoading({children}:{children:ReactNode}) {
-  return <Flex align="center" gap="2" role="status"><Spinner/><Text>{children}</Text></Flex>;
+export function AdminLoading({children,page=false}:{children:ReactNode;page?:boolean}) {
+  return <Flex className={page?"admin-page-copy":undefined} align="center" gap="2" role="status"><Spinner/><Text>{children}</Text></Flex>;
 }

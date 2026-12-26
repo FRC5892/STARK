@@ -90,6 +90,9 @@ for(const width of [320,1100]){
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
     const empty=page.getByText('No missed checkouts to review');
     await expect(empty).toBeVisible();
+    await expect(empty).toHaveCSS('padding-left','16px');
+    await expect(empty).toHaveCSS('padding-right','16px');
+    await expect(empty).toHaveCSS('padding-top',width<360?'4px':'8px');
     await expect.poll(async()=>{const [copy,menu]=await Promise.all([empty.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
     const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});

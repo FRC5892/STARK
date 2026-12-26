@@ -105,7 +105,14 @@ html {
 
 /* Only layout is custom; Radix still owns the actual menu and its button. */
 .admin-menu-flow { display:flow-root; min-width:0; }
-.admin-menu-float { float:right; margin-left:var(--stark-space-3); margin-bottom:var(--stark-space-1); }
+.admin-menu-float { float:right; margin-left:var(--stark-space-4); }
+.admin-page-copy { padding-inline:var(--stark-space-4); }
+/* Stock menu heights are 40px (32px on narrow phones); size-3 copy
+   has a 24px line box, so these insets center the first line. */
+.admin-menu-has-button:not(.admin-menu-heading) .admin-page-copy { padding-block:var(--stark-space-2); }
+@media (max-width:359px) {
+  .admin-menu-has-button:not(.admin-menu-heading) .admin-page-copy { padding-block:var(--stark-space-1); }
+}
 /* A section heading belongs with the list below, not the top of the
    taller menu. Align their bottoms so the section gap stays regular. */
 .admin-menu-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:var(--stark-space-3); }

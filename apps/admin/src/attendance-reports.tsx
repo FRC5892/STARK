@@ -1,7 +1,7 @@
 import { useAdminFilter } from './admin-filters.js';
 import { Box, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useState, type ComponentProps, type FormEvent } from 'react';
-import { AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminOperationItem, AdminOperationsMenu, AdminTableRow, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminOperationItem, AdminOperationsMenu, AdminTableRow, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
@@ -172,13 +172,13 @@ export function AttendanceReports({accountId}:{accountId:string}) {
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>
-    {exporting&&<AdminLoading>Exporting CSV</AdminLoading>}
-    {exportError&&<AdminError>{exportError}</AdminError>}
+    {exporting&&<AdminLoading page>Exporting CSV</AdminLoading>}
+    {exportError&&<AdminError page>{exportError}</AdminError>}
     <HoursFilterBadges filters={filters}/>
-    {dirty&&<Text weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</Text>}
-    {list.isPending&&!list.error?<AdminLoading>Loading attendance hours</AdminLoading>:
-      list.error?<AdminError>Could not load attendance hours. Try reloading the app.</AdminError>:
-        rows.length===0?<AdminEmptyState>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
+    {dirty&&<AdminPageText weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</AdminPageText>}
+    {list.isPending&&!list.error?<AdminLoading page>Loading attendance hours</AdminLoading>:
+      list.error?<AdminError page>Could not load attendance hours. Try reloading the app.</AdminError>:
+        rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
           wide?<ReportsTable rows={rows} showLastAttended={showLastAttended}/>:<ReportCards rows={rows} showLastAttended={showLastAttended}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
       <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>

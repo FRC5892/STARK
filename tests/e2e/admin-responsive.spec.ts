@@ -471,15 +471,25 @@ test('Settings summaries flow beside and below the right-aligned menu on narrow 
         const [copy,menu,toolbar]=await Promise.all([summary.boundingBox(),actions.getByRole('button').boundingBox(),actions.boundingBox()]);
         return !!copy&&!!menu&&!!toolbar&&Math.abs(menu.y-copy.y)<=1&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1;
       }).toBe(true);
+      await expect(summary).toHaveCSS('padding-left','16px');
+      await expect(summary).toHaveCSS('padding-right','16px');
+      await expect(summary).toHaveCSS('padding-top',width<360?'4px':'8px');
       const lines=await summary.evaluate(el=>{
         const r=document.createRange();
         r.selectNodeContents(el);
-        return [...r.getClientRects()].filter(rect=>rect.width>0).map(rect=>({top:rect.top,bottom:rect.bottom,right:rect.right}));
+        return [...r.getClientRects()].filter(rect=>rect.width>0).map(rect=>({top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right}));
       });
       const menu=(await actions.getByRole('button').boundingBox())!;
       expect(lines.some(line=>line.top<menu.y+menu.height)).toBe(true);
+      const first=lines[0];
+      expect(Math.abs((first.top+first.bottom)/2-(menu.y+menu.height/2))).toBeLessThanOrEqual(2);
+      const toolbar=(await actions.boundingBox())!;
+      for(const line of lines){
+        expect(line.left).toBeGreaterThanOrEqual(toolbar.x+15);
+        expect(line.right).toBeLessThanOrEqual(toolbar.x+toolbar.width-15);
+      }
       for(const line of lines.filter(line=>line.top<menu.y+menu.height&&line.bottom>menu.y)){
-        expect(line.right).toBeLessThanOrEqual(menu.x-1);
+        expect(line.right).toBeLessThanOrEqual(menu.x-15);
       }
       if(width===305){
         // Text should continue beneath the menu, using the reclaimed width.

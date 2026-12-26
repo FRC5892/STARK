@@ -2,7 +2,7 @@ import { StudentOperations } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminPageText, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
 import { useQuery } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -109,10 +109,10 @@ export function StudentManagement({accountId}:{accountId:string}) {
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </Grid>
         <StudentOperations disabled={saving||accessDenied} onImported={()=>void refetch()} menuRef={addMenu} onAdd={()=>open(null)}>
-          {loading?<AdminLoading>Loading students…</AdminLoading>:<Text as="p" color="gray" m="0">{visible.length+" of "+students.length+" students"}</Text>}
+          {loading?<AdminLoading page>Loading students…</AdminLoading>:<AdminPageText color="gray">{visible.length+" of "+students.length+" students"}</AdminPageText>}
         </StudentOperations>
-        {listError&&(!roster||accessDenied)&&<AdminError>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
-        {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState>{students.length===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
+        {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
+        {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page>{students.length===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
         {visible.length>0&&(compact?<Flex direction="column" gap="3" role="list" aria-label="Students">
           {visible.map(s=><Card key={s.id} size="2" variant="surface" role="listitem">
             <Grid columns="minmax(0, 1fr) auto" gap="3">

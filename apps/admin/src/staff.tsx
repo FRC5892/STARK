@@ -2,7 +2,7 @@ import { Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminMenuFlow, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
+import { AdminPageText, AdminMenuFlow, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useRef, useState, type FormEvent } from 'react';
@@ -133,13 +133,13 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               ['Account',name(log.targetUserId)],
             ]}/>
           }/>}>
-          <Text as="p" m="0">Mentors manage team operations; System Admins also manage account access and kiosks</Text>
+          <AdminPageText>Mentors manage team operations; System Admins also manage account access and kiosks</AdminPageText>
         </AdminMenuFlow>
       </header></Flex>
       <section aria-label="User accounts">
-        {listError&&!loaded&&!error&&<AdminError>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try reloading the app.'}</AdminError>}
-        {!loaded?(!listError&&(isFetching?<AdminLoading>Loading users…</AdminLoading>:<AdminError>Could not load users</AdminError>)):
-          users.length===0?<AdminEmptyState>No users yet</AdminEmptyState>:
+        {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try reloading the app.'}</AdminError>}
+        {!loaded?(!listError&&(isFetching?<AdminLoading page>Loading users…</AdminLoading>:<AdminError page>Could not load users</AdminError>)):
+          users.length===0?<AdminEmptyState page>No users yet</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">
             {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
               <Grid columns="minmax(0, 1fr) auto" gap="3">
