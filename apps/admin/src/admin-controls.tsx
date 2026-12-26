@@ -193,9 +193,9 @@ export function AdminMenuFlow({label,menu,children}:{label:string;menu:ReactNode
   </div>;
 }
 
-// Data summaries share the same neutral stock badge as applied filters.
-export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'variant'|'size'>) {
-  return <Badge {...props} color="gray" variant="soft" size="2"/>;
+// Informational data pills share the same orange outline as applied filters.
+export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'variant'|'size'|'radius'>) {
+  return <Badge {...props} color="orange" variant="outline" radius="full" size="2" highContrast/>;
 }
 
 export function AdminResultBadge({children}:{children:ReactNode}) {

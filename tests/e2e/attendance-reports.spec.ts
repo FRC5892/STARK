@@ -167,6 +167,10 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   const menu=page.getByRole('dialog',{name:'Filters and sorting'});
   const badges=page.getByRole('group',{name:'Applied Hours filters'});
   await expect(badges).toHaveText('Sort: Last name');
+  await expect(badges.locator('.rt-Badge')).toHaveClass(/rt-variant-outline/);
+  await expect(badges.locator('.rt-Badge')).toHaveAttribute('data-radius','full');
+  await expect(badges.locator('.rt-Badge')).toHaveAttribute('data-accent-color','orange');
+  await expect(badges.locator('.rt-Badge')).toHaveClass(/rt-high-contrast/);
   await page.getByRole('button',{name:'Next'}).click();
   await expect(page.getByText('Page 2')).toBeVisible();
   await trigger.click();
@@ -197,7 +201,7 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   await expect(badges).toContainText('Total: 1–3 h');
   await expect(page.getByRole('listitem',{name:'Avery Example'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Next'})).toHaveCount(0);
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-applied-mobile.png'});
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-applied-mobile.png',animations:'disabled'});
   await page.reload();
   await expect(badges).toContainText('Total: 1–3 h');
   await trigger.click();
@@ -280,7 +284,7 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     await menu.getByRole('button',{name:'Apply filters'}).click();
     await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Total: 5 h or less');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-applied-'+width+'.png'});
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-applied-'+width+'.png',animations:'disabled'});
     await page.getByRole('button',{name:'Hours filters'}).click();
     await menu.getByRole('searchbox').fill('Synthetic'.repeat(20));
     await menu.getByRole('button',{name:'Apply filters'}).click();

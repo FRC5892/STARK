@@ -40,9 +40,10 @@ for(const width of [320,1100]){
     await page.getByRole('link',{name:/Pending/}).click();
     const summary=page.getByRole('group',{name:'Review actions'}).locator('.rt-Badge').filter({hasText:'3 pending reviews'});
     await expect(summary).toBeVisible();
-    await expect(summary).toHaveClass(/rt-variant-soft/);
+    await expect(summary).toHaveClass(/rt-variant-outline/);
     await expect(summary).toHaveClass(/rt-r-size-2/);
-    await expect(summary).toHaveAttribute('data-accent-color','gray');
+    await expect(summary).toHaveAttribute('data-radius','full');
+    await expect(summary).toHaveAttribute('data-accent-color','orange');
     await expect.poll(async()=>{const [badge,menu]=await Promise.all([summary.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!badge&&!!menu&&Math.abs(badge.y+badge.height/2-menu.y-menu.height/2)<=1;}).toBe(true);
     const entryRole=width===320?'article':'row';
     if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();
