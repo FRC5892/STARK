@@ -64,7 +64,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
-    if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Pending checkouts','Participation']);
+    if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Missed checkouts','Participation']);
     const item=width<900?'listitem':'row';
     const entry=list.getByRole(item).filter({hasText:'Avery Example'});
     await expect(entry).toContainText('2 meetings · 3 sessions');
@@ -87,7 +87,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await from.fill('2026-12-18');
     await to.fill('2026-12-17');
     await report.getByRole('button',{name:'Apply',exact:true}).click();
-    await expect(report.getByRole('alert')).toHaveText('End date must be on or after the start date');
+    await expect(report.getByRole('alert')).toHaveText('To date must be on or after the From date');
     expect(requests).toHaveLength(2);
     await to.fill('2026-12-19');
     expect(requests).toHaveLength(2);
@@ -440,19 +440,19 @@ for(const width of [320,951]) {
     await menu.getByRole('button',{name:'Apply filters'}).click();
     await requested;
     await expect(badges).toContainText('Last attended: newest first');
-    await expect(names).toHaveText([/Avery Example.*Dec 19, 2026/s,/Jordan Example.*Dec 15, 2026/s,/Sage Example.*No attendance in range/s]);
+    await expect(names).toHaveText([/Avery Example.*Dec 19, 2026/s,/Jordan Example.*Dec 15, 2026/s,/Sage Example.*No attendance for these dates/s]);
     await trigger.click();
     await menu.getByRole('combobox',{name:'Sort by'}).click();
     await page.getByRole('option',{name:'Last attended: oldest first'}).click();
     await menu.getByRole('button',{name:'Apply filters'}).click();
     await expect(badges).toContainText('Last attended: oldest first');
-    await expect(names).toHaveText([/Sage Example.*No attendance in range/s,/Jordan Example.*Dec 15, 2026/s,/Avery Example.*Dec 19, 2026/s]);
+    await expect(names).toHaveText([/Sage Example.*No attendance for these dates/s,/Jordan Example.*Dec 15, 2026/s,/Avery Example.*Dec 19, 2026/s]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-last-attended-'+width+'.png'});
     if(width===320){
       await page.reload();
       await expect(badges).toContainText('Last attended: oldest first');
-      await expect(names).toHaveText([/Sage Example.*No attendance in range/s,/Jordan Example.*Dec 15, 2026/s,/Avery Example.*Dec 19, 2026/s]);
+      await expect(names).toHaveText([/Sage Example.*No attendance for these dates/s,/Jordan Example.*Dec 15, 2026/s,/Avery Example.*Dec 19, 2026/s]);
     }
   });
 }

@@ -138,7 +138,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
           headers:{'Content-Type':'application/json'},body:JSON.stringify(next!.payload),signal:controller.signal,
         });
         if(response.status===401){
-          if(alive.current){setUnconfirmed('Saved scan needs the original kiosk registration');refreshStatus();}
+          if(alive.current){setUnconfirmed('This saved scan can only be retried with the original kiosk setup');refreshStatus();}
           return;
         }
         if(!response.ok||!response.headers.get('Content-Type')?.includes('application/json'))throw new Error('Unconfirmed scan');
@@ -165,7 +165,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
           timer.current=window.setTimeout(()=>setResult(null),confirmed?3000:5000);
         }
       }catch{
-        if(alive.current)setUnconfirmed('confirmation' in next!.payload?'Request not confirmed · Retry when connected':'Scan not confirmed · Retry when connected');
+        if(alive.current)setUnconfirmed('confirmation' in next!.payload?'Attendance not confirmed · Retry saved scan when connected':'Scan not confirmed · Retry saved scan when connected');
       }finally{
         clearTimeout(timeout);inFlight.current=false;
         if(alive.current)setSending(false);
@@ -177,11 +177,11 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   async function enqueue(id:string,confirmation?:ManualReview){
     if(!ready||!deviceId||!destination||!navigator.onLine)return;
     if(hasPendingId(id)){
-      if(confirmation)setMessage('That ID already has a request in progress');
+      if(confirmation)setMessage('A scan for this student ID is already in progress');
       return;
     }
     if(local.length+reservations.current.size>=maximumPending){
-      setMessage('Wait for saved requests to finish before trying again');return;
+      setMessage('Wait for saved scans to finish before trying again');return;
     }
     reservations.current.add(id);
     setWrites(n=>n+1);setMessage('');nextScan.current++;

@@ -62,7 +62,7 @@ for(const colorScheme of ['light','dark'] as const) {
       if(width===320) expect(await title.evaluate(el=>el.getBoundingClientRect().height
         <= parseFloat(getComputedStyle(el).lineHeight)+1)).toBe(true);
       const reloadBox=await page.getByRole('button',{name:'Reload app'}).boundingBox();
-      const logout=page.getByRole('button',{name:'Logout',exact:true});
+      const logout=page.getByRole('button',{name:'Sign out',exact:true});
       const logoutBox=await logout.boundingBox();
       await expect(logout).toHaveClass(/rt-variant-soft/);
       await expect(page.getByRole('button',{name:'Reload app'})).toHaveClass(/rt-variant-soft/);
@@ -154,7 +154,7 @@ for(const colorScheme of ['light','dark'] as const) {
         await expectLargeActions(addDialog);
         await expectAddDialogRhythm(addDialog);
         if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Add user '+width+'.png',animations:'disabled'});
-        await addDialog.getByRole('button',{name:'Close',exact:true}).click();
+        await addDialog.getByRole('button',{name:'Cancel',exact:true}).click();
         await expect(addTrigger).toBeFocused();
       }
       await ownRow.getByRole('button',{name:'Edit '+admin.email}).click();
@@ -434,10 +434,10 @@ test('admin sign-out icon retains the authenticated logout flow',async({page})=>
     return route.fulfill({status:++attempts===1?503:204});
   });
   await page.goto('/admin/');
-  const signOut=page.getByRole('button',{name:'Logout',exact:true});
+  const signOut=page.getByRole('button',{name:'Sign out',exact:true});
   await expect(signOut).toBeEnabled();
   await signOut.click();
-  await expect(page.locator('.admin-heading').getByRole('alert')).toHaveText('Could not sign out. Please retry.');
+  await expect(page.locator('.admin-heading').getByRole('alert')).toHaveText('Could not sign out. Try again');
   await signOut.click();
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   await expect(signOut).toHaveCount(0);
@@ -454,7 +454,7 @@ test('Settings summaries flow beside and below the right-aligned menu on narrow 
     await page.setViewportSize({width,height:720});
     await page.goto('/admin/');
     for(const tab of [
-      {name:'Users',summary:/Mentors manage team operations/,actions:'User actions'},
+      {name:'Users',summary:/Mentors manage students and attendance/,actions:'User actions'},
       {name:'Kiosks',summary:/Activate each kiosk you want ready to scan/,actions:'Kiosk actions'},
     ]){
       const link=page.getByRole('navigation',{name:'Settings navigation'}).getByRole('radio',{name:tab.name,exact:true});

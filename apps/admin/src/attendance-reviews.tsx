@@ -47,7 +47,7 @@ function ReviewIdentity({row,selected,onSelection,showDate=false}:Pick<RowProps,
 function ReviewStatus({row}:{row:ReviewRow}) {
   const resolved=row.decision;
   return <Badge color={resolved?.hours?'jade':resolved?'gray':'amber'} radius="full">
-    {resolved?(resolved.hours?hoursLabel(resolved.hours)+' approved':'Dismissed'):'Missing checkout'}
+    {resolved?(resolved.hours?hoursLabel(resolved.hours)+' approved':'Dismissed'):'Missed checkout'}
   </Badge>;
 }
 
@@ -84,7 +84,7 @@ function ReviewCard(props:RowProps) {
       <Separator size="4" />
       <DataList.Root size="1" orientation={{initial:'vertical',sm:'horizontal'}}>
         <DataList.Item>
-          <DataList.Label>Flagged check-in</DataList.Label>
+          <DataList.Label>Check-in</DataList.Label>
           <DataList.Value><Text weight="bold"><ReviewTime value={row.checkInAt}/></Text></DataList.Value>
         </DataList.Item>
         <DataList.Item>
@@ -112,7 +112,7 @@ function ReviewTable({entries,onSelectPage}:{
         </label>
       </Flex></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Meeting date</Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell>Flagged check-in</Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell>Check-in</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Earlier that day</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
@@ -135,10 +135,10 @@ function ReviewHistory() {
   const [page,setPage]=useState(1);
   const list=useReviewPage<ReviewRow>(true,page);
   const rows=list.data??[];
-  return <Flex asChild direction="column" gap="3"><section aria-label="Review decisions">
-    {list.isPending&&!list.error?<AdminLoading>Loading review decisions</AdminLoading>:
+  return <Flex asChild direction="column" gap="3"><section aria-label="Review history entries">
+    {list.isPending&&!list.error?<AdminLoading>Loading review history…</AdminLoading>:
       list.error?<Flex align="start" direction="column" gap="2">
-        <AdminError>Could not load review decisions</AdminError>
+        <AdminError>Could not load review history</AdminError>
         <AdminButton size="2" onClick={()=>void list.refetch()}>Retry</AdminButton>
       </Flex>:
       rows.length===0?<AdminEmptyState>No reviews yet</AdminEmptyState>:
@@ -150,7 +150,7 @@ function ReviewHistory() {
           </Flex>
           <AuditRecordDetails fields={[
             ['Meeting date',meetingDate(row)],
-            ['Flagged check-in',<ReviewTime value={row.checkInAt}/>],
+            ['Check-in',<ReviewTime value={row.checkInAt}/>],
             ...(row.earlier.length?[['Earlier that day',<EarlierSessions row={row}/>] as const]:[]),
             ['Reviewed by',<ReviewAudit decision={row.decision}/>],
           ]}/>
@@ -194,9 +194,9 @@ export function AttendanceReviews() {
       notify(draft.kind==='stray_scan'?'Check-in dismissed':count===1?'Hours approved':`Hours approved for ${count} sessions`,{type:'success'});
     } catch (cause) {
       if(cause instanceof HttpError&&cause.status===409){
-        setDraft(null);clearSelection();setError('A selected session is no longer pending. Review the refreshed list.');
+        setDraft(null);clearSelection();setError('A selected check-in no longer needs review. Check the updated list');
         await refresh();
-      } else setError('Could not confirm the decision. Refresh before trying again.');
+      } else setError('Could not confirm the decision. Reload the app before trying again');
     } finally { setBusy(false); }
   }
   const entries=rows.map(row=>({
@@ -206,8 +206,8 @@ export function AttendanceReviews() {
   }));
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reviews" data-reload-busy={busy} data-reload-dirty={draft!==null}>
     <AdminMenuFlow label="Review actions" menu={<AdminHistoryMenu label="Review actions menu" title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryMenu>}>
-      {list.isPending&&!list.error?<AdminLoading page>Loading reviews</AdminLoading>:
-        list.error?<AdminError page>Could not load reviews. Try reloading the app.</AdminError>:
+      {list.isPending&&!list.error?<AdminLoading page>Loading reviews…</AdminLoading>:
+        list.error?<AdminError page>Could not load reviews. Try reloading the app</AdminError>:
         rows.length===0?<AdminEmptyState page>No missed checkouts to review</AdminEmptyState>:
           <AdminResultBadge>{rows.length} pending {rows.length===1?'review':'reviews'}{page>1||list.pageInfo?.hasNextPage?' on this page':''}</AdminResultBadge>}
     </AdminMenuFlow>
@@ -224,9 +224,9 @@ export function AttendanceReviews() {
     <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
       onPage={next=>{setPage(next);clearSelection();}}/>
     {draft&&<AdminDialog formLayout={draft.kind!=='stray_scan'} id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}
-      description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive zero hours. The original scan stays in the history.`:
+      description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive zero hours. The original scan stays in History`:
         draft.kind==='bulk'?`Apply the same hours to ${draft.rows.length} ${draft.rows.length===1?'session':'sessions'} for ${studentsLabel(new Set(draft.rows.map(row=>row.studentId)).size)}`:
-        `Set credited hours for ${draft.rows[0]?.studentName}. The original check-in stays unchanged.`}
+        `Approve hours for ${draft.rows[0]?.studentName}. The original check-in stays unchanged`}
       onDismiss={()=>{if(!busy){setDraft(null);setError('');}}}>
       {draft.kind==='stray_scan'?<>
         {error&&<AdminError>{error}</AdminError>}
@@ -237,7 +237,7 @@ export function AttendanceReviews() {
       </>:<AdminEvenControlPanel beforeActions={error&&<AdminError>{error}</AdminError>}
         actions={<><AdminButton disabled={busy} onClick={()=>{setDraft(null);setError('');}}>Cancel</AdminButton>
           <AdminPrimaryButton loading={busy} onClick={()=>void submit()}>Approve {hoursLabel(Number(hours))}</AdminPrimaryButton></>}>
-        <AdminSelectField label="Credited hours" value={hours} onValueChange={setHours} disabled={busy}>
+        <AdminSelectField label="Hours to approve" value={hours} onValueChange={setHours} disabled={busy}>
           {Array.from({length:8},(_,index)=><option key={index} value={String(index+1)}>{hoursLabel(index+1)}</option>)}
         </AdminSelectField>
       </AdminEvenControlPanel>}

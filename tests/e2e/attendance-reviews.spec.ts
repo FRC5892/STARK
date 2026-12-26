@@ -72,7 +72,7 @@ for(const width of [320,1100]){
     await expect(page.getByRole('dialog')).toContainText('will receive zero hours');
     await expectLargeActions(page.getByRole('dialog'));
     await expect(page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true})).toHaveAttribute('data-accent-color','red');
-    if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss.png`});
+    if(process.env.STARK_PREVIEW_DIR&&width===320) await page.getByRole('dialog').screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss-dialog.png`,animations:'disabled'});
     await page.getByRole('dialog').getByRole('button',{name:'Dismiss'}).click();
     await expect(sage).toHaveCount(0);
     await expect(page.getByRole('group',{name:'Review actions'}).locator('.rt-Badge')).toHaveText('2 pending reviews');
@@ -94,7 +94,7 @@ for(const width of [320,1100]){
     await expectEvenControlRows(dialog,1);
     await expectLargeActions(dialog);
     expect(writes).toHaveLength(1);
-    if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-bulk.png`});
+    if(process.env.STARK_PREVIEW_DIR&&width===320) await dialog.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-approve-dialog.png`,animations:'disabled'});
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
     const empty=page.getByText('No missed checkouts to review');
     await expect(empty).toBeVisible();
@@ -104,7 +104,7 @@ for(const width of [320,1100]){
     await expect.poll(async()=>{const [copy,menu]=await Promise.all([empty.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
     const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});
-    const history=page.getByRole('region',{name:'Review decisions'});
+    const history=page.getByRole('region',{name:'Review history entries'});
     await expect(trigger).toHaveAttribute('aria-expanded','false');
     await expect(history).toHaveCount(0);
     expect(auditPages).toEqual([]);

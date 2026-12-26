@@ -1,6 +1,15 @@
 import { HttpError } from 'ra-core';
 import { adminFetch, currentAdminAccess } from './admin-access.js';
 
+// Only deliberate, plain-English messages may be shown to the user.
+export class AdminDisplayError extends Error {}
+
+export function adminFailure(error:unknown,messages:Record<string,string>,fallback:string):string {
+  if(error instanceof AdminDisplayError)return error.message;
+  if(error instanceof HttpError&&Object.hasOwn(messages,error.message))return messages[error.message]||fallback;
+  return fallback;
+}
+
 type ErrorBody={error?:unknown;message?:unknown}|null;
 type JsonOptions={
   method?:string;
@@ -41,7 +50,7 @@ export function adminJson<T>(url:string,{method='GET',body,signal,empty,errorMes
         return empty==='object'?{}:null;
       });
       if(!response.ok){
-        if(errorMessage)throw new Error(errorMessage(response.status,value));
+        if(errorMessage)throw new AdminDisplayError(errorMessage(response.status,value));
         throw new HttpError(typeof value?.error==='string'?value.error:'request_failed',response.status,value);
       }
       return value as T;

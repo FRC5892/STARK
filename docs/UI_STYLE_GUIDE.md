@@ -25,15 +25,39 @@ Use established Grid, Flexbox and CSS columns, with ordinary gaps/margins where 
 
 - Admin and Enrollment follow system theme; Kiosk stays dark. Keep shell, header and theme colors consistent.
 - Use orange STARK followed by the neutral app name. Use one page heading and meaningful subordinate headings.
-- Dialog Add, enabled Save, Apply, Approve and Update use the shared brand orange. Secondary actions use neutral, soft backgrounds. Confirm destructive actions in red with a clear label. Keep icon buttons square, and use visible labels for Logout and Reset.
+- Dialog Add, enabled Save, Apply, Approve and Update use the shared brand orange. Secondary actions use neutral, soft backgrounds. Confirm destructive actions in red with a clear label. Keep icon buttons square, and use visible labels for Sign out and Reset.
 - Use stock Radix Switch controls: jade for Active, amber for Test mode. Show the state in text as well as color. Admin badges use Active, Disabled, Pending (first sign-in) or Revoked; student records use Active or Inactive. Kiosk uses the same jade, amber, gray and red meanings, with a distinct readiness label when check-in is closed, view-only or in Test mode.
 - Use clear verbs, plain English and concise copy. Omit the final period in UI labels, hints, empty states and messages; use punctuation between sentences. Use Users, Mentor, System Admin and Settings consistently.
 - Use shared AdminLoading, AdminError and AdminEmptyState for loading, errors and empty lists/history. Distinguish an empty roster from no filter matches, no reviews from no audit history, and no data from failed loading. Explain what to do next if a screen is unavailable.
 - Keep contrast high, focus visible and motion optional. Don't rely on color alone. Announce real state changes, not background polling.
 
+## Plain-English terminology
+
+Write for a student or mentor, not a developer. Use sentence case and short, direct sentences; omit the final period, but keep punctuation between sentences. Preserve exact data formats in instructions when required (CSV column names, numeric student IDs, dates).
+
+| Concept | Use | Avoid |
+| --- | --- | --- |
+| Google account access | Sign in, Sign out, Google sign-in | Login/logout as button verbs, OAuth |
+| People and access | User, Mentor, System Admin | Actor, administrator without a role |
+| Kiosk setup | Pair, Pairing code, Activate, Active, Disable, Disabled, Revoke | Enable, standby, registration token |
+| Attendance | Check-in and checkout (nouns); check in and check out (verbs); Checked in / Checked out | Mixed title case, toggle |
+| Unresolved prior-day attendance | Missed checkout, Pending reviews, Hours to approve | Flagged check-in, credited hours in the approval form |
+| Student information | Student ID, Student details, Preferred first name, Graduation year | Provisional identity, roster record |
+| Enrollment | Add session, Open session, Share enrollment, Replace link, Download QR code, Close session | Invalidate QR, download PNG |
+| History | User history, Kiosk history, Student history, Review history, Enrollment history; Changed by; readable event labels | Audit log, actor, raw action codes or booleans |
+| Recovering from errors | Explain what failed or could not be confirmed, then the next safe action | Raw exception text, unexplained request or storage errors |
+
+Keep **Reload app** (loads the current app again) distinct from **Refresh** (updates kiosk status and roster) and **Reset** (resets/reloads the kiosk screen). Use **Cancel** for abandoning an editable dialog, **Close** for read-only dialogs, and **Retry** for a safe retry. A scan or write that was not confirmed may already have succeeded: say so, and direct users to retry the saved scan or reload to check the result, not to create a second entry. Never promise attendance was saved until the server confirms it. Distinguish disabled kiosks from active kiosks with check-in closed, and Test mode from official attendance.
+
+Use explicit display labels for history events and statuses while retaining original audit records. Do not change existing API error codes or CSV column names for a copy edit. For example, the Hours export retains the established `Pending checkouts` column, while the app displays **Missed checkouts**.
+
+![Plain-English User history with role names and changed-by details](screenshots/style/admin-user-history-language.png)
+
+![Plain-English Kiosk history with named users and readable renames](screenshots/style/admin-kiosk-history-language.png)
+
 ## App headers
 
-Use shared heading and identity patterns. Put Reload and Logout (Admin) or Refresh and Reset (paired Kiosk) at the right of the title. Name and role/status badge go under the title, with room to wrap. Update replaces the normal reload icon and uses orange, without a separate banner.
+Use shared heading and identity patterns. Put Reload and Sign out (Admin) or Refresh and Reset (paired Kiosk) at the right of the title. Name and role/status badge go under the title, with room to wrap. Update replaces the normal reload icon and uses orange, without a separate banner.
 
 Use upper golden-section placement for Admin sign-in and its loading state, with scrolling on short screens. Keep “Keep me signed in” below the button.
 
@@ -118,7 +142,7 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 - [Kiosk shell](../apps/kiosk/src/main.tsx): a single responsive screen. Refresh status and roster; Reset reloads with draft and pending-request safeguards. Keep paired device name and badge under the title. On narrow screens, wrap the device name without moving the badge onto a separate row. Active means ready for real check-in; show Check-in closed when a configured active kiosk cannot accept attendance, Disabled when it is not enabled, and Test mode or View only as applicable.
 - Keep the scanner and keypad usable without a separate device-specific page. Follow the [input contract](PRD.md#barcode-and-numeric-entry). Barcode scans are one-step; manual entry keeps the Student ID label visible, reviews identity and requires confirmation. Keep the native manual input and action buttons uniformly at least 52px high, without restricting variable instruction or identity-review content. Show **Scan or use keypad** on touchscreens and a typing hint on non-touch displays.
 - [Roster](../apps/kiosk/src/checked-in-roster.tsx): put the orange-bordered count/scan tile first, even before the first scan. Show counts of zero only after a successful roster response; distinguish loading and unavailable counts. Use the same primary scan action with or without entries. Match the Admin slate surfaces and soft status colors while retaining the native kiosk controls. Fill each column downward before starting another. Maintain consistent row spacing. Show the same student name or masked ID in the roster and confirmation.
-- [Scan feedback](../apps/kiosk/src/scan-feedback.tsx): large green Checked In toast from the top, large red Checked Out toast from the bottom. Both use a down arrow, slide in and back out, and disappear after about three seconds. Respect reduced motion; do not block rapid scanning.
+- [Scan feedback](../apps/kiosk/src/scan-feedback.tsx): large green Checked in toast from the top, large red Checked out toast from the bottom. Both use a down arrow, slide in and back out, and disappear after about three seconds. Respect reduced motion; do not block rapid scanning.
 - The pre-launch active kiosk shows **Check-in isn’t open yet** without redundant title or keypad hints. Use meaningful status/recovery actions during pairing or connection failure.
 
 ![Narrow kiosk header with a wrapping device name and an unbroken readiness badge](screenshots/style/kiosk-header-narrow.png)
@@ -129,7 +153,7 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ![Kiosk keypad identity review with the same primary and secondary actions](screenshots/style/kiosk-keypad.png)
 
-![Green Checked In feedback with an arrow above the student name](screenshots/style/kiosk-checked-in.png) ![Red Checked Out feedback with an arrow below the student name](screenshots/style/kiosk-checked-out.png)
+![Green Checked in feedback with an arrow above the student name](screenshots/style/kiosk-checked-in.png) ![Red Checked out feedback with an arrow below the student name](screenshots/style/kiosk-checked-out.png)
 
 ## Checks
 

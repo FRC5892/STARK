@@ -78,9 +78,9 @@ export function createKioskAdmin(db:DB, origin:string) {
     if(!page.success){res.status(400).json({error:'invalid_input'});return;}
     const size=page.data===undefined?100:historyPageSize;
     const rows=await db.query(db.raw.sql`
-      SELECT jsonb_build_object('id',a.id,'deviceId',a.device_id,'actorId',a.actor_id,'action',a.action,'detail',a.detail,
+      SELECT jsonb_build_object('id',a.id,'deviceId',a.device_id,'actorId',a.actor_id,'actor',coalesce(u.display_name,u.email,a.actor_id::text),'action',a.action,'detail',a.detail,
         'occurredAt',to_char(a.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text AS entry
-      FROM kiosk_audit a ORDER BY a.occurred_at DESC,a.id
+      FROM kiosk_audit a LEFT JOIN users u ON u.id=a.actor_id ORDER BY a.occurred_at DESC,a.id
       LIMIT ${size+1} OFFSET ${((page.data??1)-1)*size}
     `.returnsRow({entry:'pg/text@1'}).build());
     res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),size));

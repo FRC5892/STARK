@@ -96,7 +96,9 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const historyDialog=page.getByRole('dialog',{name:'Student history'});
   await expectHistoryHeader(historyDialog,'Student history');
   const history=historyDialog.getByRole('list',{name:'Student change history'});
+  await expect(history.getByText('Student details updated',{exact:true})).toBeVisible();
   await expect(history.getByRole('definition').filter({hasText:'Synthetic → Corrected'})).toBeVisible();
+  await expect(history.getByRole('definition').filter({hasText:'Active → Inactive'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await history.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student audit details.png'});
   // Clicking outside the nested X-dialog closes only History, not the editor.
   await page.mouse.click(2,2);
@@ -147,7 +149,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await preferredName.fill('Nickname');
   await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
-  await expect(addStudent.getByRole('alert')).toHaveText(/already assigned/);
+  await expect(addStudent.getByRole('alert')).toHaveText(/already belongs to a student/);
   await expect(addStudent.getByRole('alert')).toHaveAttribute('data-accent-color','red');
   if(process.env.STARK_PREVIEW_DIR)await addStudent.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students Radix form and alert.png',animations:'disabled'});
   await expect(preferredName).toHaveValue('Nickname');

@@ -61,7 +61,7 @@ test('Users screen is restricted to system administrators and supports approvals
   await expect(page.getByRole('heading',{name:'User accounts',exact:true})).toHaveCount(0);
   await expect(page.getByRole('table',{name:'User accounts'}).or(page.getByRole('list',{name:'User accounts'}))).toBeVisible();
   const adminActions=page.getByRole('group',{name:'User actions'});
-  await expect(page.getByText('Mentors manage team operations',{exact:false})).toBeVisible();
+  await expect(page.getByText('Mentors manage students and attendance',{exact:false})).toBeVisible();
   const adminActionsButtons=adminActions.getByRole('button');
   await expect(adminActionsButtons).toHaveCount(1);
   await expect(adminActionsButtons).toHaveAccessibleName('User actions menu');
@@ -82,10 +82,10 @@ test('Users screen is restricted to system administrators and supports approvals
   await expect(adminEmail).toHaveAttribute('data-reload-value','');
   await adminEmail.fill('discard@example.com');
   page.once('dialog',dialog=>dialog.dismiss());
-  await addAdmin.getByRole('button',{name:'Close'}).click();
+  await addAdmin.getByRole('button',{name:'Cancel'}).click();
   await expect(addAdmin.getByLabel('Google email')).toHaveValue('discard@example.com');
   page.once('dialog',dialog=>dialog.accept());
-  await addAdmin.getByRole('button',{name:'Close'}).click();
+  await addAdmin.getByRole('button',{name:'Cancel'}).click();
   await expect(addAdmin).toHaveCount(0);
   await expect(adminActions.getByRole('button',{name:'User actions menu'})).toBeFocused();
   await page.getByRole('button',{name:'User actions menu',exact:true}).click();
@@ -95,8 +95,8 @@ test('Users screen is restricted to system administrators and supports approvals
   await addAdmin.getByLabel('Google email').fill('synthetic-mentor@gmail.com');
   await addAdmin.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addAdmin).toHaveCount(0);
-  const toast=page.getByRole('group',{name:'User account approved',exact:true});
-  await expect(toast).toContainText('They can sign in with Google once permitted by Google OAuth');
+  const toast=page.getByRole('group',{name:'User added',exact:true});
+  await expect(toast).toContainText('They can sign in once their Google account allows access');
   await expect(toast.getByRole('button',{name:'Dismiss notification'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK admin approved toast.png',animations:'disabled'});
   await toast.getByRole('button',{name:'Dismiss notification'}).click();
@@ -128,7 +128,7 @@ test('one kiosk route supports mobile pairing, standby and activation',async({pa
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole('button',{name:'Check approval'}).click();
-  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
+  await expect(page.getByText('Waiting for a System Admin to activate this kiosk')).toBeVisible();
   state='active';
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
   await expect(page.getByRole('status',{name:'Kiosk activation status'}).filter({hasText:'Check-in closed'})).toBeVisible();
@@ -205,7 +205,7 @@ test('administrator can pair and enable or disable from mobile device management
   await addKiosk.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addKiosk).toHaveCount(0);
   await expect(kioskActionsButtons).toBeFocused();
-  const approvalToast=page.getByRole('group',{name:'Kiosk approved',exact:true});
+  const approvalToast=page.getByRole('group',{name:'Kiosk added',exact:true});
   await expect(approvalToast).toBeVisible();
   await approvalToast.getByRole('button',{name:'Dismiss notification'}).click();
   await expect(page.locator('[data-kiosk-record]').filter({hasText:'Synthetic Pi'}).getByText('Disabled',{exact:true}).filter({visible:true})).toBeVisible();

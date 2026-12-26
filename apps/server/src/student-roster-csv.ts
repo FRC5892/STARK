@@ -21,12 +21,12 @@ function parse(source:string) {
     else if(c==='\r'||c==='\n'){
       if(c==='\r'&&source[i+1]==='\n')i++;
       line();
-      if(rows.length>MAX_ROWS+1) throw new RosterCsvValidationError('Too many rows (250 maximum)');
+      if(rows.length>MAX_ROWS+1) throw new RosterCsvValidationError('Choose a CSV with no more than 250 student rows');
     }else if(c==='"'&&state==='start')state='quoted';
-    else if(c==='"'||state==='closed')throw new RosterCsvValidationError('Invalid CSV quoting');
+    else if(c==='"'||state==='closed')throw new RosterCsvValidationError('Check the quotation marks in the CSV file');
     else {value+=c;state='plain';}
   }
-  if(state==='quoted')throw new RosterCsvValidationError('Unclosed CSV quote');
+  if(state==='quoted')throw new RosterCsvValidationError('A quotation mark is missing in the CSV file');
   if(row.length||state!=='start')line();
   return rows;
 }

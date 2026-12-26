@@ -12,7 +12,7 @@ type Connection='checking'|'online'|'offline'|'unavailable';
 class ApiError extends Error {
   constructor(message:string,readonly status:number,readonly connection:'offline'|'unavailable'='unavailable'){super(message);}
 }
-const offlineError=()=>new ApiError('Cannot reach STARK. Check the network connection.',0,'offline');
+const offlineError=()=>new ApiError('Cannot reach STARK. Check your connection',0,'offline');
 function isRecord(value:unknown):value is Record<string,unknown>{
   return typeof value==='object'&&value!==null;
 }
@@ -37,15 +37,15 @@ async function api<T>(path:string,signal:AbortSignal,validate:(value:unknown)=>v
   // A captive portal or proxy may return HTML with 200. Only a valid JSON
   // response from the expected API can establish that STARK is reachable.
   if(!res.headers.get('content-type')?.includes('application/json')) {
-    if(res.headers.has('x-stark-version'))throw new ApiError('STARK returned an unexpected response',res.status);
+    if(res.headers.has('x-stark-version'))throw new ApiError('Cannot load kiosk status. Try again',res.status);
     throw offlineError();
   }
   const data:unknown=await res.json().catch(()=>null);
   if(res.status===421)throw new ApiError('Open the official STARK kiosk at app.energy-stark.com/kiosk/',res.status);
-  if(res.status===409)throw new ApiError('Pairing expired or is unavailable. Generate a new code.',res.status);
-  if(res.status===429)throw new ApiError('Too many attempts. Wait a minute.',res.status);
-  if(!res.ok)throw new ApiError('STARK is unavailable. Check the connection and try again.',res.status);
-  if(!validate(data))throw new ApiError('STARK returned an unexpected response',res.status,res.headers.has('x-stark-version')?'unavailable':'offline');
+  if(res.status===409)throw new ApiError('Pairing code expired or is unavailable. Generate a new code',res.status);
+  if(res.status===429)throw new ApiError('Too many attempts. Wait a minute, then try again',res.status);
+  if(!res.ok)throw new ApiError('STARK is unavailable. Check your connection and try again',res.status);
+  if(!validate(data))throw new ApiError('Cannot load kiosk status. Try again',res.status,res.headers.has('x-stark-version')?'unavailable':'offline');
   return data;
 }
 function Kiosk(){
@@ -90,7 +90,7 @@ function Kiosk(){
       if(!controller.signal.aborted&&navigator.onLine)setConnection('online');
     }catch(e){
       setConnection(controller.signal.aborted?'offline':e instanceof ApiError?e.connection:'unavailable');
-      setError(e instanceof Error?e.message:'Request failed');
+      setError(e instanceof ApiError?e.message:'Cannot check kiosk status. Try again');
     }finally{
       clearTimeout(timeout);
       inFlight.current=null;setBusy(false);
@@ -118,14 +118,14 @@ function Kiosk(){
       setStatus(result);
       if(result.status!=='unpaired'&&typeof result.device.id==='string')setLastRegisteredDevice(result.device.id);
       if(result.status!=='unpaired')rememberPair(null);
-      else if(expired)setError('Pairing expired or is unavailable. Generate a new code.');
+      else if(expired)setError('Pairing code expired or is unavailable. Generate a new code');
     }catch(e){setStatus(null);throw e;}
   }),[run,rememberPair]);
   useEffect(()=>{
     const offline=()=>{
       pendingReconnect.current=false;
       setConnection('offline');
-      setError('Cannot reach STARK. Check the network connection.');
+      setError('Cannot reach STARK. Check your connection');
       inFlight.current?.abort();
     };
     const online=()=>{
@@ -236,12 +236,12 @@ function Kiosk(){
         <p className="stark-pending stark-muted" role="status"><span className="stark-spinner" aria-hidden="true"/>Trying to reconnect</p>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
-        {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Waiting for this kiosk to be enabled</p>}
-        {!displayOnly&&!destination&&(status.status==='active'?<p>Check-in isn’t open yet</p>:<p>Ask an administrator to enable this kiosk. This screen updates automatically.</p>)}
+        {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Waiting for a System Admin to activate this kiosk</p>}
+        {!displayOnly&&!destination&&(status.status==='active'?<p>Check-in isn’t open yet</p>:<p>Ask a System Admin to activate this kiosk. This screen updates automatically</p>)}
       </>:<>
         {status?.status==='unpaired'&&<>
-          <p>Ask an administrator to set up this kiosk. You don’t need to sign in here.</p>
-          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Trying to check approval again':'Waiting for approval'}</p><small>An administrator will enable this kiosk after approval</small></div>}
+          <p>Ask a System Admin to set up this kiosk. You don’t need to sign in here</p>
+          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Trying to check approval again':'Waiting for approval'}</p><small>A System Admin can activate this kiosk after pairing</small></div>}
           <div className="pair-actions">{pair?<button ref={keypadAction} disabled={busy} onClick={()=>void refresh()}>Check approval</button>:<button ref={keypadAction} className="stark-primary" disabled={busy} onClick={()=>void run(async(signal)=>rememberPair(await api('pair/start',signal,isPair,'POST')))}>Generate pairing code</button>}</div>
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}

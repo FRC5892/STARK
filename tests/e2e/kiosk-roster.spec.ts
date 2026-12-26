@@ -377,7 +377,7 @@ test('view-only kiosk explains an empty roster without misreporting a loading fa
   await page.route('**/api/v1/kiosk/attendance/roster',r=>available?
     r.fulfill({json:{scope:'live',scopeId:activationId,entries:[]}}):r.fulfill({status:503,json:{error:'unavailable'}}));
   await page.goto('/kiosk/');
-  await expect(page.getByText('Can’t load today’s check-ins. Trying again.',{exact:true})).toBeVisible();
+  await expect(page.getByText('Can’t load today’s check-ins. Trying again',{exact:true})).toBeVisible();
   await expect(page.getByText('No one has checked in today',{exact:true})).toHaveCount(0);
   await expect(page.getByLabel('0 checked in now')).toHaveCount(0);
   available=true;

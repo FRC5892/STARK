@@ -82,7 +82,7 @@ function Enrollment(){
       screen==='unavailable'?<><h2>Can’t open enrollment</h2><p>Check your connection and try again</p>
         <Button size="3" variant="soft" color="gray" onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</Button></>:
       screen==='sent'?<><h2 tabIndex={-1} ref={node=>node?.focus()}>Enrollment received</h2>
-        <p>A mentor may check your details. This doesn’t check you in for attendance.</p></>:
+        <p>A mentor may review your details. You still need to check in at a kiosk</p></>:
       <><h2>{session?.name}</h2><p>Enter your details for the team roster</p>
         <FormEvenControlForm onSubmit={send}
           beforeActions={error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}

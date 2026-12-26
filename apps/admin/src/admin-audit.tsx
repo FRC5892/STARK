@@ -40,13 +40,14 @@ function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntr
     refetchOnReconnect:false,
   });
   const title=kind==='kiosk'?'Kiosk history':'User history';
-  return <Flex asChild direction="column" gap="3"><section aria-label={'Recent '+kind+' activity'}>
-    {audit.isFetching||audit.isPending?<AdminLoading>Loading {kind} activity…</AdminLoading>:
+  const subject=kind==='kiosk'?'kiosk':'user';
+  return <Flex asChild direction="column" gap="3"><section aria-label={title+' entries'}>
+    {audit.isFetching||audit.isPending?<AdminLoading>Loading {subject} history…</AdminLoading>:
       audit.isError?<Flex direction="column" gap="2" align="start">
-        <AdminError>Could not load {kind} activity</AdminError>
+        <AdminError>Could not load {subject} history</AdminError>
         <AdminButton onClick={()=>void audit.refetch()}>Retry</AdminButton>
       </Flex>:
-      !audit.data.logs.length?<AdminEmptyState>{kind==='kiosk'?'No kiosk activity yet':'No account activity yet'}</AdminEmptyState>:
+      !audit.data.logs.length?<AdminEmptyState>{kind==='kiosk'?'No kiosk history yet':'No user history yet'}</AdminEmptyState>:
       <Flex asChild direction="column" gap="3"><ul className={listClassName} aria-label={title}>
         {audit.data.logs.map((entry,index)=><Flex asChild key={entry.id} direction="column" gap="3"><li>
           {index>0&&<Separator size="4"/>}

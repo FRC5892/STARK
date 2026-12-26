@@ -32,7 +32,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(page).toHaveURL(/view=enrollment/);
   await expect(enrollment).toBeChecked();
   await expect(page.getByRole('link',{name:'Students',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(page.getByText('No enrollment links yet')).toBeVisible();
+  await expect(page.getByText('No enrollment sessions yet')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const add=page.getByRole('button',{name:'Enrollment actions menu'});
   await expect(page.getByRole('group',{name:'Enrollment actions'}).getByRole('button')).toHaveCount(1);
@@ -50,7 +50,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   const sharing=page.getByRole('dialog',{name:'Share enrollment'});
   const img=sharing.getByRole('img',{name:'Enrollment QR code'});
   await expect(img).toHaveAttribute('src',/^data:image\/png;base64,/);
-  await expect(sharing.getByRole('link',{name:'Download PNG'})).toHaveAttribute('download','stark-enrollment.png');
+  await expect(sharing.getByRole('link',{name:'Download QR code'})).toHaveAttribute('download','stark-enrollment.png');
   await expectStandardFields(sharing,1);
   await expectEvenControlRows(sharing,1);
   await expectLargeActions(sharing);
@@ -228,7 +228,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await audit.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
   const historyDialog=page.getByRole('dialog',{name:'Enrollment history'});
-  const history=historyDialog.getByRole('region',{name:'Recent enrollment activity'});
+  const history=historyDialog.getByRole('region',{name:'Enrollment history entries'});
   await expect(history.getByRole('listitem')).toHaveCount(1);
   await expectHistoryHeader(historyDialog,'Enrollment history');
   await expect(history).toContainText('Casey Fixture');

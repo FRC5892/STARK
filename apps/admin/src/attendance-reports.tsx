@@ -57,7 +57,7 @@ function Participation({row}:{row:ReportRow}) {
 
 // Use the Central calendar day supplied by the report, never a device-local
 // date conversion. Older cached API responses may not yet include this field.
-const lastAttendedLabel=(row:ReportRow)=>validDate(row.lastAttendedDay)?displayDay(row.lastAttendedDay):'No attendance in range';
+const lastAttendedLabel=(row:ReportRow)=>validDate(row.lastAttendedDay)?displayDay(row.lastAttendedDay):'No attendance for these dates';
 
 function ReportsTable({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:boolean}) {
   return <Table.Root variant="surface" size="2">
@@ -67,7 +67,7 @@ function ReportsTable({rows,showLastAttended}:{rows:ReportRow[];showLastAttended
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Hours</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Pending checkouts</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Missed checkouts</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
     </Table.Row></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
@@ -95,7 +95,7 @@ function ReportCards({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:
         <DataList.Root size="1" orientation="horizontal">
           <DataList.Item><DataList.Label>Hours</DataList.Label><DataList.Value>{formatHours(row.completedMs)}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Approved</DataList.Label><DataList.Value>{formatHours(row.approvedMs)}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Pending checkouts</DataList.Label><DataList.Value>{row.pendingCount}</DataList.Value></DataList.Item>
+          <DataList.Item><DataList.Label>Missed checkouts</DataList.Label><DataList.Value>{row.pendingCount}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Participation</DataList.Label><DataList.Value><Participation row={row}/></DataList.Value></DataList.Item>
           {showLastAttended&&<DataList.Item><DataList.Label>Last attended</DataList.Label><DataList.Value>{lastAttendedLabel(row)}</DataList.Value></DataList.Item>}
         </DataList.Root>
@@ -142,11 +142,11 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   function apply(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!validDate(draft.from)||!validDate(draft.to)) {
-      setDateError('Enter a valid start and end date');
+      setDateError('Enter valid From and To dates');
       return;
     }
     if(draft.from>draft.to) {
-      setDateError('End date must be on or after the start date');
+      setDateError('To date must be on or after the From date');
       return;
     }
     setDateError('');
@@ -176,8 +176,8 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     {exportError&&<AdminError page>{exportError}</AdminError>}
     <HoursFilterBadges filters={filters}/>
     {dirty&&<AdminPageText weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</AdminPageText>}
-    {list.isPending&&!list.error?<AdminLoading page>Loading attendance hours</AdminLoading>:
-      list.error?<AdminError page>Could not load attendance hours. Try reloading the app.</AdminError>:
+    {list.isPending&&!list.error?<AdminLoading page>Loading attendance hours…</AdminLoading>:
+      list.error?<AdminError page>Could not load attendance hours. Try reloading the app</AdminError>:
         rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
           wide?<ReportsTable rows={rows} showLastAttended={showLastAttended}/>:<ReportCards rows={rows} showLastAttended={showLastAttended}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">

@@ -72,7 +72,7 @@ test('a previously opened kiosk relaunches offline and reconnects before accepti
   await reopened.keyboard.type('STARK:00000000001234');
   await reopened.keyboard.press('Enter');
   await expect.poll(()=>scans).toBe(1);
-  await expect(reopened.getByText('Checked In',{exact:true})).toBeVisible();
+  await expect(reopened.getByText('Checked in',{exact:true})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await reopened.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Kiosk after reconnect.png'});
   await context.route('**/api/v1/auth/me',route=>route.fulfill({status:401,json:{error:'not_authenticated'}}));
   const admin=await context.newPage();

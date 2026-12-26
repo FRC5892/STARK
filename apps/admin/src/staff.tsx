@@ -1,17 +1,18 @@
 import { Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
+import { historyActionLabel } from './history-language.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
 import { AdminPageText, AdminMenuFlow, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { HttpError, useCreate, useUpdate } from 'ra-core';
+import { useCreate, useUpdate } from 'ra-core';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
 import './staff.css';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminJson, mappedAdminError } from './admin-api.js';
+import { adminJson, mappedAdminError,adminFailure,AdminDisplayError } from './admin-api.js';
 
 type AdminAccount = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
@@ -20,14 +21,14 @@ const messages:Record<string,string> = {
   already_exists:'A user account with this email already exists',
   last_admin:'Keep at least one active System Admin who has signed in',
   invalid_input:'Check the email address and role',
-  forbidden:'You no longer have permission to manage user accounts',
-  not_authenticated:'Your session has ended. Sign in again.',
+  forbidden:'You no longer have access to manage users',
+  not_authenticated:'Your sign-in expired. Sign in again',
   not_found:'This user account was not found',
 };
 
 function readSecurityAudit(page:number,signal:AbortSignal):Promise<HistoryPage<Audit>> {
   return adminJson<HistoryPage<Audit>>('/api/v1/admin/security-logs?page='+page,{
-    signal,errorMessage:mappedAdminError(messages,'Request failed. Please retry.'),
+    signal,errorMessage:mappedAdminError(messages,'Could not complete the action. Try again'),
   });
 }
 
@@ -71,7 +72,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
     setFeedbackArea(area);setActionBusy(true);setError('');
     try {await action();}
-    catch(e){setError(e instanceof HttpError?messages[e.message]||'Request failed. Please retry.':e instanceof Error?e.message:'Request failed');}
+    catch(e){setError(adminFailure(e,messages,'Could not confirm the change. Reload the app before trying again'));}
     finally{setActionBusy(false);}
   }
   function closeAdd() {
@@ -86,7 +87,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       setEmail('');setRole('MENTOR');
       await refreshAudit();
       setShowAdd(false);
-      showInfo('User account approved','They can sign in with Google once permitted by Google OAuth');
+      showInfo('User added','They can sign in once their Google account allows access');
     });
   }
   function edit(user:AdminAccount){
@@ -108,7 +109,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     const {original,role,active}=draft;
     void run('edit',async()=>{
       const previousData=users.find(user=>user.id===original.id);
-      if(!previousData)throw new Error('This user account was not found');
+      if(!previousData)throw new AdminDisplayError('This user account was not found');
       await updateAccount(adminAccountsResource,{id:original.id,previousData,data:{role,active}},{returnPromise:true});
       if(original.id===ownId){location.reload();return;}
       setDraft(null);
@@ -128,16 +129,16 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         <AdminMenuFlow label="User actions" menu={!accessDenied&&<AdminAudit kind="security" menuRef={addMenu} addAction={{label:"Add user",disabled:busy,onSelect:()=>setShowAdd(true)}} read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
             <AuditRecordDetails fields={[
               ['Time',new Date(log.occurredAt).toLocaleString()],
-              ['Action',log.action.toLowerCase().replaceAll('_',' ').replaceAll('system admin',adminRoleLabels.SYSTEM_ADMIN)],
-              ['Actor',name(log.actorId)],
+              ['Action',historyActionLabel(log.action)],
+              ['Changed by',name(log.actorId)],
               ['Account',name(log.targetUserId)],
             ]}/>
           }/>}>
-          <AdminPageText>Mentors manage team operations; System Admins also manage account access and kiosks</AdminPageText>
+          <AdminPageText>Mentors manage students and attendance. System Admins also manage users and kiosks</AdminPageText>
         </AdminMenuFlow>
       </header></Flex>
       <section aria-label="User accounts">
-        {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to user accounts':'Could not load user accounts. Try reloading the app.'}</AdminError>}
+        {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to users':'Could not load users. Try reloading the app'}</AdminError>}
         {!loaded?(!listError&&(isFetching?<AdminLoading page>Loading users…</AdminLoading>:<AdminError page>Could not load users</AdminError>)):
           users.length===0?<AdminEmptyState page>No users yet</AdminEmptyState>:
           compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">
@@ -163,9 +164,9 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             </AdminTableRow>)}</Table.Body>
           </Table.Root>}
       </section>
-      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Add a Google email and assign a role. No invitation email is sent" onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
+      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Enter a Google email and choose a role. No invitation email is sent" onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
         <AdminEvenControlForm onSubmit={add} aria-labelledby="admin-add-dialog-title" feedback={feedback('approve')}
-          actions={<><AdminButton disabled={busy} onClick={closeAdd}>Close</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
+          actions={<><AdminButton disabled={busy} onClick={closeAdd}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
           <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
           <AdminSelectField label="Role" value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
         </AdminEvenControlForm>

@@ -45,7 +45,7 @@ test('resuming kiosk completes an approved pairing and refreshes activation with
   approved=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
+  await expect(page.getByText('Waiting for a System Admin to activate this kiosk')).toBeVisible();
   active=true;
   await page.clock.fastForward(2000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
@@ -123,10 +123,10 @@ test('kiosk waits for pairing before accepting an automatic update',async({page}
   await expect(page.getByText('ABC123DE45')).toBeVisible();
   approved=true;
   await page.getByRole('button',{name:'Check approval'}).click();
-  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
+  await expect(page.getByText('Waiting for a System Admin to activate this kiosk')).toBeVisible();
   await page.clock.fastForward(2000);
   await expect.poll(()=>navigations).toBe(2);
-  await expect(page.getByText('Waiting for this kiosk to be enabled')).toBeVisible();
+  await expect(page.getByText('Waiting for a System Admin to activate this kiosk')).toBeVisible();
 });
 
 test('automatic updates retain the loaded kiosk if the server cannot be reached',async({page})=>{
@@ -169,7 +169,7 @@ test('kiosk automatically polls through approval and activation with accessible 
   await expect(page.getByRole('button',{name:'Check approval'})).toBeEnabled();
   approved=true;
   await page.clock.fastForward(6000);
-  const standby=page.getByRole('status').filter({hasText:'Waiting for this kiosk to be enabled'});
+  const standby=page.getByRole('status').filter({hasText:'Waiting for a System Admin to activate this kiosk'});
   await expect(standby.locator('.stark-spinner')).toBeVisible();
   active=true;
   await page.clock.fastForward(6000);

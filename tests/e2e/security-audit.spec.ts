@@ -14,11 +14,11 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
     expect(r.request().method()).toBe('GET');
     reads++;
     if(reads===1)return r.fulfill({status:503,json:{error:'temporarily_unavailable'}});
-    return r.fulfill({json:{logs:[auditLog('sample',reads===2?'ADMIN_APPROVED':'ROLE_UPDATED'),auditLog('older','ADMIN_INVITED')]}});
+    return r.fulfill({json:{logs:[auditLog('sample',reads===2?'USER_ADDED_MENTOR':'USER_ROLE_MENTOR_TO_SYSTEM_ADMIN'),auditLog('older','GOOGLE_IDENTITY_BOUND')]}});
   });
   await page.goto('/admin/?view=admins');
   const trigger=page.getByRole('button',{name:'User actions menu',exact:true});
-  const activity=page.getByRole('region',{name:'Recent security activity'});
+  const activity=page.getByRole('region',{name:'User history entries'});
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded','false');
   await expect(activity).toHaveCount(0);
@@ -33,13 +33,13 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
   await addItem.press('ArrowDown');
   await page.getByRole('menuitem',{name:'History',exact:true}).press('Enter');
   await expect(page.getByRole('dialog',{name:'User history'})).toBeVisible();
-  await expect(activity.getByRole('alert')).toHaveText('Could not load security activity');
+  await expect(activity.getByRole('alert')).toHaveText('Could not load user history');
   expect(reads).toBe(1);
   await activity.getByRole('button',{name:'Retry',exact:true}).click();
-  await expect(activity.getByText('admin approved',{exact:true})).toBeVisible();
-  await expect(activity.getByRole('listitem').filter({hasText:'admin approved'}).getByText(mentor.email,{exact:true})).toBeVisible();
+  await expect(activity.getByText('User added as Mentor',{exact:true})).toBeVisible();
+  await expect(activity.getByRole('listitem').filter({hasText:'User added as Mentor'}).getByText(mentor.email,{exact:true})).toBeVisible();
   await expect(activity.getByRole('listitem')).toHaveCount(2);
-  await expect(activity.getByText('admin invited',{exact:true})).toBeVisible();
+  await expect(activity.getByText('First Google sign-in',{exact:true})).toBeVisible();
   expect(reads).toBe(2);
   if(preview)await page.screenshot({path:preview+'/Admin security audit open.png',fullPage:true,animations:'disabled'});
 
@@ -49,6 +49,6 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
   expect(reads).toBe(2);
   await trigger.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
-  await expect(activity.getByText('role updated',{exact:true})).toBeVisible();
+  await expect(activity.getByText('Role changed from Mentor to System Admin',{exact:true})).toBeVisible();
   expect(reads).toBe(3);
 });
