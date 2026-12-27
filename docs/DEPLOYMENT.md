@@ -12,29 +12,91 @@ STARK uses one production Prisma Compute service and one Composer-managed produc
 
 ## One-time owner setup
 
-1. In [Prisma Console](https://console.prisma.io/), check team ownership, region, plan, quotas and billing. Connect the repository to the approved project, with **GitHub Actions** as the builder. Composer manages the database; don't provision another one.
-2. Approve the Prisma GitHub App for the repository if needed. Keep `.github/workflows/ci.yml` as the only deploy workflow.
-3. Keep the existing project region and Composer root unchanged. The workflow omits `PRISMA_REGION` deliberately so it cannot provision a replacement project.
-4. Configure the [Google sign-in variables](GOOGLE_AUTH_SETUP.md) in the deployment environment, then set the GitHub repository variable `STARK_DEPLOY_ENABLED=true`. Run **Actions → CI → Run workflow** on main.
-5. Check that the deploy job actually succeeded, including **Verify actual release and live readiness**. If credentials are missing, the action may skip deployment; verification treats that as failure. The job checks the expected commit, database readiness and all three frontend bundles on the configured provider and custom origins. Confirm the deployed service in Console.
+### Before the first deployment
+
+- Use team-controlled accounts for the GitHub repository, Prisma workspace, domain/DNS and Google Cloud project. Record the responsible owners, recovery contacts and approved region in a private handover record, not in Git.
+- In [Prisma Console](https://console.prisma.io/), confirm the project, region, hosting plan, quotas and billing. Connect the approved repository with **GitHub Actions** as the builder and authorize the Prisma GitHub App for that repository.
+- For an existing STARK installation, reuse its project, production database and original Composer root. Composer manages the database; do not create a second database or reset the existing one.
+- For a genuinely new installation, leave automatic deployment off while following Prisma's [first Composer deployment guide](https://www.prisma.io/docs/guides/compute/deploy-existing-app). Select the new project and region explicitly and review the resource plan. Use an empty database and synthetic data. This repository's CI is deliberately restricted to the existing installation: it cannot provision a new project. Before enabling CI for a new installation, review the origin changes described under [Custom domain](#custom-domain), update the release verifier for the new provider URL and canonical HTTPS origin, and confirm the original Composer resource addresses for that installation.
+- Protect main with the required CI `verify` check, and enable automatic deletion of merged branches. Keep `.github/workflows/ci.yml` as the only deployment workflow.
+
+### Production variables
+
+In Prisma Console, open the STARK project → **Variable groups** → **production**. Add the following variables, using the secret option where indicated. Save each change and confirm the keys exist in the production group before starting the deployment. The values are read by the server through `module.mjs`; they are not GitHub Actions secrets.
+
+| Name | Type | Where to obtain the value |
+| --- | --- | --- |
+| `GOOGLE_CLIENT_ID` | Variable | Web application OAuth client ID; see [Google sign-in setup](GOOGLE_AUTH_SETUP.md). |
+| `GOOGLE_CLIENT_SECRET` | Secret | Secret for the same OAuth client. |
+| `STARK_SESSION_SECRET` | Secret | Generate a random secret with at least 32 bytes of entropy (for example, `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"` in a private terminal). Keep it stable between releases; replacing it signs users out. |
+| `STARK_BOOTSTRAP_EMAIL` | Secret | Exact approved first System Admin address. Changing it cannot recreate the initial account after bootstrap. |
+| `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` | Secret | Complete Google service account key JSON, or the literal value `disabled` when not using Sheets. See [Google Sheets connection test](#google-sheets-connection-test). |
+
+All five values are required by the current Composer module, including the disabled sentinel. Composer supplies the database connection and service port. Do not add a production `DATABASE_URL` or deploy token to GitHub, or copy production secrets into local `.env`, the preview variable group, build arguments, screenshots or logs. Use the [local sandbox](DEVELOPMENT.md) for ordinary testing. Restrict access to the production variable group and keep the secret recovery material in approved secure storage.
+
+### Release and verify
+
+1. Complete [Google sign-in setup](GOOGLE_AUTH_SETUP.md) on the canonical HTTPS origin. In GitHub → Settings → Secrets and variables → Actions → Variables, set the repository variable `STARK_DEPLOY_ENABLED` to `true` once the installation is ready.
+2. Run **Actions → CI → Run workflow** on main. Check that the deploy job actually succeeded, including **Verify actual release and live readiness**. If credentials are missing, the action may skip deployment; verification treats that as failure. The job checks the expected commit, database readiness and all three frontend bundles on the configured provider and custom origins. Confirm the deployed service in Console.
+3. Open `/admin/` on the canonical origin and sign in with the approved first administrator. Confirm System Admin access, add approved staff, and verify sign-out and sign-in. Check `/kiosk/` and `/enrollment/`. Use the [pilot checklist](PILOT_CHECKLIST.md) for physical-device acceptance.
+4. When you replace a variable, save it first and redeploy main through the same workflow. Variables take effect in the new deployment, not merely because the value was entered in Console. If a deployment fails, check the variable names/group and the deploy log without revealing values.
 
 A previous project rename demonstrated that Composer state depends on the original logical address. Restore the original root if an accidental rename breaks a deployment; never destroy or reset the database to repair it.
 
 ## Google Sheets connection test
 
-The [Google Sheets PRD](GOOGLE_SHEETS_PRD.md) governs this integration. For the connection-test release, Composer requires a production secret named `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`. Set it **before** merging/deploying; use the literal value `disabled` if the integration is not configured. This keeps the app operational without a Google credential. Never set this secret in CI, preview environments, browser code or the database. Local Node can omit it or use a separate disposable test account.
+The [Google Sheets PRD](GOOGLE_SHEETS_PRD.md) describes the planned one-way publisher. The current release supports configuration and synthetic read/write testing only; it does not publish student data or run scheduled syncs. The Google sign-in OAuth client authenticates human users; the service account below is a separate identity used only by the server for Sheets.
 
-1. Create a dedicated [service account](https://console.cloud.google.com/iam-admin/serviceaccounts) in the approved Cloud project. Grant no project roles or domain-wide delegation. Enable the [Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com). Google sign-in credentials remain separate.
-2. Share only the approved disposable workbook with this account as Editor; keep general access restricted. No school student data during testing.
-3. When ready, create a JSON key for this account. Set the full contents directly in the Prisma Compute production variable group as `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` (secret), then securely remove the downloaded copy. Prefer short-lived workload identity where the hosting platform supports it. Do not send the JSON by chat/email or commit it.
-4. Deploy and verify normal app readiness. In Settings → Sync, select Edit for setup instructions, including the service account email (copyable) and the Editor sharing requirement. Save the disposable test workbook and season, then select **Test connection**. Confirm the synthetic test. STARK creates a unique temporary hidden tab, writes and reads back a single non-student sample cell, then deletes only that verified test tab. Read and write access verified means all steps succeeded. If interrupted, inspect the workbook for a hidden STARK connection test tab before retrying. The result is transient; retest after a change. Sync remains disabled until the actual publisher is implemented and approved.
-5. To revoke or rotate, remove the workbook share or revoke the Google key, replace the production secret (or set it to `disabled`) and redeploy. Do not rely on a cached check result. Read access verification cannot authorize future publication.
+### 1. Create the Google identity
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) in a browser (use the desktop site if the mobile app lacks the IAM controls). Select or create a dedicated, team-approved Cloud project.
+2. Open [IAM & Admin → Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts) and select **Create service account**. Give it a recognizable name and ID such as `stark-sheets-sync`, with a description explaining its purpose.
+3. Skip the optional project access and principals steps. The service account needs **no Google Cloud project IAM roles**, no domain-wide delegation and no access to other Google resources. Do not grant the project Editor role. The operator creating the identity/key needs the appropriate IAM permissions; see [Google's service account setup](https://docs.cloud.google.com/iam/docs/service-accounts-create).
+4. In the same Cloud project, go to [APIs & Services → Library → Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com) and select **Enable**. Confirm it appears among enabled APIs. The Sheets REST API used by STARK has no additional usage charge within its quotas ([Google usage limits](https://developers.google.com/workspace/sheets/api/limits)); no Compute Engine, paid Google Cloud workload or Drive API is required. Google Cloud trial status is not a reason to provision paid resources.
+
+### 2. Share a test workbook
+
+1. Create or obtain a disposable, school-approved test Google spreadsheet with no real student information. Keep General access **Restricted**.
+2. Copy the service account email from the Service Accounts page (it looks like `stark-sheets-sync@example-project.iam.gserviceaccount.com`). In the spreadsheet's **Share** dialog, add that exact email as **Editor**. This is spreadsheet-level permission, not a Google Cloud project IAM role. Do not share an entire Drive folder or grant public access.
+3. Keep a copy of the workbook URL for the STARK setup. If the school blocks external sharing, ask the authorized school administrator to approve the intended identity or an alternative integration approach; do not work around district restrictions. Before any future real-data publishing, confirm the school-approved owner, audience, fields, retention and access policy. Protected or hidden tabs don't prevent workbook readers from seeing their contents.
+
+### 3. Provision the server credential
+
+1. In [Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts), open the dedicated identity → **Keys** → **Add key** → **Create new key** → **JSON** → **Create**. Google downloads a sensitive key file. If policy blocks key creation, stop and request an approved credential method. Do not disable the organization's security policy. STARK currently requires a JSON key; keyless workload identity would need a reviewed implementation change.
+2. In Prisma Console → STARK project → **Variable groups** → **production**, create or edit the secret named `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`. Paste the entire downloaded JSON object, including `client_email` and `private_key`, exactly as downloaded; don't base64-encode, double-wrap in quotes, paste just the email/key, or replace the JSON newline escapes. Save the variable as a secret. No separate service-account-email variable is needed: STARK obtains the email from `client_email`.
+3. Keep approved recovery material in a restricted secret manager and remove plaintext downloads and clipboard copies. Never send the credential via chat or email, or commit it. Do not store it in Admin, the database or a Sheet. If Sheets is not configured, set the production secret to the literal value `disabled` rather than omitting it.
+4. Deploy main and verify readiness using the [release steps above](#release-and-verify).
+
+See [Google key management](https://docs.cloud.google.com/iam/docs/keys-create-delete), [key handling guidance](https://docs.cloud.google.com/iam/docs/best-practices-for-managing-service-account-keys) and [Prisma variable groups](https://www.prisma.io/docs/compute/environment-variables).
+
+### 4. Test in STARK
+
+1. Sign in as a System Admin and open **Settings → Sync → Edit**. Verify the displayed service account email matches the intended Google identity; the email can be copied for sharing. If it is absent, check the server credential rather than entering keys in the browser.
+2. Paste the approved test spreadsheet URL, enter the season name and inclusive start/end dates, and save. These are stored in STARK and can change without redeploying.
+3. Select **Test connection** and confirm the synthetic write test. STARK creates a uniquely named temporary hidden tab, writes and reads back a single sample cell, then deletes only that verified test tab. **Read and write access verified** means these steps completed. No roster or hours data is accessed. The result is transient; test again after credential or workbook changes.
+4. Leave publishing off. **Sync** remains unavailable until the publisher is implemented and separately approved.
+
+### Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Deploy stops before release | All five production variable names exist; the Sheets secret is saved, even if set to `disabled`. |
+| Service account missing or credential invalid | The correct production group contains the full, unmodified service account JSON; the key/account is active; main was redeployed. |
+| Access denied or write access denied | The Sheets API is enabled in the key's project; the URL is correct; the exact displayed email is an Editor on the workbook; approved sharing rules permit access. |
+| Google unavailable | Check API availability, quota and connectivity. Retry later rather than widening permissions. |
+| Test or cleanup could not be confirmed | Inspect the test workbook's hidden tabs for the uniquely named STARK connection test tab and verify it contains only a STARK synthetic test marker before removing it. Never remove unrelated content. Then retry. |
+
+### 5. Rotate or revoke the credential
+
+- For routine rotation, create a replacement JSON key for the same account, save the updated production secret, deploy and verify it against the disposable workbook, then delete the old key in Google Cloud. Record who rotated it and when, not the secret itself. The spreadsheet-sharing identity does not change.
+- If the key is lost or suspected compromised, immediately remove the account's workbook access and disable or delete the affected key in Google Cloud. Set the production secret to `disabled` (or provision an approved replacement), redeploy and confirm the old identity cannot access the workbook. For an account replacement, share only the approved workbook with the new identity and repeat the synthetic test.
+- To retire the integration, remove workbook sharing for the old identity, revoke its keys, set `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON=disabled` in the production group and redeploy. Existing workbook contents remain; review retention with the school owner. A successful connection test is not permission to publish real data.
 
 ## Custom domain
 
 Use an approved HTTPS application origin. Follow the provider's DNS instructions and retain its verification record; managed TLS supplies the certificate. Set up OAuth and kiosk access on the canonical origin, not the provider-issued URL. Use the canonical origin for all application links.
 
-The current code and release verifier pin the expected origins rather than accepting arbitrary hostnames. A different installation needs reviewed changes to the origin configuration/checks and verification script, plus matching DNS and OAuth settings. See [Google sign-in setup](GOOGLE_AUTH_SETUP.md). Do not weaken the origin checks.
+The current code and release verifier pin the expected origins rather than accepting arbitrary hostnames. A different installation needs reviewed changes to the Compute entry point, the server origin checks and `scripts/verify-deployment.mjs`, plus matching DNS and OAuth settings. See [Google sign-in setup](GOOGLE_AUTH_SETUP.md). Do not weaken the origin checks.
 
 ## Traffic protection
 
@@ -86,4 +148,5 @@ On a phone, tap **Scan or use keypad**. Use **−** or **Backspace** to delete a
 - [Deploy an existing app](https://www.prisma.io/docs/guides/compute/deploy-existing-app)
 - [Deploy on push](https://www.prisma.io/docs/compute/deploy-on-push)
 - [GitHub integration](https://www.prisma.io/docs/compute/github)
+- [Variable groups and environment variables](https://www.prisma.io/docs/compute/environment-variables)
 - [Pinned deploy action](https://github.com/prisma/cloud-deploy-action/tree/85c7a2ff6a37729b1cbd24adb2f132037b70349a)
