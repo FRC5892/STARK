@@ -42,6 +42,10 @@ model User {
   enrollmentSessionsCreated EnrollmentSession[] @relation("EnrollmentCreatedBy")
   enrollmentSessionsClosed EnrollmentSession[] @relation("EnrollmentClosedBy")
   enrollmentSubmissionsReviewed EnrollmentSubmission[] @relation("EnrollmentReviewedBy")
+  sheetConnectionsCreated SheetSyncConnection[] @relation("SheetConnectionCreator")
+  sheetConnectionsUpdated SheetSyncConnection[] @relation("SheetConnectionEditor")
+  sheetSyncRuns SheetSyncRun[]
+  dataTransfers DataTransferAudit[]
 
   @@check(expression: sql`role IN ('MENTOR', 'SYSTEM_ADMIN')`, name: "users_fixed_role")
   @@check(expression: sql`email = lower(btrim(email)) AND length(email) > 0`, name: "users_normalized_email")
@@ -297,4 +301,96 @@ model EnrollmentSubmission {
   @@index([status, submittedAt])
   @@check(expression: sql`status IN ('pending', 'enrolled', 'unchanged', 'approved', 'rejected')`, name: "enrollment_submission_status")
   @@map("enrollment_submissions")
+}
+
+// Connections do not contain secrets. A configured destination is not a verified connection.
+model SheetSyncConnection {
+  id            Uuid     @id @onCreate(uuid())
+  workbookId    String   @unique @map("workbook_id")
+  label         String?
+  credentialRef String?  @map("credential_ref")
+  enabled       Boolean  @default(false)
+  revision      Int      @default(1)
+  createdById   Uuid     @map("created_by_id")
+  createdBy     User     @relation("SheetConnectionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById   Uuid     @map("updated_by_id")
+  updatedBy     User     @relation("SheetConnectionEditor", fields: [updatedById], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @onCreate(now()) @onUpdate(now()) @map("updated_at")
+  seasons       SheetSyncSeason[]
+  runs          SheetSyncRun[]
+
+  @@check(expression: sql`workbook_id ~ '^[A-Za-z0-9_-]{1,200}$' AND revision > 0 AND (NOT enabled OR credential_ref IS NOT NULL)`, name: "sheet_sync_connection_valid")
+  @@map("sheet_sync_connections")
+}
+
+// The nullable unique slot allows a single draft and a single publishing
+// season, while frozen seasons remain addressable by their permanent IDs.
+model SheetSyncSeason {
+  id                 Uuid      @id @onCreate(uuid())
+  connectionId       Uuid      @map("connection_id")
+  connection         SheetSyncConnection @relation(fields: [connectionId], references: [id], onDelete: Restrict)
+  label              String
+  fromDay            String    @map("from_day")
+  toDay              String    @map("to_day")
+  state              String    @default("draft")
+  slot               String?   @unique
+  rosterTabId        Int?      @map("roster_tab_id")
+  dailyHoursTabId    Int?      @map("daily_hours_tab_id")
+  revision           Int       @default(1)
+  lastPublishedAt    DateTime? @map("last_published_at")
+  snapshotMarker     String?   @map("snapshot_marker")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+  runs               SheetSyncRun[]
+
+  @@unique([connectionId, label])
+  @@check(expression: sql`from_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND from_day::date::text = from_day AND to_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND to_day::date::text = to_day AND from_day <= to_day`, name: "sheet_sync_season_dates")
+  @@check(expression: sql`(state = 'draft' AND slot IS NOT DISTINCT FROM 'draft') OR (state = 'active' AND slot IS NOT DISTINCT FROM 'active' AND roster_tab_id IS NOT NULL AND daily_hours_tab_id IS NOT NULL) OR (state = 'frozen' AND slot IS NULL)`, name: "sheet_sync_season_slot")
+  @@check(expression: sql`revision > 0 AND (roster_tab_id IS NULL OR roster_tab_id >= 0) AND (daily_hours_tab_id IS NULL OR daily_hours_tab_id >= 0) AND (roster_tab_id IS NULL OR daily_hours_tab_id IS NULL OR roster_tab_id <> daily_hours_tab_id) AND (last_published_at IS NULL) = (snapshot_marker IS NULL)`, name: "sheet_sync_season_metadata")
+  @@map("sheet_sync_seasons")
+}
+
+// Future publisher state; no runs are queued by this foundation release.
+model SheetSyncRun {
+  id                  Uuid      @id @onCreate(uuid())
+  connectionId        Uuid      @map("connection_id")
+  connection          SheetSyncConnection @relation(fields: [connectionId], references: [id], onDelete: Restrict)
+  seasonId            Uuid      @map("season_id")
+  season              SheetSyncSeason @relation(fields: [seasonId], references: [id], onDelete: Restrict)
+  connectionRevision  Int       @map("connection_revision")
+  seasonRevision      Int       @map("season_revision")
+  trigger             String
+  actorId             Uuid?     @map("actor_id")
+  actor               User?     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  state               String
+  queuedAt            DateTime  @default(now()) @map("queued_at")
+  startedAt           DateTime? @map("started_at")
+  finishedAt          DateTime? @map("finished_at")
+  attempt             Int       @default(0)
+  leaseUntil          DateTime? @map("lease_until")
+  snapshotMarker      String?   @map("snapshot_marker")
+  rosterCount         Int?      @map("roster_count")
+  dailyHoursCount     Int?      @map("daily_hours_count")
+  errorCode           String?   @map("error_code")
+
+  @@index([seasonId, queuedAt])
+  @@index([state, queuedAt])
+  @@check(expression: sql`state IN ('queued','running','succeeded','failed','cancelled') AND ((trigger = 'manual' AND actor_id IS NOT NULL) OR (trigger = 'scheduled' AND actor_id IS NULL)) AND connection_revision > 0 AND season_revision > 0 AND attempt >= 0 AND (roster_count IS NULL OR roster_count >= 0) AND (daily_hours_count IS NULL OR daily_hours_count >= 0)`, name: "sheet_sync_run_valid")
+  @@map("sheet_sync_runs")
+}
+
+// Bulk transfers are security-relevant; store metadata only, never student values.
+model DataTransferAudit {
+  id          Uuid     @id @onCreate(uuid())
+  actorId     Uuid     @map("actor_id")
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action      String
+  occurredAt  DateTime @default(now()) @map("occurred_at")
+  rowCount    Int?     @map("row_count")
+  fromDay     String?  @map("from_day")
+  toDay       String?  @map("to_day")
+  @@index([occurredAt])
+  @@check(expression: sql`action IN ('ROSTER_CSV_EXPORT','ROSTER_CSV_PREVIEW','ROSTER_CSV_IMPORT','HOURS_CSV_EXPORT','SHEETS_DRAFT_SAVED') AND (row_count IS NULL OR row_count >= 0) AND (from_day IS NULL) = (to_day IS NULL) AND (from_day IS NULL OR from_day <= to_day)`, name: "data_transfer_audit_valid")
+  @@map("data_transfer_audit")
 }

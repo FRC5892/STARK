@@ -48,7 +48,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
 
     const app=express();
     app.use((req,_res,next)=>{
-      if(req.headers['x-test-role'])req.user={role:req.headers['x-test-role']};
+      if(req.headers['x-test-role'])req.user={id:actor.id,role:req.headers['x-test-role']};
       next();
     });
     app.use('/reports',createAttendanceReports(db,clock));
@@ -129,18 +129,23 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     // Export is authorized, requires a range, and includes more than a single page.
     assert.equal((await fetch(base+'/export'+query)).status,401);
     assert.equal((await get('/export'+query,'OTHER')).status,403);
+    assert.equal((await get('/export'+query,'MENTOR')).status,403);
     for(const bad of ['', '?from=2026-02-30&to=2026-03-02', '?from=2026-12-20&to=2026-12-19',query+'&page=1',query+'&search=Ari',query+'&sort=total-desc',query+'&minHours=2']){
-      assert.equal((await get('/export'+bad)).status,400,bad);
+      assert.equal((await get('/export'+bad,'SYSTEM_ADMIN')).status,400,bad);
     }
     for(let i=0;i<27;i++)await student('Export '+String(i).padStart(2,'0'));
     for(const name of ['=1+1','＝Sample','＋Sample','－Sample','＠Sample',"'Sample"])await student(name);
     await student('Comma, "Quote"');
-    const csv=await get('/export'+query);
+    const csv=await get('/export'+query,'SYSTEM_ADMIN');
     assert.equal(csv.status,200,await csv.clone().text());
     assert.equal(csv.headers.get('cache-control'),'no-store');
     assert.match(csv.headers.get('content-type'),/^text\/csv/);
     assert.equal(csv.headers.get('content-disposition'),'attachment; filename="stark-hours-2026-12-16-to-2026-12-19.csv"');
     const body=await csv.text();
+    const transfer=await db.orm.public.DataTransferAudit.where({actorId:actor.id,action:'HOURS_CSV_EXPORT'}).first();
+    assert.equal(transfer.fromDay,'2026-12-16');
+    assert.equal(transfer.toDay,'2026-12-19');
+    assert.equal(transfer.rowCount,students.length);
     assert.ok(body.startsWith('Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n'));
     assert.ok(body.includes('"Sage Report Fixture",0.01,2.00,2.01,1,4,5'));
     assert.ok(body.includes('"Ari Report Fixture",0.00,0.00,0.00,0,0,0'));
@@ -182,7 +187,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       await cleanup.query('DELETE FROM attendance_sessions WHERE student_id=$1',[row.id]);
       await cleanup.query('DELETE FROM students WHERE id=$1',[row.id]);
     }
-    if(actor)await cleanup.query('DELETE FROM users WHERE id=$1',[actor.id]);
+    if(actor){await cleanup.query('DELETE FROM data_transfer_audit WHERE actor_id=$1',[actor.id]);await cleanup.query('DELETE FROM users WHERE id=$1',[actor.id]);}
     await cleanup.end();
     await db.close();
   }

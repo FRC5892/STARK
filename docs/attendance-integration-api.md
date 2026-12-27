@@ -13,13 +13,13 @@ GET /api/v1/admin/integrations/attendance/hours?from=2026-12-01&to=2026-12-19&pa
 
 Responses are no-store. The shared `/api` router applies authorization before protected handlers. A future machine-authenticated integration should use separately approved, scoped and revocable credentials; do not reuse browser session cookies, put secrets in spreadsheet formulas, or expose a public attendance feed.
 
-## Manual Hours CSV in Admin
+## Manual Hours CSV in Settings → Sync
 
 ```http
 GET /api/v1/admin/attendance/reports/export?from=2026-12-01&to=2026-12-19
 ```
 
-Currently mentors and System Admins can download CSV through Hours → menu → Export CSV. The planned [Google Sheets sync release](GOOGLE_SHEETS_PRD.md) moves this action and roster CSV imports/exports to Settings → Sync and will restrict bulk transfers to System Admins at the API boundary; that permission change is not yet implemented. Both dates are required; the export selects every student in the applied range in one query, not just the current page. Do not include a page parameter.
+System Admins can download CSV through Settings → Sync → Attendance hours → Export CSV. The endpoint requires the System Admin report-export permission; mentors cannot request a bulk export directly. Roster CSV transfers are also under Sync. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md). Both dates are required; the export selects every student in the applied range in one query, not just the current page. Do not include a page parameter.
 
 The UTF-8 CSV has Student, Hours, Approved, Total, Pending checkouts, Meetings and Sessions. Hours use two decimal places, the Student column uses the same label as Hours, and formula-like text is escaped. The filename includes the date range.
 

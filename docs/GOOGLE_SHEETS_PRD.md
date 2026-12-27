@@ -1,6 +1,6 @@
 # STARK Google Sheets sync — product requirements
 
-Status: **Requirements reviewed; not implemented**  
+Status: **Foundation implemented; Google publishing not implemented**
 Date: 2026-12-27  
 Parent: [STARK product requirements](PRD.md) · [Architecture](ARCHITECTURE.md)
 
@@ -12,7 +12,7 @@ School administrators need attendance totals and the student roster in a Google 
 
 Data exposure is a primary concern. Bulk data transfers are reserved for technical System Admins; ordinary mentors continue their day-to-day attendance and roster responsibilities. Publish only the school-approved fields and only to a school-approved audience.
 
-This is a separate follow-on project, not a dependency of official attendance launch. No implementation or live publishing is authorized by this document alone.
+This is a separate follow-on project, not a dependency of official attendance launch. The foundation implements the Sync sub-tab, restricted CSV transfers, transfer history and a saved but unverified workbook/season draft. Live Google authorization, publishing and scheduling are not implemented or enabled.
 
 ## 2. Scope and users
 
@@ -38,7 +38,7 @@ Add a stock shared segmented **Sync** sub-tab under Settings (Users, Kiosks, Syn
 - **Hours CSV:** Export CSV with its own explicit From and To date fields, preserving the existing inclusive-date report scope. Export all students for those dates, regardless of the current Hours search, sort, page or filters. Keep the existing CSV headers, numeric-ID text handling, calculation rules, filename and formula-injection protections.
 - **Google Sheets:** configure workbook and season, test connection, sync now, see last successful sync and errors, pause/resume, reconnect, change destination or disconnect.
 
-Remove CSV import/export commands from the day-to-day Roster and Hours menus when moving them to Sync. This is an intentional change: mentors currently have access to CSV transfer; after this release they will not. Enforce System Admin authorization for bulk CSV reads, import preview and confirmation, Sheets configuration, status and manual sync at the server/API, not only through navigation. Deny direct requests by mentors or signed-out users. Preserve individual roster edits, enrollment, approvals and Hours viewing for mentors. The existing CSV import validation, concurrency and audit guarantees remain intact.
+Remove CSV import/export commands from the day-to-day Roster and Hours menus when moving them to Sync. This is an intentional change: mentors currently have access to CSV transfer; after this release they will not. Enforce System Admin authorization for bulk CSV reads, import preview and confirmation, Sheets configuration, status and manual sync at the server/API, not only through navigation. Deny direct requests by mentors or signed-out users. Preserve individual roster edits, enrollment, approvals and Hours viewing for mentors. The foundation implements this access restriction and UI move; the existing CSV import validation, concurrency and audit guarantees remain intact.
 
 Use the shared Admin components, form spacing, dialog and History patterns; no Google sign-in prompts, sync controls or status badges in normal mentor workflows. Keep the Sync UI plain English and separate the CSV actions from Google setup. Record bulk transfers and integration configuration/sync outcomes in administrative history: actor (or scheduled job), action, time, selected scope and result; do not store exported student values, IDs, secrets or raw Google responses in logs.
 
@@ -93,9 +93,9 @@ Preferred discovery approach: a dedicated server-side Google service account wit
 
 Initial secure credential provisioning may require one-time operator setup, but changing destination and coverage should not require code deployment. Store credentials server-side using approved secret storage; use short-lived credentials where supported, rotate/revoke when necessary, and never put credentials in browser code, sheets, logs or URLs. Only the authorized publishing identity may write the managed ranges. Provide disconnect and credential revocation instructions.
 
-### Proposed persisted connection and job schema
+### Persisted connection and job schema
 
-Keep configuration in STARK's database so System Admins can change the destination and season at runtime without a redeploy. These are logical proposed models, not an implemented Prisma schema or migration. Use the existing Prisma and audit conventions; confirm field names and types at implementation.
+Keep configuration in STARK's database so System Admins can change the destination and season at runtime without a redeploy. The additive Prisma migration implements these configuration and future job-state models, plus DataTransferAudit for bulk transfer metadata. Saving a draft never enables a connection or queues a job. No Google credentials or student data are stored in job history.
 
 | Model | Purpose / minimum persisted state |
 | --- | --- |
@@ -135,7 +135,7 @@ The workbook's seasonal tab pairs provide independent snapshots of the approved 
 | Scheduled job and failure | One daily run, manual Sync now and missed-run catch-up; independent kiosk/mentor workflows. Simulate quota errors, network failure, ambiguous writes, revoked access, obsolete jobs, partial-batch risk and missing target tabs. Preserve last valid snapshot; correct status, safe retry and no unintended tab writes. |
 | Season and recovery | Same workbook with a new protected tab pair by default, or another approved workbook if required; no prior-season data overwritten or prior-season rows in the new daily tab. Frozen old tabs and staff reports survive; a season selector reports only the chosen season. Verify that old queued jobs cannot publish to the frozen season. With synthetic snapshots, reconcile daily totals and roster recovery limits; verify all readers are approved and no detailed attendance or private credentials leave STARK. Explicit approval before live publishing. |
 
-Implementation sequence: policy/credential and scheduling discovery → System Admin Sync sub-tab and CSV access changes → manual daily snapshot and starter report → unattended daily sync/retry → synthetic reconciliation and school-approved enablement.
+Implementation sequence: System Admin Sync sub-tab, draft configuration and CSV access changes (foundation) → policy/credential and scheduling discovery → manual daily snapshot and starter report → unattended daily sync/retry → synthetic reconciliation and school-approved enablement.
 
 ## 9. Remaining implementation decisions
 
@@ -146,7 +146,7 @@ Implementation sequence: policy/credential and scheduling discovery → System A
 
 ## References
 
-- [Current STARK API and manual Hours CSV](attendance-integration-api.md): existing authenticated contract; permission changes above are planned, not live yet.
+- [Current STARK API and manual Hours CSV](attendance-integration-api.md): existing authenticated, System Admin-only transfer contract.
 - [Google service account authentication](https://developers.google.com/identity/protocols/oauth2/service-account)
 - [Google Sheets authorization scopes](https://developers.google.com/workspace/sheets/api/scopes): scope is at workbook level, not individual tabs.
 - [Protect sheets and ranges](https://support.google.com/docs/answer/1218656): editing safeguard, not a privacy boundary.

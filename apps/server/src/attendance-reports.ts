@@ -122,6 +122,7 @@ export function createAttendanceReports(db:Database,clock=()=>new Date()) {
   });
   router.get('/',attendanceHoursHandler(db,'admin',clock));
   router.get('/export',async(req,res)=>{
+    if(!hasPermission(req.user as HumanPrincipal,'reports.export')){res.status(403).json({error:'forbidden'});return;}
     const query=reportQuery.safeParse(req.query);
     if(!query.success||query.data.page!==undefined){res.status(400).json({error:'invalid_input'});return;}
     const {from,to}=query.data;
@@ -132,6 +133,7 @@ export function createAttendanceReports(db:Database,clock=()=>new Date()) {
     const lines=['Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions',
       ...students.map(row=>[csvTextCell(row.studentName),hours(row.completedMs),hours(row.approvedMs),
         hours(row.totalMs),row.pendingCount,row.meetingCount,row.sessionCount].join(','))];
+    await db.orm.public.DataTransferAudit.create({actorId:(req.user as HumanPrincipal).id,action:'HOURS_CSV_EXPORT',rowCount:students.length,fromDay:from,toDay:to});
     res.set('Content-Disposition',`attachment; filename="stark-hours-${from}-to-${to}.csv"`);
     res.type('text/csv; charset=utf-8').send('\uFEFF'+lines.join('\r\n')+'\r\n');
   });

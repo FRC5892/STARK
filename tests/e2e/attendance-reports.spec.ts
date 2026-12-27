@@ -105,10 +105,10 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
   });
 }
 
-test('Hours CSV uses the full applied date range through the operations menu',async({page})=>{
+test('Hours CSV in Sync exports the entire selected date range',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
-  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'export-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'export-admin',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN'}}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:0}}));
   await page.route('**/api/v1/admin/attendance/reports?*',route=>route.fulfill({json:{students:[avery],hasMore:true}}));
   let exports=0,fail=false;
@@ -119,17 +119,21 @@ test('Hours CSV uses the full applied date range through the operations menu',as
     if(fail)return route.fulfill({status:500,json:{error:'unavailable'}});
     return route.fulfill({contentType:'text/csv; charset=utf-8',body:'Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n"Avery Example",1.42,1.00,2.42,1,2,3\r\n"Sage Example",0.00,0.00,0.00,0,0,0\r\n'});
   });
+  await page.route('**/api/v1/admin/sync/configuration',route=>route.fulfill({json:{draft:null,publicationAvailable:false}}));
   await page.goto('/admin/?view=reports');
-  const actions=page.getByRole('button',{name:'Hours actions'});
+  await expect(page.getByRole('button',{name:'Hours actions'})).toHaveCount(0);
   await expect(page.getByText('Avery Example',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Next'}).click();
   await expect(page.getByText('Page 2',{exact:true})).toBeVisible();
-  await actions.click();
-  const item=page.getByRole('menuitem',{name:'Export CSV'});
-  await expect(item).toBeVisible();
-  await expect(item.locator('svg[aria-hidden="true"]')).toBeVisible();
+  await page.getByRole('link',{name:'Settings',exact:true}).click();
+  await page.getByRole('radio',{name:'Sync',exact:true}).click();
+  const transfer=page.getByRole('region',{name:'Attendance hours CSV'});
+  await transfer.getByRole('button',{name:'Export CSV'}).click();
+  const dialog=page.getByRole('dialog',{name:'Export attendance hours'});
+  await expect(dialog.getByLabel('From',{exact:true})).toHaveValue('2026-12-01');
+  await expect(dialog.getByLabel('To',{exact:true})).toHaveValue('2026-12-21');
   const downloaded=page.waitForEvent('download');
-  await item.click();
+  await dialog.getByRole('button',{name:'Export CSV',exact:true}).click();
   const download=await downloaded;
   expect(download.suggestedFilename()).toBe('stark-hours-2026-12-01-to-2026-12-21.csv');
   const stream=await download.createReadStream();
@@ -137,15 +141,16 @@ test('Hours CSV uses the full applied date range through the operations menu',as
   for await(const chunk of stream!)chunks.push(Buffer.from(chunk));
   expect(Buffer.concat(chunks).toString('utf8')).toContain('"Sage Example",0.00,0.00,0.00,0,0,0');
   expect(exports).toBe(1);
-  await page.getByLabel('From',{exact:true}).fill('2026-12-02');
-  await actions.click();
-  await expect(item).toBeDisabled();
-  await page.keyboard.press('Escape');
-  await page.getByLabel('From',{exact:true}).fill('2026-12-01');
+  await expect(dialog).toHaveCount(0);
+  await transfer.getByRole('button',{name:'Export CSV'}).click();
+  await dialog.getByLabel('To',{exact:true}).fill('2026-11-30');
+  await dialog.getByRole('button',{name:'Export CSV',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toContainText('Enter a valid From and To date range');
+  expect(exports).toBe(1);
+  await dialog.getByLabel('To',{exact:true}).fill('2026-12-21');
   fail=true;
-  await actions.click();
-  await item.click();
-  await expect(page.getByRole('alert')).toContainText('Could not export attendance hours');
+  await dialog.getByRole('button',{name:'Export CSV',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toContainText('Could not export attendance hours');
   expect(exports).toBe(2);
 });
 

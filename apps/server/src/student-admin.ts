@@ -64,11 +64,16 @@ export function createStudentAdmin(db: Database, origin: string) {
     if (!['GET','HEAD'].includes(req.method) && req.get('origin') !== origin) { res.status(403).json({error:'invalid_origin'}); return; }
     next();
   });
-  router.get('/export.csv',async (_req,res)=>{
+  const requireTransfer:express.RequestHandler=(req,res,next)=>{
+    if(!hasPermission(req.user as HumanPrincipal,'roster.transfer')){res.status(403).json({error:'forbidden'});return;}
+    next();
+  };
+  router.get('/export.csv',requireTransfer,async (req,res)=>{
     const students=await db.orm.public.Student.select('externalId','firstName','lastName','preferredName','graduationYear','active').orderBy(s=>s.externalId.asc()).all();
+    await db.orm.public.DataTransferAudit.create({actorId:(req.user as HumanPrincipal).id,action:'ROSTER_CSV_EXPORT',rowCount:students.length});
     res.set('Cache-Control','no-store').attachment('stark-student-roster.csv').type('text/csv; charset=utf-8').send(rosterCsv(students));
   });
-  router.post('/import/preview',express.json({limit:'256kb'}),async(req,res)=>{
+  router.post('/import/preview',requireTransfer,express.json({limit:'256kb'}),async(req,res)=>{
     const input=csvBody.safeParse(req.body);
     if(!input.success){res.status(400).json({error:'invalid_input'});return;}
     try{parseRosterCsv(input.data.csv);}catch(error){
@@ -76,9 +81,10 @@ export function createStudentAdmin(db: Database, origin: string) {
       res.status(400).json({error:'invalid_csv',message:error.message}); return;
     }
     const {entries,revision}=rosterPlan(input.data.csv,await db.orm.public.Student.all());
+    await db.orm.public.DataTransferAudit.create({actorId:(req.user as HumanPrincipal).id,action:'ROSTER_CSV_PREVIEW',rowCount:entries.length});
     res.json({rows:entries.map(e=>e.view),revision});
   });
-  router.post('/import/confirm',express.json({limit:'256kb'}),async(req,res)=>{
+  router.post('/import/confirm',requireTransfer,express.json({limit:'256kb'}),async(req,res)=>{
     const input=csvCommit.safeParse(req.body);
     if(!input.success){res.status(400).json({error:'invalid_input'});return;}
     try{parseRosterCsv(input.data.csv);}catch(error){
@@ -89,7 +95,7 @@ export function createStudentAdmin(db: Database, origin: string) {
     const result=await db.transaction(async tx=>{
       await rosterLock(tx);
       const actor=await tx.orm.public.User.where({id:actorId}).first();
-      if(!actor?.active||!actor.googleSubject||!['MENTOR','SYSTEM_ADMIN'].includes(actor.role))return {status:403,error:'forbidden'};
+      if(!actor?.active||!actor.googleSubject||actor.role!=='SYSTEM_ADMIN')return {status:403,error:'forbidden'};
       const students=tx.orm.public.Student;
       const {entries,revision}=rosterPlan(input.data.csv,await students.all());
       if(revision!==input.data.revision)return {status:409,error:'stale_preview'};
@@ -103,6 +109,7 @@ export function createStudentAdmin(db: Database, origin: string) {
           before:previous?snapshot(previous):null,after:snapshot(student)});
         if(previous)completed++;else added++;
       }
+      await tx.orm.public.DataTransferAudit.create({actorId,action:'ROSTER_CSV_IMPORT',rowCount:added+completed});
       return {status:200,added,completed,skipped};
     });
     res.status(result.status).json(result.error?{error:result.error}:{added:result.added,completed:result.completed,skipped:result.skipped});

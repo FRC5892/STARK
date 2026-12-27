@@ -1,0 +1,1196 @@
+[
+  {
+    "id": "table.data_transfer_audit",
+    "label": "Create table \"data_transfer_audit\"",
+    "summary": "Creates table \"data_transfer_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "data_transfer_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"data_transfer_audit\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"data_transfer_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"data_transfer_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"data_transfer_audit\"",
+        "sql": "CREATE TABLE \"public\".\"data_transfer_audit\" (\n  \"action\" text NOT NULL,\n  \"actor_id\" uuid NOT NULL,\n  \"from_day\" text,\n  \"id\" uuid NOT NULL,\n  \"occurred_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"row_count\" int4,\n  \"to_day\" text,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"data_transfer_audit_valid_d39f9de6\" CHECK (action IN ('ROSTER_CSV_EXPORT','ROSTER_CSV_PREVIEW','ROSTER_CSV_IMPORT','HOURS_CSV_EXPORT','SHEETS_DRAFT_SAVED') AND (row_count IS NULL OR row_count >= 0) AND (from_day IS NULL) = (to_day IS NULL) AND (from_day IS NULL OR from_day <= to_day))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"data_transfer_audit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"data_transfer_audit\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"data_transfer_audit\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.sheet_sync_connections",
+    "label": "Create table \"sheet_sync_connections\"",
+    "summary": "Creates table \"sheet_sync_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"sheet_sync_connections\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_connections\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"sheet_sync_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"sheet_sync_connections\"",
+        "sql": "CREATE TABLE \"public\".\"sheet_sync_connections\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"created_by_id\" uuid NOT NULL,\n  \"credential_ref\" text,\n  \"enabled\" bool DEFAULT false NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"label\" text,\n  \"revision\" int4 DEFAULT 1 NOT NULL,\n  \"updated_at\" timestamptz(3) NOT NULL,\n  \"updated_by_id\" uuid NOT NULL,\n  \"workbook_id\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"sheet_sync_connection_valid_b5d05154\" CHECK (workbook_id ~ '^[A-Za-z0-9_-]{1,200}$' AND revision > 0 AND (NOT enabled OR credential_ref IS NOT NULL))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"sheet_sync_connections\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_connections\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"sheet_sync_connections\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.sheet_sync_runs",
+    "label": "Create table \"sheet_sync_runs\"",
+    "summary": "Creates table \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"sheet_sync_runs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"sheet_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"sheet_sync_runs\"",
+        "sql": "CREATE TABLE \"public\".\"sheet_sync_runs\" (\n  \"actor_id\" uuid,\n  \"attempt\" int4 DEFAULT 0 NOT NULL,\n  \"connection_id\" uuid NOT NULL,\n  \"connection_revision\" int4 NOT NULL,\n  \"daily_hours_count\" int4,\n  \"error_code\" text,\n  \"finished_at\" timestamptz(3),\n  \"id\" uuid NOT NULL,\n  \"lease_until\" timestamptz(3),\n  \"queued_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"roster_count\" int4,\n  \"season_id\" uuid NOT NULL,\n  \"season_revision\" int4 NOT NULL,\n  \"snapshot_marker\" text,\n  \"started_at\" timestamptz(3),\n  \"state\" text NOT NULL,\n  \"trigger\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"sheet_sync_run_valid_914c0bc8\" CHECK (state IN ('queued','running','succeeded','failed','cancelled') AND ((trigger = 'manual' AND actor_id IS NOT NULL) OR (trigger = 'scheduled' AND actor_id IS NULL)) AND connection_revision > 0 AND season_revision > 0 AND attempt >= 0 AND (roster_count IS NULL OR roster_count >= 0) AND (daily_hours_count IS NULL OR daily_hours_count >= 0))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"sheet_sync_runs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"sheet_sync_runs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.sheet_sync_seasons",
+    "label": "Create table \"sheet_sync_seasons\"",
+    "summary": "Creates table \"sheet_sync_seasons\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "sheet_sync_seasons"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"sheet_sync_seasons\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_seasons\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"sheet_sync_seasons\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"sheet_sync_seasons\"",
+        "sql": "CREATE TABLE \"public\".\"sheet_sync_seasons\" (\n  \"connection_id\" uuid NOT NULL,\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"daily_hours_tab_id\" int4,\n  \"from_day\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"label\" text NOT NULL,\n  \"last_published_at\" timestamptz(3),\n  \"revision\" int4 DEFAULT 1 NOT NULL,\n  \"roster_tab_id\" int4,\n  \"slot\" text,\n  \"snapshot_marker\" text,\n  \"state\" text DEFAULT 'draft' NOT NULL,\n  \"to_day\" text NOT NULL,\n  \"updated_at\" timestamptz(3) NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"sheet_sync_season_dates_11e7a5ea\" CHECK (from_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND from_day::date::text = from_day AND to_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND to_day::date::text = to_day AND from_day <= to_day),\n  CONSTRAINT \"sheet_sync_season_metadata_074a9524\" CHECK (revision > 0 AND (roster_tab_id IS NULL OR roster_tab_id >= 0) AND (daily_hours_tab_id IS NULL OR daily_hours_tab_id >= 0) AND (roster_tab_id IS NULL OR daily_hours_tab_id IS NULL OR roster_tab_id <> daily_hours_tab_id) AND (last_published_at IS NULL) = (snapshot_marker IS NULL)),\n  CONSTRAINT \"sheet_sync_season_slot_b22cc74f\" CHECK ((state = 'draft' AND slot IS NOT DISTINCT FROM 'draft') OR (state = 'active' AND slot IS NOT DISTINCT FROM 'active' AND roster_tab_id IS NOT NULL AND daily_hours_tab_id IS NOT NULL) OR (state = 'frozen' AND slot IS NULL))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"sheet_sync_seasons\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_seasons\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"sheet_sync_seasons\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.sheet_sync_connections.sheet_sync_connections_workbook_id_key",
+    "label": "Add unique constraint on \"sheet_sync_connections\" (workbook_id)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "sheet_sync_connections_workbook_id_key",
+        "table": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"sheet_sync_connections_workbook_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_connections_workbook_id_key",
+          "public",
+          "\"public\".\"sheet_sync_connections\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"sheet_sync_connections_workbook_id_key\" on \"sheet_sync_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"sheet_sync_connections_workbook_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_connections\" ADD CONSTRAINT \"sheet_sync_connections_workbook_id_key\" UNIQUE (\"workbook_id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"sheet_sync_connections_workbook_id_key\" exists on (workbook_id)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "sheet_sync_connections_workbook_id_key",
+          "public",
+          "\"public\".\"sheet_sync_connections\"",
+          "u",
+          "[\"workbook_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.sheet_sync_seasons.sheet_sync_seasons_connection_id_label_key",
+    "label": "Add unique constraint on \"sheet_sync_seasons\" (connection_id, label)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "sheet_sync_seasons_connection_id_label_key",
+        "table": "sheet_sync_seasons"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"sheet_sync_seasons_connection_id_label_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_seasons_connection_id_label_key",
+          "public",
+          "\"public\".\"sheet_sync_seasons\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"sheet_sync_seasons_connection_id_label_key\" on \"sheet_sync_seasons\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"sheet_sync_seasons_connection_id_label_key\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_seasons\" ADD CONSTRAINT \"sheet_sync_seasons_connection_id_label_key\" UNIQUE (\"connection_id\", \"label\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"sheet_sync_seasons_connection_id_label_key\" exists on (connection_id, label)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "sheet_sync_seasons_connection_id_label_key",
+          "public",
+          "\"public\".\"sheet_sync_seasons\"",
+          "u",
+          "[\"connection_id\",\"label\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.sheet_sync_seasons.sheet_sync_seasons_slot_key",
+    "label": "Add unique constraint on \"sheet_sync_seasons\" (slot)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "sheet_sync_seasons_slot_key",
+        "table": "sheet_sync_seasons"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"sheet_sync_seasons_slot_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_seasons_slot_key",
+          "public",
+          "\"public\".\"sheet_sync_seasons\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"sheet_sync_seasons_slot_key\" on \"sheet_sync_seasons\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"sheet_sync_seasons_slot_key\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_seasons\" ADD CONSTRAINT \"sheet_sync_seasons_slot_key\" UNIQUE (\"slot\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"sheet_sync_seasons_slot_key\" exists on (slot)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "sheet_sync_seasons_slot_key",
+          "public",
+          "\"public\".\"sheet_sync_seasons\"",
+          "u",
+          "[\"slot\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.data_transfer_audit.data_transfer_audit_actor_id_idx_69a2164d",
+    "label": "Create index \"data_transfer_audit_actor_id_idx_69a2164d\" on \"data_transfer_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "data_transfer_audit_actor_id_idx_69a2164d",
+        "table": "data_transfer_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"data_transfer_audit_actor_id_idx_69a2164d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"data_transfer_audit_actor_id_idx_69a2164d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"data_transfer_audit_actor_id_idx_69a2164d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"data_transfer_audit_actor_id_idx_69a2164d\"",
+        "sql": "CREATE INDEX \"data_transfer_audit_actor_id_idx_69a2164d\" ON \"public\".\"data_transfer_audit\" (\"actor_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"data_transfer_audit_actor_id_idx_69a2164d\" exists on \"data_transfer_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"data_transfer_audit_actor_id_idx_69a2164d\"",
+          "i",
+          "I",
+          "\"public\".\"data_transfer_audit\"",
+          "btree",
+          "[\"actor_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.data_transfer_audit.data_transfer_audit_occurred_at_idx_6e70913f",
+    "label": "Create index \"data_transfer_audit_occurred_at_idx_6e70913f\" on \"data_transfer_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "data_transfer_audit_occurred_at_idx_6e70913f",
+        "table": "data_transfer_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"data_transfer_audit_occurred_at_idx_6e70913f\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"data_transfer_audit_occurred_at_idx_6e70913f\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"data_transfer_audit_occurred_at_idx_6e70913f\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"data_transfer_audit_occurred_at_idx_6e70913f\"",
+        "sql": "CREATE INDEX \"data_transfer_audit_occurred_at_idx_6e70913f\" ON \"public\".\"data_transfer_audit\" (\"occurred_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"data_transfer_audit_occurred_at_idx_6e70913f\" exists on \"data_transfer_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"data_transfer_audit_occurred_at_idx_6e70913f\"",
+          "i",
+          "I",
+          "\"public\".\"data_transfer_audit\"",
+          "btree",
+          "[\"occurred_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sheet_sync_connections.sheet_sync_connections_created_by_id_idx_2b1d9a03",
+    "label": "Create index \"sheet_sync_connections_created_by_id_idx_2b1d9a03\" on \"sheet_sync_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sheet_sync_connections_created_by_id_idx_2b1d9a03",
+        "table": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sheet_sync_connections_created_by_id_idx_2b1d9a03\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_connections_created_by_id_idx_2b1d9a03\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sheet_sync_connections_created_by_id_idx_2b1d9a03\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sheet_sync_connections_created_by_id_idx_2b1d9a03\"",
+        "sql": "CREATE INDEX \"sheet_sync_connections_created_by_id_idx_2b1d9a03\" ON \"public\".\"sheet_sync_connections\" (\"created_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sheet_sync_connections_created_by_id_idx_2b1d9a03\" exists on \"sheet_sync_connections\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_connections_created_by_id_idx_2b1d9a03\"",
+          "i",
+          "I",
+          "\"public\".\"sheet_sync_connections\"",
+          "btree",
+          "[\"created_by_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sheet_sync_connections.sheet_sync_connections_updated_by_id_idx_436647f7",
+    "label": "Create index \"sheet_sync_connections_updated_by_id_idx_436647f7\" on \"sheet_sync_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sheet_sync_connections_updated_by_id_idx_436647f7",
+        "table": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sheet_sync_connections_updated_by_id_idx_436647f7\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_connections_updated_by_id_idx_436647f7\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sheet_sync_connections_updated_by_id_idx_436647f7\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sheet_sync_connections_updated_by_id_idx_436647f7\"",
+        "sql": "CREATE INDEX \"sheet_sync_connections_updated_by_id_idx_436647f7\" ON \"public\".\"sheet_sync_connections\" (\"updated_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sheet_sync_connections_updated_by_id_idx_436647f7\" exists on \"sheet_sync_connections\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_connections_updated_by_id_idx_436647f7\"",
+          "i",
+          "I",
+          "\"public\".\"sheet_sync_connections\"",
+          "btree",
+          "[\"updated_by_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sheet_sync_runs.sheet_sync_runs_actor_id_idx_69a2164d",
+    "label": "Create index \"sheet_sync_runs_actor_id_idx_69a2164d\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sheet_sync_runs_actor_id_idx_69a2164d",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sheet_sync_runs_actor_id_idx_69a2164d\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_actor_id_idx_69a2164d\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sheet_sync_runs_actor_id_idx_69a2164d\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sheet_sync_runs_actor_id_idx_69a2164d\"",
+        "sql": "CREATE INDEX \"sheet_sync_runs_actor_id_idx_69a2164d\" ON \"public\".\"sheet_sync_runs\" (\"actor_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sheet_sync_runs_actor_id_idx_69a2164d\" exists on \"sheet_sync_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_actor_id_idx_69a2164d\"",
+          "i",
+          "I",
+          "\"public\".\"sheet_sync_runs\"",
+          "btree",
+          "[\"actor_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sheet_sync_runs.sheet_sync_runs_connection_id_idx_6326007a",
+    "label": "Create index \"sheet_sync_runs_connection_id_idx_6326007a\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sheet_sync_runs_connection_id_idx_6326007a",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sheet_sync_runs_connection_id_idx_6326007a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_connection_id_idx_6326007a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sheet_sync_runs_connection_id_idx_6326007a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sheet_sync_runs_connection_id_idx_6326007a\"",
+        "sql": "CREATE INDEX \"sheet_sync_runs_connection_id_idx_6326007a\" ON \"public\".\"sheet_sync_runs\" (\"connection_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sheet_sync_runs_connection_id_idx_6326007a\" exists on \"sheet_sync_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_connection_id_idx_6326007a\"",
+          "i",
+          "I",
+          "\"public\".\"sheet_sync_runs\"",
+          "btree",
+          "[\"connection_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sheet_sync_runs.sheet_sync_runs_season_id_idx_b4a5a2c6",
+    "label": "Create index \"sheet_sync_runs_season_id_idx_b4a5a2c6\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sheet_sync_runs_season_id_idx_b4a5a2c6",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sheet_sync_runs_season_id_idx_b4a5a2c6\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_season_id_idx_b4a5a2c6\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sheet_sync_runs_season_id_idx_b4a5a2c6\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sheet_sync_runs_season_id_idx_b4a5a2c6\"",
+        "sql": "CREATE INDEX \"sheet_sync_runs_season_id_idx_b4a5a2c6\" ON \"public\".\"sheet_sync_runs\" (\"season_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sheet_sync_runs_season_id_idx_b4a5a2c6\" exists on \"sheet_sync_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_season_id_idx_b4a5a2c6\"",
+          "i",
+          "I",
+          "\"public\".\"sheet_sync_runs\"",
+          "btree",
+          "[\"season_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sheet_sync_runs.sheet_sync_runs_season_id_queued_at_idx_f99dbf89",
+    "label": "Create index \"sheet_sync_runs_season_id_queued_at_idx_f99dbf89\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sheet_sync_runs_season_id_queued_at_idx_f99dbf89",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sheet_sync_runs_season_id_queued_at_idx_f99dbf89\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_season_id_queued_at_idx_f99dbf89\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sheet_sync_runs_season_id_queued_at_idx_f99dbf89\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sheet_sync_runs_season_id_queued_at_idx_f99dbf89\"",
+        "sql": "CREATE INDEX \"sheet_sync_runs_season_id_queued_at_idx_f99dbf89\" ON \"public\".\"sheet_sync_runs\" (\"season_id\", \"queued_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sheet_sync_runs_season_id_queued_at_idx_f99dbf89\" exists on \"sheet_sync_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_season_id_queued_at_idx_f99dbf89\"",
+          "i",
+          "I",
+          "\"public\".\"sheet_sync_runs\"",
+          "btree",
+          "[\"season_id\",\"queued_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sheet_sync_runs.sheet_sync_runs_state_queued_at_idx_5eb57fee",
+    "label": "Create index \"sheet_sync_runs_state_queued_at_idx_5eb57fee\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sheet_sync_runs_state_queued_at_idx_5eb57fee",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sheet_sync_runs_state_queued_at_idx_5eb57fee\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_state_queued_at_idx_5eb57fee\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sheet_sync_runs_state_queued_at_idx_5eb57fee\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sheet_sync_runs_state_queued_at_idx_5eb57fee\"",
+        "sql": "CREATE INDEX \"sheet_sync_runs_state_queued_at_idx_5eb57fee\" ON \"public\".\"sheet_sync_runs\" (\"state\", \"queued_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sheet_sync_runs_state_queued_at_idx_5eb57fee\" exists on \"sheet_sync_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_runs_state_queued_at_idx_5eb57fee\"",
+          "i",
+          "I",
+          "\"public\".\"sheet_sync_runs\"",
+          "btree",
+          "[\"state\",\"queued_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.sheet_sync_seasons.sheet_sync_seasons_connection_id_idx_6326007a",
+    "label": "Create index \"sheet_sync_seasons_connection_id_idx_6326007a\" on \"sheet_sync_seasons\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "sheet_sync_seasons_connection_id_idx_6326007a",
+        "table": "sheet_sync_seasons"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"sheet_sync_seasons_connection_id_idx_6326007a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_seasons_connection_id_idx_6326007a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"sheet_sync_seasons_connection_id_idx_6326007a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"sheet_sync_seasons_connection_id_idx_6326007a\"",
+        "sql": "CREATE INDEX \"sheet_sync_seasons_connection_id_idx_6326007a\" ON \"public\".\"sheet_sync_seasons\" (\"connection_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"sheet_sync_seasons_connection_id_idx_6326007a\" exists on \"sheet_sync_seasons\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"sheet_sync_seasons_connection_id_idx_6326007a\"",
+          "i",
+          "I",
+          "\"public\".\"sheet_sync_seasons\"",
+          "btree",
+          "[\"connection_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.data_transfer_audit.data_transfer_audit_actor_id_fkey",
+    "label": "Add foreign key \"data_transfer_audit_actor_id_fkey\" on \"data_transfer_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "data_transfer_audit_actor_id_fkey",
+        "table": "data_transfer_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"data_transfer_audit_actor_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "data_transfer_audit_actor_id_fkey",
+          "public",
+          "\"public\".\"data_transfer_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"data_transfer_audit_actor_id_fkey\" on \"data_transfer_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"data_transfer_audit_actor_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"data_transfer_audit\"\nADD CONSTRAINT \"data_transfer_audit_actor_id_fkey\"\nFOREIGN KEY (\"actor_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"data_transfer_audit_actor_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "data_transfer_audit_actor_id_fkey",
+          "public",
+          "\"public\".\"data_transfer_audit\"",
+          "f",
+          "[\"actor_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.sheet_sync_connections.sheet_sync_connections_created_by_id_fkey",
+    "label": "Add foreign key \"sheet_sync_connections_created_by_id_fkey\" on \"sheet_sync_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "sheet_sync_connections_created_by_id_fkey",
+        "table": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"sheet_sync_connections_created_by_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_connections_created_by_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_connections\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"sheet_sync_connections_created_by_id_fkey\" on \"sheet_sync_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"sheet_sync_connections_created_by_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_connections\"\nADD CONSTRAINT \"sheet_sync_connections_created_by_id_fkey\"\nFOREIGN KEY (\"created_by_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"sheet_sync_connections_created_by_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "sheet_sync_connections_created_by_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_connections\"",
+          "f",
+          "[\"created_by_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.sheet_sync_connections.sheet_sync_connections_updated_by_id_fkey",
+    "label": "Add foreign key \"sheet_sync_connections_updated_by_id_fkey\" on \"sheet_sync_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "sheet_sync_connections_updated_by_id_fkey",
+        "table": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"sheet_sync_connections_updated_by_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_connections_updated_by_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_connections\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"sheet_sync_connections_updated_by_id_fkey\" on \"sheet_sync_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"sheet_sync_connections_updated_by_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_connections\"\nADD CONSTRAINT \"sheet_sync_connections_updated_by_id_fkey\"\nFOREIGN KEY (\"updated_by_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"sheet_sync_connections_updated_by_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "sheet_sync_connections_updated_by_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_connections\"",
+          "f",
+          "[\"updated_by_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.sheet_sync_runs.sheet_sync_runs_actor_id_fkey",
+    "label": "Add foreign key \"sheet_sync_runs_actor_id_fkey\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "sheet_sync_runs_actor_id_fkey",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"sheet_sync_runs_actor_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_runs_actor_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"sheet_sync_runs_actor_id_fkey\" on \"sheet_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"sheet_sync_runs_actor_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_runs\"\nADD CONSTRAINT \"sheet_sync_runs_actor_id_fkey\"\nFOREIGN KEY (\"actor_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"sheet_sync_runs_actor_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "sheet_sync_runs_actor_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_runs\"",
+          "f",
+          "[\"actor_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.sheet_sync_runs.sheet_sync_runs_connection_id_fkey",
+    "label": "Add foreign key \"sheet_sync_runs_connection_id_fkey\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "sheet_sync_runs_connection_id_fkey",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"sheet_sync_runs_connection_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_runs_connection_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"sheet_sync_runs_connection_id_fkey\" on \"sheet_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"sheet_sync_runs_connection_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_runs\"\nADD CONSTRAINT \"sheet_sync_runs_connection_id_fkey\"\nFOREIGN KEY (\"connection_id\")\nREFERENCES \"public\".\"sheet_sync_connections\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"sheet_sync_runs_connection_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "sheet_sync_runs_connection_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_runs\"",
+          "f",
+          "[\"connection_id\"]",
+          "\"public\".\"sheet_sync_connections\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.sheet_sync_runs.sheet_sync_runs_season_id_fkey",
+    "label": "Add foreign key \"sheet_sync_runs_season_id_fkey\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "sheet_sync_runs_season_id_fkey",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"sheet_sync_runs_season_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_runs_season_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"sheet_sync_runs_season_id_fkey\" on \"sheet_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"sheet_sync_runs_season_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_runs\"\nADD CONSTRAINT \"sheet_sync_runs_season_id_fkey\"\nFOREIGN KEY (\"season_id\")\nREFERENCES \"public\".\"sheet_sync_seasons\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"sheet_sync_runs_season_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "sheet_sync_runs_season_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_runs\"",
+          "f",
+          "[\"season_id\"]",
+          "\"public\".\"sheet_sync_seasons\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.sheet_sync_seasons.sheet_sync_seasons_connection_id_fkey",
+    "label": "Add foreign key \"sheet_sync_seasons_connection_id_fkey\" on \"sheet_sync_seasons\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "sheet_sync_seasons_connection_id_fkey",
+        "table": "sheet_sync_seasons"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"sheet_sync_seasons_connection_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_seasons_connection_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_seasons\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"sheet_sync_seasons_connection_id_fkey\" on \"sheet_sync_seasons\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"sheet_sync_seasons_connection_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_seasons\"\nADD CONSTRAINT \"sheet_sync_seasons_connection_id_fkey\"\nFOREIGN KEY (\"connection_id\")\nREFERENCES \"public\".\"sheet_sync_connections\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"sheet_sync_seasons_connection_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "sheet_sync_seasons_connection_id_fkey",
+          "public",
+          "\"public\".\"sheet_sync_seasons\"",
+          "f",
+          "[\"connection_id\"]",
+          "\"public\".\"sheet_sync_connections\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]
