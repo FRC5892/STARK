@@ -242,7 +242,7 @@ async function checkPreview(page, role) {
   await expect(page.getByText('Workshop fixture',{exact:true})).toBeVisible();
   await page.getByRole('radio',{name:'Sync',exact:true}).click();
   await expect(page.getByText('Not connected',{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Sync now'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Sync',exact:true})).toBeDisabled();
   await expect(page.getByRole('region',{name:'Student roster CSV'})).toBeVisible();
 }
 
