@@ -1,9 +1,9 @@
 # STARK product requirements
 
 **Student Time and Attendance Record Keeping (STARK)**  
-Version 2.3 · December 22, 2026
+Version 2.4 · December 27, 2026
 
-This document describes the product, agreed rules and remaining work. For the current implementation, see [Architecture](ARCHITECTURE.md). For launch checks, see the [pilot checklist](PILOT_CHECKLIST.md).
+This document describes the product, agreed rules and remaining work. For the current implementation, see [Architecture](ARCHITECTURE.md). For launch checks, see the [pilot checklist](PILOT_CHECKLIST.md). The [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) covers the separate integration project.
 
 # 1. Executive summary
 
@@ -30,7 +30,7 @@ Students scan a school ID or enter a numeric ID at a paired kiosk. Mentors maint
 | Mentor | Manages students and enrollment, pending checkouts, audits and hours reports. |
 | System Admin | All mentor access, plus users, kiosk setup, technical settings and security records. |
 | Kiosk | Paired browser credential; active devices read the live roster and submit attendance when enabled. |
-| School administrator | Future school-approved shared reporting Sheet; no STARK account needed for that view. |
+| School administrator | Future [school-approved shared reporting Sheet](GOOGLE_SHEETS_PRD.md); no STARK account needed for that view. |
 
 # 4. Scope
 
@@ -50,7 +50,7 @@ Admin and Enrollment are mobile-first with light/dark themes; Kiosk uses a high-
 
 ## Out of scope / later enhancements
 
-- Direct Google Sheets integration, named overlapping reporting periods and hour targets, checkout progress, individual session drill-down, and more advanced reports.
+- [Direct Google Sheets integration](GOOGLE_SHEETS_PRD.md), named overlapping reporting periods and hour targets, checkout progress, individual session drill-down, and more advanced reports.
 - Team-generated IDs, bulk roster changes and school information-system integration. Current students generally have school-issued IDs.
 - General attendance corrections, forgotten check-in entry and changes to completed attendance or previous review decisions (see §7).
 - Student accounts, public attendance reporting, public QR/mobile attendance, new offline scans and a full offline sync engine.
@@ -177,29 +177,15 @@ Hours, Pending and Students are primary tabs. System Admins also have Settings, 
 
 Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. A dedicated real-time Admin presence dashboard and individual session history remain future work.
 
-## Direct Google Sheets import and export (planned)
+## Google Sheets integration (planned)
 
-CSV is the available manual bridge. Direct staff-initiated Sheets roster import and export, and automatic school reporting, remain discovery work.
+STARK is authoritative. Publish the approved roster and daily credited hours (including zero-credit attendance days) to a protected school-owned workbook for the current robotics season once per day, with an on-demand sync. Staff can calculate date-range totals in an editable report tab without changing STARK. No granular check-in/checkout records or detailed logs in the Sheet. A separate workbook is used each season. Direct Sheets import is deferred; staff can download a roster intake CSV for reviewed import.
 
-- Select an approved spreadsheet and worksheet without scripts or add-ons on Google's side.
-- Preview roster additions/conflicts and preserve IDs as text. Don't overwrite existing records by default.
-- Confirm the destination before replacing cells. Never make a sheet public or alter sharing permissions.
-
-## School administrators: shared attendance Sheet (planned)
-
-School staff should eventually see up-to-date attendance in a school-owned shared Sheet with existing Google access. STARK remains authoritative. Publish only approved data to one selected worksheet; exclude test activity and omit unnecessary student IDs and internal audits. Show the last successful refresh in Central time. On failure, preserve the previous data and timestamp, surface the problem in STARK and retry without duplicating rows.
-
-### Configure and authorize Sheets without redeploying
-
-Preferred discovery option: a dedicated server-side service account, with Editor access granted to a single school-approved spreadsheet. Validate school sharing policy first. If blocked, evaluate approved per-file OAuth with Picker and the minimum scope. Keep Google sign-in independent from Sheets authorization.
-
-System Admins should be able to configure the destination and reporting range at runtime, replace or disconnect it, and see status or reconnect requirements. Store any credentials server-side and protect them from browser exposure and logs. No Apps Script or Google-side deployment.
+See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, privacy and recovery requirements. The integration release adds Settings → Sync, moves all CSV import/export options there and restricts bulk transfers and Google controls to System Admins at both UI and API boundaries. Mentors keep normal roster, enrollment, review and Hours access. The current CSV permissions and locations remain in effect until that change is implemented. This is follow-on discovery and implementation work, not an initial-release dependency.
 
 ### Secure access for integrations
 
-The [read-only attendance API preview](attendance-integration-api.md) already requires a System Admin session and an ISO inclusive date range. It returns opaque student keys and aggregate counts/hours, not names or badge IDs. No external credential or Google Sheets connection exists yet.
-
-A future approved machine client must use HTTPS, scoped revocable authorization, expiry, rotation, rate limits and explicit read-only permissions. Keep secrets out of URLs, spreadsheets and logs. Do not expose public student data. Native [IMPORTDATA](https://support.google.com/docs/answer/3093335) cannot send an Authorization header, so do not use it with a bearer secret in a formula. A pull design requires an approved authenticated client. Direct Sheets API publishing is preferred if school policy permits it.
+The [read-only attendance API preview](attendance-integration-api.md) requires a System Admin session and an inclusive ISO date range. It returns opaque student keys and aggregate counts/hours, not names or badge IDs. External machine credentials do not exist yet. Any future approved machine client must use HTTPS, scoped revocable authorization, expiry, rotation, rate limits and explicit read-only permissions; never expose a public student-data feed. The planned Sheets publisher does not require a public API.
 
 ## Required reports
 
@@ -209,7 +195,7 @@ Implemented:
 - Show actual elapsed hours, reviewed hours, total, pending checkout count and meeting/session participation. Export all students for the applied date range, regardless of the display filters, sort or page.
 - Pending queue and decision audit; roster change, enrollment, security and kiosk activity audits.
 
-Future: named-period reports, detailed daily/session and exception reports, source-specific audit exports and Google Sheets reports. Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the common attendance transaction retains its existing kiosk source tag. The keypad review changes do not alter source attribution; a separate source tag can be added if audit reporting needs it. No need to show device attribution in daily lists until useful.
+Future: named-period reports, detailed daily/session and exception reports, source-specific audit exports and [Google Sheets reports](GOOGLE_SHEETS_PRD.md). Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the common attendance transaction retains its existing kiosk source tag. The keypad review changes do not alter source attribution; a separate source tag can be added if audit reporting needs it. No need to show device attribution in daily lists until useful.
 
 ## Reporting periods and thresholds
 
@@ -253,7 +239,7 @@ Require HTTPS and explicit server-side access policies. Do not expose roster bro
 
 - Approved Google accounts only; no self-registration. A fixed session lasts 24 hours by default or seven days with Keep me signed in; activity does not extend it.
 - System Admins manage users and roles without deployment. Role changes and deactivation take effect on subsequent requests, including existing sessions. Protect the last active System Admin from concurrent deactivation or demotion.
-- Mentors have roster, enrollment, attendance review and reporting permissions without secondary approval. Only System Admins manage users, devices and technical settings.
+- Mentors have roster, enrollment, attendance review and reporting permissions without secondary approval. Only System Admins manage users, devices and technical settings. In the planned [Google Sheets sync release](GOOGLE_SHEETS_PRD.md), all CSV import/export and Google operations also become System Admin-only to minimize student-data exposure.
 
 ## Kiosk registration and credential lifecycle
 
@@ -278,7 +264,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 - Validate network access at school, Google OAuth and handheld scanner/keypad on the actual Pi. The school network is not currently available for acceptance.
 - Confirm roster import source and retention/access policy; start fresh with no historical attendance migration. Old attendance import requires separate reconciliation if ever needed.
 - Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence.
-- Confirm future reporting periods/targets and shared Sheet fields, refresh frequency, owner and school-approved audience. Validate Google sharing policy and connection credentials.
+- Confirm future reporting periods/targets. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the integration's open decisions and school approval gates.
 - General attendance corrections remain deferred pending a specific operational need.
 
 # 14. Phased delivery plan
@@ -290,7 +276,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 | Enrollment | Temporary sessions, review, sharing and audit implemented. |
 | Attendance administration | Pending decisions, Hours and CSV implemented. |
 | Pilot and official launch | Hardware, school-network, restoration and local end-to-end acceptance remain. |
-| Later reporting and integration | Google Sheets, reporting periods, targets and checkout progress planned. |
+| Later reporting and integration | [Google Sheets sync](GOOGLE_SHEETS_PRD.md), reporting periods, targets and checkout progress planned. |
 
 # 15. Acceptance criteria
 
@@ -305,7 +291,7 @@ Use synthetic records and an isolated database unless the school explicitly appr
 - Verify identical UUID retries after lost responses commit only once; reject mismatched reuse; recover requests after reload/reconnect and never report false success. Test late old-activation requests and midnight boundaries.
 - Verify role permissions, sign-in expiry, deactivation, last-admin protection, pairing expiry, persistent tokens, independent activation and revocation. Deny anonymous attendance, disabled devices and unauthenticated report access.
 - Confirm Pi and mobile layouts, real scanner response, full-meeting reliability, independent backup operation, offline shell recovery and no camera permissions. Restore a disposable database backup and check actual release readiness.
-- Before enabling future integrations, test the authorized Sheet scope, data minimization, overwrite protection, reconnect/failure behavior and no public data path. Test period calculations and checkout progress only when implemented.
+- Before enabling future integrations, meet the acceptance criteria in the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md). Test period calculations and checkout progress only when implemented.
 
 # Appendix A. Terminology
 

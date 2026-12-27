@@ -1,6 +1,6 @@
 # STARK contributor instructions
 
-STARK (Student Time and Attendance Record Keeping) serves FRC teams 5892 and 6243. Read the [PRD](docs/PRD.md) and [architecture](docs/ARCHITECTURE.md) before changing code. The PRD defines product behavior; architecture guides implementation. Record proposed changes and unresolved decisions instead of silently changing requirements.
+STARK (Student Time and Attendance Record Keeping) serves FRC teams 5892 and 6243. Read the [PRD](docs/PRD.md) and [architecture](docs/ARCHITECTURE.md) before changing code. The PRD defines product behavior; architecture guides implementation. For Google Sheets work, consult the separate [sync PRD](docs/GOOGLE_SHEETS_PRD.md). Record proposed changes and unresolved decisions instead of silently changing requirements.
 
 ## Development
 
