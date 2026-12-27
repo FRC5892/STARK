@@ -158,7 +158,7 @@ Each student has a permanent internal identity and a unique numeric ID. Store fi
 
 - Search, filter, sort, add, edit, deactivate or reactivate students; audit changes per student.
 - Keep provisional attendance under the exact original numeric ID, including leading zeros. Authorized mentors can fill in missing details later without adding another identity, approving hours or rewriting history.
-- CSV accepts UTF-8 headers Student ID, First name and Last name, plus optional Preferred name, Graduation year and Active. Preview new records, unchanged identities, conflicts, invalid rows and eligible provisional completions before committing. Do not overwrite established records or change students absent from the file. Mentor can opt into completing eligible ID-only rows; stale previews require review again.
+- CSV accepts UTF-8 headers Student ID, First name and Last name, plus optional Preferred name, Graduation year and Active. Preview new records, unchanged identities, conflicts, invalid rows and eligible provisional completions before committing. Do not overwrite established records or change students absent from the file. System Admin can opt into completing eligible ID-only rows; stale previews require review again.
 - Export the roster in the same format. No team-issued ID feature, school affiliation or arbitrary metadata field yet.
 
 ## Self-service enrollment
@@ -173,7 +173,7 @@ Mentors open named sessions (1–168 hours, default 24), share a QR or URL, repl
 
 ## Admin dashboard
 
-Hours, Pending and Students are primary tabs. System Admins also have Settings, with Users and Kiosks. The visible tab is preserved on reload. Persist the last applied Hours dates, search, sort and total-hours bounds and Student filters in the same browser per account; clear student search text from both screens when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
+Hours, Pending and Students are primary tabs. System Admins also have Settings, with Users, Kiosks and Sync. The visible tab is preserved on reload. Persist the last applied Hours dates, search, sort and total-hours bounds and Student filters in the same browser per account; clear student search text from both screens when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
 
 Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. A dedicated real-time Admin presence dashboard and individual session history remain future work.
 
@@ -181,7 +181,7 @@ Day-to-day roster work, enrollment, missed-checkout review and reporting are cov
 
 STARK is authoritative. Publish the approved roster and daily credited hours (including zero-credit attendance days) to a protected school-owned workbook for the current robotics season once per day, with an on-demand sync. Staff can calculate date-range totals in an editable report tab without changing STARK. No granular check-in/checkout records or detailed logs in the Sheet. Reuse the approved workbook with new protected roster and daily-hours tabs per season by default; archive prior tabs and allow selecting a new approved workbook. Staff reports select the season and date range. Direct Sheets import is deferred; staff can download a roster intake CSV for reviewed import.
 
-See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, privacy and recovery requirements. The integration release adds Settings → Sync, moves all CSV import/export options there and restricts bulk transfers and Google controls to System Admins at both UI and API boundaries. Mentors keep normal roster, enrollment, review and Hours access. The current CSV permissions and locations remain in effect until that change is implemented. This is follow-on discovery and implementation work, not an initial-release dependency.
+See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, privacy and recovery requirements. The foundation adds Settings → Sync, centralizes CSV import/export and restricts bulk transfers and Google controls to System Admins at both UI and API boundaries. Mentors keep normal roster, enrollment, review and Hours access. Save a draft workbook and season in Sync; actual Google connection verification, live publishing and scheduling remain follow-on work, not an initial-release dependency.
 
 ### Secure access for integrations
 
@@ -239,7 +239,7 @@ Require HTTPS and explicit server-side access policies. Do not expose roster bro
 
 - Approved Google accounts only; no self-registration. A fixed session lasts 24 hours by default or seven days with Keep me signed in; activity does not extend it.
 - System Admins manage users and roles without deployment. Role changes and deactivation take effect on subsequent requests, including existing sessions. Protect the last active System Admin from concurrent deactivation or demotion.
-- Mentors have roster, enrollment, attendance review and reporting permissions without secondary approval. Only System Admins manage users, devices and technical settings. In the planned [Google Sheets sync release](GOOGLE_SHEETS_PRD.md), all CSV import/export and Google operations also become System Admin-only to minimize student-data exposure.
+- Mentors have roster, enrollment, attendance review and reporting permissions without secondary approval. Only System Admins manage users, devices and technical settings. All CSV import/export and Google sync configuration are also System Admin-only to minimize student-data exposure. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md).
 
 ## Kiosk registration and credential lifecycle
 

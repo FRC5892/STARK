@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'84132fe36efbe123cae0dac541260e7a0b0b968a58182eead8a08272646eea3a'>;
+  StorageHashBase<'5f358c3f35beb473c5ff2495ac0f904a7c74bf416f6f4112295e3768efb0f7da'>;
 export type ExecutionHash =
-  ExecutionHashBase<'539f8b0e19e9c203ea95a2b9c087449c1232d9cf2208b5aa4224e1c01ae34e1d'>;
+  ExecutionHashBase<'612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -379,6 +379,17 @@ export namespace Models {
     id: FieldOutputTypes['public']['AuthBootstrap']['id'];
     readonly [RelationKeys]?: never;
   };
+  export type public_DataTransferAudit = {
+    action: FieldOutputTypes['public']['DataTransferAudit']['action'];
+    actorId: FieldOutputTypes['public']['DataTransferAudit']['actorId'];
+    fromDay: FieldOutputTypes['public']['DataTransferAudit']['fromDay'];
+    id: FieldOutputTypes['public']['DataTransferAudit']['id'];
+    occurredAt: FieldOutputTypes['public']['DataTransferAudit']['occurredAt'];
+    rowCount: FieldOutputTypes['public']['DataTransferAudit']['rowCount'];
+    toDay: FieldOutputTypes['public']['DataTransferAudit']['toDay'];
+    actor: public_User;
+    readonly [RelationKeys]?: 'actor';
+  };
   export type public_EnrollmentSession = {
     closedAt: FieldOutputTypes['public']['EnrollmentSession']['closedAt'];
     closedById: FieldOutputTypes['public']['EnrollmentSession']['closedById'];
@@ -496,6 +507,65 @@ export namespace Models {
     target: public_User;
     readonly [RelationKeys]?: 'actor' | 'target';
   };
+  export type public_SheetSyncConnection = {
+    createdAt: FieldOutputTypes['public']['SheetSyncConnection']['createdAt'];
+    createdById: FieldOutputTypes['public']['SheetSyncConnection']['createdById'];
+    credentialRef: FieldOutputTypes['public']['SheetSyncConnection']['credentialRef'];
+    enabled: FieldOutputTypes['public']['SheetSyncConnection']['enabled'];
+    id: FieldOutputTypes['public']['SheetSyncConnection']['id'];
+    label: FieldOutputTypes['public']['SheetSyncConnection']['label'];
+    revision: FieldOutputTypes['public']['SheetSyncConnection']['revision'];
+    updatedAt: FieldOutputTypes['public']['SheetSyncConnection']['updatedAt'];
+    updatedById: FieldOutputTypes['public']['SheetSyncConnection']['updatedById'];
+    workbookId: FieldOutputTypes['public']['SheetSyncConnection']['workbookId'];
+    createdBy: public_User;
+    runs: public_SheetSyncRun[];
+    seasons: public_SheetSyncSeason[];
+    updatedBy: public_User;
+    readonly [RelationKeys]?: 'createdBy' | 'runs' | 'seasons' | 'updatedBy';
+  };
+  export type public_SheetSyncRun = {
+    actorId: FieldOutputTypes['public']['SheetSyncRun']['actorId'];
+    attempt: FieldOutputTypes['public']['SheetSyncRun']['attempt'];
+    connectionId: FieldOutputTypes['public']['SheetSyncRun']['connectionId'];
+    connectionRevision: FieldOutputTypes['public']['SheetSyncRun']['connectionRevision'];
+    dailyHoursCount: FieldOutputTypes['public']['SheetSyncRun']['dailyHoursCount'];
+    errorCode: FieldOutputTypes['public']['SheetSyncRun']['errorCode'];
+    finishedAt: FieldOutputTypes['public']['SheetSyncRun']['finishedAt'];
+    id: FieldOutputTypes['public']['SheetSyncRun']['id'];
+    leaseUntil: FieldOutputTypes['public']['SheetSyncRun']['leaseUntil'];
+    queuedAt: FieldOutputTypes['public']['SheetSyncRun']['queuedAt'];
+    rosterCount: FieldOutputTypes['public']['SheetSyncRun']['rosterCount'];
+    seasonId: FieldOutputTypes['public']['SheetSyncRun']['seasonId'];
+    seasonRevision: FieldOutputTypes['public']['SheetSyncRun']['seasonRevision'];
+    snapshotMarker: FieldOutputTypes['public']['SheetSyncRun']['snapshotMarker'];
+    startedAt: FieldOutputTypes['public']['SheetSyncRun']['startedAt'];
+    state: FieldOutputTypes['public']['SheetSyncRun']['state'];
+    trigger: FieldOutputTypes['public']['SheetSyncRun']['trigger'];
+    actor: public_User | null;
+    connection: public_SheetSyncConnection;
+    season: public_SheetSyncSeason;
+    readonly [RelationKeys]?: 'actor' | 'connection' | 'season';
+  };
+  export type public_SheetSyncSeason = {
+    connectionId: FieldOutputTypes['public']['SheetSyncSeason']['connectionId'];
+    createdAt: FieldOutputTypes['public']['SheetSyncSeason']['createdAt'];
+    dailyHoursTabId: FieldOutputTypes['public']['SheetSyncSeason']['dailyHoursTabId'];
+    fromDay: FieldOutputTypes['public']['SheetSyncSeason']['fromDay'];
+    id: FieldOutputTypes['public']['SheetSyncSeason']['id'];
+    label: FieldOutputTypes['public']['SheetSyncSeason']['label'];
+    lastPublishedAt: FieldOutputTypes['public']['SheetSyncSeason']['lastPublishedAt'];
+    revision: FieldOutputTypes['public']['SheetSyncSeason']['revision'];
+    rosterTabId: FieldOutputTypes['public']['SheetSyncSeason']['rosterTabId'];
+    slot: FieldOutputTypes['public']['SheetSyncSeason']['slot'];
+    snapshotMarker: FieldOutputTypes['public']['SheetSyncSeason']['snapshotMarker'];
+    state: FieldOutputTypes['public']['SheetSyncSeason']['state'];
+    toDay: FieldOutputTypes['public']['SheetSyncSeason']['toDay'];
+    updatedAt: FieldOutputTypes['public']['SheetSyncSeason']['updatedAt'];
+    connection: public_SheetSyncConnection;
+    runs: public_SheetSyncRun[];
+    readonly [RelationKeys]?: 'connection' | 'runs';
+  };
   export type public_Student = {
     active: FieldOutputTypes['public']['Student']['active'];
     createdAt: FieldOutputTypes['public']['Student']['createdAt'];
@@ -535,6 +605,7 @@ export namespace Models {
     attendanceReviews: public_AttendanceReview[];
     auditActions: public_SecurityAudit[];
     auditTargets: public_SecurityAudit[];
+    dataTransfers: public_DataTransferAudit[];
     enrollmentSessionsClosed: public_EnrollmentSession[];
     enrollmentSessionsCreated: public_EnrollmentSession[];
     enrollmentSubmissionsReviewed: public_EnrollmentSubmission[];
@@ -543,11 +614,15 @@ export namespace Models {
     kioskAudit: public_KioskAudit[];
     kiosksRegistered: public_KioskDevice[];
     kiosksRevoked: public_KioskDevice[];
+    sheetConnectionsCreated: public_SheetSyncConnection[];
+    sheetConnectionsUpdated: public_SheetSyncConnection[];
+    sheetSyncRuns: public_SheetSyncRun[];
     studentAudit: public_StudentAudit[];
     readonly [RelationKeys]?:
       | 'attendanceReviews'
       | 'auditActions'
       | 'auditTargets'
+      | 'dataTransfers'
       | 'enrollmentSessionsClosed'
       | 'enrollmentSessionsCreated'
       | 'enrollmentSubmissionsReviewed'
@@ -556,6 +631,9 @@ export namespace Models {
       | 'kioskAudit'
       | 'kiosksRegistered'
       | 'kiosksRevoked'
+      | 'sheetConnectionsCreated'
+      | 'sheetConnectionsUpdated'
+      | 'sheetSyncRuns'
       | 'studentAudit';
   };
   export type public_UserSession = {
@@ -573,6 +651,7 @@ export declare const models: {
     AttendanceReview: Models.public_AttendanceReview;
     AttendanceSession: Models.public_AttendanceSession;
     AuthBootstrap: Models.public_AuthBootstrap;
+    DataTransferAudit: Models.public_DataTransferAudit;
     EnrollmentSession: Models.public_EnrollmentSession;
     EnrollmentSubmission: Models.public_EnrollmentSubmission;
     KioskActivation: Models.public_KioskActivation;
@@ -581,6 +660,9 @@ export declare const models: {
     KioskPairing: Models.public_KioskPairing;
     KioskTestScan: Models.public_KioskTestScan;
     SecurityAudit: Models.public_SecurityAudit;
+    SheetSyncConnection: Models.public_SheetSyncConnection;
+    SheetSyncRun: Models.public_SheetSyncRun;
+    SheetSyncSeason: Models.public_SheetSyncSeason;
     Student: Models.public_Student;
     StudentAudit: Models.public_StudentAudit;
     User: Models.public_User;
@@ -971,6 +1053,84 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [];
               foreignKeys: readonly [];
+            };
+            readonly data_transfer_audit: {
+              columns: {
+                readonly action: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly actor_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly from_day: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly occurred_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly row_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly to_day: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'data_transfer_audit_actor_id_idx_69a2164d';
+                  readonly prefix: 'data_transfer_audit_actor_id_idx';
+                  readonly columns: readonly ['actor_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'data_transfer_audit_occurred_at_idx_6e70913f';
+                  readonly prefix: 'data_transfer_audit_occurred_at_idx';
+                  readonly columns: readonly ['occurred_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'data_transfer_audit';
+                    readonly columns: readonly ['actor_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly enrollment_sessions: {
               columns: {
@@ -1802,6 +1962,437 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly sheet_sync_connections: {
+              columns: {
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly created_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly credential_ref: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly enabled: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly revision: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly updated_by_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly workbook_id: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['workbook_id'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'sheet_sync_connections_created_by_id_idx_2b1d9a03';
+                  readonly prefix: 'sheet_sync_connections_created_by_id_idx';
+                  readonly columns: readonly ['created_by_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sheet_sync_connections_updated_by_id_idx_436647f7';
+                  readonly prefix: 'sheet_sync_connections_updated_by_id_idx';
+                  readonly columns: readonly ['updated_by_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_connections';
+                    readonly columns: readonly ['created_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_connections';
+                    readonly columns: readonly ['updated_by_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly sheet_sync_runs: {
+              columns: {
+                readonly actor_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly attempt: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly connection_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly connection_revision: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly daily_hours_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly error_code: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly finished_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly lease_until: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly queued_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly roster_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly season_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly season_revision: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly snapshot_marker: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly started_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly state: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly trigger: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'sheet_sync_runs_actor_id_idx_69a2164d';
+                  readonly prefix: 'sheet_sync_runs_actor_id_idx';
+                  readonly columns: readonly ['actor_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sheet_sync_runs_connection_id_idx_6326007a';
+                  readonly prefix: 'sheet_sync_runs_connection_id_idx';
+                  readonly columns: readonly ['connection_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sheet_sync_runs_season_id_idx_b4a5a2c6';
+                  readonly prefix: 'sheet_sync_runs_season_id_idx';
+                  readonly columns: readonly ['season_id'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sheet_sync_runs_season_id_queued_at_idx_f99dbf89';
+                  readonly prefix: 'sheet_sync_runs_season_id_queued_at_idx';
+                  readonly columns: readonly ['season_id', 'queued_at'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'sheet_sync_runs_state_queued_at_idx_5eb57fee';
+                  readonly prefix: 'sheet_sync_runs_state_queued_at_idx';
+                  readonly columns: readonly ['state', 'queued_at'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_runs';
+                    readonly columns: readonly ['actor_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_runs';
+                    readonly columns: readonly ['connection_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_connections';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_runs';
+                    readonly columns: readonly ['season_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_seasons';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly sheet_sync_seasons: {
+              columns: {
+                readonly connection_id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly created_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly daily_hours_tab_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly from_day: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly last_published_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly revision: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 1>;
+                  };
+                  readonly many: false;
+                };
+                readonly roster_tab_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly slot: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly snapshot_marker: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly state: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'draft'>;
+                  };
+                  readonly many: false;
+                };
+                readonly to_day: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly updated_at: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [
+                { readonly columns: readonly ['connection_id', 'label'] },
+                { readonly columns: readonly ['slot'] },
+              ];
+              indexes: readonly [
+                {
+                  readonly name: 'sheet_sync_seasons_connection_id_idx_6326007a';
+                  readonly prefix: 'sheet_sync_seasons_connection_id_idx';
+                  readonly columns: readonly ['connection_id'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_seasons';
+                    readonly columns: readonly ['connection_id'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'sheet_sync_connections';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly student_audit: {
               columns: {
                 readonly action: {
@@ -2064,6 +2655,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AuthBootstrap';
     };
+    readonly data_transfer_audit: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DataTransferAudit';
+    };
     readonly enrollment_sessions: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'EnrollmentSession';
@@ -2099,6 +2694,18 @@ type ContractBase = Omit<
     readonly security_audit: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'SecurityAudit';
+    };
+    readonly sheet_sync_connections: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SheetSyncConnection';
+    };
+    readonly sheet_sync_runs: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SheetSyncRun';
+    };
+    readonly sheet_sync_seasons: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'SheetSyncSeason';
     };
     readonly student_audit: {
       readonly namespace: 'public' & NamespaceId;
@@ -2461,6 +3068,66 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly id: { readonly column: 'id' };
+              };
+            };
+          };
+          readonly DataTransferAudit: {
+            readonly fields: {
+              readonly action: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly actorId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly fromDay: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly occurredAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly rowCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly toDay: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'data_transfer_audit';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly action: { readonly column: 'action' };
+                readonly actorId: { readonly column: 'actor_id' };
+                readonly fromDay: { readonly column: 'from_day' };
+                readonly id: { readonly column: 'id' };
+                readonly occurredAt: { readonly column: 'occurred_at' };
+                readonly rowCount: { readonly column: 'row_count' };
+                readonly toDay: { readonly column: 'to_day' };
               };
             };
           };
@@ -3179,6 +3846,379 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly SheetSyncConnection: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly createdById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly credentialRef: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly enabled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly label: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly revision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly updatedById: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly workbookId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly createdBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['createdById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly runs: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncRun';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['connectionId'];
+                };
+              };
+              readonly seasons: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncSeason';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['connectionId'];
+                };
+              };
+              readonly updatedBy: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['updatedById'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'sheet_sync_connections';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly createdById: { readonly column: 'created_by_id' };
+                readonly credentialRef: { readonly column: 'credential_ref' };
+                readonly enabled: { readonly column: 'enabled' };
+                readonly id: { readonly column: 'id' };
+                readonly label: { readonly column: 'label' };
+                readonly revision: { readonly column: 'revision' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+                readonly updatedById: { readonly column: 'updated_by_id' };
+                readonly workbookId: { readonly column: 'workbook_id' };
+              };
+            };
+          };
+          readonly SheetSyncRun: {
+            readonly fields: {
+              readonly actorId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly attempt: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly connectionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly connectionRevision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly dailyHoursCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly errorCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly finishedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly leaseUntil: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly queuedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly rosterCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly seasonId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly seasonRevision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly snapshotMarker: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly startedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly state: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly trigger: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly connection: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncConnection';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['connectionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly season: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncSeason';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['seasonId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'sheet_sync_runs';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actorId: { readonly column: 'actor_id' };
+                readonly attempt: { readonly column: 'attempt' };
+                readonly connectionId: { readonly column: 'connection_id' };
+                readonly connectionRevision: { readonly column: 'connection_revision' };
+                readonly dailyHoursCount: { readonly column: 'daily_hours_count' };
+                readonly errorCode: { readonly column: 'error_code' };
+                readonly finishedAt: { readonly column: 'finished_at' };
+                readonly id: { readonly column: 'id' };
+                readonly leaseUntil: { readonly column: 'lease_until' };
+                readonly queuedAt: { readonly column: 'queued_at' };
+                readonly rosterCount: { readonly column: 'roster_count' };
+                readonly seasonId: { readonly column: 'season_id' };
+                readonly seasonRevision: { readonly column: 'season_revision' };
+                readonly snapshotMarker: { readonly column: 'snapshot_marker' };
+                readonly startedAt: { readonly column: 'started_at' };
+                readonly state: { readonly column: 'state' };
+                readonly trigger: { readonly column: 'trigger' };
+              };
+            };
+          };
+          readonly SheetSyncSeason: {
+            readonly fields: {
+              readonly connectionId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly dailyHoursTabId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly fromDay: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly label: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lastPublishedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly revision: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly rosterTabId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly slot: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly snapshotMarker: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly state: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly toDay: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly connection: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncConnection';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['connectionId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly runs: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncRun';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['seasonId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'sheet_sync_seasons';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly connectionId: { readonly column: 'connection_id' };
+                readonly createdAt: { readonly column: 'created_at' };
+                readonly dailyHoursTabId: { readonly column: 'daily_hours_tab_id' };
+                readonly fromDay: { readonly column: 'from_day' };
+                readonly id: { readonly column: 'id' };
+                readonly label: { readonly column: 'label' };
+                readonly lastPublishedAt: { readonly column: 'last_published_at' };
+                readonly revision: { readonly column: 'revision' };
+                readonly rosterTabId: { readonly column: 'roster_tab_id' };
+                readonly slot: { readonly column: 'slot' };
+                readonly snapshotMarker: { readonly column: 'snapshot_marker' };
+                readonly state: { readonly column: 'state' };
+                readonly toDay: { readonly column: 'to_day' };
+                readonly updatedAt: { readonly column: 'updated_at' };
+              };
+            };
+          };
           readonly Student: {
             readonly fields: {
               readonly active: {
@@ -3426,6 +4466,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['targetUserId'];
                 };
               };
+              readonly dataTransfers: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DataTransferAudit';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
               readonly enrollmentSessionsClosed: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3512,6 +4563,39 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['revokedById'];
+                };
+              };
+              readonly sheetConnectionsCreated: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncConnection';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['createdById'];
+                };
+              };
+              readonly sheetConnectionsUpdated: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncConnection';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['updatedById'];
+                };
+              };
+              readonly sheetSyncRuns: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'SheetSyncRun';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
                 };
               };
               readonly studentAudit: {
@@ -3621,6 +4705,14 @@ type ContractBase = Omit<
         {
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
+            readonly entry: 'data_transfer_audit';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
             readonly entry: 'enrollment_sessions';
             readonly field: 'id';
             readonly namespace: 'public';
@@ -3671,6 +4763,64 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'security_audit';
             readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'sheet_sync_connections';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'sheet_sync_connections';
+            readonly field: 'updated_at';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'sheet_sync_runs';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'sheet_sync_seasons';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'sheet_sync_seasons';
+            readonly field: 'updated_at';
             readonly namespace: 'public';
           };
         },

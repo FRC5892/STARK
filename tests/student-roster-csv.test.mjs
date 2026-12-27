@@ -12,18 +12,18 @@ const origin='http://localhost:3000';
 test('student roster CSV requires confirmation, preserves IDs, and audits additive changes', async()=>{
   assert.ok(process.env.DATABASE_URL,'Use a disposable test database');
   const db=createDatabase(process.env.DATABASE_URL);
-  const who=await db.orm.public.User.create({email:'roster-import-mentor@example.test',role:'MENTOR',
-    googleSubject:'synthetic-roster-import-mentor',displayName:'Sample Mentor',active:true});
+  const who=await db.orm.public.User.create({email:'roster-import-admin@example.test',role:'SYSTEM_ADMIN',
+    googleSubject:'synthetic-roster-import-admin',displayName:'Sample Admin',active:true});
   const ids=['000000074101','000000074102','000000074103'];
   const principal={id:who.id,email:who.email,displayName:who.displayName,role:who.role};
   const router=express.Router();
-  router.use('/admin',(req,_res,next)=>{if(req.get('x-test-mentor')==='yes')req.user=principal;next();});
+  router.use('/admin',(req,_res,next)=>{if(req.get('x-test-role')==='admin')req.user=principal;else if(req.get('x-test-role')==='mentor')req.user={...principal,role:'MENTOR'};next();});
   router.use('/admin/students',createStudentAdmin(db,origin));
   const server=createApp({checkDatabase:async()=>{},version:'test',assetsRoot:'/not-used',humanAuth:router}).listen(0,'127.0.0.1');
   await once(server,'listening');
-  function call(path,{mentor=false,body,requestOrigin=origin}={}){
+  function call(path,{role,body,requestOrigin=origin}={}){
     return new Promise((resolve,reject)=>{
-      const headers={host:'localhost:3000',...(mentor?{'x-test-mentor':'yes'}:{}),
+      const headers={host:'localhost:3000',...(role?{'x-test-role':role}:{}),
         ...(body===undefined?{}:{'Content-Type':'application/json',Origin:requestOrigin})};
       const req=request({host:'127.0.0.1',port:server.address().port,path:'/api/v1'+path,
         headers,method:body===undefined?'GET':'POST'},r=>{
@@ -37,13 +37,17 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     });
   }
   const root='/admin/students';
-  const admin=(path,body)=>call(root+path,{mentor:true,body});
+  const admin=(path,body)=>call(root+path,{role:'admin',body});
   const header='Student ID,First name,Last name,Preferred name,Graduation year,Active\r\n';
   const fresh=ids[0]+',"Casey, Junior",Sample,\'=Synthetic,2030,true\r\n';
   const csv=header+fresh+ids[1]+',Provisional,Fixture,,2031,true\r\n'+ids[2]+',Don’t,Overwrite,,2032,true\r\n';
   try{
     assert.equal((await call(root+'/export.csv')).status,401);
-    assert.equal((await call(root+'/import/preview',{mentor:true,body:{csv},requestOrigin:'https://wrong.test'})).status,403);
+    assert.equal((await call(root+'/export.csv',{role:'mentor'})).status,403);
+    assert.equal((await call(root+'/import/preview',{role:'mentor',body:{csv}})).status,403);
+    assert.equal((await call(root+'/import/confirm',{role:'mentor',body:{csv,revision:'a'.repeat(64),completeProvisional:true}})).status,403);
+    assert.equal((await call(root,{role:'mentor'})).status,200);
+    assert.equal((await call(root+'/import/preview',{role:'admin',body:{csv},requestOrigin:'https://wrong.test'})).status,403);
     const provisional=await db.orm.public.Student.create({externalId:ids[1],firstName:null,lastName:null,preferredName:null,graduationYear:null,active:true});
     const existing=await db.orm.public.Student.create({externalId:ids[2],firstName:'Existing',lastName:'Student',preferredName:null,graduationYear:null,active:false});
     const preview=(await admin('/import/preview',{csv})).value;
@@ -68,6 +72,10 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.equal((await db.orm.public.StudentAudit.where({actorId:who.id}).all()).length,2);
     const exported=await admin('/export.csv');
     assert.equal(exported.status,200);
+    const audit=await db.orm.public.DataTransferAudit.where({actorId:who.id}).all();
+    assert.ok(audit.some(a=>a.action==='ROSTER_CSV_EXPORT'));
+    assert.equal(audit.filter(a=>a.action==='ROSTER_CSV_IMPORT').length,1);
+    assert.equal(audit.find(a=>a.action==='ROSTER_CSV_IMPORT').rowCount,2);
     assert.ok(exported.value.includes('"'+ids[0]+'","Casey, Junior","Sample","\'=Synthetic","2030","true"'));
     const roundTrip=await admin('/import/preview',{csv:exported.value});
     assert.deepEqual(roundTrip.value.rows.filter(row=>ids.includes(row.externalId)).map(row=>row.action),['unchanged','unchanged','unchanged']);
@@ -78,6 +86,7 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
         const student=await db.orm.public.Student.where({externalId}).first();
         if(student){await db.orm.public.StudentAudit.where({studentId:student.id}).deleteAll();await db.orm.public.Student.where({id:student.id}).deleteFirst();}
       }
+      await db.orm.public.DataTransferAudit.where({actorId:who.id}).deleteAll();
       await db.orm.public.User.where({id:who.id}).deleteFirst();
     }finally{await db.close();}
   }

@@ -41,7 +41,8 @@ async function installFixtures(context, origin, role) {
     {id:randomUUID(),label:'Backup kiosk',status:'standby',registeredAt:now(),lastSeenAt:null,revokedAt:null,activation:null,test:null},
   ];
   const securityLogs=[], kioskLogs=[], studentLogs=new Map();
-  let signedIn=true;
+  let signedIn=true,syncDraft=null;
+  const transferLogs=[];
   await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),method=request.method();
     if(url.origin!==origin)return route.abort('blockedbyclient');
@@ -93,6 +94,19 @@ async function installFixtures(context, origin, role) {
     if(path==='admin/enrollment/sessions'&&method==='GET')return reply({sessions:[],pending:[],activity:[]});
     if(resource!=='students'&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     const body=request.postDataJSON()??{};
+    if(path==='admin/sync/configuration'){
+      if(method==='GET')return reply({draft:syncDraft,publicationAvailable:false});
+      if(method==='PUT'){
+        if((syncDraft?.revision??null)!==body.expectedRevision)return fail('stale_configuration',409);
+        const {workbookUrl,seasonLabel,from,to}=body;
+        if(!workbookUrl||!seasonLabel||!from||!to||from>to)return fail('invalid_input');
+        syncDraft={workbookUrl,seasonLabel,from,to,revision:(syncDraft?.revision??0)+1};
+        transferLogs.unshift({id:randomUUID(),actor:actor.displayName,action:'SHEETS_DRAFT_SAVED',from,to,rowCount:null,occurredAt:now()});
+        return reply({draft:syncDraft,publicationAvailable:false});
+      }
+    }
+    if(path==='admin/sync/history'&&method==='GET')return reply({logs:transferLogs,hasMore:false});
+    if((path==='admin/students/export.csv'||path.startsWith('admin/students/import/'))&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     if(resource==='students'){
       if(!id&&method==='GET')return reply({students});
       if(!id&&method==='POST'){
@@ -201,6 +215,7 @@ async function checkPreview(page, role) {
     await expect(page.getByRole('link',{name:'Settings',exact:true})).toHaveCount(0);
     await expect(page.getByRole('radio',{name:'Users',exact:true})).toHaveCount(0);
     await expect(page.getByRole('radio',{name:'Kiosks',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('radio',{name:'Sync',exact:true})).toHaveCount(0);
     return;
   }
   await page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Settings',exact:true}).click();
@@ -225,6 +240,10 @@ async function checkPreview(page, role) {
   await kioskEdit.getByLabel('Kiosk name',{exact:true}).fill('Workshop fixture');
   await kioskEdit.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.getByText('Workshop fixture',{exact:true})).toBeVisible();
+  await page.getByRole('radio',{name:'Sync',exact:true}).click();
+  await expect(page.getByText('Not connected',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sync now'})).toBeDisabled();
+  await expect(page.getByRole('region',{name:'Student roster CSV'})).toBeVisible();
 }
 
 const server=await createServer({

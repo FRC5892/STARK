@@ -12,6 +12,7 @@ import { AdminNotifications } from './admin-notifications.js';
 import { AttendanceReviews, reviewCountKey } from './attendance-reviews.js';
 import { AttendanceReports } from './attendance-reports.js';
 import { StudentWorkspace, type StudentView } from './student-workspace.js';
+import { SyncManagement } from './sync.js';
 import { KioskManagement } from './kiosks.js';
 import { AdminAccountsManagement } from './staff.js';
 import './admin.css';
@@ -28,11 +29,11 @@ interface HumanUser {
 }
 
 type OperationalView = StudentView | 'reviews' | 'reports';
-type ManageView = 'admins' | 'kiosks';
+type ManageView = 'admins' | 'kiosks' | 'sync';
 type AdminView = OperationalView | ManageView;
-const isManageView = (view:AdminView):view is ManageView => view==='admins'||view==='kiosks';
+const isManageView = (view:AdminView):view is ManageView => view==='admins'||view==='kiosks'||view==='sync';
 const operationalTabs = [['reports','Hours'],['reviews','Pending'],['students','Students']] as const;
-const managementTabs = [['admins','Users'],['kiosks','Kiosks']] as const;
+const managementTabs = [['admins','Users'],['kiosks','Kiosks'],['sync','Sync']] as const;
 
 function viewHref(view:AdminView) {
   const url=new URL(location.href);
@@ -67,9 +68,9 @@ function AuthHome() {
   const [view, setView] = useState<AdminView>(() => {
     const requested=new URLSearchParams(location.search).get('view');
     // Preserve existing Users, Kiosks, and former Settings bookmarks.
-    return requested==='students'||requested==='enrollment'||requested==='kiosks'||requested==='reviews'||requested==='reports'?requested:'admins';
+    return requested==='students'||requested==='enrollment'||requested==='kiosks'||requested==='sync'||requested==='reviews'||requested==='reports'?requested:'admins';
   });
-  const [manageView,setManageView]=useState<ManageView>(()=>view==='kiosks'?'kiosks':'admins');
+  const [manageView,setManageView]=useState<ManageView>(()=>isManageView(view)?view:'admins');
   function navigate(next: AdminView) {
     if (next===view) return;
     if (!canLeaveDraft()) return;
@@ -236,11 +237,12 @@ function AuthHome() {
         </div>
         <div className="admin-tab-content" key={state.user.id+':'+state.user.role}>
           {managing&&<AdminSectionNavigation label="Settings" value={shownView}
-            onValueChange={value=>{if(value==='admins'||value==='kiosks')navigate(value);}}>
+            onValueChange={value=>{if(value==='admins'||value==='kiosks'||value==='sync')navigate(value);}}>
             {managementTabs.map(([section,label])=><SegmentedControl.Item key={section} value={section}>{label}</SegmentedControl.Item>)}
           </AdminSectionNavigation>}
           {shownView==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:
             shownView==='kiosks'?<KioskManagement/>:
+            shownView==='sync'?<SyncManagement accountId={state.user.id}/>:
             shownView==='reports'?<AttendanceReports accountId={state.user.id}/>:
             shownView==='reviews'?<AttendanceReviews/>:<StudentWorkspace accountId={state.user.id} view={shownView} navigate={navigate}/>}
         </div></> : null}

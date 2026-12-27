@@ -5,10 +5,10 @@ export type Role = 'MENTOR' | 'SYSTEM_ADMIN';
 
 const mentorPermissions = [
   'roster.manage', 'attendance.manage', 'attendance.audit', 'reports.read',
-  'reports.export', 'reportingPeriods.manage', 'enrollment.manage',
+  'reportingPeriods.manage', 'enrollment.manage',
 ] as const;
 const administratorPermissions = [
-  'users.manage', 'kiosks.manage', 'settings.manage', 'securityAudit.read',
+  'users.manage', 'kiosks.manage', 'settings.manage', 'securityAudit.read', 'roster.transfer', 'reports.export',
 ] as const;
 export type Permission = typeof mentorPermissions[number] | typeof administratorPermissions[number];
 

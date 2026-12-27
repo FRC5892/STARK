@@ -15,7 +15,7 @@ export function clearAdminSearches(keepAccountId?:string){
   } catch { /* Storage may be unavailable. */ }
 }
 
-type FilterKey = 'students.search' | 'students.status' | 'students.sort' | 'hours.range' | 'hours.search' | 'hours.sort' | 'hours.bounds';
+type FilterKey = 'students.search' | 'students.status' | 'students.sort' | 'hours.range' | 'hours.search' | 'hours.sort' | 'hours.bounds' | 'sync.hours.range';
 
 export function useAdminFilter<T>(accountId:string,key:FilterKey,fallback:()=>T,isValid:(value:unknown)=>value is T) {
   const storageKey=prefix+encodeURIComponent(accountId)+':'+key;

@@ -1,9 +1,9 @@
 import {officialStudentName} from '../../../packages/shared/src/student-identity.js';
 import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
-import { useState, type ChangeEvent, type RefObject, type ReactNode } from 'react';
+import { useState, useRef, type ChangeEvent } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson,adminFailure,AdminDisplayError } from './admin-api.js';
-import { AdminButton, AdminMenuFlow, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminOperationItem, AdminOperationsMenu, AdminPrimaryButton } from './admin-controls.js';
+import { AdminButton, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminPrimaryButton } from './admin-controls.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useAdminInfo } from './admin-notifications.js';
@@ -17,13 +17,14 @@ const colors={add:'jade',complete:'blue',unchanged:'gray',conflict:'amber',inval
 
 function postCsv<T>(action:string,data:unknown):Promise<T>{
   return adminJson<T>(base+'import/'+action,{method:'POST',body:data,empty:'null',errorMessage:(status,body)=>{
-    if(status===401||(status===403&&body?.error==='forbidden'))return 'You no longer have access to manage students';
+    if(status===401||(status===403&&body?.error==='forbidden'))return 'You no longer have permission to import the roster';
     if(body?.error==='stale_preview')return 'The roster changed. Preview the file again before importing';
     return body?.error==='invalid_csv'&&typeof body.message==='string'?body.message:'Could not read the CSV file. Preview it again';
   }});
 }
 
-export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{disabled:boolean;onImported:()=>void;menuRef:RefObject<HTMLButtonElement|null>;onAdd:()=>boolean|void;children:ReactNode}){
+export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
+  const importTrigger=useRef<HTMLButtonElement>(null);
   const [open,setOpen]=useState(false);
   const [csv,setCsv]=useState('');
   const [preview,setPreview]=useState<Preview|null>(null);
@@ -79,18 +80,16 @@ export function StudentOperations({disabled,onImported,menuRef,onAdd,children}:{
     }finally{setBusy(false);}
   }
 
-  const menuTrigger=()=>menuRef.current;
-  return <Flex direction="column" gap="3">
-    <AdminMenuFlow label="Student actions" menu={<AdminOperationsMenu label="Student roster operations" triggerRef={menuRef} addAction={{label:"Add student",disabled:disabled||busy,onSelect:onAdd}}>
-      <AdminOperationItem icon="import" disabled={disabled||busy} onSelect={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</AdminOperationItem>
-      <AdminOperationItem icon="export" disabled={disabled||downloadBusy} onSelect={()=>void download()}>Export CSV</AdminOperationItem>
-    </AdminOperationsMenu>}>
-      {children}
-    </AdminMenuFlow>
+  const restoreFocus=()=>importTrigger.current;
+  return <Flex direction="column" gap="3" data-reload-busy={busy||downloadBusy}>
+    <Flex justify="end" gap="2" wrap="wrap">
+      <AdminButton size="3" ref={importTrigger} disabled={busy} onClick={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</AdminButton>
+      <AdminButton size="3" disabled={downloadBusy||busy} onClick={()=>void download()}>Export CSV</AdminButton>
+    </Flex>
     {downloadError&&<AdminError page>{downloadError}</AdminError>}
     {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"
       description="Choose a CSV file with Student ID, First name and Last name columns. Preferred name, Graduation year and Active are optional"
-      onDismiss={close} restoreFocus={menuTrigger}>
+      onDismiss={close} restoreFocus={restoreFocus}>
       <AdminEvenControlPanel data-reload-busy={busy} data-reload-dirty={Boolean(csv)}
         leading={<AdminButton disabled={busy} onClick={close}>Close</AdminButton>}
         actions={<>{!preview&&csv&&<AdminButton disabled={busy} onClick={()=>void inspect(csv)}>Preview again</AdminButton>}

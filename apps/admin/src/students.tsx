@@ -1,9 +1,8 @@
 import { historyActionLabel,studentHistoryValue } from './history-language.js';
-import { StudentOperations } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Badge, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminResultBadge, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
+import { AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
 import { useQuery } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -29,7 +28,7 @@ function toDraft(s:Student):Draft {
 const messages:Record<string,string>={duplicate_id:'That student ID already belongs to a student. Edit that student instead',stale_student:'This student’s details changed. Cancel and reload before editing again',provisional_id_locked:'Fill in the student’s details without changing the student ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your sign-in expired. Sign in again'};
 
 export function StudentManagement({accountId}:{accountId:string}) {
-  const {records:roster,isFetching,error:listError,accessDenied,loading,refetch}=useAdminList<Student>(studentsResource);
+  const {records:roster,isFetching,error:listError,accessDenied,loading}=useAdminList<Student>(studentsResource);
   const students=roster??[];
   const [createStudent,createState]=useCreate<StudentFields,Error,Student>(studentsResource,{}, {mutationMode:'pessimistic'});
   const [updateStudent,updateState]=useUpdate<Student>(studentsResource,{}, {mutationMode:'pessimistic'});
@@ -109,9 +108,9 @@ export function StudentManagement({accountId}:{accountId:string}) {
           <AdminSelectField label="Status" id="student-status-filter" value={filter} onValueChange={setFilter}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></AdminSelectField>
           <AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={setSort}><option value="name">Last name</option><option value="id">Student ID</option><option value="year">Graduation year</option></AdminSelectField>
         </Grid>
-        <StudentOperations disabled={saving||accessDenied} onImported={()=>void refetch()} menuRef={addMenu} onAdd={()=>open(null)}>
+        <AdminMenuFlow label="Student actions" menu={<AdminOperationsMenu label="Student roster operations" triggerRef={addMenu} addAction={{label:"Add student",disabled:saving||accessDenied,onSelect:()=>open(null)}}>{null}</AdminOperationsMenu>}>
           {loading?<AdminLoading page>Loading students…</AdminLoading>:<AdminResultBadge>{visible.length+" of "+students.length+" students"}</AdminResultBadge>}
-        </StudentOperations>
+        </AdminMenuFlow>
         {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app'}</AdminError>}
         {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page>{students.length===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
         {visible.length>0&&(compact?<Flex direction="column" gap="3" role="list" aria-label="Students">

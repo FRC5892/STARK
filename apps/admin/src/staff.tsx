@@ -134,7 +134,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               ['Account',name(log.targetUserId)],
             ]}/>
           }/>}>
-          <AdminPageText>Mentors manage students and attendance. System Admins also manage users and kiosks</AdminPageText>
+          <AdminPageText>Mentors manage students and attendance. System Admins also manage users, kiosks and data transfers</AdminPageText>
         </AdminMenuFlow>
       </header></Flex>
       <section aria-label="User accounts">

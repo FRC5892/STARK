@@ -24,6 +24,10 @@
       "model": "AuthBootstrap",
       "namespace": "public"
     },
+    "data_transfer_audit": {
+      "model": "DataTransferAudit",
+      "namespace": "public"
+    },
     "enrollment_sessions": {
       "model": "EnrollmentSession",
       "namespace": "public"
@@ -58,6 +62,18 @@
     },
     "security_audit": {
       "model": "SecurityAudit",
+      "namespace": "public"
+    },
+    "sheet_sync_connections": {
+      "model": "SheetSyncConnection",
+      "namespace": "public"
+    },
+    "sheet_sync_runs": {
+      "model": "SheetSyncRun",
+      "namespace": "public"
+    },
+    "sheet_sync_seasons": {
+      "model": "SheetSyncSeason",
       "namespace": "public"
     },
     "student_audit": {
@@ -614,6 +630,107 @@
               },
               "namespaceId": "public",
               "table": "auth_bootstrap"
+            }
+          },
+          "DataTransferAudit": {
+            "fields": {
+              "action": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "actorId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "fromDay": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "occurredAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "rowCount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "toDay": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "actor": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "actorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "action": {
+                  "column": "action"
+                },
+                "actorId": {
+                  "column": "actor_id"
+                },
+                "fromDay": {
+                  "column": "from_day"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "occurredAt": {
+                  "column": "occurred_at"
+                },
+                "rowCount": {
+                  "column": "row_count"
+                },
+                "toDay": {
+                  "column": "to_day"
+                }
+              },
+              "namespaceId": "public",
+              "table": "data_transfer_audit"
             }
           },
           "EnrollmentSession": {
@@ -1752,6 +1869,620 @@
               "table": "security_audit"
             }
           },
+          "SheetSyncConnection": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "createdById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "credentialRef": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "enabled": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "revision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "updatedById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "workbookId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "createdBy": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "createdById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "runs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "connectionId"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncRun",
+                  "namespace": "public"
+                }
+              },
+              "seasons": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "connectionId"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncSeason",
+                  "namespace": "public"
+                }
+              },
+              "updatedBy": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "updatedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "createdById": {
+                  "column": "created_by_id"
+                },
+                "credentialRef": {
+                  "column": "credential_ref"
+                },
+                "enabled": {
+                  "column": "enabled"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "label": {
+                  "column": "label"
+                },
+                "revision": {
+                  "column": "revision"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                },
+                "updatedById": {
+                  "column": "updated_by_id"
+                },
+                "workbookId": {
+                  "column": "workbook_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "sheet_sync_connections"
+            }
+          },
+          "SheetSyncRun": {
+            "fields": {
+              "actorId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "attempt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "connectionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "connectionRevision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "dailyHoursCount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "errorCode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "finishedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "leaseUntil": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "queuedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "rosterCount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "seasonId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "seasonRevision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "snapshotMarker": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "startedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "state": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "trigger": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "actor": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "actorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "connection": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "connectionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncConnection",
+                  "namespace": "public"
+                }
+              },
+              "season": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "seasonId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncSeason",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actor_id"
+                },
+                "attempt": {
+                  "column": "attempt"
+                },
+                "connectionId": {
+                  "column": "connection_id"
+                },
+                "connectionRevision": {
+                  "column": "connection_revision"
+                },
+                "dailyHoursCount": {
+                  "column": "daily_hours_count"
+                },
+                "errorCode": {
+                  "column": "error_code"
+                },
+                "finishedAt": {
+                  "column": "finished_at"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "leaseUntil": {
+                  "column": "lease_until"
+                },
+                "queuedAt": {
+                  "column": "queued_at"
+                },
+                "rosterCount": {
+                  "column": "roster_count"
+                },
+                "seasonId": {
+                  "column": "season_id"
+                },
+                "seasonRevision": {
+                  "column": "season_revision"
+                },
+                "snapshotMarker": {
+                  "column": "snapshot_marker"
+                },
+                "startedAt": {
+                  "column": "started_at"
+                },
+                "state": {
+                  "column": "state"
+                },
+                "trigger": {
+                  "column": "trigger"
+                }
+              },
+              "namespaceId": "public",
+              "table": "sheet_sync_runs"
+            }
+          },
+          "SheetSyncSeason": {
+            "fields": {
+              "connectionId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "dailyHoursTabId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "fromDay": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastPublishedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "revision": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "rosterTabId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "slot": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "snapshotMarker": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "state": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "toDay": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "connection": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "connectionId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncConnection",
+                  "namespace": "public"
+                }
+              },
+              "runs": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "seasonId"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncRun",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "connectionId": {
+                  "column": "connection_id"
+                },
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "dailyHoursTabId": {
+                  "column": "daily_hours_tab_id"
+                },
+                "fromDay": {
+                  "column": "from_day"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "label": {
+                  "column": "label"
+                },
+                "lastPublishedAt": {
+                  "column": "last_published_at"
+                },
+                "revision": {
+                  "column": "revision"
+                },
+                "rosterTabId": {
+                  "column": "roster_tab_id"
+                },
+                "slot": {
+                  "column": "slot"
+                },
+                "snapshotMarker": {
+                  "column": "snapshot_marker"
+                },
+                "state": {
+                  "column": "state"
+                },
+                "toDay": {
+                  "column": "to_day"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                }
+              },
+              "namespaceId": "public",
+              "table": "sheet_sync_seasons"
+            }
+          },
           "Student": {
             "fields": {
               "active": {
@@ -2133,6 +2864,21 @@
                   "namespace": "public"
                 }
               },
+              "dataTransfers": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "actorId"
+                  ]
+                },
+                "to": {
+                  "model": "DataTransferAudit",
+                  "namespace": "public"
+                }
+              },
               "enrollmentSessionsClosed": {
                 "cardinality": "1:N",
                 "on": {
@@ -2250,6 +2996,51 @@
                 },
                 "to": {
                   "model": "KioskDevice",
+                  "namespace": "public"
+                }
+              },
+              "sheetConnectionsCreated": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "createdById"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncConnection",
+                  "namespace": "public"
+                }
+              },
+              "sheetConnectionsUpdated": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "updatedById"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncConnection",
+                  "namespace": "public"
+                }
+              },
+              "sheetSyncRuns": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "actorId"
+                  ]
+                },
+                "to": {
+                  "model": "SheetSyncRun",
                   "namespace": "public"
                 }
               },
@@ -2852,6 +3643,105 @@
               },
               "foreignKeys": [],
               "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "data_transfer_audit": {
+              "checks": [
+                {
+                  "expression": "action IN ('ROSTER_CSV_EXPORT','ROSTER_CSV_PREVIEW','ROSTER_CSV_IMPORT','HOURS_CSV_EXPORT','SHEETS_DRAFT_SAVED') AND (row_count IS NULL OR row_count >= 0) AND (from_day IS NULL) = (to_day IS NULL) AND (from_day IS NULL OR from_day <= to_day)",
+                  "name": "data_transfer_audit_valid_d39f9de6",
+                  "prefix": "data_transfer_audit_valid"
+                }
+              ],
+              "columns": {
+                "action": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "actor_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "from_day": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "occurred_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "row_count": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "to_day": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "data_transfer_audit_actor_id_idx_69a2164d"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "actor_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "data_transfer_audit"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "actor_id"
+                  ],
+                  "name": "data_transfer_audit_actor_id_idx_69a2164d",
+                  "prefix": "data_transfer_audit_actor_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "occurred_at"
+                  ],
+                  "name": "data_transfer_audit_occurred_at_idx_6e70913f",
+                  "prefix": "data_transfer_audit_occurred_at_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -3958,6 +4848,547 @@
               },
               "uniques": []
             },
+            "sheet_sync_connections": {
+              "checks": [
+                {
+                  "expression": "workbook_id ~ '^[A-Za-z0-9_-]{1,200}$' AND revision > 0 AND (NOT enabled OR credential_ref IS NOT NULL)",
+                  "name": "sheet_sync_connection_valid_b5d05154",
+                  "prefix": "sheet_sync_connection_valid"
+                }
+              ],
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "created_by_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "credential_ref": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "enabled": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "label": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "revision": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nullable": false
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "updated_by_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "workbook_id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "sheet_sync_connections_created_by_id_idx_2b1d9a03"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "created_by_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_connections"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "sheet_sync_connections_updated_by_id_idx_436647f7"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "updated_by_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_connections"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "created_by_id"
+                  ],
+                  "name": "sheet_sync_connections_created_by_id_idx_2b1d9a03",
+                  "prefix": "sheet_sync_connections_created_by_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "updated_by_id"
+                  ],
+                  "name": "sheet_sync_connections_updated_by_id_idx_436647f7",
+                  "prefix": "sheet_sync_connections_updated_by_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "workbook_id"
+                  ]
+                }
+              ]
+            },
+            "sheet_sync_runs": {
+              "checks": [
+                {
+                  "expression": "state IN ('queued','running','succeeded','failed','cancelled') AND ((trigger = 'manual' AND actor_id IS NOT NULL) OR (trigger = 'scheduled' AND actor_id IS NULL)) AND connection_revision > 0 AND season_revision > 0 AND attempt >= 0 AND (roster_count IS NULL OR roster_count >= 0) AND (daily_hours_count IS NULL OR daily_hours_count >= 0)",
+                  "name": "sheet_sync_run_valid_914c0bc8",
+                  "prefix": "sheet_sync_run_valid"
+                }
+              ],
+              "columns": {
+                "actor_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "attempt": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "connection_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "connection_revision": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "daily_hours_count": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "error_code": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "finished_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "lease_until": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "queued_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "roster_count": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "season_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "season_revision": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "snapshot_marker": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "started_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "state": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "trigger": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "sheet_sync_runs_actor_id_idx_69a2164d"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "actor_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_runs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "sheet_sync_runs_connection_id_idx_6326007a"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "connection_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_runs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_connections"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "sheet_sync_runs_season_id_idx_b4a5a2c6"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "season_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_runs"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_seasons"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "actor_id"
+                  ],
+                  "name": "sheet_sync_runs_actor_id_idx_69a2164d",
+                  "prefix": "sheet_sync_runs_actor_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "connection_id"
+                  ],
+                  "name": "sheet_sync_runs_connection_id_idx_6326007a",
+                  "prefix": "sheet_sync_runs_connection_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "season_id"
+                  ],
+                  "name": "sheet_sync_runs_season_id_idx_b4a5a2c6",
+                  "prefix": "sheet_sync_runs_season_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "season_id",
+                    "queued_at"
+                  ],
+                  "name": "sheet_sync_runs_season_id_queued_at_idx_f99dbf89",
+                  "prefix": "sheet_sync_runs_season_id_queued_at_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "state",
+                    "queued_at"
+                  ],
+                  "name": "sheet_sync_runs_state_queued_at_idx_5eb57fee",
+                  "prefix": "sheet_sync_runs_state_queued_at_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "sheet_sync_seasons": {
+              "checks": [
+                {
+                  "expression": "from_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND from_day::date::text = from_day AND to_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND to_day::date::text = to_day AND from_day <= to_day",
+                  "name": "sheet_sync_season_dates_11e7a5ea",
+                  "prefix": "sheet_sync_season_dates"
+                },
+                {
+                  "expression": "revision > 0 AND (roster_tab_id IS NULL OR roster_tab_id >= 0) AND (daily_hours_tab_id IS NULL OR daily_hours_tab_id >= 0) AND (roster_tab_id IS NULL OR daily_hours_tab_id IS NULL OR roster_tab_id <> daily_hours_tab_id) AND (last_published_at IS NULL) = (snapshot_marker IS NULL)",
+                  "name": "sheet_sync_season_metadata_074a9524",
+                  "prefix": "sheet_sync_season_metadata"
+                },
+                {
+                  "expression": "(state = 'draft' AND slot IS NOT DISTINCT FROM 'draft') OR (state = 'active' AND slot IS NOT DISTINCT FROM 'active' AND roster_tab_id IS NOT NULL AND daily_hours_tab_id IS NOT NULL) OR (state = 'frozen' AND slot IS NULL)",
+                  "name": "sheet_sync_season_slot_b22cc74f",
+                  "prefix": "sheet_sync_season_slot"
+                }
+              ],
+              "columns": {
+                "connection_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "daily_hours_tab_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "from_day": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "label": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "last_published_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "revision": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 1
+                  },
+                  "nullable": false
+                },
+                "roster_tab_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "slot": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "snapshot_marker": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "state": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "draft"
+                  },
+                  "nullable": false
+                },
+                "to_day": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "sheet_sync_seasons_connection_id_idx_6326007a"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "connection_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_seasons"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "sheet_sync_connections"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "connection_id"
+                  ],
+                  "name": "sheet_sync_seasons_connection_id_idx_6326007a",
+                  "prefix": "sheet_sync_seasons_connection_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "connection_id",
+                    "label"
+                  ]
+                },
+                {
+                  "columns": [
+                    "slot"
+                  ]
+                }
+              ]
+            },
             "student_audit": {
               "columns": {
                 "action": {
@@ -4263,10 +5694,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "84132fe36efbe123cae0dac541260e7a0b0b968a58182eead8a08272646eea3a"
+    "storageHash": "5f358c3f35beb473c5ff2495ac0f904a7c74bf416f6f4112295e3768efb0f7da"
   },
   "execution": {
-    "executionHash": "539f8b0e19e9c203ea95a2b9c087449c1232d9cf2208b5aa4224e1c01ae34e1d",
+    "executionHash": "612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef",
     "mutations": {
       "defaults": [
         {
@@ -4287,6 +5718,17 @@
           },
           "ref": {
             "entry": "attendance_sessions",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "data_transfer_audit",
             "field": "id",
             "namespace": "public"
           }
@@ -4365,6 +5807,81 @@
           "ref": {
             "entry": "security_audit",
             "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "sheet_sync_connections",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "sheet_sync_connections",
+            "field": "updated_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "sheet_sync_runs",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "sheet_sync_seasons",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "sheet_sync_seasons",
+            "field": "updated_at",
             "namespace": "public"
           }
         },

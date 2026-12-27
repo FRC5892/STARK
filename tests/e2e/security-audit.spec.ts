@@ -24,7 +24,7 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
   await expect(activity).toHaveCount(0);
   expect(reads).toBe(0);
   const preview=process.env.STARK_PREVIEW_DIR;
-  if(preview)await trigger.screenshot({path:preview+'/Admin security audit closed.png',animations:'disabled'});
+  if(preview){await trigger.screenshot({path:preview+'/Admin security audit closed.png',animations:'disabled'});await expect(page.getByText('Sample Mentor',{exact:true})).toBeVisible();await page.screenshot({path:preview+'/Admin users flow.png',animations:'disabled'});}
 
   await trigger.press('Space');
   await expect(page.getByRole('menu',{name:'User actions menu'})).toBeVisible();
