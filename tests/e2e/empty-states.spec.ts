@@ -42,13 +42,13 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   await show('students','No students yet','empty-students');
   await page.getByRole('radio',{name:'Enrollment',exact:true}).click();
   await expect(page.getByText('No enrollment sessions yet',{exact:true})).toBeVisible();
-  await expect(page.getByText('Nothing to review',{exact:true})).toBeVisible();
-  for(const copy of ['No enrollment sessions yet','Nothing to review']){
-    const text=page.getByText(copy,{exact:true});
-    await expect(text).toHaveCSS('padding-left','16px');
-    await expect(text).toHaveCSS('padding-right','16px');
-  }
-  if(preview)await page.screenshot({path:preview+'/empty-enrollment-management.png'});
+  await expect(page.getByRole('region',{name:'Enrollment reviews'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Needs review'})).toHaveCount(0);
+  await expect(page.getByText('Nothing to review',{exact:true})).toHaveCount(0);
+  const emptySessions=page.getByText('No enrollment sessions yet',{exact:true});
+  await expect(emptySessions).toHaveCSS('padding-left','16px');
+  await expect(emptySessions).toHaveCSS('padding-right','16px');
+  if(preview)await page.screenshot({path:preview+'/empty-enrollment-management.png',animations:'disabled'});
   await page.goto('/enrollment/');
   await expect(page.getByRole('heading',{name:'You need an enrollment link'})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-enrollment-public.png'});
