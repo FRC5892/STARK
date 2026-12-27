@@ -13,6 +13,15 @@ const writeScope = 'https://www.googleapis.com/auth/spreadsheets';
 export type SheetsAccess = 'read_access_verified' | 'write_access_verified' | 'credentials_missing' | 'credentials_invalid' | 'access_denied' | 'write_access_denied' | 'google_unavailable' | 'write_test_incomplete';
 type TokenFailure = 'credentials_missing' | 'credentials_invalid' | 'google_unavailable';
 
+// Expose only the identity a System Admin must share a workbook with.
+export function sheetsServiceAccountEmail(credentials:string|undefined):string|null {
+  if(!credentials||credentials==='disabled')return null;
+  try{
+    const parsed=accountSchema.safeParse(JSON.parse(credentials));
+    return parsed.success?parsed.data.client_email:null;
+  }catch{return null;}
+}
+
 // Fixed Google endpoints and short-lived scoped tokens minimize exposure.
 // Never expose provider response bodies, assertions, tokens or credentials to logs or clients.
 async function getSheetsToken(credentials: string | undefined, scope: string, signal: AbortSignal, fetcher: typeof fetch): Promise<{token:string}|{error:TokenFailure}> {

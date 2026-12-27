@@ -13,19 +13,20 @@ import { studentsResource } from './data-provider.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
 type SyncDraft={workbookUrl:string;seasonLabel:string;from:string;to:string;revision:number};
-type Configuration={draft:SyncDraft|null;publicationAvailable:false};
+type Configuration={draft:SyncDraft|null;publicationAvailable:false;serviceAccountEmail:string|null};
 type DraftInput=Omit<SyncDraft,'revision'>;
 const base='/api/v1/admin/sync';
 const syncKey=['sheetSyncConfiguration'] as const;
 const blank:DraftInput={workbookUrl:'',seasonLabel:'',from:'',to:''};
 const errorMessages={invalid_input:'Check the Google Sheet link, season name and dates',stale_configuration:'The configuration changed. Close and reload before editing again',season_exists:'This workbook already has that season',forbidden:'You no longer have access to Sync'};
-const accessMessages:Record<string,string>={write_access_verified:'Read and write access confirmed. Temporary test tab removed',write_access_denied:'Share the spreadsheet with the service account as an Editor',write_test_incomplete:'Could not confirm the test or cleanup. Check for a hidden STARK connection test tab before trying again',read_access_verified:'Workbook access confirmed. No cells were read or changed',credentials_missing:'Ask a System Admin to set the Google Sheets server credential',credentials_invalid:'Google could not authenticate the service account. Check the server credential',access_denied:'Check that the Sheets API is enabled and the workbook is shared with the service account',google_unavailable:'Could not reach Google Sheets. Try again'};
+const accessMessages:Record<string,string>={write_access_verified:'Read and write access confirmed. Temporary test tab removed',write_access_denied:'Share the spreadsheet with the service account as an Editor',write_test_incomplete:'Could not confirm the test or cleanup. Check for a hidden STARK connection test tab before trying again',read_access_verified:'Workbook access confirmed. No cells were read or changed',credentials_missing:'The Google service account is not set up. Follow the setup instructions in Edit',credentials_invalid:'Google could not authenticate the service account. Check the server credential',access_denied:'Check that the Sheets API is enabled and the workbook is shared with the service account',google_unavailable:'Could not reach Google Sheets. Try again'};
 const formatDay=(day:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(day+'T00:00:00Z'));
 
 function GoogleConfiguration(){
   const queryClient=useQueryClient();
   const config=useQuery({queryKey:syncKey,queryFn:({signal})=>adminJson<Configuration>(base+'/configuration',{signal}),retry:false,gcTime:0});
   const [editing,setEditing]=useState(false);
+  const [copyNotice,setCopyNotice]=useState('');
   const [checking,setChecking]=useState(false);
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [accessResult,setAccessResult]=useState<{result:string;revision:number}|null>(null);
@@ -36,6 +37,7 @@ function GoogleConfiguration(){
   const [error,setError]=useState('');
   const trigger=useRef<HTMLButtonElement>(null);
   const current=config.data?.draft;
+  const serviceAccountEmail=config.data?.serviceAccountEmail;
   const dirty=JSON.stringify(draft)!==JSON.stringify(baseline);
   async function checkConnection(){
     if(!current||checking)return;
@@ -52,7 +54,12 @@ function GoogleConfiguration(){
   function open(){
     if(!config.data||checking||!canLeaveDraft())return;
     const value=current?{workbookUrl:current.workbookUrl,seasonLabel:current.seasonLabel,from:current.from,to:current.to}:blank;
-    setBaseline(value);setDraft(value);setRevision(current?.revision??null);setError('');setEditing(true);
+    setBaseline(value);setDraft(value);setRevision(current?.revision??null);setError('');setCopyNotice('');setEditing(true);
+  }
+  async function copyEmail(){
+    if(!serviceAccountEmail)return;
+    try{await navigator.clipboard.writeText(serviceAccountEmail);setCopyNotice('Email copied');}
+    catch{setCopyNotice('Select and copy the email above');}
   }
   function close(){
     if(!busy&&canLeaveDraft()){setEditing(false);setError('');}
@@ -82,7 +89,7 @@ function GoogleConfiguration(){
         <DataList.Item><DataList.Label>Season</DataList.Label><DataList.Value>{current.seasonLabel}</DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{formatDay(current.from)} – {formatDay(current.to)}</DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Last successful sync</DataList.Label><DataList.Value>Never</DataList.Value></DataList.Item>
-      </DataList.Root>:<Text size="2" color="gray">No configuration saved</Text>}
+      </DataList.Root>:<Text size="2" color="gray">No configuration saved. Select Edit for setup instructions</Text>}
     <Text size="2" color="gray">Publishing is not available yet. Test the connection using synthetic data only</Text>
     {access&&<Text size="2" color={verified?'green':'red'} role="status">{accessMessages[access.result]??access.result}</Text>}
     <Flex justify="end" gap="2" wrap="wrap">
@@ -91,7 +98,15 @@ function GoogleConfiguration(){
       <AdminPrimaryButton size="3" disabled>Sync</AdminPrimaryButton>
     </Flex>
     {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}
-    {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout onDismiss={close} restoreFocus={()=>trigger.current}>
+    {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout keyboardSafe onDismiss={close} restoreFocus={()=>trigger.current}>
+      <Flex direction="column" gap="2" mb="5" role="region" aria-label="Spreadsheet setup instructions">
+        <Text size="2">1. Use a school-approved Google Sheet with General access set to Restricted</Text>
+        <Text size="2">2. In Share, add STARK as Editor</Text>
+        {serviceAccountEmail?<><Text size="2" weight="medium" style={{overflowWrap:'anywhere',userSelect:'text'}}>{serviceAccountEmail}</Text>
+          <Flex align="center" justify="end" gap="2" wrap="wrap">{copyNotice&&<Text size="2" role="status">{copyNotice}</Text>}<AdminButton onClick={()=>void copyEmail()}>Copy email</AdminButton></Flex></>:<Text size="2" color="gray">The Google service account is not set up yet. Follow the <a href="https://github.com/FRC5892/STARK/blob/main/docs/DEPLOYMENT.md#google-sheets-connection-test" target="_blank" rel="noreferrer">server setup instructions</a> before testing the connection</Text>}
+        <Text size="2">3. Paste the link and enter the season name and dates. Save, then Test connection</Text>
+        <Text size="2" color="gray">For testing, use a disposable spreadsheet with no student data</Text>
+      </Flex>
       <AdminEvenControlForm onSubmit={save} data-reload-busy={busy} data-reload-dirty={dirty}
         beforeActions={error&&<AdminError>{error}</AdminError>}
         actions={<><AdminButton disabled={busy} onClick={close}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!dirty}>{busy?'Saving…':'Save'}</AdminPrimaryButton></>}>
