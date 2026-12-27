@@ -168,7 +168,7 @@ Mentors open named sessions (1–168 hours, default 24), share a QR or URL, repl
 - Collect numeric student ID, first and last name, optional preferred name and graduation year. Students choose from this year's graduating class through five years ahead. Staff may also retain historical years.
 - Accept nonconflicting new IDs; leave identical existing active records unchanged. Send edits, reactivations, provisional identities and potential conflicts to mentor review. On approval, preserve existing attendance and the same permanent identity.
 - Never disclose existing data or attendance to the public submitter. Use a uniform receipt, rate-limit and validate requests, and prevent duplicate creation atomically.
-- Students contains Roster (default) and Enrollment sub-tabs. Enrollment has session counts and closing dates, Add session first and History last in the operations menu, and shared creation, sharing and review dialogs. The Enrollment badge shows pending reviews even after a session closes; reviews remain independent of open sessions.
+- Students contains Roster (default) and Enrollment sub-tabs. Enrollment has session counts and closing dates, Add session first and History last in the operations menu, and shared creation, sharing and review dialogs. The Enrollment badge shows pending reviews even after a session closes; reviews remain independent of open sessions. Hide the Needs review section when no reviews are pending.
 - Offer copy, PNG download and native Share where available. Enrollment is separate from attendance and cannot submit scans or return hours.
 
 ## Admin dashboard

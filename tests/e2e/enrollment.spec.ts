@@ -286,11 +286,15 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(year).toHaveText('2017');
   expect(reviewed).toBe(false);
   await review.getByRole('button',{name:'Approve',exact:true}).click();
-  await expect(reviews.getByText('Nothing to review')).toBeVisible();
-  await expectReviewHeadingSpacing(reviews.getByText('Nothing to review'));
+  await expect(reviews).toHaveCount(0);
+  await expect(management.getByRole('heading',{name:'Needs review'})).toHaveCount(0);
+  await expect(management.getByText('Nothing to review',{exact:true})).toHaveCount(0);
+  await expect(sessions).toContainText('Earlier roster');
   await expect(enrollment).toHaveAccessibleName('Enrollment');
   const audit=management.getByRole('button',{name:'Enrollment actions menu',exact:true});
   await expect(audit).toHaveAttribute('aria-expanded','false');
+  await expect(audit).toBeFocused();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment no pending phone.png',animations:'disabled'});
   await audit.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
   const historyDialog=page.getByRole('dialog',{name:'Enrollment history'});
@@ -331,6 +335,8 @@ test('Enrollment deep link replaces and closes a session through guarded confirm
   const section=page.getByRole('radiogroup',{name:'Students section'});
   await expect(section.getByRole('radio',{name:'Enrollment'})).toBeChecked();
   const sessions=page.getByRole('table',{name:'Sessions',exact:true});
+  await expect(sessions).toBeVisible();
+  await expect(page.getByRole('region',{name:'Enrollment reviews'})).toHaveCount(0);
   const replace=sessions.getByRole('button',{name:'Replace link'});
   await replace.click();
   const replaceDialog=page.getByRole('dialog',{name:'Replace enrollment link?'});

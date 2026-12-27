@@ -229,9 +229,9 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
       {list.isError&&<Flex direction="column" gap="2" align="start"><AdminError page>Could not load enrollment. Try reloading the app</AdminError>
         <AdminButton onClick={()=>void list.refetch()}>Retry</AdminButton></Flex>}
       {!data&&list.isPending&&<AdminLoading page>Loading enrollment…</AdminLoading>}
-      {data&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment reviews">
+      {data&&data.pending.length>0&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment reviews">
       <Heading as="h3" size="3" className="admin-page-copy">Needs review</Heading>
-      {data.pending.length===0?<AdminEmptyState page>Nothing to review</AdminEmptyState>:compact?
+      {compact?
             <Flex direction="column" gap="3" role="list" aria-label="Enrollment submissions">
               {data.pending.map(item=><Card key={item.id} size="2" variant="surface" role="listitem">
                 <Flex direction="column" gap="2">
