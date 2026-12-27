@@ -136,7 +136,7 @@ Paths below are relative to `/api/v1`; they are not a public access grant.
 | Kiosk device | GET /kiosk/status, POST /kiosk/pair/{start,claim}, GET /kiosk/attendance/roster, POST /kiosk/attendance/test, POST /kiosk/attendance/manual/{preview,confirm} (legacy Test aliases retained) |
 | Gated local or official barcode | POST /kiosk/attendance/barcode (only mounted when explicitly enabled) |
 
-Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). [Google Sheets sync](GOOGLE_SHEETS_PRD.md) and external machine-authenticated access are not yet implemented. The planned publisher is one-way, daily, seasonal roster and per-student/date credit only; no detailed attendance exports or direct Sheet imports.
+Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). [Google Sheets sync](GOOGLE_SHEETS_PRD.md) and external machine-authenticated access are not yet implemented. The planned publisher is one-way, daily, seasonal roster and per-student/date credit only; no detailed attendance exports or direct Sheet imports. Reuse the approved workbook with protected per-season tab pairs by default. The [sync PRD's logical configuration and job models](GOOGLE_SHEETS_PRD.md#proposed-persisted-connection-and-job-schema) are proposed, not implemented.
 
 # 12. Repository and delivery
 
