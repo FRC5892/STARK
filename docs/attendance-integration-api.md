@@ -1,6 +1,6 @@
 # Attendance integration API
 
-This read-only preview shares its calculations with the Admin Hours tab. It requires a signed-in System Admin on the configured Admin host. It is **not a public feed or a machine-authenticated API**. Google Sheets integration is planned separately.
+This read-only preview shares its calculations with the Admin Hours tab. It requires a signed-in System Admin on the configured Admin host. It is **not a public feed or a machine-authenticated API**. Google Sheets integration is planned separately in the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md).
 
 ```http
 GET /api/v1/admin/integrations/attendance/hours?from=2026-12-01&to=2026-12-19&page=1

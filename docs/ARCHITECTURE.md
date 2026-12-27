@@ -156,7 +156,7 @@ The [contributor instructions](../AGENTS.md) describe coding, testing and securi
 
 The code currently includes roster management, enrollment, check-in/out, Pending reviews, Hours and manual CSV import/export, plus human/device authorization and isolated kiosk Test mode.
 
-Before launch, complete the local end-to-end rehearsal, physical kiosk and school network checks, retention and restore tests, and deliberately enable official attendance on the chosen deployment. Google Sheets, offline attendance capture, richer reporting and eligibility thresholds are separate follow-on projects. See the PRD for detailed requirements, and avoid building speculative features ahead of demonstrated need.
+Before launch, complete the local end-to-end rehearsal, physical kiosk and school network checks, retention and restore tests, and deliberately enable official attendance on the chosen deployment. [Google Sheets sync](GOOGLE_SHEETS_PRD.md), offline attendance capture, richer reporting and eligibility thresholds are separate follow-on projects. See the PRDs for detailed requirements, and avoid building speculative features ahead of demonstrated need.
 
 # 14. Lightweight frontend and connectivity
 
