@@ -14,9 +14,11 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
   const app=express();
   app.use((req,_res,next)=>{const role=req.get('x-test-role');if(role)req.user={id:actor.id,role,email:actor.email,displayName:actor.displayName};next();});
   let checks=0,writes=0;
-  app.use('/sync',createSyncAdmin(db,origin,'synthetic-secret',async(secret,id)=>{
-    checks++;assert.equal(secret,'synthetic-secret');assert.equal(id,'synthetic_workbook_123');return 'read_access_verified';
-  },async(secret,id)=>{writes++;assert.equal(secret,'synthetic-secret');assert.equal(id,'synthetic_workbook_123');return 'write_access_verified';}));
+  const serviceAccountEmail='stark-sync@fixture.iam.gserviceaccount.com';
+  const secret=JSON.stringify({type:'service_account',client_email:serviceAccountEmail,private_key:'synthetic-private-key'});
+  app.use('/sync',createSyncAdmin(db,origin,secret,async(value,id)=>{
+    checks++;assert.equal(value,secret);assert.equal(id,'synthetic_workbook_123');return 'read_access_verified';
+  },async(value,id)=>{writes++;assert.equal(value,secret);assert.equal(id,'synthetic_workbook_123');return 'write_access_verified';}));
   const server=app.listen(0,'127.0.0.1');
   await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port+'/sync';
@@ -28,7 +30,7 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     assert.equal((await call('/configuration',{role:'MENTOR',body:fixture})).status,403);
     assert.equal((await call('/history',{role:'MENTOR'})).status,403);
     assert.equal((await call('/configuration',{body:fixture,requestOrigin:'https://wrong.test'})).status,403);
-    assert.deepEqual(await (await call('/configuration')).json(),{draft:null,publicationAvailable:false});
+    assert.deepEqual(await (await call('/configuration')).json(),{draft:null,publicationAvailable:false,serviceAccountEmail});
     for(const change of [{workbookUrl:'https://evil.test/spreadsheets/d/a/edit'},{workbookUrl:'https://docs.google.com@evil.test/spreadsheets/d/a/edit'},{seasonLabel:'Bad/Name'},{from:'2027-02-30'},{from:'2028-01-01'},{enabled:true},{credentialRef:'x'}]){
       assert.equal((await call('/configuration',{body:{...fixture,...change}})).status,400);
     }
@@ -36,8 +38,9 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     assert.equal(response.status,200,await response.clone().text());
     assert.equal(response.headers.get('cache-control'),'no-store');
     const first=await response.json();
-    assert.deepEqual(first,{draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_workbook_123/edit',seasonLabel:'2027',from:fixture.from,to:fixture.to,revision:1},publicationAvailable:false});
+    assert.deepEqual(first,{draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_workbook_123/edit',seasonLabel:'2027',from:fixture.from,to:fixture.to,revision:1},publicationAvailable:false,serviceAccountEmail});
     assert.deepEqual(await (await call('/configuration')).json(),first);
+    assert.ok(!JSON.stringify(first).includes('synthetic-private-key'));
     const probe=(options={})=>call('/test-connection',{method:'POST',body:{expectedRevision:1},...options});
     assert.equal((await probe({role:null})).status,401);
     assert.equal((await probe({role:'MENTOR'})).status,403);

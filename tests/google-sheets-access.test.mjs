@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import test from 'node:test';
-import {checkSheetsReadAccess,checkSheetsWriteAccess} from '../apps/server/dist/google-sheets-access.js';
+import {checkSheetsReadAccess,checkSheetsWriteAccess,sheetsServiceAccountEmail} from '../apps/server/dist/google-sheets-access.js';
 const {privateKey,publicKey}=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
 const credentials=JSON.stringify({type:'service_account',client_email:'synthetic@fixture.iam.gserviceaccount.com',private_key:privateKey,token_uri:'https://untrusted.invalid/token'});
 const workbook='synthetic_workbook';
@@ -100,4 +100,9 @@ test('explicit write probe only creates and removes its synthetic tab and verifi
   }
   assert.equal(await checkSheetsWriteAccess('disabled',workbook,assertNever),'credentials_missing');
   assert.equal(await checkSheetsWriteAccess(credentials,'../evil',assertNever),'access_denied');
+});
+
+test('only the configured service account email is exposed for sharing instructions',()=>{
+  assert.equal(sheetsServiceAccountEmail(credentials),'synthetic@fixture.iam.gserviceaccount.com');
+  for(const value of [undefined,'disabled','broken','{}',JSON.stringify({type:'service_account',client_email:'user@example.test',private_key:'key'})])assert.equal(sheetsServiceAccountEmail(value),null);
 });

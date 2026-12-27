@@ -119,7 +119,7 @@ test('Hours CSV in Sync exports the entire selected date range',async({page})=>{
     if(fail)return route.fulfill({status:500,json:{error:'unavailable'}});
     return route.fulfill({contentType:'text/csv; charset=utf-8',body:'Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n"Avery Example",1.42,1.00,2.42,1,2,3\r\n"Sage Example",0.00,0.00,0.00,0,0,0\r\n'});
   });
-  await page.route('**/api/v1/admin/sync/configuration',route=>route.fulfill({json:{draft:null,publicationAvailable:false}}));
+  await page.route('**/api/v1/admin/sync/configuration',route=>route.fulfill({json:{draft:null,publicationAvailable:false,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com'}}));
   await page.goto('/admin/?view=reports');
   await expect(page.getByRole('button',{name:'Hours actions'})).toHaveCount(0);
   await expect(page.getByText('Avery Example',{exact:true})).toBeVisible();

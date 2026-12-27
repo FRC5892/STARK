@@ -9,6 +9,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   let role='SYSTEM_ADMIN',reads=0,writes=0,checks=0;
   type Draft={workbookUrl:string;seasonLabel:string;from:string;to:string;revision:number};
   let saved:Draft|null=null;
+  let serviceAccountEmail:string|null='stark-sync@fixture.iam.gserviceaccount.com';
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{...owner,role}}}));
   await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
@@ -20,7 +21,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
       expect(body).toEqual({workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_test_workbook/edit',seasonLabel:'2027',from:'2027-01-01',to:'2027-06-30',expectedRevision:null});
       saved={workbookUrl:body.workbookUrl,seasonLabel:body.seasonLabel,from:body.from,to:body.to,revision:1};
     }else reads++;
-    return r.fulfill({json:{draft:saved,publicationAvailable:false}});
+    return r.fulfill({json:{draft:saved,publicationAvailable:false,serviceAccountEmail}});
   });
   await page.route('**/api/v1/admin/sync/test-connection',r=>{
     expect(r.request().method()).toBe('POST');expect(r.request().postDataJSON()).toEqual({expectedRevision:1,testWrite:true});
@@ -38,9 +39,17 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync empty phone.png',fullPage:true,animations:'disabled'});
   await configure.click();
   const dialog=page.getByRole('dialog',{name:'Google Sheets configuration'});
+  await expect(dialog.getByText('stark-sync@fixture.iam.gserviceaccount.com',{exact:true})).toBeVisible();
+  await expect(dialog.getByText(/add STARK as Editor/)).toBeVisible();
+  await expect(dialog.getByText(/school-approved Google Sheet/)).toBeVisible();
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await dialog.getByRole('button',{name:'Copy email'}).click();
+  await expect(dialog.getByRole('status')).toHaveText('Email copied');
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('stark-sync@fixture.iam.gserviceaccount.com');
   await expectStandardFields(dialog,4);
   await expectLargeActions(dialog);
   await expectEvenControlRows(dialog,4);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions phone.png',animations:'disabled'});
   await dialog.getByLabel('Spreadsheet link').fill('https://docs.google.com/spreadsheets/d/synthetic_test_workbook/edit');
   await dialog.getByLabel('Season name').fill('2027');
   await dialog.getByLabel('Season start').fill('2027-01-01');
@@ -81,6 +90,11 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     await expect(page.getByRole('button',{name:'Edit',exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync configured '+width+'.png',fullPage:true,animations:'disabled'});
+    await page.getByRole('button',{name:'Edit',exact:true}).click();
+    await expect(dialog.getByRole('region',{name:'Spreadsheet setup instructions'})).toBeVisible();
+    expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions '+width+'.png',animations:'disabled'});
+    await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
   }
   await page.getByRole('button',{name:'Sync actions menu'}).click();
   await page.getByRole('menuitem',{name:'History'}).click();
@@ -89,6 +103,13 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expectHistoryHeader(history,'Transfer history');
   await history.getByRole('button',{name:'Close',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sync actions menu'})).toBeFocused();
+  serviceAccountEmail=null;
+  await page.reload();
+  await page.getByRole('button',{name:'Edit',exact:true}).click();
+  await expect(dialog.getByText(/Google service account is not set up yet/)).toBeVisible();
+  await expect(dialog.getByRole('link',{name:'server setup instructions'})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Copy email'})).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
   const previousReads=reads;
   role='MENTOR';
   await page.reload();

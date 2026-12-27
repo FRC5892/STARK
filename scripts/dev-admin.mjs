@@ -95,14 +95,14 @@ async function installFixtures(context, origin, role) {
     if(resource!=='students'&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     const body=request.postDataJSON()??{};
     if(path==='admin/sync/configuration'){
-      if(method==='GET')return reply({draft:syncDraft,publicationAvailable:false});
+      if(method==='GET')return reply({draft:syncDraft,publicationAvailable:false,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com'});
       if(method==='PUT'){
         if((syncDraft?.revision??null)!==body.expectedRevision)return fail('stale_configuration',409);
         const {workbookUrl,seasonLabel,from,to}=body;
         if(!workbookUrl||!seasonLabel||!from||!to||from>to)return fail('invalid_input');
         syncDraft={workbookUrl,seasonLabel,from,to,revision:(syncDraft?.revision??0)+1};
         transferLogs.unshift({id:randomUUID(),actor:actor.displayName,action:'SHEETS_DRAFT_SAVED',from,to,rowCount:null,occurredAt:now()});
-        return reply({draft:syncDraft,publicationAvailable:false});
+        return reply({draft:syncDraft,publicationAvailable:false,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com'});
       }
     }
     if(path==='admin/sync/history'&&method==='GET')return reply({logs:transferLogs,hasMore:false});

@@ -4,7 +4,7 @@ import type {createDatabase} from './database.js';
 import {hasPermission,type HumanPrincipal} from './human-identity.js';
 import {historyPage,historyPageSize,pageResult} from './history-pagination.js';
 import {rosterLock} from './transaction-locks.js';
-import {checkSheetsReadAccess,checkSheetsWriteAccess} from './google-sheets-access.js';
+import {checkSheetsReadAccess,checkSheetsWriteAccess,sheetsServiceAccountEmail} from './google-sheets-access.js';
 import {rateLimit} from 'express-rate-limit';
 
 type Database=ReturnType<typeof createDatabase>;
@@ -24,6 +24,7 @@ const draftBody=z.strictObject({
 
 export function createSyncAdmin(db:Database,origin:string,credentials?:string,checkAccess=checkSheetsReadAccess,checkWrite=checkSheetsWriteAccess){
   const router=express.Router();
+  const serviceAccountEmail=sheetsServiceAccountEmail(credentials);
   router.use((req,res,next)=>{
     res.set('Cache-Control','no-store');
     if(!req.user){res.status(401).json({error:'not_authenticated'});return;}
@@ -34,11 +35,11 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
   router.use(express.json({limit:'8kb'}));
   router.get('/configuration',async(_req,res)=>{
     const draft=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
-    if(!draft){res.json({draft:null,publicationAvailable:false});return;}
+    if(!draft){res.json({draft:null,publicationAvailable:false,serviceAccountEmail});return;}
     const connection=await db.orm.public.SheetSyncConnection.where({id:draft.connectionId}).first();
     if(!connection)throw new Error('Missing sync connection');
     res.json({draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+connection.workbookId+'/edit',seasonLabel:draft.label,
-      from:draft.fromDay,to:draft.toDay,revision:draft.revision},publicationAvailable:false});
+      from:draft.fromDay,to:draft.toDay,revision:draft.revision},publicationAvailable:false,serviceAccountEmail});
   });
   router.put('/configuration',async(req,res)=>{
     const parsed=draftBody.safeParse(req.body);
@@ -70,7 +71,7 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
       return {status:200,draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+id+'/edit',seasonLabel,from,to,revision:saved.revision}};
     });
     if(result.status!==200){res.status(result.status).json({error:result.error});return;}
-    res.json({draft:result.draft,publicationAvailable:false});
+    res.json({draft:result.draft,publicationAvailable:false,serviceAccountEmail});
   });
   // Connectivity check for the saved draft only. An explicit write test uses a synthetic tab. Never accept a URL,
   // key or token from a browser; never publish data or mark a season active.
