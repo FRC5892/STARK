@@ -23,8 +23,8 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     return r.fulfill({json:{draft:saved,publicationAvailable:false}});
   });
   await page.route('**/api/v1/admin/sync/test-connection',r=>{
-    expect(r.request().method()).toBe('POST');expect(r.request().postDataJSON()).toEqual({expectedRevision:1});
-    return r.fulfill({json:{result:++checks===1?'access_denied':'read_access_verified',revision:1}});
+    expect(r.request().method()).toBe('POST');expect(r.request().postDataJSON()).toEqual({expectedRevision:1,testWrite:true});
+    return r.fulfill({json:{result:++checks===1?'write_access_denied':'write_access_verified',revision:1}});
   });
   await page.route('**/api/v1/admin/sync/history?*',r=>r.fulfill({json:{logs:saved?[{id:'entry',actor:'Synthetic Admin',action:'SHEETS_DRAFT_SAVED',rowCount:null,from:saved.from,to:saved.to,occurredAt:'2026-12-27T18:00:00Z'}]:[],hasMore:false}}));
   await page.goto('/admin/?view=sync');
@@ -55,10 +55,19 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('2027',{exact:true})).toBeVisible();
   expect(writes).toBe(1);
-  await page.getByRole('button',{name:'Test connection'}).click();
-  await expect(page.getByRole('status').filter({hasText:'Check that the Sheets API is enabled'})).toBeVisible();
-  await page.getByRole('button',{name:'Test connection'}).click();
-  await expect(page.getByText('Read access verified',{exact:true})).toBeVisible();
+  const testConnection=page.getByRole('button',{name:'Test connection',exact:true});
+  await testConnection.click();
+  const confirm=page.getByRole('dialog',{name:'Test Google Sheets connection'});
+  await expect(confirm.getByText(/temporary hidden tab/)).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync write confirmation.png',animations:'disabled'});
+  await confirm.getByRole('button',{name:'Cancel',exact:true}).click();
+  expect(checks).toBe(0);
+  await testConnection.click();
+  await confirm.getByRole('button',{name:'Test connection',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'as an Editor'})).toBeVisible();
+  await testConnection.click();
+  await confirm.getByRole('button',{name:'Test connection',exact:true}).click();
+  await expect(page.getByText('Read and write access verified',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Sync',exact:true})).toBeDisabled();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync access verified phone.png',fullPage:true,animations:'disabled'});
   expect(checks).toBe(2);

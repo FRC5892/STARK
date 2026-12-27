@@ -13,10 +13,10 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
   const actor=await User.create({email:'sync-admin@example.test',googleSubject:'synthetic-sync-admin',role:'SYSTEM_ADMIN',displayName:'Sample Admin'});
   const app=express();
   app.use((req,_res,next)=>{const role=req.get('x-test-role');if(role)req.user={id:actor.id,role,email:actor.email,displayName:actor.displayName};next();});
-  let checks=0;
+  let checks=0,writes=0;
   app.use('/sync',createSyncAdmin(db,origin,'synthetic-secret',async(secret,id)=>{
     checks++;assert.equal(secret,'synthetic-secret');assert.equal(id,'synthetic_workbook_123');return 'read_access_verified';
-  }));
+  },async(secret,id)=>{writes++;assert.equal(secret,'synthetic-secret');assert.equal(id,'synthetic_workbook_123');return 'write_access_verified';}));
   const server=app.listen(0,'127.0.0.1');
   await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port+'/sync';
@@ -45,9 +45,16 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     assert.equal((await probe({body:{expectedRevision:1,workbookUrl:'https://evil.test'}})).status,400);
     assert.equal((await probe({body:{expectedRevision:99}})).status,409);
     assert.equal(checks,0);
+    assert.equal((await probe({role:'MENTOR',body:{expectedRevision:1,testWrite:true}})).status,403);
+    assert.equal((await probe({requestOrigin:'https://wrong.test',body:{expectedRevision:1,testWrite:true}})).status,403);
+    assert.equal((await probe({body:{expectedRevision:99,testWrite:true}})).status,409);
+    assert.equal(writes,0);
     const verified=await probe();
     assert.deepEqual(await verified.json(),{result:'read_access_verified',revision:1});
     assert.equal(checks,1);
+    const write=await probe({body:{expectedRevision:1,testWrite:true}});
+    assert.deepEqual(await write.json(),{result:'write_access_verified',revision:1});
+    assert.equal(writes,1);
     assert.equal(verified.headers.get('cache-control'),'no-store');
     const connection=await SheetSyncConnection.where({workbookId:'synthetic_workbook_123'}).first();
     assert.equal(connection.enabled,false);

@@ -2,7 +2,7 @@ import { Badge, Card, DataList, Flex, Heading, Separator, Text } from '@radix-ui
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { AdminButton, AdminError, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminEvenControlForm, AdminTextField, AdminMenuFlow, AdminPageText, AdminTimestamp } from './admin-controls.js';
-import { AdminDialog } from './admin-dialog.js';
+import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
 import { adminJson, adminFailure } from './admin-api.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
@@ -19,7 +19,7 @@ const base='/api/v1/admin/sync';
 const syncKey=['sheetSyncConfiguration'] as const;
 const blank:DraftInput={workbookUrl:'',seasonLabel:'',from:'',to:''};
 const errorMessages={invalid_input:'Check the Google Sheet link, season name and dates',stale_configuration:'The configuration changed. Close and reload before editing again',season_exists:'This workbook already has that season',forbidden:'You no longer have access to Sync'};
-const accessMessages:Record<string,string>={read_access_verified:'Workbook access confirmed. No cells were read or changed',credentials_missing:'Ask a System Admin to set the Google Sheets server credential',credentials_invalid:'Google could not authenticate the service account. Check the server credential',access_denied:'Check that the Sheets API is enabled and the workbook is shared with the service account',google_unavailable:'Could not reach Google Sheets. Try again'};
+const accessMessages:Record<string,string>={write_access_verified:'Read and write access confirmed. Temporary test tab removed',write_access_denied:'Share the spreadsheet with the service account as an Editor',write_test_incomplete:'Could not confirm the test or cleanup. Check for a hidden STARK connection test tab before trying again',read_access_verified:'Workbook access confirmed. No cells were read or changed',credentials_missing:'Ask a System Admin to set the Google Sheets server credential',credentials_invalid:'Google could not authenticate the service account. Check the server credential',access_denied:'Check that the Sheets API is enabled and the workbook is shared with the service account',google_unavailable:'Could not reach Google Sheets. Try again'};
 const formatDay=(day:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(day+'T00:00:00Z'));
 
 function GoogleConfiguration(){
@@ -27,6 +27,7 @@ function GoogleConfiguration(){
   const config=useQuery({queryKey:syncKey,queryFn:({signal})=>adminJson<Configuration>(base+'/configuration',{signal}),retry:false,gcTime:0});
   const [editing,setEditing]=useState(false);
   const [checking,setChecking]=useState(false);
+  const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [accessResult,setAccessResult]=useState<{result:string;revision:number}|null>(null);
   const [draft,setDraft]=useState<DraftInput>(blank);
   const [baseline,setBaseline]=useState<DraftInput>(blank);
@@ -40,13 +41,14 @@ function GoogleConfiguration(){
     if(!current||checking)return;
     setChecking(true);setAccessResult(null);
     try{
-      const result=await adminJson<{result:string;revision:number}>(base+'/test-connection',{method:'POST',body:{expectedRevision:current.revision}});
+      const result=await adminJson<{result:string;revision:number}>(base+'/test-connection',{method:'POST',body:{expectedRevision:current.revision,testWrite:true}});
       setAccessResult({revision:result.revision,result:Object.hasOwn(accessMessages,result.result)?result.result:'google_unavailable'});
     }catch(cause){
       setAccessResult({revision:current.revision,result:adminFailure(cause,{stale_configuration:'The configuration changed. Reload and try again',test_rate_limited:'Too many attempts. Try again in a minute',forbidden:'You no longer have access to Sync'},'Could not test the connection. Try again')});
     }finally{setChecking(false);}
   }
   const access=accessResult?.revision===current?.revision?accessResult:null;
+  const verified=access?.result==='write_access_verified'||access?.result==='read_access_verified';
   function open(){
     if(!config.data||checking||!canLeaveDraft())return;
     const value=current?{workbookUrl:current.workbookUrl,seasonLabel:current.seasonLabel,from:current.from,to:current.to}:blank;
@@ -71,7 +73,7 @@ function GoogleConfiguration(){
   }
   return <Card size="2" variant="surface"><Flex direction="column" gap="3">
     <Flex align="center" justify="between" gap="2" wrap="wrap">
-      <Heading as="h3" size="3">Google Sheets</Heading><Badge color={access?.result==='read_access_verified'?'green':'gray'} radius="full">{access?.result==='read_access_verified'?'Read access verified':'Not connected'}</Badge>
+      <Heading as="h3" size="3">Google Sheets</Heading><Badge color={verified?'green':'gray'} radius="full">{access?.result==='write_access_verified'?'Read and write access verified':verified?'Read access verified':'Not connected'}</Badge>
     </Flex>
     <Text size="2">Publish the roster and daily hours to an approved Google Sheet</Text>
     {config.isPending?<AdminLoading>Loading configuration…</AdminLoading>:config.isError?<AdminError>Could not load sync configuration. Try reloading the app</AdminError>:current?
@@ -81,13 +83,14 @@ function GoogleConfiguration(){
         <DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{formatDay(current.from)} – {formatDay(current.to)}</DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Last successful sync</DataList.Label><DataList.Value>Never</DataList.Value></DataList.Item>
       </DataList.Root>:<Text size="2" color="gray">No configuration saved</Text>}
-    <Text size="2" color="gray">Publishing is not available yet. Test the saved connection without reading or changing student data</Text>
-    {access&&<Text size="2" color={access.result==='read_access_verified'?'green':'red'} role="status">{accessMessages[access.result]??access.result}</Text>}
+    <Text size="2" color="gray">Publishing is not available yet. Test the connection using synthetic data only</Text>
+    {access&&<Text size="2" color={verified?'green':'red'} role="status">{accessMessages[access.result]??access.result}</Text>}
     <Flex justify="end" gap="2" wrap="wrap">
       <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking} onClick={open}>Edit</AdminButton>
-      <AdminButton size="3" disabled={!current||config.isError||checking} onClick={()=>{void checkConnection();}}>{checking?'Testing…':'Test connection'}</AdminButton>
+      <AdminButton size="3" disabled={!current||config.isError||checking} onClick={()=>requestConfirmation({title:'Test Google Sheets connection',description:'Create a temporary hidden tab in the saved spreadsheet, write and verify a sample cell, then remove the tab. No student data or existing tabs will be changed',action:'Test connection',onConfirm:()=>{void checkConnection();}})}>{checking?'Testing…':'Test connection'}</AdminButton>
       <AdminPrimaryButton size="3" disabled>Sync</AdminPrimaryButton>
     </Flex>
+    {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}
     {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout onDismiss={close} restoreFocus={()=>trigger.current}>
       <AdminEvenControlForm onSubmit={save} data-reload-busy={busy} data-reload-dirty={dirty}
         beforeActions={error&&<AdminError>{error}</AdminError>}
