@@ -2,6 +2,8 @@
 
 Use a Raspberry Pi 3B+ with Chromium, laptop or iPhone backup, an approved test administrator and synthetic records only. Don't change an operational device or record real student IDs, OAuth codes, cookies, pairing secrets or database URLs in test evidence.
 
+[Google Sheets sync](GOOGLE_SHEETS_PRD.md) is a separate follow-on project with its own school approval and synthetic acceptance criteria; it is not a launch prerequisite.
+
 ## 1. School network, sign-in and kiosk failover
 
 - [ ] On school Wi-Fi, verify the kiosk URL loads on a school-managed device. A page-load check is not a scan test. Track domain reachability in [issue #112](https://github.com/FRC5892/STARK/issues/112).

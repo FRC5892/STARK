@@ -30,7 +30,7 @@ Students scan a school ID or enter a numeric ID at a paired kiosk. Mentors maint
 | Mentor | Manages students and enrollment, pending checkouts, audits and hours reports. |
 | System Admin | All mentor access, plus users, kiosk setup, technical settings and security records. |
 | Kiosk | Paired browser credential; active devices read the live roster and submit attendance when enabled. |
-| School administrator | Future school-approved shared reporting Sheet; no STARK account needed for that view. |
+| School administrator | Future [school-approved shared reporting Sheet](GOOGLE_SHEETS_PRD.md); no STARK account needed for that view. |
 
 # 4. Scope
 
@@ -50,7 +50,7 @@ Admin and Enrollment are mobile-first with light/dark themes; Kiosk uses a high-
 
 ## Out of scope / later enhancements
 
-- Direct Google Sheets integration, named overlapping reporting periods and hour targets, checkout progress, individual session drill-down, and more advanced reports.
+- [Direct Google Sheets integration](GOOGLE_SHEETS_PRD.md), named overlapping reporting periods and hour targets, checkout progress, individual session drill-down, and more advanced reports.
 - Team-generated IDs, bulk roster changes and school information-system integration. Current students generally have school-issued IDs.
 - General attendance corrections, forgotten check-in entry and changes to completed attendance or previous review decisions (see §7).
 - Student accounts, public attendance reporting, public QR/mobile attendance, new offline scans and a full offline sync engine.
@@ -179,7 +179,7 @@ Day-to-day roster work, enrollment, missed-checkout review and reporting are cov
 
 ## Google Sheets integration (planned)
 
-STARK is authoritative. Publish a one-way, protected copy of approved official attendance detail and student totals to a school-owned Google Sheet. Staff can maintain their own reporting tabs without changing STARK. CSV remains the manual bridge.
+STARK is authoritative. Publish a one-way, protected copy of approved official attendance detail and student totals to a school-owned Google Sheet. Staff can maintain their own reporting tabs without changing STARK, and propose new students in an editable intake tab for a mentor's explicit reviewed import. CSV remains the manual bridge.
 
 See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, recovery and future direct roster import/export requirements. This is follow-on discovery and implementation work, not an initial-release dependency.
 
@@ -195,7 +195,7 @@ Implemented:
 - Show actual elapsed hours, reviewed hours, total, pending checkout count and meeting/session participation. Export all students for the applied date range, regardless of the display filters, sort or page.
 - Pending queue and decision audit; roster change, enrollment, security and kiosk activity audits.
 
-Future: named-period reports, detailed daily/session and exception reports, source-specific audit exports and Google Sheets reports. Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the common attendance transaction retains its existing kiosk source tag. The keypad review changes do not alter source attribution; a separate source tag can be added if audit reporting needs it. No need to show device attribution in daily lists until useful.
+Future: named-period reports, detailed daily/session and exception reports, source-specific audit exports and [Google Sheets reports](GOOGLE_SHEETS_PRD.md). Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the common attendance transaction retains its existing kiosk source tag. The keypad review changes do not alter source attribution; a separate source tag can be added if audit reporting needs it. No need to show device attribution in daily lists until useful.
 
 ## Reporting periods and thresholds
 
@@ -276,7 +276,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 | Enrollment | Temporary sessions, review, sharing and audit implemented. |
 | Attendance administration | Pending decisions, Hours and CSV implemented. |
 | Pilot and official launch | Hardware, school-network, restoration and local end-to-end acceptance remain. |
-| Later reporting and integration | Google Sheets, reporting periods, targets and checkout progress planned. |
+| Later reporting and integration | [Google Sheets sync](GOOGLE_SHEETS_PRD.md), reporting periods, targets and checkout progress planned. |
 
 # 15. Acceptance criteria
 

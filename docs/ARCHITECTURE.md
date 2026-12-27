@@ -59,7 +59,7 @@ Prefer backward-compatible migrations, and never assume rolling back application
 
 # 7. Validation and next decisions
 
-Before real data or eligibility decisions, verify school network and sign-in acceptance, physical Pi and scanner behavior, phone failover, retention and independent backup restoration. Follow the [synthetic pilot checklist](PILOT_CHECKLIST.md). Camera scanning, unattended Google Sheets integration, offline capture and expanded reporting are future work.
+Before real data or eligibility decisions, verify school network and sign-in acceptance, physical Pi and scanner behavior, phone failover, retention and independent backup restoration. Follow the [synthetic pilot checklist](PILOT_CHECKLIST.md). Camera scanning, [unattended Google Sheets sync](GOOGLE_SHEETS_PRD.md), offline capture and expanded reporting are future work.
 
 # 8. Logical data model
 
@@ -136,7 +136,7 @@ Paths below are relative to `/api/v1`; they are not a public access grant.
 | Kiosk device | GET /kiosk/status, POST /kiosk/pair/{start,claim}, GET /kiosk/attendance/roster, POST /kiosk/attendance/test, POST /kiosk/attendance/manual/{preview,confirm} (legacy Test aliases retained) |
 | Gated local or official barcode | POST /kiosk/attendance/barcode (only mounted when explicitly enabled) |
 
-Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). Sheets and external machine-authenticated access are not yet implemented.
+Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). [Google Sheets sync](GOOGLE_SHEETS_PRD.md) and external machine-authenticated access are not yet implemented.
 
 # 12. Repository and delivery
 
