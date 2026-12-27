@@ -83,6 +83,8 @@ Both managed datasets for a season show its range and same last successful sync 
 
 ## 5. Google connection and school authorization
 
+For the implemented configuration and synthetic connection test, follow the [deployment guide's service account setup and credential rotation instructions](DEPLOYMENT.md#google-sheets-connection-test).
+
 Preferred discovery approach: a dedicated server-side Google service account with Editor access to only the approved school workbook. Avoid tying unattended publishing to a mentor's interactive login. If HISD blocks that sharing, evaluate district-approved per-file OAuth with Picker and minimum necessary access. Admin Google sign-in remains separate. No broad Drive scopes or domain-wide delegation.
 
 1. Establish the school owner, intended readers/editors, permitted field set (including school ID), retention/disposal policy and approved publishing identity. Test a disposable school-approved workbook with synthetic data before accessing real records.
