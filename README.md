@@ -46,7 +46,7 @@ This opens Admin and Kiosk with a disposable database and synthetic accounts. No
 ## Documentation
 
 - [Product requirements](docs/PRD.md) — what STARK should do
-- [Google Sheets sync PRD](docs/GOOGLE_SHEETS_PRD.md) — planned one-way attendance publishing
+- [Google Sheets sync PRD](docs/GOOGLE_SHEETS_PRD.md) — planned one-way roster and daily hours publishing
 - [Architecture and API](docs/ARCHITECTURE.md) — how it works
 - [Attendance integration API](docs/attendance-integration-api.md) — read-only hours contract
 - [UI style guide](docs/UI_STYLE_GUIDE.md) — shared design patterns

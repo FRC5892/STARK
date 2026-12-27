@@ -1,162 +1,143 @@
 # STARK Google Sheets sync — product requirements
 
-Status: **Draft for review; not implemented**  
+Status: **Requirements reviewed; not implemented**  
 Date: 2026-12-27  
 Parent: [STARK product requirements](PRD.md) · [Architecture](ARCHITECTURE.md)
 
 ## 1. Purpose
 
-School administrators need current attendance and hours in a Google Sheet they already use, without signing into another application. Mentors need to keep working in STARK, even if Google is unavailable. The school also needs an independent, usable copy of attendance records.
+School administrators need attendance totals and the student roster in a Google Sheet they already use, without having to sign into another application. Mentors should keep working normally in STARK, without Google-specific controls or spreadsheet maintenance.
 
-**STARK is the source of truth.** STARK owns student records, check-ins, checkouts, review decisions and calculated hours. Google Sheets receives a one-way copy. Editing a Sheet must never automatically change the STARK roster, attendance or hours; new student proposals can be imported only through a deliberate, reviewed roster operation.
+**STARK is the sole source of truth.** This is a one-way extract, transform and load (ETL) job: read the official STARK records, calculate daily credited hours, and publish a high-level snapshot. Google Sheets is a reporting copy, never another attendance database. Detailed sessions, check-in and checkout times, reviews and audit records remain in STARK. Any further detailed reporting UI belongs in Admin, not in the spreadsheet.
 
-This is a separate follow-on project, not a dependency of official attendance launch. Continue using the existing Hours CSV export and roster CSV import/export until sync is approved and working.
+Data exposure is a primary concern. Bulk data transfers are reserved for technical System Admins; ordinary mentors continue their day-to-day attendance and roster responsibilities. Publish only the school-approved fields and only to a school-approved audience.
 
-## 2. Users and outcomes
+This is a separate follow-on project, not a dependency of official attendance launch. No implementation or live publishing is authorized by this document alone.
+
+## 2. Scope and users
+
+- One school-owned workbook per robotics season. STARK updates **Roster** and **Daily hours**, both protected against ordinary staff edits. Staff can calculate totals for any date range within the current season using a separate **Hours report** tab with editable From and To dates and formulas.
+- Automatic sync once per day (overnight Central time preferred), plus **Sync now**. No per-scan Google requests. Sync failures never block attendance.
+- **Settings → Sync**: a new System Admin-only sub-tab alongside Users and Kiosks. Move all existing bulk CSV import/export actions here as well as Google configuration, status and manual sync. Existing CSV remains the manual bridge.
+- School staff can maintain their own notes, formulas and, if desired, a **New students** tab. They can export that tab as CSV for a System Admin to preview and import into STARK. The publisher does not read or change that tab.
+- No direct Google roster importer for this release. No two-way synchronization, automated roster writes from spreadsheet edits, historical attendance import or eligibility calculation in Sheets that overrides STARK. No Apps Script, add-on or Google-side scheduled deployment.
+- No public attendance feed, public sheet, broad Drive access, or full database backup/restore feature. No new paid service is assumed; validate the daily job on the existing hosting plan.
 
 | User | Need |
 | --- | --- |
-| School administrator | Read the latest approved attendance information and totals with existing Google access, without another account. See when the data was last refreshed and understand what period it covers. If needed, propose new students in an editable intake tab. |
-| Mentor | Record and review attendance normally in STARK; avoid manual spreadsheet exports or duplicate entry. Review proposed new students before importing them. |
-| System Admin | Connect a school-approved spreadsheet, choose coverage, test it, see sync health, retry, change the destination or disconnect without deploying new code. |
-| Recovery administrator | Use a recent independent copy of attendance detail to help reconcile or recover credited hours after a data-loss incident. |
+| School administrator | Read the approved roster and daily credited totals with existing Google access; choose a reporting range without accessing detailed attendance logs. |
+| Mentor | Manage individual students, enrollment, attendance review and Hours in STARK without Google-specific UI. |
+| System Admin | Manage all bulk transfers, configure the seasonal workbook, test the connection, sync on demand and see status. |
+| Recovery administrator | Refer to an independent season roster and daily credit copy; reconcile it without treating it as a full database backup. |
 
-Success means staff can use the shared Sheet for their reporting, its totals agree with STARK for the same dates, ordinary attendance is unaffected by integration failures, and no data is published outside the approved audience.
+## 3. Data transfer permissions and UI
 
-## 3. Scope
+Add a stock shared segmented **Sync** sub-tab under Settings (Users, Kiosks, Sync). System Admin only. All administrative transfers are grouped here:
 
-### First release
+- **Roster CSV:** Import CSV using the existing read-only preview, validation, conflict detection and confirmation; Export CSV.
+- **Hours CSV:** Export CSV with its own explicit From and To date fields, preserving the existing inclusive-date report scope. Export all students for those dates, regardless of the current Hours search, sort, page or filters. Keep the existing CSV headers, numeric-ID text handling, calculation rules, filename and formula-injection protections.
+- **Google Sheets:** configure workbook and season, test connection, sync now, see last successful sync and errors, pause/resume, reconnect, change destination or disconnect.
 
-- One school-owned spreadsheet, with a single configured publishing identity and two STARK-managed, protected tabs: **Attendance sessions** and **Hours** (working names).
-- Manual **Sync now** and automatic refresh, with a status and last successful sync time.
-- Publish session detail and totals using the same official attendance rules as STARK, not a second hours-calculation system.
-- Keep staff formulas, notes and eligibility reports on separate staff-maintained tabs. Never overwrite these tabs.
-- Use Google Sheets API directly; no Apps Script, add-on or Google-side scheduled deployment.
-- No new recurring paid service is assumed. Validate runtime and usage on the current hosting plan before enabling automation.
+Remove CSV import/export commands from the day-to-day Roster and Hours menus when moving them to Sync. This is an intentional change: mentors currently have access to CSV transfer; after this release they will not. Enforce System Admin authorization for bulk CSV reads, import preview and confirmation, Sheets configuration, status and manual sync at the server/API, not only through navigation. Deny direct requests by mentors or signed-out users. Preserve individual roster edits, enrollment, approvals and Hours viewing for mentors. The existing CSV import validation, concurrency and audit guarantees remain intact.
 
-### Out of scope
+Use the shared Admin components, form spacing, dialog and History patterns; no Google sign-in prompts, sync controls or status badges in normal mentor workflows. Keep the Sync UI plain English and separate the CSV actions from Google setup. Record bulk transfers and integration configuration/sync outcomes in administrative history: actor (or scheduled job), action, time, selected scope and result; do not store exported student values, IDs, secrets or raw Google responses in logs.
 
-- Two-way roster or attendance sync, automatic roster changes from Google edits, or sheet formulas deciding official credited hours.
-- Public sheets or public attendance APIs, domain-wide delegation, and broad access to a user's Google Drive.
-- Full database backup or automatic database restore from Google Sheets.
-- Historical HeroHours attendance import. STARK starts clean in January; no hours backfill is required.
-- Team-specific reports, named reporting periods and eligibility rules until those requirements are agreed separately.
-- A separate **New students** intake tab and explicitly reviewed roster import are a planned follow-on to publishing, not required for the first sync release. Other direct staff-initiated roster exports remain later portability work. Preserve existing CSV workflows.
+## 4. Workbook layout and data contract
 
-## 4. Workbook and data contract
+A workbook is shared only with approved readers/editors. The **Roster** and **Daily hours** tabs are STARK-managed; protect them from accidental edits. Template/report and other staff tabs remain editable as appropriate. Google Sheets range protection is an editing safeguard, not a confidentiality boundary. All readers of the workbook must be authorized to see the roster, including school-issued student IDs and daily attendance totals. Never use hidden tabs to conceal private detail. Do not publish to the web or change Google sharing permissions automatically.
 
-Share one destination with school-approved readers. Protect the managed tabs so ordinary staff cannot edit the published data; label them as maintained by STARK. Staff may create their own tabs and reference the managed ranges. If authorized, the separate editable New students intake tab is staff-owned; the attendance publisher never changes it. Google protection is an editing safeguard, not a confidentiality boundary: everyone with access to the workbook must be allowed to see both published datasets. If audiences differ, decide on a separately authorized workbook before publishing either dataset. Do not change sharing permissions, publish to the web or expose the workbook in public logs.
+### Roster (protected)
 
-The following fields are a proposed minimum, subject to school approval. Final field names, audience, retention and identity representation are decisions before implementation.
+Use the same student identity and roster fields approved for the school. Include school-issued Student ID as a literal text value (preserve leading zeros), First name, Last name, Preferred name (optional), Graduation year and Active/Inactive status. Use the same naming conventions as STARK. Export active students and inactive students with non-dismissed attendance in the current season. Omit inactive students without current-season attendance. Always include the student referenced by each published daily row.
 
-### Attendance sessions
+The roster is a current snapshot, not an editable roster master. Student names, IDs and status are updated from STARK at the next successful sync. Do not expose email accounts, internal audit records, tokens or unrelated student metadata.
 
-One row for each in-scope official attendance session, keyed by a stable, opaque session key. This is an independent detail copy, not one row per badge scan.
+### Daily hours (protected)
 
-| Column | Purpose |
+One row per student per Central calendar meeting date, with the following minimal columns:
+
+| Column | Meaning |
 | --- | --- |
-| Session key | Stable row identity; retries never create a second row |
-| Student key | Stable opaque student identity shared with Hours; not a badge number |
-| Student | School-approved display name (or approved alternative) |
-| Meeting date | Central calendar day |
-| Check-in, Checkout | Exact recorded timestamps, with Central time clearly indicated and an unambiguous offset or UTC representation; checkout blank if missing |
-| Status | Completed, Checked in, Missed checkout, Approved or Dismissed, as applicable to the published scope |
-| Hours, Approved, Total | STARK's actual elapsed, approved and total credited hours for the session; exact underlying duration retained for reconciliation |
+| Student ID | Same text identifier as Roster, preserving leading zeros |
+| Date | Central meeting date; an actual spreadsheet date, displayed consistently |
+| Total hours | Numeric total credited hours for that student/date from STARK |
 
-Publish only official data and fields approved for the audience. Never publish Test mode data, raw scan requests, audit actors, kiosk credentials or unnecessary student IDs. If dismissed sessions are included for recovery, their status must be explicit and they earn no credit or participation; otherwise omit them. Pending or current open sessions are not credited as completed attendance. Confirm whether staff need pending session visibility at all.
+Sum official credited durations in STARK using exact milliseconds, then convert to a numeric hours value without rounding individual sessions or daily values before aggregation. Display hours to two decimal places; the underlying value must retain sufficient precision so a Sheet range total agrees with Admin Hours at the same displayed precision. Export no granular timestamps, session keys, raw scan data, kiosk details, separate review records or approval actors. If more detailed information is needed, use STARK Admin (individual session reporting remains a separate core feature).
 
-### Hours
+- Match each day using stable student identity and Central date. Repeated scans and syncs never introduce duplicate daily rows.
+- Include a zero-hour row for a date with non-dismissed check-in but no credited hours (open or missed checkout). On approval the same daily record is updated to the new total; multiple sessions in one day are combined.
+- No check-in means no hours and no daily row. Wholly dismissed check-ins do not produce a daily row. If a previously exported day's only session is later dismissed, remove the obsolete row on the next valid snapshot. Do not count Test mode data or duplicate scans.
+- Approved credit replaces, rather than adds to, the raw credit for that reviewed session. Use STARK's [core attendance and reporting rules](PRD.md) and [architecture](ARCHITECTURE.md), not independent attendance logic in Sheets.
 
-One row per student for the configured inclusive Central date range; include active students with zero attendance and inactive students with non-dismissed attendance in the range. Use the complete result, not the current Admin page, search or filter.
+### Hours report (staff-maintained)
 
-| Column | Purpose |
-| --- | --- |
-| Student key, Student | Same stable identity and approved label as Attendance sessions |
-| Hours, Approved, Total | Same completed, approved and exact total calculations as Admin Hours |
-| Missed checkouts | Unreviewed prior-day open sessions; exclude today's still-open check-ins |
-| Meetings, Sessions | Same non-dismissed participation counts as Admin Hours |
+Provide a starter report with From and To date inputs, the roster and a calculated total per student for that inclusive date range. Formulas reference the protected Roster and Daily hours data, join using the text Student ID, and sum underlying numeric hours before display rounding. Allow staff to add their own reports, sorting, formulas and notes. A report includes active students with zero hours and can display inactive students who attended the selected range; clearly mark the date range and data freshness. Validate dates and indicate if the selected range extends beyond the workbook's season or is invalid. The default report covers the current season through the latest available date.
 
-Use numeric hours with consistent two-decimal display; preserve exact duration in the export representation where required to reconcile credit. Never sum individually rounded values to calculate totals. No check-in means no credited hours. Approved credit replaces, rather than adds to, the raw credit for the reviewed session. Use the same shared attendance/report rules in [PRD](PRD.md) and [Architecture](ARCHITECTURE.md). The existing [read-only integration API preview](attendance-integration-api.md) is not a public feed or machine-authenticated endpoint; the publisher can use the internal report calculations without opening new public routes.
+STARK must not repeatedly rewrite the report's formula or date controls. Supply the starter template once without overwriting existing staff data; subsequent syncs touch only the two managed tabs and their app-owned metadata. Date changes in the report do not trigger a sync or change STARK data.
 
-### Coverage and freshness
+### Season and freshness
 
-Show the range covered, the last successful sync (Central time), and a shared snapshot/version marker in both managed tabs. Proposed default for session detail is the agreed attendance start date through the current day, within a school-approved retention window. A separate selected date range controls the Hours tab. Changing the Hours period must not silently discard session history. Before shortening session coverage or rotating the workbook, show the affected dates and require a deliberate choice and approved retention handling.
+A System Admin sets explicit inclusive Central start/end dates for the current robotics season. Publish only daily rows within that season through the latest recorded date. The roster remains a current snapshot; no historical HeroHours attendance is included. A separate workbook is created or selected for each new season; leave the previous workbook intact under the approved school retention policy and stop automatic writes to it. Confirm the final publication and new destination explicitly rather than overwriting old season data; maintain season history in STARK.
 
-## 5. Setup and permissions
+Both managed datasets show the season range and same last successful sync time (Central) / snapshot marker. A starter report makes stale data visible based on that timestamp and the expected daily schedule; do not claim current when a publish has failed, or attempt to write a failure indicator to an inaccessible workbook. Readers can always see when the data was last successfully copied.
 
-Proposed entry point: **Settings → Google Sheets**, using the existing System Admin role and shared Admin UI patterns. Mentors do not configure the connection.
+## 5. Google connection and school authorization
 
-1. Explain that this is a one-way export of private student data; link to the school-approved setup instructions.
-2. Identify the publishing account; enter the approved spreadsheet URL or select a spreadsheet through the approved authorization method.
-3. Validate destination identity, ownership/access and write permission with synthetic data in a disposable workbook before touching production data. For the real destination, preview the exact workbook, managed tabs, field set and coverage, and verify the authorized audience with the school owner. If any intended tab contains existing staff content, stop rather than overwriting it.
-4. Confirm creation or reuse of the managed tabs and their protection. Use stable spreadsheet and tab identifiers, not tab positions or names alone. Confirm actual scope before publishing.
-5. Set coverage, run a manual sync, compare the result against STARK, then explicitly enable automatic sync.
+Preferred discovery approach: a dedicated server-side Google service account with Editor access to only the approved school workbook. Avoid tying unattended publishing to a mentor's interactive login. If HISD blocks that sharing, evaluate district-approved per-file OAuth with Picker and minimum necessary access. Admin Google sign-in remains separate. No broad Drive scopes or domain-wide delegation.
 
-Preferred discovery approach: a dedicated server-side Google service account with Editor access to only the approved school spreadsheet. Avoid tying unattended updates to a mentor's interactive login. If HISD will not share with that identity, evaluate district-approved per-file OAuth and Google Picker with minimum necessary access and a renewable server-side credential. Do not assume either route is permitted; confirm district policy first. Google sign-in for Admin remains independent from Sheets authorization.
+1. Establish the school owner, intended readers/editors, permitted field set (including school ID), retention/disposal policy and approved publishing identity. Test a disposable school-approved workbook with synthetic data before accessing real records.
+2. In Sync, enter/select the approved workbook, confirm the season dates and preview exactly which managed tabs and data will be written. Reject a populated unmanaged target rather than overwriting staff content.
+3. Validate connection, intended destination and managed-tab protection. Use stable workbook and tab identifiers, not just names. The school owner manages workbook access; do not grant or change sharing in STARK.
+4. Run Sync now using synthetic data first; reconcile against Admin Hours. Explicitly enable daily publishing only after verification and school approval.
+5. System Admin can pause, resume, reconnect, test or disconnect and replace the workbook without a redeploy. On a new destination require another preview and confirmation. Stop writes to the old workbook and leave its contents intact unless separately authorized by the school owner.
 
-Store credentials server-side using the existing approved secret storage and protect them from browser code, URLs, spreadsheets, logs and error messages. Use short-lived credentials where supported, rotate/revoke when necessary, and do not grant domain-wide delegation. Runtime destination and date changes must not require a redeploy. Initial secure credential provisioning may require a one-time operator setup; assess whether the chosen hosting environment supports it.
+Initial secure credential provisioning may require one-time operator setup, but changing destination and coverage should not require code deployment. Store credentials server-side using approved secret storage; use short-lived credentials where supported, rotate/revoke when necessary, and never put credentials in browser code, sheets, logs or URLs. Only the authorized publishing identity may write the managed ranges. Provide disconnect and credential revocation instructions.
 
-A System Admin can test, sync now, pause/resume, reconnect, switch the destination or disconnect. Switching/disconnecting stops writes to the old workbook and leaves its existing contents intact unless the school owner separately requests an approved deletion. Changing the destination requires a new preview and confirmation. Audit configuration changes, enable/pause actions and sync attempts without logging student records or secrets. Show the owner how to revoke the publishing account's Google access.
+## 6. Daily sync and reliability
 
-## 6. Synchronization and failure handling
+- Use the same canonical STARK attendance calculations and official data. A daily job extracts a consistent season snapshot of roster and daily totals. Sync now uses the same job and permissions; no separate calculation or per-scan network request.
+- Publish once per day, preferably after midnight Central, plus explicit manual sync and bounded retries. Catch up after a restart or missed scheduled run. Confirm the exact scheduled time and an unattended scheduling mechanism compatible with the current hosting plan; do not rely on an open Admin browser or artificial keep-alive traffic.
+- Use deterministic, bounded snapshots so repeated syncs, retries, ID changes and roster updates do not create duplicates or orphan daily rows. Keep app-owned ranges separate from staff tabs; remove obsolete rows only within those managed ranges. Treat identifiers and student-entered text literally, not as spreadsheet formulas.
+- Prefer one atomic Sheets batch for both managed datasets, metadata and stale-row clearing, validated against expected season data volume and Google limits. If a single batch is impractical, design and prove an all-or-previous-snapshot approach before enabling it. Never mark a partial publication current.
+- Serialise writes for a destination; a slow/old job must not overwrite a newer snapshot. Persist enough state to catch up after restart and invalidate queued jobs on disconnect or destination change. A lost or timed-out response may have succeeded: reconcile the snapshot marker before retrying the same deterministic publication.
+- On temporary failure preserve the last complete snapshot and timestamp; retry with bounded backoff and respect rate limits. If authorization is revoked or a managed tab is missing/replaced, stop and show actionable reconnection/repair guidance rather than blindly retrying or writing to a different sheet. Never replace previous real records with an empty result on an error; a verified genuinely empty dataset is valid.
+- Show last successful time, scope and plain-English status in Sync: Not connected, Ready, Syncing, Up to date, Retrying, Paused or Needs attention as appropriate. Status and automatic retries only: no email/push notification feature.
+- Google failure or slow connectivity must never block official attendance, roster edits, enrollment, review or Hours. The Sheet can be a day behind; Sync now is available for urgent reports.
 
-- Keep publishing asynchronous and independent of the kiosk transaction. Google latency, network errors or revoked access must never block a check-in, checkout, enrollment or review.
-- Start small: a consistent, bounded snapshot of both managed datasets, with deterministic row ordering and stable keys. Replace only the app-owned contents, clear obsolete rows within those ranges and leave staff tabs/formulas untouched. Use literal strings and numeric values rather than interpreting student-provided text as a formula.
-- Send one atomic Sheets batch for the related data, metadata and stale-row clearing when within safe request size limits. If data volume requires a different strategy, design and test an all-or-previous-snapshot approach before enabling it; never expose partial data as current. Store the last successful publication only after Google confirms the matching snapshot. A timeout with unknown outcome must be reconciled by reading the marker before reattempting the same deterministic publication.
-- Publish changes automatically after official attendance or review changes, coalescing bursts and refreshing after relevant roster or configuration changes. Run a periodic catch-up to reconcile missed work, after restart or suspension. Proposed freshness target: within 15 minutes of a relevant committed change while the connection and runtime are healthy, including when no Admin is signed in. Confirm this target, the scheduling mechanism and actual behavior on the current hosting plan; no artificial keep-alive traffic.
-- Serialize writes for this destination, and do not allow an older snapshot to overwrite a newer one. Persist enough sync state to recover after a restart. No duplicate rows for repeated scans, repeated sync requests, retries or a lost response. A configuration change or disconnect must invalidate obsolete jobs.
-- Handle temporary Google errors and rate limits using bounded retries with backoff; do not retry invalid credentials indefinitely. On failure preserve the last complete snapshot and its timestamp. Show a plain-English failure or reconnect instruction in STARK; do not claim a fresh sync or replace existing data with an empty result. A confirmed genuinely empty report is valid.
-- Status in STARK should distinguish **Not connected**, **Ready**, **Syncing**, **Up to date**, **Retrying**, **Paused**, and **Needs attention** as appropriate. Show last successful time, actual coverage and a sanitized explanation when stale. Do not imply “up to date” if no snapshot has succeeded or new changes remain pending.
+## 7. Privacy, CSV intake and recovery
 
-## 7. Privacy and recovery
+Student data exposure is a real concern. Data minimization and controlled bulk transfers are release acceptance requirements, not cosmetic UI choices. Do not publish detailed attendance logs, raw scans, audit data, enrollment tokens, or anything beyond the approved roster and daily totals. Restrict workbook sharing to the approved audience, and recognize that authorized Sheet readers may copy information even if managed tabs are protected. Reconfirm sharing and retention at season rollover; never assume the school allows a Google service account or export of school IDs. No real student records in development, screenshots, logs, CI artifacts or public issues.
 
-- Approve the school owner, authorized readers, publishing identity, data fields, retention and disposal policy before real records leave STARK. Protect access at workbook level and the managed ranges from accidental edits. Treat opaque keys and attendance as private even without names or school IDs.
-- The independent Sheet copy is intended to support attendance reconciliation and recovery without a paid hosting upgrade solely for backups. It does not contain the complete STARK database, credentials, enrollment history or audit trail. Confirm whether the approved fields allow the school to match recovered records to students; if not, agree a separate restricted identity/roster recovery mechanism rather than widening the reporting audience.
-- Rehearse recovery using synthetic data in an isolated database: reconcile session keys, identities, exact timestamps and credited totals against the last published version; identify records after the snapshot that may be missing. Do not automatically recreate attendance or write recovered hours into the live database. Agree the owner-approved recovery procedure and any data-loss limitations before relying on the sheet.
-- Do not use the Sheet as an excuse to skip the current database recovery plan: until sync and recovery are verified, no independent automated Sheet copy exists.
+Staff may keep an editable **New students** tab in a workbook whose editors/readers are approved for those fields. Use the existing Roster CSV headers, preserve numeric student IDs as text, and download that tab as CSV for a System Admin to preview and confirm in Sync. Duplicate IDs, invalid fields, unchanged matches and conflicts follow existing roster import rules; no silent overwrites. The service account does not ingest, clear, mark or write back to staff intake rows. Direct Sheets imports are deferred until a demonstrated need, not part of the approved release. If the intake audience differs, use a separate authorized source rather than broadening access to roster data.
 
-## 8. New students intake and later direct import/export
+The seasonal workbook provides an independent snapshot of the approved roster and daily credited hours. It helps reconstruct a roster and reconcile aggregate credit after data loss, but does **not** reconstruct exact sessions, timestamps, enrollment history, permissions or audit evidence. It is not a full database backup. Test reconciliation in an isolated environment using synthetic data and document what cannot be recovered; no automatic attendance creation or recovery import is implied. Maintain the current database recovery plan and decide school-approved retention and recovery procedures before relying on reporting copies. No paid upgrade solely for backups is presently planned.
 
-School staff who prefer Sheets can propose new students in a separate editable **New students** tab in the approved workbook. This tab is an intake queue, not an authoritative roster or a third synchronized data tab. Staff use their existing Google account; they do not need a STARK account to propose additions. The school owner decides who can edit the intake tab and who may read its student details. If those details require narrower access than the reporting workbook permits, use a separately authorized intake workbook instead. Never relax workbook sharing or expose school-issued IDs to an unapproved audience.
-
-### Reviewed roster import
-
-- Use the same roster fields and validation as STARK's existing CSV import: Student ID (numeric text, preserving leading zeros), First name, Last name, Preferred name (optional), Graduation year, and any supported approved optional roster fields. For new students the default is Active. Use synthetic rows to validate headers and field types before enabling real imports.
-- In STARK, a Mentor or System Admin with roster-management permission explicitly starts an import from the configured intake tab. Show the source workbook and tab, then fetch a bounded snapshot for a read-only preview. No automatic polling or imports when a cell is edited. Only the System Admin can configure or change the approved source; mentors cannot read arbitrary Google files through STARK.
-- Preview valid additions, missing or invalid required fields, duplicate IDs within the tab, unchanged matches and conflicts with existing students. Match using the exact Student ID, not names alone. Never silently overwrite existing names, IDs, status, graduation year or attendance. Completing an existing provisional ID-only record must require the existing explicit opt-in; other conflicts are resolved through normal STARK roster work.
-- The mentor confirms the preview. Verify the source hasn't changed since preview and recheck against the current roster using the existing import validation and concurrency protections before applying. If stale, regenerate the preview; if any write outcome is unclear, reconcile before retrying. Audit imported student changes and show imported/skipped/conflicting counts in STARK. Re-importing the same rows must not create duplicates. Leave the intake tab and staff-entered values untouched; no automatic deletion or status write-back is required.
-- After a successful import, the new students are official STARK roster records. They appear in the next Hours sync, including active students with zero hours. Attendance remains created only through normal STARK workflows. The protected Attendance sessions and Hours tabs are never an input to import.
-
-Other direct staff-initiated Sheets exports can be evaluated after publishing is reliable. Select an approved spreadsheet and worksheet without Google-side scripts; require confirmation of the destination before replacing cells and preserve manual CSV. Never import historical attendance unless separately approved.
-
-## 9. Acceptance criteria and delivery
+## 8. Delivery and acceptance
 
 | Stage | Pass criteria |
 | --- | --- |
-| Discovery | School approves owner, readers and fields. Prove dedicated service account can write/protect a synthetic school-approved workbook; if blocked, verify the approved OAuth alternative. Prove unattended refresh and restart catch-up within the selected hosting constraints. |
-| Manual publishing | System Admin only can configure and publish; preview prevents staff-tab overwrites. Compare the full session/totals fixture against Admin Hours, including zero-hour students, inactive students with attendance, missed checkout approval, dismissed scans, date boundaries and exact duration arithmetic. Test empty results and names beginning with formula-like characters. Test mode data never appears. |
-| Automatic refresh | Committed attendance, approved/dismissed reviews and roster changes eventually produce the correct snapshot; bursts are coalesced, repeated and overlapping jobs cannot duplicate or revert records. Kiosk scanning remains independent of Google's availability. |
-| Failure and access | Simulate rate limits, network failure, ambiguous write responses, revoked credentials, missing or replaced target tabs and a failed batch. Previous complete snapshot stays intact or correctly reconciles; STARK shows honest status, can retry and does not write to unintended tabs. Disconnect prevents later queued writes; invalidated destination remains untouched. |
-| Reviewed intake (follow-on) | Authorized school editor can propose a student without STARK sign-in or modifying the protected tabs. No edit alone creates a student. Mentor preview and confirmation create valid new IDs; duplicate, invalid, conflicting or stale rows cannot overwrite existing records. Re-import is safe; all changes are audited. Unauthorized roles, sources and audiences are rejected. New students appear in Hours on the next publish. |
-| Pilot and recovery | Use synthetic data first. Demonstrate that an approved school user can read both tabs without a STARK login, staff formulas survive publishing, ordinary editors cannot change managed data, no unapproved users can read the workbook, and the synthetic copy can be reconciled against STARK in an isolated recovery rehearsal. Obtain explicit approval before live publishing. |
+| Discovery | School approves owner, readers, fields (including IDs), publishing credentials and retention. Prove direct service-account publishing/protection with synthetic data or approved OAuth fallback; demonstrate a once-daily unattended job within current hosting constraints. |
+| Sync sub-tab and access | System Admin sees all CSV transfers and Google controls under Settings → Sync. Mentors retain ordinary UI but cannot invoke any bulk transfer or Google operation, including direct endpoint requests. Existing CSV import preview/confirm, audit and CSV contents remain correct. |
+| Manual publishing | Confirm approved season and workbook, publish protected roster and daily rows. Preserve leading-zero IDs; include active students and inactive students with current-season attendance, omit other inactive students; numeric hours match Admin totals across narrow ranges, multiple sessions, zero-credit/open/missed checkouts, approval and dismissal, Central day boundaries and ID/name changes. No raw timestamps, Test records or unrelated data appear. Repeated runs preserve one row per student/day. |
+| Reporting | Starter editable From/To report changes calculated totals without any STARK write or sync. Active zero-hour students can be included via roster; report scope and last successful refresh are clear. Ordinary staff cannot change managed tabs; staff formulas/notes and intake content survive sync. |
+| Scheduled job and failure | One daily run, manual Sync now and missed-run catch-up; independent kiosk/mentor workflows. Simulate quota errors, network failure, ambiguous writes, revoked access, obsolete jobs, partial-batch risk and missing target tabs. Preserve last valid snapshot; correct status, safe retry and no unintended tab writes. |
+| Season and recovery | Separate workbook each season; no old data overwritten or prior-season rows in the new daily tab. With synthetic snapshots, reconcile daily totals and roster recovery limits; verify all readers are approved and no detailed attendance or private credentials leave STARK. Explicit approval before live publishing. |
 
-Suggested implementation sequence: policy/credential discovery → manual snapshot and preview → automated scheduling/retry → synthetic recovery rehearsal → school-approved live enablement. No feature activation is implied by approval of this PRD.
+Implementation sequence: policy/credential and scheduling discovery → System Admin Sync sub-tab and CSV access changes → manual daily snapshot and starter report → unattended daily sync/retry → synthetic reconciliation and school-approved enablement.
 
-## 10. Open decisions
+## 9. Remaining implementation decisions
 
-- School-approved publishing account, workbook owner, readers and sharing policy.
-- Final column list, permitted display names/identifiers, visibility of open/pending and dismissed sessions, and whether the detail and summary audiences are identical.
-- Retention, initial session coverage, default Hours date range, and any archived snapshot requirements.
-- Maximum acceptable delay and scheduling mechanism that runs unattended on the existing hosting plan.
-- What recovery information may be stored and who can authorize recovery; validate against synthetic data.
-- Timing of the reviewed New students intake phase, approved intake audience and source tab, and any other direct roster export needs.
+- Exact school-approved workbook owner, publishing identity, access policy, roster field/retention and disposal approval.
+- Season start/end and overnight Central sync time; behavior of a truly unattended daily schedule on the hosting plan.
+- Final starter report layout, precise date/number formatting and performance limits; use shared calculations and test against Admin.
+- Recovery procedure and the scope/retention of independent database backups, given the deliberately limited data in the Sheet.
 
 ## References
 
-- [Current STARK API and manual Hours CSV](attendance-integration-api.md)
+- [Current STARK API and manual Hours CSV](attendance-integration-api.md): existing authenticated contract; permission changes above are planned, not live yet.
 - [Google service account authentication](https://developers.google.com/identity/protocols/oauth2/service-account)
 - [Google Sheets authorization scopes](https://developers.google.com/workspace/sheets/api/scopes): scope is at workbook level, not individual tabs.
-- [Protect sheets and ranges](https://support.google.com/docs/answer/1218656): an editing safeguard rather than a privacy boundary.
+- [Protect sheets and ranges](https://support.google.com/docs/answer/1218656): editing safeguard, not a privacy boundary.
 - [Sheets API batch requests](https://developers.google.com/workspace/sheets/api/guides/batch) and [usage limits](https://developers.google.com/workspace/sheets/api/limits)
 - [OAuth offline access](https://developers.google.com/identity/protocols/oauth2/web-server) if an approved service account is not viable.
-- Avoid native [IMPORTDATA](https://support.google.com/docs/answer/3093335) for authenticated private data; never put bearer secrets in formulas.
+- Avoid native [IMPORTDATA](https://support.google.com/docs/answer/3093335) for authenticated private data; never place bearer secrets in formulas.

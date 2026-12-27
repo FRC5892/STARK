@@ -179,9 +179,9 @@ Day-to-day roster work, enrollment, missed-checkout review and reporting are cov
 
 ## Google Sheets integration (planned)
 
-STARK is authoritative. Publish a one-way, protected copy of approved official attendance detail and student totals to a school-owned Google Sheet. Staff can maintain their own reporting tabs without changing STARK, and propose new students in an editable intake tab for a mentor's explicit reviewed import. CSV remains the manual bridge.
+STARK is authoritative. Publish the approved roster and daily credited hours (including zero-credit attendance days) to a protected school-owned workbook for the current robotics season once per day, with an on-demand sync. Staff can calculate date-range totals in an editable report tab without changing STARK. No granular check-in/checkout records or detailed logs in the Sheet. A separate workbook is used each season. Direct Sheets import is deferred; staff can download a roster intake CSV for reviewed import.
 
-See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, recovery and future direct roster import/export requirements. This is follow-on discovery and implementation work, not an initial-release dependency.
+See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, privacy and recovery requirements. The integration release adds Settings → Sync, moves all CSV import/export options there and restricts bulk transfers and Google controls to System Admins at both UI and API boundaries. Mentors keep normal roster, enrollment, review and Hours access. The current CSV permissions and locations remain in effect until that change is implemented. This is follow-on discovery and implementation work, not an initial-release dependency.
 
 ### Secure access for integrations
 
@@ -239,7 +239,7 @@ Require HTTPS and explicit server-side access policies. Do not expose roster bro
 
 - Approved Google accounts only; no self-registration. A fixed session lasts 24 hours by default or seven days with Keep me signed in; activity does not extend it.
 - System Admins manage users and roles without deployment. Role changes and deactivation take effect on subsequent requests, including existing sessions. Protect the last active System Admin from concurrent deactivation or demotion.
-- Mentors have roster, enrollment, attendance review and reporting permissions without secondary approval. Only System Admins manage users, devices and technical settings.
+- Mentors have roster, enrollment, attendance review and reporting permissions without secondary approval. Only System Admins manage users, devices and technical settings. In the planned [Google Sheets sync release](GOOGLE_SHEETS_PRD.md), all CSV import/export and Google operations also become System Admin-only to minimize student-data exposure.
 
 ## Kiosk registration and credential lifecycle
 

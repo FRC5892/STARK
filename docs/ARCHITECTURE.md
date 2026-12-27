@@ -33,7 +33,7 @@ Prefer maintained, open-source library functionality to handwritten generic help
 - The privately configured bootstrap email can establish the first System Admin once. A durable marker prevents repeated bootstrap. Other accounts require explicit approval.
 - PostgreSQL stores human sessions. Sign-in rotates the session ID. The lifetime is 24 hours, or seven days with opt-in “Keep me signed in”; ordinary requests do not extend it. A same-origin POST sets that preference before OAuth. OAuth state has a separate lifetime.
 - Production cookies are HttpOnly and Secure; human cookies use SameSite=Lax and kiosk cookies use SameSite=Strict. Check the configured host and exact Origin for protected mutations; reject missing or foreign origins. The Admin entry uses a same-origin referrer policy and permits Google's OAuth form destination in CSP.
-- Reload the active user and permission on protected requests, not from client state or old role claims. Mentors manage students, enrollment, missed checkouts and reports; System Admins also manage users, kiosks and integrations.
+- Reload the active user and permission on protected requests, not from client state or old role claims. Mentors manage students, enrollment, missed checkouts and reports; System Admins also manage users, kiosks and integrations. Currently mentor CSV access remains available. The planned [Google Sheets sync release](GOOGLE_SHEETS_PRD.md) moves all bulk CSV transfers and Google operations under Settings → Sync, System Admin only, with server-side permission enforcement.
 - Kiosks authenticate separately with opaque, hashed, revocable device credentials. Enrollment uses a temporary hashed-link token, not a human session.
 - Use bounded inputs, rate limits, no-store API responses and redacted server logs. Unexpected errors and database readiness failures are logged without request data or credentials.
 
@@ -136,7 +136,7 @@ Paths below are relative to `/api/v1`; they are not a public access grant.
 | Kiosk device | GET /kiosk/status, POST /kiosk/pair/{start,claim}, GET /kiosk/attendance/roster, POST /kiosk/attendance/test, POST /kiosk/attendance/manual/{preview,confirm} (legacy Test aliases retained) |
 | Gated local or official barcode | POST /kiosk/attendance/barcode (only mounted when explicitly enabled) |
 
-Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). [Google Sheets sync](GOOGLE_SHEETS_PRD.md) and external machine-authenticated access are not yet implemented.
+Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). [Google Sheets sync](GOOGLE_SHEETS_PRD.md) and external machine-authenticated access are not yet implemented. The planned publisher is one-way, daily, seasonal roster and per-student/date credit only; no detailed attendance exports or direct Sheet imports.
 
 # 12. Repository and delivery
 
