@@ -1,6 +1,6 @@
 # Google sign-in setup
 
-Use a team-owned Google Cloud project, approved Google accounts and synthetic data until the pilot is approved. These instructions cover Admin sign-in only; [Google Sheets sync](GOOGLE_SHEETS_PRD.md) uses separate authorization and is not implemented.
+Use a team-owned Google Cloud project, approved Google accounts and synthetic data until the pilot is approved. These instructions cover Admin sign-in only; [Google Sheets sync](GOOGLE_SHEETS_PRD.md) uses separate service account authorization.
 
 ## Owner setup or reconfiguration
 

@@ -4,6 +4,8 @@ import type {createDatabase} from './database.js';
 import {hasPermission,type HumanPrincipal} from './human-identity.js';
 import {historyPage,historyPageSize,pageResult} from './history-pagination.js';
 import {rosterLock} from './transaction-locks.js';
+import {checkSheetsReadAccess} from './google-sheets-access.js';
+import {rateLimit} from 'express-rate-limit';
 
 type Database=ReturnType<typeof createDatabase>;
 const workbookId=(value:string):string|null=>{
@@ -20,7 +22,7 @@ const draftBody=z.strictObject({
   expectedRevision:z.number().int().positive().nullable(),
 }).refine(value=>value.from!=='0000-01-01'&&!value.from.startsWith('0000-')&&!value.to.startsWith('0000-')&&value.from<=value.to);
 
-export function createSyncAdmin(db:Database,origin:string){
+export function createSyncAdmin(db:Database,origin:string,credentials?:string,checkAccess=checkSheetsReadAccess){
   const router=express.Router();
   router.use((req,res,next)=>{
     res.set('Cache-Control','no-store');
@@ -69,6 +71,26 @@ export function createSyncAdmin(db:Database,origin:string){
     });
     if(result.status!==200){res.status(result.status).json({error:result.error});return;}
     res.json({draft:result.draft,publicationAvailable:false});
+  });
+  // Read-only connectivity check for the saved draft only. Never accept a URL,
+  // key or token from a browser; never publish data or mark a season active.
+  router.post('/test-connection',rateLimit({windowMs:60_000,limit:6,keyGenerator:req=>String((req.user as HumanPrincipal).id),standardHeaders:'draft-8',legacyHeaders:false,message:{error:'test_rate_limited'}}),async(req,res)=>{
+    const body=z.strictObject({expectedRevision:z.number().int().positive()}).safeParse(req.body);
+    if(!body.success){res.status(400).json({error:'invalid_input'});return;}
+    const actorId=(req.user as HumanPrincipal).id;
+    const actor=await db.orm.public.User.where({id:actorId}).first();
+    if(!actor?.active||!actor.googleSubject||actor.role!=='SYSTEM_ADMIN'){res.status(403).json({error:'forbidden'});return;}
+    const draft=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
+    if(!draft||draft.revision!==body.data.expectedRevision){res.status(409).json({error:'stale_configuration'});return;}
+    const connection=await db.orm.public.SheetSyncConnection.where({id:draft.connectionId}).first();
+    if(!connection){res.status(409).json({error:'stale_configuration'});return;}
+    const result=await checkAccess(credentials,connection.workbookId);
+    // Ignore a response from a draft changed while the Google request was in flight.
+    const current=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
+    const latestActor=await db.orm.public.User.where({id:actorId}).first();
+    if(!latestActor?.active||!latestActor.googleSubject||latestActor.role!=='SYSTEM_ADMIN'){res.status(403).json({error:'forbidden'});return;}
+    if(current?.id!==draft.id||current.revision!==draft.revision){res.status(409).json({error:'stale_configuration'});return;}
+    res.json({result,revision:draft.revision});
   });
   router.get('/history',async(req,res)=>{
     const page=historyPage.optional().safeParse(req.query.page);

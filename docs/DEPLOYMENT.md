@@ -20,6 +20,16 @@ STARK uses one production Prisma Compute service and one Composer-managed produc
 
 A previous project rename demonstrated that Composer state depends on the original logical address. Restore the original root if an accidental rename breaks a deployment; never destroy or reset the database to repair it.
 
+## Google Sheets connection test
+
+The [Google Sheets PRD](GOOGLE_SHEETS_PRD.md) governs this integration. For the connection-test release, Composer requires a production secret named `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`. Set it **before** merging/deploying; use the literal value `disabled` if the integration is not configured. This keeps the app operational without a Google credential. Never set this secret in CI, preview environments, browser code or the database. Local Node can omit it or use a separate disposable test account.
+
+1. Create a dedicated [service account](https://console.cloud.google.com/iam-admin/serviceaccounts) in the approved Cloud project. Grant no project roles or domain-wide delegation. Enable the [Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com). Google sign-in credentials remain separate.
+2. Share only the approved disposable workbook with this account as Editor; keep general access restricted. No school student data during testing.
+3. When ready, create a JSON key for this account. Set the full contents directly in the Prisma Compute production variable group as `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON` (secret), then securely remove the downloaded copy. Prefer short-lived workload identity where the hosting platform supports it. Do not send the JSON by chat/email or commit it.
+4. Deploy and verify normal app readiness. In Settings → Sync, save the disposable test workbook and season, then select **Test connection**. A successful check confirms read access only; it requests the workbook identifier, not any cell, and never changes the workbook or sends student data. The result is transient; retest after a change. Sync now remains disabled. A separate synthetic write test and school-approved enablement are required for the publisher.
+5. To revoke or rotate, remove the workbook share or revoke the Google key, replace the production secret (or set it to `disabled`) and redeploy. Do not rely on a cached check result. Read access verification cannot authorize future publication.
+
 ## Custom domain
 
 Use an approved HTTPS application origin. Follow the provider's DNS instructions and retain its verification record; managed TLS supplies the certificate. Set up OAuth and kiosk access on the canonical origin, not the provider-issued URL. Use the canonical origin for all application links.

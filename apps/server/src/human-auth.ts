@@ -39,6 +39,7 @@ const configSchema = z.object({
   barcodePilot: z.boolean().optional(),
   liveKioskAttendance: z.boolean().optional(),
   liveKioskRoster: z.boolean().optional(),
+  sheetsServiceAccount: z.string().optional(),
 });
 
 export type HumanAuthConfig = z.infer<typeof configSchema>;
@@ -52,7 +53,7 @@ export function authConfigFromEnv(env: NodeJS.ProcessEnv): HumanAuthConfig | und
     bootstrapEmail: env.STARK_BOOTSTRAP_EMAIL,
   };
   if (Object.values(values).every(value => !value)) return undefined;
-  const result = configSchema.safeParse({...values,barcodePilot:env.STARK_BARCODE_PILOT==='true',liveKioskAttendance:env.STARK_KIOSK_ATTENDANCE==='true',liveKioskRoster:env.STARK_KIOSK_ROSTER==='true'});
+  const result = configSchema.safeParse({...values,sheetsServiceAccount:env.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON,barcodePilot:env.STARK_BARCODE_PILOT==='true',liveKioskAttendance:env.STARK_KIOSK_ATTENDANCE==='true',liveKioskRoster:env.STARK_KIOSK_ROSTER==='true'});
   if (!result.success) throw new Error('Invalid or incomplete human authentication configuration');
   return result.data;
 }
@@ -190,7 +191,7 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   }));
   router.use('/admin/enrollment',createEnrollmentAdmin(db,config.origin));
   router.use('/enrollment',createPublicEnrollment(db,config.origin));
-  router.use('/admin/sync', createSyncAdmin(db, config.origin));
+  router.use('/admin/sync', createSyncAdmin(db, config.origin, config.sheetsServiceAccount));
   router.use('/admin/students', createStudentAdmin(db, config.origin));
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
   router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot, config.liveKioskRoster, config.sessionSecret, config.liveKioskAttendance));

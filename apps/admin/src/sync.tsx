@@ -19,12 +19,15 @@ const base='/api/v1/admin/sync';
 const syncKey=['sheetSyncConfiguration'] as const;
 const blank:DraftInput={workbookUrl:'',seasonLabel:'',from:'',to:''};
 const errorMessages={invalid_input:'Check the Google Sheet link, season name and dates',stale_configuration:'The configuration changed. Close and reload before editing again',season_exists:'This workbook already has that season',forbidden:'You no longer have access to Sync'};
+const accessMessages:Record<string,string>={read_access_verified:'Workbook access confirmed. No cells were read or changed',credentials_missing:'Ask a System Admin to set the Google Sheets server credential',credentials_invalid:'Google could not authenticate the service account. Check the server credential',access_denied:'Check that the Sheets API is enabled and the workbook is shared with the service account',google_unavailable:'Could not reach Google Sheets. Try again'};
 const formatDay=(day:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(day+'T00:00:00Z'));
 
 function GoogleConfiguration(){
   const queryClient=useQueryClient();
   const config=useQuery({queryKey:syncKey,queryFn:({signal})=>adminJson<Configuration>(base+'/configuration',{signal}),retry:false,gcTime:0});
   const [editing,setEditing]=useState(false);
+  const [checking,setChecking]=useState(false);
+  const [accessResult,setAccessResult]=useState<{result:string;revision:number}|null>(null);
   const [draft,setDraft]=useState<DraftInput>(blank);
   const [baseline,setBaseline]=useState<DraftInput>(blank);
   const [revision,setRevision]=useState<number|null>(null);
@@ -33,8 +36,19 @@ function GoogleConfiguration(){
   const trigger=useRef<HTMLButtonElement>(null);
   const current=config.data?.draft;
   const dirty=JSON.stringify(draft)!==JSON.stringify(baseline);
+  async function checkConnection(){
+    if(!current||checking)return;
+    setChecking(true);setAccessResult(null);
+    try{
+      const result=await adminJson<{result:string;revision:number}>(base+'/test-connection',{method:'POST',body:{expectedRevision:current.revision}});
+      setAccessResult({revision:result.revision,result:Object.hasOwn(accessMessages,result.result)?result.result:'google_unavailable'});
+    }catch(cause){
+      setAccessResult({revision:current.revision,result:adminFailure(cause,{stale_configuration:'The configuration changed. Reload and try again',test_rate_limited:'Too many attempts. Try again in a minute',forbidden:'You no longer have access to Sync'},'Could not test the connection. Try again')});
+    }finally{setChecking(false);}
+  }
+  const access=accessResult?.revision===current?.revision?accessResult:null;
   function open(){
-    if(!config.data||!canLeaveDraft())return;
+    if(!config.data||checking||!canLeaveDraft())return;
     const value=current?{workbookUrl:current.workbookUrl,seasonLabel:current.seasonLabel,from:current.from,to:current.to}:blank;
     setBaseline(value);setDraft(value);setRevision(current?.revision??null);setError('');setEditing(true);
   }
@@ -49,6 +63,7 @@ function GoogleConfiguration(){
     try{
       const result=await adminJson<Configuration>(base+'/configuration',{method:'PUT',body:{...draft,expectedRevision:revision}});
       queryClient.setQueryData(syncKey,result);
+      setAccessResult(null);
       await queryClient.invalidateQueries({queryKey:['dataTransferHistory']});
       setEditing(false);
     }catch(cause){setError(adminFailure(cause,errorMessages,'Could not confirm the configuration. Reload before trying again'));}
@@ -56,7 +71,7 @@ function GoogleConfiguration(){
   }
   return <Card size="2" variant="surface"><Flex direction="column" gap="3">
     <Flex align="center" justify="between" gap="2" wrap="wrap">
-      <Heading as="h3" size="3">Google Sheets</Heading><Badge color="gray" radius="full">Not connected</Badge>
+      <Heading as="h3" size="3">Google Sheets</Heading><Badge color={access?.result==='read_access_verified'?'green':'gray'} radius="full">{access?.result==='read_access_verified'?'Read access verified':'Not connected'}</Badge>
     </Flex>
     <Text size="2">Publish the roster and daily hours to an approved Google Sheet</Text>
     {config.isPending?<AdminLoading>Loading configuration…</AdminLoading>:config.isError?<AdminError>Could not load sync configuration. Try reloading the app</AdminError>:current?
@@ -66,9 +81,11 @@ function GoogleConfiguration(){
         <DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{formatDay(current.from)} – {formatDay(current.to)}</DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Last successful sync</DataList.Label><DataList.Value>Never</DataList.Value></DataList.Item>
       </DataList.Root>:<Text size="2" color="gray">No configuration saved</Text>}
-    <Text size="2" color="gray">Publishing is unavailable until the connection is verified</Text>
+    <Text size="2" color="gray">Publishing is not available yet. Test the saved connection without reading or changing student data</Text>
+    {access&&<Text size="2" color={access.result==='read_access_verified'?'green':'red'} role="status">{accessMessages[access.result]??access.result}</Text>}
     <Flex justify="end" gap="2" wrap="wrap">
-      <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError} onClick={open}>{current?'Edit configuration':'Configure'}</AdminButton>
+      <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking} onClick={open}>{current?'Edit configuration':'Configure'}</AdminButton>
+      <AdminButton size="3" disabled={!current||config.isError||checking} onClick={()=>{void checkConnection();}}>{checking?'Testing…':'Test connection'}</AdminButton>
       <AdminPrimaryButton size="3" disabled>Sync now</AdminPrimaryButton>
     </Flex>
     {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout onDismiss={close} restoreFocus={()=>trigger.current}>

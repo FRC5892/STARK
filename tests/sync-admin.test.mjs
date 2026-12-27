@@ -13,11 +13,14 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
   const actor=await User.create({email:'sync-admin@example.test',googleSubject:'synthetic-sync-admin',role:'SYSTEM_ADMIN',displayName:'Sample Admin'});
   const app=express();
   app.use((req,_res,next)=>{const role=req.get('x-test-role');if(role)req.user={id:actor.id,role,email:actor.email,displayName:actor.displayName};next();});
-  app.use('/sync',createSyncAdmin(db,origin));
+  let checks=0;
+  app.use('/sync',createSyncAdmin(db,origin,'synthetic-secret',async(secret,id)=>{
+    checks++;assert.equal(secret,'synthetic-secret');assert.equal(id,'synthetic_workbook_123');return 'read_access_verified';
+  }));
   const server=app.listen(0,'127.0.0.1');
   await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port+'/sync';
-  const call=(path,{role='SYSTEM_ADMIN',body,requestOrigin=origin}={})=>fetch(base+path,{method:body?'PUT':'GET',headers:{...(role?{'x-test-role':role}:{}),...(body?{'Content-Type':'application/json',Origin:requestOrigin}:{})},body:body?JSON.stringify(body):undefined});
+  const call=(path,{role='SYSTEM_ADMIN',body,requestOrigin=origin,method=body?'PUT':'GET'}={})=>fetch(base+path,{method,headers:{...(role?{'x-test-role':role}:{}),...(body?{'Content-Type':'application/json',Origin:requestOrigin}:{})},body:body?JSON.stringify(body):undefined});
   const fixture={workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_workbook_123/edit?usp=sharing',seasonLabel:'2027',from:'2027-01-01',to:'2027-06-30',expectedRevision:null};
   try{
     assert.equal((await call('/configuration',{role:null})).status,401);
@@ -35,6 +38,17 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     const first=await response.json();
     assert.deepEqual(first,{draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_workbook_123/edit',seasonLabel:'2027',from:fixture.from,to:fixture.to,revision:1},publicationAvailable:false});
     assert.deepEqual(await (await call('/configuration')).json(),first);
+    const probe=(options={})=>call('/test-connection',{method:'POST',body:{expectedRevision:1},...options});
+    assert.equal((await probe({role:null})).status,401);
+    assert.equal((await probe({role:'MENTOR'})).status,403);
+    assert.equal((await probe({requestOrigin:'https://wrong.test'})).status,403);
+    assert.equal((await probe({body:{expectedRevision:1,workbookUrl:'https://evil.test'}})).status,400);
+    assert.equal((await probe({body:{expectedRevision:99}})).status,409);
+    assert.equal(checks,0);
+    const verified=await probe();
+    assert.deepEqual(await verified.json(),{result:'read_access_verified',revision:1});
+    assert.equal(checks,1);
+    assert.equal(verified.headers.get('cache-control'),'no-store');
     const connection=await SheetSyncConnection.where({workbookId:'synthetic_workbook_123'}).first();
     assert.equal(connection.enabled,false);
     assert.equal(connection.credentialRef,null);

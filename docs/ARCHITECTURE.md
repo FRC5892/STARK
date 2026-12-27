@@ -128,7 +128,7 @@ Paths below are relative to `/api/v1`; they are not a public access grant.
 | Google sign-in | GET/POST /auth/google, GET /auth/google/callback, GET /auth/me, POST /auth/logout |
 | Students | GET/POST /admin/students, PATCH /admin/students/:id, GET /admin/students/:id/audit |
 | System Admin bulk transfers | GET /admin/students/export.csv, POST /admin/students/import/{preview,confirm}, GET /admin/attendance/reports/export |
-| Sync foundation (System Admin) | GET/PUT /admin/sync/configuration, GET /admin/sync/history |
+| Sync foundation (System Admin) | GET/PUT /admin/sync/configuration, POST /admin/sync/test-connection, GET /admin/sync/history |
 | Hours and Pending | GET /admin/attendance/reports, GET/POST /admin/attendance/reviews, GET /admin/attendance/reviews/count |
 | Integration preview | GET /admin/integrations/attendance/hours (System Admin only; see [contract](attendance-integration-api.md)) |
 | Enrollment management | GET /admin/enrollment/sessions, GET /admin/enrollment/sessions/open, POST /admin/enrollment/sessions, POST /admin/enrollment/sessions/:id/{replace-link,close}, POST /admin/enrollment/submissions/:id/review |
@@ -140,7 +140,7 @@ Paths below are relative to `/api/v1`; they are not a public access grant.
 
 Sync persists workbook identifiers, season drafts and job metadata; configuration writes serialize with the roster/staff lock and reject stale revisions. No credentials, Google API calls or job creation are implemented. DataTransferAudit records only actor, action, time, row counts and date range.
 
-Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). [Google Sheets sync](GOOGLE_SHEETS_PRD.md) and external machine-authenticated access are not yet implemented. The planned publisher is one-way, daily, seasonal roster and per-student/date credit only; no detailed attendance exports or direct Sheet imports. Reuse the approved workbook with protected per-season tab pairs by default. The [sync PRD's configuration and job models](GOOGLE_SHEETS_PRD.md#persisted-connection-and-job-schema) are implemented as a foundation; enabled publication and job scheduling are not. Save only an unverified draft configuration.
+Cover route permissions, sign-out, disabled accounts, paired/revoked devices, wrong host and write Origin in the [HTTP integration tests](../tests/human-auth.test.mjs). [Google Sheets sync](GOOGLE_SHEETS_PRD.md) publishing and external inbound machine-authenticated access are not yet implemented. The read-only workbook access test uses a separate server credential and never reads cells. The planned publisher is one-way, daily, seasonal roster and per-student/date credit only; no detailed attendance exports or direct Sheet imports. Reuse the approved workbook with protected per-season tab pairs by default. The [sync PRD's configuration and job models](GOOGLE_SHEETS_PRD.md#persisted-connection-and-job-schema) are implemented as a foundation; enabled publication and job scheduling are not. Save only an unverified draft configuration.
 
 # 12. Repository and delivery
 
