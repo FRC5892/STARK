@@ -84,9 +84,9 @@ function GoogleConfiguration(){
     <Text size="2" color="gray">Publishing is not available yet. Test the saved connection without reading or changing student data</Text>
     {access&&<Text size="2" color={access.result==='read_access_verified'?'green':'red'} role="status">{accessMessages[access.result]??access.result}</Text>}
     <Flex justify="end" gap="2" wrap="wrap">
-      <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking} onClick={open}>{current?'Edit configuration':'Configure'}</AdminButton>
+      <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking} onClick={open}>Edit</AdminButton>
       <AdminButton size="3" disabled={!current||config.isError||checking} onClick={()=>{void checkConnection();}}>{checking?'Testing…':'Test connection'}</AdminButton>
-      <AdminPrimaryButton size="3" disabled>Sync now</AdminPrimaryButton>
+      <AdminPrimaryButton size="3" disabled>Sync</AdminPrimaryButton>
     </Flex>
     {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout onDismiss={close} restoreFocus={()=>trigger.current}>
       <AdminEvenControlForm onSubmit={save} data-reload-busy={busy} data-reload-dirty={dirty}

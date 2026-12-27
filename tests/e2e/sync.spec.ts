@@ -31,9 +31,9 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(page.getByRole('radio',{name:'Sync',exact:true})).toBeChecked();
   await expect(page.getByText('Not connected',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Test connection'})).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Sync now'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Sync',exact:true})).toBeDisabled();
   await expect(page.getByRole('region',{name:'Student roster CSV'}).getByRole('button',{name:'Import CSV'})).toBeVisible();
-  const configure=page.getByRole('button',{name:'Configure',exact:true});
+  const configure=page.getByRole('button',{name:'Edit',exact:true});
   await expect(configure).toBeEnabled();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync empty phone.png',fullPage:true,animations:'disabled'});
   await configure.click();
@@ -59,17 +59,17 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(page.getByRole('status').filter({hasText:'Check that the Sheets API is enabled'})).toBeVisible();
   await page.getByRole('button',{name:'Test connection'}).click();
   await expect(page.getByText('Read access verified',{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Sync now'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Sync',exact:true})).toBeDisabled();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync access verified phone.png',fullPage:true,animations:'disabled'});
   expect(checks).toBe(2);
   await page.reload();
   await expect(page.getByRole('radio',{name:'Sync',exact:true})).toBeChecked();
   await expect(page.getByText('2027',{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Sync now'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Sync',exact:true})).toBeDisabled();
   for(const width of [320,951]){
     await page.setViewportSize({width,height:844});
     if(width===951)await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
-    await expect(page.getByRole('button',{name:'Edit configuration'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Edit',exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync configured '+width+'.png',fullPage:true,animations:'disabled'});
   }
