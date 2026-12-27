@@ -9,4 +9,5 @@ startServer(service.load().db.url, service.port(), {
   clientSecret: inputs.clientSecret.expose(),
   sessionSecret: inputs.sessionSecret.expose(),
   bootstrapEmail: inputs.bootstrapEmail.expose(),
+  sheetsServiceAccount: inputs.sheetsServiceAccount.expose(),
 });

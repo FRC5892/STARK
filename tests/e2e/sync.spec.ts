@@ -6,7 +6,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   await page.clock.setFixedTime(new Date('2026-12-27T18:00:00Z'));
   const owner={id:'sync-owner',email:'owner@example.test',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
-  let role='SYSTEM_ADMIN',reads=0,writes=0;
+  let role='SYSTEM_ADMIN',reads=0,writes=0,checks=0;
   type Draft={workbookUrl:string;seasonLabel:string;from:string;to:string;revision:number};
   let saved:Draft|null=null;
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{...owner,role}}}));
@@ -22,10 +22,15 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     }else reads++;
     return r.fulfill({json:{draft:saved,publicationAvailable:false}});
   });
+  await page.route('**/api/v1/admin/sync/test-connection',r=>{
+    expect(r.request().method()).toBe('POST');expect(r.request().postDataJSON()).toEqual({expectedRevision:1});
+    return r.fulfill({json:{result:++checks===1?'access_denied':'read_access_verified',revision:1}});
+  });
   await page.route('**/api/v1/admin/sync/history?*',r=>r.fulfill({json:{logs:saved?[{id:'entry',actor:'Synthetic Admin',action:'SHEETS_DRAFT_SAVED',rowCount:null,from:saved.from,to:saved.to,occurredAt:'2026-12-27T18:00:00Z'}]:[],hasMore:false}}));
   await page.goto('/admin/?view=sync');
   await expect(page.getByRole('radio',{name:'Sync',exact:true})).toBeChecked();
   await expect(page.getByText('Not connected',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Test connection'})).toBeDisabled();
   await expect(page.getByRole('button',{name:'Sync now'})).toBeDisabled();
   await expect(page.getByRole('region',{name:'Student roster CSV'}).getByRole('button',{name:'Import CSV'})).toBeVisible();
   const configure=page.getByRole('button',{name:'Configure',exact:true});
@@ -50,6 +55,13 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('2027',{exact:true})).toBeVisible();
   expect(writes).toBe(1);
+  await page.getByRole('button',{name:'Test connection'}).click();
+  await expect(page.getByRole('status').filter({hasText:'Check that the Sheets API is enabled'})).toBeVisible();
+  await page.getByRole('button',{name:'Test connection'}).click();
+  await expect(page.getByText('Read access verified',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sync now'})).toBeDisabled();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync access verified phone.png',fullPage:true,animations:'disabled'});
+  expect(checks).toBe(2);
   await page.reload();
   await expect(page.getByRole('radio',{name:'Sync',exact:true})).toBeChecked();
   await expect(page.getByText('2027',{exact:true})).toBeVisible();

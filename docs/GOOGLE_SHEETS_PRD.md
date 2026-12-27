@@ -12,7 +12,7 @@ School administrators need attendance totals and the student roster in a Google 
 
 Data exposure is a primary concern. Bulk data transfers are reserved for technical System Admins; ordinary mentors continue their day-to-day attendance and roster responsibilities. Publish only the school-approved fields and only to a school-approved audience.
 
-This is a separate follow-on project, not a dependency of official attendance launch. The foundation implements the Sync sub-tab, restricted CSV transfers, transfer history and a saved but unverified workbook/season draft. Live Google authorization, publishing and scheduling are not implemented or enabled.
+This is a separate follow-on project, not a dependency of official attendance launch. The foundation implements the Sync sub-tab, restricted CSV transfers, transfer history and a saved but unverified workbook/season draft. The connection test authenticates with a server-side service account credential and checks workbook metadata using a read-only request. It does not prove write access or turn on publishing. Data publishing and scheduling are not implemented or enabled.
 
 ## 2. Scope and users
 

@@ -14,5 +14,6 @@ export default appRoot('majestic-lime-chipmunk', ({ provision }) => {
   const clientSecret = provision(variable.secret({ name: 'GOOGLE_CLIENT_SECRET' }));
   const sessionSecret = provision(variable.secret({ name: 'STARK_SESSION_SECRET' }));
   const bootstrapEmail = provision(variable.secret({ name: 'STARK_BOOTSTRAP_EMAIL' }));
-  provision(web, { id: 'web', deps: { db }, input: { clientId, clientSecret, sessionSecret, bootstrapEmail } });
+  const sheetsServiceAccount = provision(variable.secret({ name: 'GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON' }));
+  provision(web, { id: 'web', deps: { db }, input: { clientId, clientSecret, sessionSecret, bootstrapEmail, sheetsServiceAccount } });
 });

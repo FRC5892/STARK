@@ -16,6 +16,7 @@ export default compute({
     clientSecret: secretString(),
     sessionSecret: secretString(),
     bootstrapEmail: secretString(),
+    sheetsServiceAccount: secretString(),
   }),
   build: node({
     module: import.meta.url,
