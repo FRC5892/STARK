@@ -8,7 +8,7 @@ import { AdminDialog } from './admin-dialog.js';
 export const auditKeys={kiosk:['admin','kiosk-audit'],security:['admin','security-audit']} as const;
 type Kind=keyof typeof auditKeys;
 export type HistoryPage<T>={logs:T[];hasMore?:boolean};
-type Props<T>={kind:Kind;read:(page:number,signal:AbortSignal)=>Promise<HistoryPage<T>>;listClassName:string;renderEntry:(entry:T)=>ReactNode};
+type Props<T>={kind:Kind;read:(page:number,signal:AbortSignal)=>Promise<HistoryPage<T>>;renderEntry:(entry:T)=>ReactNode};
 
 export function AuditRecordDetails({fields}:{fields:ReadonlyArray<readonly [string,ReactNode]>}){
   return <DataList.Root size="1">
@@ -29,31 +29,52 @@ export function HistoryPagination({page,busy,hasNext,onPage}:{
   </Flex>;
 }
 
-function AuditEntries<T extends {id:string}>({kind,read,listClassName,renderEntry}:Props<T>){
+// Histories load only while open, with bounded pages and no cached private
+// data after close. Transfer history retains its existing focus refresh.
+export function useAdminHistoryPage<T>(key:readonly unknown[],read:(page:number,signal:AbortSignal)=>Promise<HistoryPage<T>>,refreshOnFocus=false) {
   const [page,setPage]=useState(1);
-  const audit=useQuery({
-    queryKey:[...auditKeys[kind],page],
-    queryFn:({signal})=>read(page,signal),
-    retry:false,
-    gcTime:0,
-    refetchOnWindowFocus:false,
-    refetchOnReconnect:false,
+  const history=useQuery({
+    queryKey:[...key,page],queryFn:({signal})=>read(page,signal),
+    retry:false,gcTime:0,refetchOnWindowFocus:refreshOnFocus,refetchOnReconnect:refreshOnFocus,
   });
+  return {history,page,setPage};
+}
+
+export function AdminHistoryContent<T>({history,subject,empty,children,loading,refreshLoading=false,retry=true,error}:{
+  history:ReturnType<typeof useAdminHistoryPage<T>>['history'];subject:string;empty?:string;
+  children:(entries:T[])=>ReactNode;loading?:string;refreshLoading?:boolean;retry?:boolean;error?:string;
+}) {
+  if(history.isPending||(refreshLoading&&history.isFetching))return <AdminLoading>{loading??'Loading '+subject+' history…'}</AdminLoading>;
+  if(history.isError){
+    const message=<AdminError>{error??'Could not load '+subject+' history'}</AdminError>;
+    return retry?<Flex direction="column" gap="2" align="start">{message}<AdminButton onClick={()=>void history.refetch()}>Retry</AdminButton></Flex>:message;
+  }
+  return history.data.logs.length?children(history.data.logs):<AdminEmptyState>{empty??'No '+subject+' history yet'}</AdminEmptyState>;
+}
+
+export function AdminHistoryList<T extends {id:string}>({entries,label,renderEntry,native=false,separate=true}:{
+  entries:T[];label:string;renderEntry:(entry:T)=>ReactNode;native?:boolean;separate?:boolean;
+}) {
+  if(native)return <Flex asChild direction="column" gap="3"><ul className="admin-history-list" aria-label={label}>
+    {entries.map((entry,index)=>separate?<Flex asChild key={entry.id} direction="column" gap="3"><li>
+      {index>0&&<Separator size="4"/>}{renderEntry(entry)}
+    </li></Flex>:<li key={entry.id}>{renderEntry(entry)}</li>)}
+  </ul></Flex>;
+  return <Flex direction="column" gap="3" role="list" aria-label={label}>
+    {entries.map((entry,index)=><Flex key={entry.id} direction="column" gap="3" role="listitem">
+      {separate&&index>0&&<Separator size="4"/>}{renderEntry(entry)}
+    </Flex>)}
+  </Flex>;
+}
+
+function AuditEntries<T extends {id:string}>({kind,read,renderEntry}:Props<T>){
+  const {history:audit,page,setPage}=useAdminHistoryPage(auditKeys[kind],read);
   const title=kind==='kiosk'?'Kiosk history':'User history';
   const subject=kind==='kiosk'?'kiosk':'user';
   return <Flex asChild direction="column" gap="3"><section aria-label={title+' entries'}>
-    {audit.isFetching||audit.isPending?<AdminLoading>Loading {subject} history…</AdminLoading>:
-      audit.isError?<Flex direction="column" gap="2" align="start">
-        <AdminError>Could not load {subject} history</AdminError>
-        <AdminButton onClick={()=>void audit.refetch()}>Retry</AdminButton>
-      </Flex>:
-      !audit.data.logs.length?<AdminEmptyState>{kind==='kiosk'?'No kiosk history yet':'No user history yet'}</AdminEmptyState>:
-      <Flex asChild direction="column" gap="3"><ul className={listClassName} aria-label={title}>
-        {audit.data.logs.map((entry,index)=><Flex asChild key={entry.id} direction="column" gap="3"><li>
-          {index>0&&<Separator size="4"/>}
-          {renderEntry(entry)}
-        </li></Flex>)}
-      </ul></Flex>}
+    <AdminHistoryContent history={audit} subject={subject} refreshLoading>
+      {entries=><AdminHistoryList entries={entries} label={title} native renderEntry={renderEntry}/>}
+    </AdminHistoryContent>
     <HistoryPagination page={page} busy={audit.isFetching} hasNext={audit.data?.hasMore} onPage={setPage}/>
   </section></Flex>;
 }

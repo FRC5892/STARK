@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Box, Button, Checkbox, DropdownMenu, Flex, IconButton, SegmentedControl, Spinner, Switch, Table, Text } from '@radix-ui/themes';
+import { Badge, Box, Button, Card, Checkbox, DropdownMenu, Flex, Grid, IconButton, SegmentedControl, Spinner, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 import { FormPrimaryButton, FormEvenControlForm, FormEvenControlPanel, formSectionGap, formControlHeight } from '../../../packages/shared/ui/radix-form.js';
@@ -87,6 +87,7 @@ export function AdminBinaryControl({label,checked,disabled,onCheckedChange,offLa
 const availabilityLabels={active:'Active',disabled:'Disabled'} as const;
 const statusBadgeProps={
   active:{label:availabilityLabels.active,color:'jade',variant:'soft'},
+  inactive:{label:'Inactive',color:'gray',variant:'outline'},
   disabled:{label:availabilityLabels.disabled,color:'gray',variant:'outline'},
   pending:{label:'Pending',color:'amber',variant:'soft',title:'Awaiting first sign-in'},
   revoked:{label:'Revoked',color:'red',variant:'outline'},
@@ -229,4 +230,25 @@ export function AdminTableRow({align='center',...props}:ComponentProps<typeof Ta
 
 export function AdminLoading({children,page=false}:{children:ReactNode;page?:boolean}) {
   return <Flex className={page?"admin-page-copy":undefined} align="center" gap="2" role="status"><Spinner/><Text>{children}</Text></Flex>;
+}
+
+// Keep list semantics, surface and size consistent across record views.
+// Callers own record-specific content and actions, not the card styling.
+export function AdminRecordList({label,children}:{label:string;children:ReactNode}) {
+  return <Flex direction="column" gap="3" role="list" aria-label={label}>{children}</Flex>;
+}
+export function AdminRecordCard(props:Omit<ComponentProps<typeof Card>,'size'|'variant'|'role'>) {
+  return <Card {...props} size="2" variant="surface" role="listitem"/>;
+}
+export function AdminIdentityActionCard({identity,status,action,...props}:Omit<ComponentProps<typeof AdminRecordCard>,'children'>&{identity:ReactNode;status:ReactNode;action:ReactNode}) {
+  return <AdminRecordCard {...props}><Grid columns="minmax(0, 1fr) auto" gap="3">
+    {identity}<Flex direction="column" align="end" justify="between" gap="2">{status}{action}</Flex>
+  </Grid></AdminRecordCard>;
+}
+export function AdminDataTable({caption,children}:{caption:string;children:ReactNode}) {
+  return <Table.Root variant="surface" size="2"><caption className="admin-section-heading">{caption}</caption>{children}</Table.Root>;
+}
+export function AdminSubmitActions({onCancel,cancelDisabled,submitDisabled,children}:{onCancel:()=>void;cancelDisabled?:boolean;submitDisabled?:boolean;children:ReactNode}) {
+  return <><AdminButton disabled={cancelDisabled} onClick={onCancel}>Cancel</AdminButton>
+    <AdminPrimaryButton type="submit" disabled={submitDisabled}>{children}</AdminPrimaryButton></>;
 }

@@ -1,16 +1,17 @@
+import { StudentIdentityTextField, studentIdentityFields } from '../../../packages/shared/ui/student-fields.js';
 import {useMemo,useRef,useState,type FormEvent,type Dispatch,type SetStateAction} from 'react';
-import {Badge,Card,Flex,Heading,Separator,Table,Text} from '@radix-ui/themes';
+import { Badge, Flex, Heading, Table, Text } from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError,adminFailure} from './admin-api.js';
-import {AdminPageText,AdminMenuFlow,AdminButton,AdminLoading,AdminEmptyState,AdminError,AdminFormActions,AdminEvenControlForm,AdminEvenControlPanel,AdminPrimaryButton,AdminTableRow,AdminTextField,AdminTimestamp} from './admin-controls.js';
+import { AdminPageText, AdminMenuFlow, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminTableRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminRecordList, AdminRecordCard, AdminSubmitActions } from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {useMediaQuery} from './use-media-query.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
-import {AdminHistoryMenu,AuditRecordDetails,HistoryPagination,type HistoryPage} from './admin-audit.js';
+import {AdminHistoryMenu,AuditRecordDetails,HistoryPagination,AdminHistoryContent,AdminHistoryList,useAdminHistoryPage,type HistoryPage} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
-import {officialStudentName,studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
+import {officialStudentName} from '../../../packages/shared/src/student-identity.js';
 
 const base='/api/v1/admin/enrollment';
 type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:string|null};
@@ -90,8 +91,6 @@ function ShareEnrollment({url,name,onBack}:{url:string;name:string;onBack:()=>vo
 function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;busy:boolean;
   onApprove:(draft:Draft)=>void;onReject:()=>void;onBack:()=>void}){
   const [draft,setDraft]=useState(()=>draftFor(item));
-  const keys=[['externalId','Student ID'],['firstName','First name'],['lastName','Last name'],
-    ['preferredName','Preferred first name (optional)'],['graduationYear','Graduation year']] as const;
   const currentDetail=(key:keyof Draft)=>{
     if(!item.current)return undefined;
     const value=item.current[key];
@@ -105,15 +104,11 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
         {item.current&&<Text size="2">Student status: {item.current.active?'Active':'Inactive'}. Approving updates the student’s details without changing attendance</Text>}
       </Flex>}
       leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}
-      actions={<><AdminButton disabled={busy} onClick={onBack}>Cancel</AdminButton>
-        <AdminPrimaryButton type="submit" disabled={busy}>{busy?'Saving…':'Approve'}</AdminPrimaryButton></>}>
-      {keys.map(([key,label])=>key==='graduationYear'?
-        <FormGraduationYearField key={key} labelDetail={currentDetail(key)} required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
-          value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>:
-        <AdminTextField key={key} label={label} labelDetail={currentDetail(key)} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
-          inputMode={key==='externalId'?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
-          maxLength={key==='externalId'?studentIdMaxLength:100} required={key!=='preferredName'}
-          readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>)}
+      actions={<AdminSubmitActions cancelDisabled={busy} onCancel={onBack} submitDisabled={busy}>{busy?'Saving…':'Approve'}</AdminSubmitActions>}>
+      {studentIdentityFields.map(key=><StudentIdentityTextField key={key} field={key} labelDetail={currentDetail(key)} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
+        readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>)}
+      <FormGraduationYearField labelDetail={currentDetail('graduationYear')} required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}
+        value={draft.graduationYear} disabled={busy} onValueChange={year=>setDraft(v=>({...v,graduationYear:year}))}/>
     </AdminEvenControlForm>;
 
 }
@@ -232,17 +227,16 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
       {data&&data.pending.length>0&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment reviews">
       <Heading as="h3" size="3" className="admin-page-copy">Needs review</Heading>
       {compact?
-            <Flex direction="column" gap="3" role="list" aria-label="Enrollment submissions">
-              {data.pending.map(item=><Card key={item.id} size="2" variant="surface" role="listitem">
+            <AdminRecordList label="Enrollment submissions">
+              {data.pending.map(item=><AdminRecordCard key={item.id}>
                 <Flex direction="column" gap="2">
                   <Text weight="medium" style={{overflowWrap:'anywhere'}}>{officialStudentName(item)}</Text>
                   <Text size="2" color="gray">{reasons[item.reason]??'Needs mentor review'}</Text>
                   <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
                   <Flex justify="end">{reviewAction(item)}</Flex>
                 </Flex>
-              </Card>)}
-            </Flex>:<Table.Root variant="surface" size="2">
-              <caption className="admin-section-heading">Enrollment submissions</caption>
+              </AdminRecordCard>)}
+            </AdminRecordList>:<AdminDataTable caption="Enrollment submissions">
               <Table.Header><Table.Row><Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
               <Table.Body>{data.pending.map(item=><AdminTableRow key={item.id} align="start">
@@ -251,13 +245,13 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 <Table.Cell><Text style={{overflowWrap:'anywhere'}}>{sessionNames.get(item.sessionId)??'Enrollment session'}</Text></Table.Cell>
                 <Table.Cell justify="end">{reviewAction(item)}</Table.Cell>
               </AdminTableRow>)}</Table.Body>
-            </Table.Root>}
+            </AdminDataTable>}
       </section></Flex>}
       {data&&<Flex asChild direction="column" gap="3"><section aria-label="Enrollment sessions">
           <Heading as="h3" size="3" className="admin-page-copy">Sessions</Heading>
           {data.sessions.length===0?<AdminEmptyState page>No enrollment sessions yet</AdminEmptyState>:compact?
-            <Flex direction="column" gap="3" role="list" aria-label="Sessions">
-              {data.sessions.map(session=><Card key={session.id} size="2" variant="surface" role="listitem">
+            <AdminRecordList label="Sessions">
+              {data.sessions.map(session=><AdminRecordCard key={session.id}>
                 <Flex direction="column" gap="2">
                   <Flex justify="between" align="start" gap="2"><Text weight="medium" style={{overflowWrap:'anywhere'}}>{session.name}</Text>{statusBadge(session)}</Flex>
                   <Flex justify="between" align="center" gap="2" wrap="wrap">
@@ -265,9 +259,8 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                   </Flex>
                   {sessionActions(session)}
                 </Flex>
-              </Card>)}
-            </Flex>:<Table.Root variant="surface" size="2">
-              <caption className="admin-section-heading">Sessions</caption>
+              </AdminRecordCard>)}
+            </AdminRecordList>:<AdminDataTable caption="Sessions">
               <Table.Header><Table.Row><Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Enrolled</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Date</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
@@ -276,13 +269,13 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 <Table.Cell>{statusBadge(session)}</Table.Cell><Table.Cell>{enrolledBadge(session)}</Table.Cell>
                 <Table.Cell><Text color="gray">{dateText(session)}</Text></Table.Cell><Table.Cell>{sessionActions(session)}</Table.Cell>
               </AdminTableRow>)}</Table.Body>
-            </Table.Root>}
+            </AdminDataTable>}
         </section></Flex>}
       {dialogOpen&&<AdminDialog id="enrollment-dialog" formLayout={adding||!!selected}
         title={adding?'Add session':selected?'Review enrollment':'Share enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
         {adding?<AdminEvenControlForm onSubmit={openSession}
           data-reload-dirty={!!name||hours!=='24'} data-reload-busy={busy}
-          actions={<><AdminButton disabled={busy} onClick={dismiss}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy}>{busy?'Opening…':'Open session'}</AdminPrimaryButton></>}>
+          actions={<AdminSubmitActions cancelDisabled={busy} onCancel={dismiss} submitDisabled={busy}>{busy?'Opening…':'Open session'}</AdminSubmitActions>}>
           <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
           <AdminTextField label="Expires in hours" type="number" min={1} max={24} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
         </AdminEvenControlForm>:selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
@@ -296,28 +289,18 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
 }
 
 function EnrollmentHistory(){
-  const [page,setPage]=useState(1);
-  const history=useQuery({
-    queryKey:['admin','enrollment-history',page],
-    queryFn:({signal})=>adminJson<HistoryPage<History>>(base+'/history?page='+page,{signal,errorMessage:enrollmentError}),
-    retry:false,gcTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false,
-  });
+  const {history,page,setPage}=useAdminHistoryPage(['admin','enrollment-history'],
+    (page,signal)=>adminJson<HistoryPage<History>>(base+'/history?page='+page,{signal,errorMessage:enrollmentError}));
   return <Flex direction="column" gap="3" role="region" aria-label="Enrollment history entries">
-            {history.isPending?<AdminLoading>Loading enrollment history…</AdminLoading>:
-            history.isError?<Flex direction="column" align="start" gap="2"><AdminError>Could not load enrollment history</AdminError><AdminButton onClick={()=>void history.refetch()}>Retry</AdminButton></Flex>:
-            history.data.logs.length===0?<AdminEmptyState>No enrollment history yet</AdminEmptyState>:
-              <Flex direction="column" gap="3" role="list" aria-label="Enrollment history">
-                {history.data.logs.map((item,index)=><Flex key={item.id} direction="column" gap="3" role="listitem">
-                  {index>0&&<Separator size="4"/>}
-                  <AuditRecordDetails fields={[
+    <AdminHistoryContent history={history} subject="enrollment">
+      {entries=><AdminHistoryList entries={entries} label="Enrollment history" renderEntry={item=><AuditRecordDetails fields={[
                     ['Student',officialStudentName(item)],
                     ['Session',item.sessionName],
                     ['Status',statuses[item.status]??item.status],
                     ['Submitted',new Date(item.submittedAt).toLocaleString()],
                     ...(item.reviewedAt?[['Reviewed',new Date(item.reviewedAt).toLocaleString()] as const]:[]),
-                  ]}/>
-                </Flex>)}
-              </Flex>}
-            <HistoryPagination page={page} busy={history.isFetching} hasNext={history.data?.hasMore} onPage={setPage}/>
-          </Flex>;
+                  ]}/>}/>}
+    </AdminHistoryContent>
+    <HistoryPagination page={page} busy={history.isFetching} hasNext={history.data?.hasMore} onPage={setPage}/>
+  </Flex>;
 }

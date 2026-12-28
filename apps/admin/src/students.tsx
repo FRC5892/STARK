@@ -1,17 +1,18 @@
+import { StudentIdentityTextField, type StudentIdentityField } from '../../../packages/shared/ui/student-fields.js';
 import { historyActionLabel,studentHistoryValue } from './history-language.js';
 import { useAdminFilter } from './admin-filters.js';
-import { Badge, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
+import { DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminButton, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
-import { useQuery,useQueryClient } from '@tanstack/react-query';
-import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
+import { AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminIdentityActionCard, AdminStatusBadge, AdminSubmitActions } from './admin-controls.js';
+import { useQueryClient } from '@tanstack/react-query';
+import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useRef, useState, type FormEvent } from 'react';
 import { studentsResource, useStudentPage } from './data-provider.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson,adminFailure } from './admin-api.js';
 import { FormGraduationYearField, FormFieldHint } from '../../../packages/shared/ui/radix-form.js';
-import {displayStudentName as name,studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
+import {displayStudentName as name} from '../../../packages/shared/src/student-identity.js';
 import { useMediaQuery } from './use-media-query.js';
 import './students.css';
 
@@ -80,21 +81,18 @@ export function StudentManagement({accountId}:{accountId:string}) {
       setError(adminFailure(cause,messages,'Could not confirm the save. Reload the app before trying again'));
     }finally{setSaving(false);}
   }
-  function field(key:'externalId'|'firstName'|'lastName'|'preferredName',label:string,required=false) {
-    const numeric=key==='externalId';
-    return <AdminTextField label={label} value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
-        required={required} disabled={saving||(key==='externalId'&&editing?.firstName===null)} inputMode={numeric?'numeric':undefined} pattern={key==='externalId'?studentIdPattern:undefined}
-        maxLength={key==='externalId'?studentIdMaxLength:100} autoComplete="off" />;
+  function field(key:StudentIdentityField) {
+    return <StudentIdentityTextField field={key} value={draft[key]} data-reload-value={baseline[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.value}))}
+        disabled={saving||(key==='externalId'&&editing?.firstName===null)} autoComplete="off"/>;
   }
   const submitLabel=editing?(saving?'Saving…':'Save'):(saving?'Adding…':'Add');
   const rosterForm = <AdminEvenControlForm onSubmit={save} beforeActions={error&&<AdminError>{error}</AdminError>}
-      actions={<><AdminButton disabled={saving} onClick={()=>open(undefined)}>Cancel</AdminButton>
-        <AdminPrimaryButton type="submit" disabled={saving||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminPrimaryButton></>}>
-      {field('externalId','Student ID',true)}
-      {field('firstName','First name',true)}
-      {field('lastName','Last name',true)}
+      actions={<AdminSubmitActions cancelDisabled={saving} onCancel={()=>open(undefined)} submitDisabled={saving||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminSubmitActions>}>
+      {field('externalId')}
+      {field('firstName')}
+      {field('lastName')}
       <Flex direction="column">
-        {field('preferredName','Preferred first name (optional)')}
+        {field('preferredName')}
         <FormFieldHint>{draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}</FormFieldHint>
         <FormGraduationYearField allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
       </Flex>
@@ -102,7 +100,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
     </AdminEvenControlForm>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students;
-  const status=(s:Student)=><Badge radius="full" color={s.active?"jade":"gray"} variant={s.active?"soft":"outline"} size="1">{s.active?"Active":"Inactive"}</Badge>;
+  const status=(s:Student)=><AdminStatusBadge state={s.active?"active":"inactive"}/>;
   const identity=(s:Student)=><Flex direction="column" gap="1" minWidth="0">
     <Text weight="medium">{name(s)||"Details pending"}</Text>
     {s.preferredName&&s.preferredName!==s.firstName&&<Text size="2" color="gray">Official name: {s.firstName} {s.lastName}</Text>}
@@ -122,18 +120,9 @@ export function StudentManagement({accountId}:{accountId:string}) {
         </AdminMenuFlow>
         {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app'}</AdminError>}
         {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page>{total===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
-        {visible.length>0&&(compact?<Flex direction="column" gap="3" role="list" aria-label="Students">
-          {visible.map(s=><Card key={s.id} size="2" variant="surface" role="listitem">
-            <Grid columns="minmax(0, 1fr) auto" gap="3">
-              {identity(s)}
-              <Flex direction="column" align="end" justify="between" gap="2">
-                {status(s)}
-                {editButton(s)}
-              </Flex>
-            </Grid>
-          </Card>)}
-        </Flex>:<Table.Root variant="surface" size="2">
-          <caption className="admin-section-heading">Students</caption>
+        {visible.length>0&&(compact?<AdminRecordList label="Students">
+          {visible.map(s=><AdminIdentityActionCard key={s.id} identity={identity(s)} status={status(s)} action={editButton(s)}/>)}
+        </AdminRecordList>:<AdminDataTable caption="Students">
           <Table.Header><Table.Row><Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Student ID</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Graduation year</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
           <Table.Body>{visible.map(s=><AdminTableRow key={s.id}>
             <Table.RowHeaderCell>{identity(s)}</Table.RowHeaderCell>
@@ -142,7 +131,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
             <Table.Cell>{status(s)}</Table.Cell>
             <Table.Cell justify="end">{editButton(s)}</Table.Cell>
           </AdminTableRow>)}</Table.Body>
-        </Table.Root>)}
+        </AdminDataTable>)}
         {opening&&<AdminLoading>Loading student details…</AdminLoading>}
         {error&&editing===undefined&&<AdminError>{error}</AdminError>}
         <HistoryPagination page={page} busy={isFetching} hasNext={meta?.hasMore===true} onPage={setPage}/>
@@ -158,18 +147,11 @@ export function StudentManagement({accountId}:{accountId:string}) {
 }
 
 function StudentHistory({studentId}:{studentId:string}){
-  const [page,setPage]=useState(1);
-  const audit=useQuery({
-    queryKey:['admin','student-history',studentId,page],
-    queryFn:({signal})=>adminJson<HistoryPage<Audit>>('/api/v1/admin/students/'+studentId+'/audit?page='+page,{signal}),
-    retry:false,gcTime:0,refetchOnWindowFocus:false,refetchOnReconnect:false,
-  });
-  const content=audit.isPending?<AdminLoading>Loading student history…</AdminLoading>:
-    audit.isError?<Flex direction="column" gap="2" align="start">
-    <AdminError>Could not load student history</AdminError>
-    <AdminButton onClick={()=>void audit.refetch()}>Retry</AdminButton>
-  </Flex>:
-    !audit.data.logs.length?<AdminEmptyState>No student history yet</AdminEmptyState>:
-    <Flex asChild direction="column" gap="3"><ul className="student-list" aria-label="Student change history">{audit.data.logs.map(a=><li key={a.id}><strong>{historyActionLabel(a.action)}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{studentHistoryValue(k,a.before[k])} → </>}{studentHistoryValue(k,a.after[k])}</DataList.Value></DataList.Item>)}</DataList.Root></li>)}</ul></Flex>;
+  const {history:audit,page,setPage}=useAdminHistoryPage(['admin','student-history',studentId],
+    (page,signal)=>adminJson<HistoryPage<Audit>>('/api/v1/admin/students/'+studentId+'/audit?page='+page,{signal}));
+  const content=<AdminHistoryContent history={audit} subject="student">
+    {entries=><AdminHistoryList entries={entries} label="Student change history" native separate={false} renderEntry={a=><><strong>{historyActionLabel(a.action)}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{studentHistoryValue(k,a.before[k])} → </>}{studentHistoryValue(k,a.after[k])}</DataList.Value></DataList.Item>)}</DataList.Root></>}/>}
+  </AdminHistoryContent>;
+
   return <>{content}<HistoryPagination page={page} busy={audit.isFetching} hasNext={audit.data?.hasMore} onPage={setPage}/></>;
 }

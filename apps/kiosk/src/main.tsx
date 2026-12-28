@@ -1,3 +1,4 @@
+import { StarkPageTitle, RefreshIcon } from '../../../packages/shared/ui/brand-components.js';
 import { useCallback,useEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { appFetch,currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
@@ -208,9 +209,9 @@ function Kiosk(){
   const canReload=!busy&&!pair&&connection!=='offline';
   const refreshStatus=canRefresh&&!update;
   const headerAction=update?'Update':canRefresh?'Refresh kiosk status and roster':'Reload app';
-  return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading">
+  return <main className="stark-ui kiosk-shell" data-reload-busy={busy||!!pair}><header className="stark-heading stark-heading-grid">
     <div className="kiosk-title-row">
-      <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Kiosk</h1>
+      <StarkPageTitle app="Kiosk"/>
     </div>
     <div className="kiosk-header-actions">
     <button ref={refreshStatus?keypadAction:reloadButton} type="button" className="stark-icon-button" data-update-ready={update?true:undefined}
@@ -218,7 +219,7 @@ function Kiosk(){
       disabled={refreshStatus?busy:!canReload}
       onMouseDown={event=>{if(refreshStatus&&document.activeElement?.matches('[data-reload-idle-focus]'))event.preventDefault();}}
       onClick={()=>{if(refreshStatus){void refresh();invalidateRoster();}else reloadApp();}}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 1 0-2.34 6.66M20 4v7h-7"/></svg>
+      <RefreshIcon/>
     </button>
     {refreshStatus&&<button ref={reloadButton} type="button" className="stark-icon-button kiosk-header-reset" aria-label="Reset screen" title="Reset screen"
       disabled={!canReload} onClick={()=>reloadApp()}>Reset</button>}

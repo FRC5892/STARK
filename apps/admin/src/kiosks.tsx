@@ -1,9 +1,9 @@
 import { historyActionLabel,kioskHistoryDetails } from './history-language.js';
 import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { useMediaQuery } from './use-media-query.js';
-import { Card, DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
+import { DataList, Flex, Heading, IconButton, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminPageText, AdminMenuFlow, AdminPrimaryButton, AdminLoading, AdminEmptyState, type AdminAddAction, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow, AdminTimestamp } from './admin-controls.js';
+import { AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, type AdminAddAction, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminTextField, AdminError, AdminTableRow, AdminTimestamp, AdminDataTable, AdminRecordList, AdminRecordCard, AdminSubmitActions } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useEffect,useRef,useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -49,7 +49,7 @@ function KioskStatus({device}:{device:Device}){
 }
 
 function KioskIdentity({device,compact=false}:{device:Device;compact?:boolean}){
-  return <Flex direction="column" gap="1" minWidth="0" className="kiosk-device-name">
+  return <Flex direction="column" gap="1" minWidth="0" className="kiosk-device-name admin-record-identity">
     {compact?<Heading as="h3" size="3">{device.label}</Heading>:<Text weight="medium">{device.label}</Text>}
     <Text size="2" color="gray" weight="regular">Last seen: {device.lastSeenAt?<AdminTimestamp value={device.lastSeenAt}/>:'Not connected yet'}</Text>
   </Flex>;
@@ -96,7 +96,7 @@ async function readKioskAudit(page:number,signal:AbortSignal) {
 }
 
 function KioskAudit({devices,addAction,menuRef}:{devices:Device[]|undefined;addAction:AdminAddAction;menuRef:RefObject<HTMLButtonElement|null>}){
-  return <AdminAudit kind="kiosk" addAction={addAction} menuRef={menuRef} read={readKioskAudit} listClassName="kiosk-audit-list" renderEntry={log=>
+  return <AdminAudit kind="kiosk" addAction={addAction} menuRef={menuRef} read={readKioskAudit} renderEntry={log=>
     <AuditRecordDetails fields={[
       ['Time',new Date(log.occurredAt).toLocaleString()],
       ['Action',historyActionLabel(log.action)],
@@ -236,8 +236,8 @@ export function KioskManagement(){
         {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app'}</AdminError>}
         {!devices?(!listError&&(isFetching?<AdminLoading page>Loading kiosks…</AdminLoading>:<AdminError page>Could not load kiosks</AdminError>)):
           devices.length===0?<AdminEmptyState page>No kiosks yet</AdminEmptyState>:
-          compact?<Flex direction="column" gap="3" role="list" aria-label="Registered kiosks">
-            {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><Card size="2" variant="surface" role="listitem" data-kiosk-record={device.id}>
+          compact?<AdminRecordList label="Registered kiosks">
+            {devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><AdminRecordCard data-kiosk-record={device.id}>
               <Flex direction="column" gap="3">
                 <Flex align="start" justify="between" gap="3"><KioskIdentity device={device} compact/><KioskStatus device={device}/></Flex>
                 <Separator size="4"/>
@@ -245,10 +245,9 @@ export function KioskManagement(){
                 {testControl(device,test)}
                 {device.status!=='revoked'&&<><Separator size="4"/>{actions(device)}</>}
               </Flex>
-            </Card>}</KioskListedTest>)}
-          </Flex>:
-          <Table.Root variant="surface" size="2">
-            <caption className="admin-section-heading">Registered kiosks</caption>
+            </AdminRecordCard>}</KioskListedTest>)}
+          </AdminRecordList>:
+          <AdminDataTable caption="Registered kiosks">
             <Table.Header><Table.Row>
               <Table.ColumnHeaderCell>Kiosk</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
@@ -263,11 +262,11 @@ export function KioskManagement(){
               <Table.Cell>{testControl(device,test)}</Table.Cell>
               <Table.Cell>{actions(device)}</Table.Cell>
             </AdminTableRow>}</KioskListedTest>)}</Table.Body>
-          </Table.Root>}
+          </AdminDataTable>}
       </section>
       {showAdd&&<AdminDialog formLayout id="kiosk-add-dialog" title="Add kiosk" description="Open the kiosk page on the device and generate a pairing code. Enter it here within 10 minutes" onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
         <AdminEvenControlForm aria-labelledby="kiosk-add-dialog-title" onSubmit={pair} feedback={feedback('pair')}
-          actions={<><AdminButton disabled={busy} onClick={closeAdd}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
+          actions={<AdminSubmitActions cancelDisabled={busy} onCancel={closeAdd} submitDisabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminSubmitActions>}>
           <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>
           <AdminTextField label="Kiosk name" data-reload-value="" value={label} onChange={e=>setLabel(e.target.value)} maxLength={80} required disabled={busy}/>
         </AdminEvenControlForm>
@@ -276,8 +275,7 @@ export function KioskManagement(){
         <AdminEvenControlForm aria-labelledby="kiosk-edit-dialog-title" onSubmit={saveEdit} feedback={feedback('edit')}
           leading={<AdminButton color="red" disabled={busy||!editedDevice||editedDevice.status==='revoked'}
               onClick={()=>{if(editedDevice)revoke(editedDevice);}}>Revoke</AdminButton>}
-          actions={<><AdminButton disabled={actionBusy} onClick={closeEdit}>Cancel</AdminButton>
-              <AdminPrimaryButton type="submit" disabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminPrimaryButton></>}>
+          actions={<AdminSubmitActions cancelDisabled={actionBusy} onCancel={closeEdit} submitDisabled={busy||!editedDevice||editedDevice.status==='revoked'||!editDirty||!draft.value.trim()}>{actionBusy?'Saving…':'Save'}</AdminSubmitActions>}>
               <AdminTextField label="Kiosk name" value={draft.value} data-reload-value={draft.original}
                   onChange={e=>setDraft({...draft,value:e.target.value})} maxLength={80} required disabled={busy||editedDevice?.status==='revoked'}/>
               <AdminAvailabilityField label="Kiosk status" checked={draft.enabled}

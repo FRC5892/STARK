@@ -1,5 +1,5 @@
 import {rosterPage} from './roster-fixture';
-import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields} from './shared-form-checks';
 import {test,expect} from '@playwright/test';
 
 test('mentor can manage student roster on phone and wider display',async({page})=>{
@@ -144,8 +144,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expectLargeActions(addStudent);
   await expectEvenControlRows(addStudent,6);
   const studentId=addStudent.getByRole('textbox',{name:'Student ID',exact:true});
-  await expect(studentId).toHaveAttribute('inputmode','numeric');
-  await expect(studentId).toHaveAttribute('pattern','[0-9]+');
+  await expectStudentIdentityFields(addStudent,'off');
   await studentId.fill('000123');
   await page.getByLabel('First name',{exact:true}).fill('Another');
   await page.getByLabel('Last name',{exact:true}).fill('Synthetic');

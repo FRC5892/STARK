@@ -1,54 +1,21 @@
+import { defaultRange, validDate, validStoredRange, ReportDateField } from './admin-date.js';
 import { useAdminFilter } from './admin-filters.js';
-import { Box, Card, DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
-import { useState, type ComponentProps, type FormEvent } from 'react';
-import { AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminTableRow, AdminTextField, adminFilterLayoutProps } from './admin-controls.js';
+import { DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
+import { useState, type FormEvent } from 'react';
+import { AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminRecordCard } from './admin-controls.js';
 import { useAttendanceReportPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { isReportSort,type ReportSort } from '@stark/shared';
 import { HoursFilterMenu,HoursFilterBadges,defaultHoursBounds,validHoursBounds,validHoursSearch,hasHoursFilters,type HoursFilters } from './hours-report-filters.js';
 
-export type ReportRange={from:string;to:string};
 type ReportRow={
   id:string;studentName:string;completedMs:number;approvedMs:number;pendingCount:number;
   totalMs:number;meetingCount:number;sessionCount:number;lastAttendedDay:string|null;
 };
-const central='America/Chicago';
-const centralDay=new Intl.DateTimeFormat('en-US',{timeZone:central,year:'numeric',month:'2-digit',day:'2-digit'});
 const dayDisplay=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
 const hours=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const formatHours=(ms:number)=>hours.format(ms/3_600_000);
 const displayDay=(iso:string)=>dayDisplay.format(new Date(iso+'T00:00:00Z'));
-
-export function defaultRange():ReportRange {
-  const parts=centralDay.formatToParts(new Date());
-  const value=(kind:string)=>parts.find(part=>part.type===kind)?.value;
-  const month=`${value('year')}-${value('month')}`;
-  return {from:month+'-01',to:month+'-'+value('day')};
-}
-
-export function validDate(value:unknown):value is string {
-  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000-'))return false;
-  const date=new Date(value+'T00:00:00Z');
-  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
-}
-
-export function validStoredRange(value:unknown):value is ReportRange {
-  if(!value||typeof value!=='object')return false;
-  const range=value as Partial<ReportRange>;
-  return validDate(range.from)&&validDate(range.to)&&range.from<=range.to;
-}
-
-export function ReportDateField(props:Pick<ComponentProps<typeof AdminTextField>,'label'|'value'|'onChange'|'disabled'>) {
-  return <Box position="relative" className="admin-date-field">
-    <AdminTextField {...props} type="date" required/>
-    <svg className="attendance-report-date-icon" width="16" height="16" viewBox="0 0 24 24"
-      fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
-      strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
-      <path d="M7.5 3v4m9-4v4m-13 3h17"/>
-    </svg>
-  </Box>;
-}
 
 function Participation({row}:{row:ReportRow}) {
   return <>{row.meetingCount} {row.meetingCount===1?'meeting':'meetings'} · {row.sessionCount} {row.sessionCount===1?'session':'sessions'}</>;
@@ -59,8 +26,7 @@ function Participation({row}:{row:ReportRow}) {
 const lastAttendedLabel=(row:ReportRow)=>validDate(row.lastAttendedDay)?displayDay(row.lastAttendedDay):'No attendance for these dates';
 
 function ReportsTable({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:boolean}) {
-  return <Table.Root variant="surface" size="2">
-    <caption className="admin-section-heading">Attendance totals by student</caption>
+  return <AdminDataTable caption="Attendance totals by student">
     <Table.Header><Table.Row>
       <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Hours</Text></Table.ColumnHeaderCell>
@@ -80,12 +46,12 @@ function ReportsTable({rows,showLastAttended}:{rows:ReportRow[];showLastAttended
       <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
       <Table.Cell><Participation row={row}/></Table.Cell>
     </AdminTableRow>)}</Table.Body>
-  </Table.Root>;
+  </AdminDataTable>;
 }
 
 function ReportCards({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:boolean}) {
-  return <Flex direction="column" gap="3" role="list" aria-label="Attendance totals by student">
-    {rows.map(row=><Card key={row.id} size="2" role="listitem" aria-label={row.studentName}>
+  return <AdminRecordList label="Attendance totals by student">
+    {rows.map(row=><AdminRecordCard key={row.id} aria-label={row.studentName}>
       <Flex direction="column" gap="3">
         <Flex align="baseline" justify="between" gap="2" wrap="wrap">
           <Text weight="bold">{row.studentName}</Text>
@@ -99,8 +65,8 @@ function ReportCards({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:
           {showLastAttended&&<DataList.Item><DataList.Label>Last attended</DataList.Label><DataList.Value>{lastAttendedLabel(row)}</DataList.Value></DataList.Item>}
         </DataList.Root>
       </Flex>
-    </Card>)}
-  </Flex>;
+    </AdminRecordCard>)}
+  </AdminRecordList>;
 }
 
 export function AttendanceReports({accountId}:{accountId:string}) {

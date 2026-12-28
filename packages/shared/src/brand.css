@@ -116,6 +116,8 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   gap: var(--stark-space-4);
 }
 .stark-heading > div { min-width: 0; }
+.stark-heading-grid { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+.stark-heading-grid .stark-page-title { margin:0; }
 .stark-header-meta {
   display:grid;
   grid-template-columns:minmax(0,max-content) max-content;
