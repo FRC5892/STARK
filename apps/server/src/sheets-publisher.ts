@@ -251,7 +251,7 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     const checked=markerResult(sheets,targets,email,value,owners);
     return checked==='verify_owner'?'write_unconfirmed_owner':checked;
   };
-  const reportState=async(sheets:Sheet[]):Promise<'missing'|'ready'|UnconfirmedResult>=>{
+  const reportState=async(sheets:Sheet[]):Promise<'missing'|'missing_report'|'ready'|UnconfirmedResult>=>{
     if(!report||!index)return 'ready';
     const reportSheet=sheets.find(s=>s.properties.sheetId===report.reportId);
     const indexSheet=find(sheets,index);
@@ -261,11 +261,14 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     if(reportSheet&&(reportSheet.properties.sheetType!=='GRID'||
       appMetadata(reportSheet,metadataKey).length!==1||
       appMetadata(reportSheet,metadataKey)[0]!.metadataValue!==report.ownership+':report'))return 'write_unconfirmed_report';
-    // A staff-deleted report must not be silently recreated. Its protected
-    // index proves the starter pair was installed atomically. A renamed
-    // report is also left alone, including all its staff-authored content.
+    // Sample sync is an explicit rehearsal. If the managed report is gone
+    // but the owned, protected index is intact, a new confirmed sample sync
+    // can restore just the missing report. Never adopt a colliding staff tab
+    // or overwrite a renamed/existing report. This is not a live-report policy.
     const result=await verify(sheets,index.marker,[index]);
-    return result==='published'?'ready':result;
+    if(result!=='published')return result;
+    if(reportSheet)return 'ready';
+    return sheets.some(s=>sameTitle(s.properties.title,report.reportTitle))?'write_unconfirmed_report':'missing_report';
   };
   const before=await read();
   if(typeof before==='string')return verifyOnly?'write_unconfirmed_response':before;
@@ -275,10 +278,10 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     const state=await reportState(before);
     // An interrupted job created on a prior release could have no report.
     // No write is permitted during recovery. A later refresh installs it.
-    return state==='ready'||state==='missing'?'published':state;
+    return state==='ready'||state==='missing'||state==='missing_report'?'published':state;
   }
   const state=await reportState(before);
-  if(state!=='ready'&&state!=='missing')return state==='write_unconfirmed_owner'?'owner_verification_unavailable':'target_conflict';
+  if(state!=='ready'&&state!=='missing'&&state!=='missing_report')return state==='write_unconfirmed_owner'?'owner_verification_unavailable':'target_conflict';
   if(verification==='published'&&state==='ready')return 'published';
   if(target.mode==='create'){
     if(verification!=='published'&&ds.some(d=>before.some(s=>s.properties.sheetId===d.id||sameTitle(s.properties.title,d.title))))return 'target_conflict';
@@ -288,7 +291,7 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
   }
   if(ds.some(d=>(find(before,d)?.properties.gridProperties?.rowCount??0)>maxGridRows))return 'snapshot_too_large';
   const requests=ds.flatMap(d=>requestsFor(d,find(before,d),target,email));
-  if(report&&state==='missing')requests.push(...starterReportRequests(report,email));
+  if(report&&(state==='missing'||state==='missing_report'))requests.push(...starterReportRequests(report,email,state==='missing'));
   const body=JSON.stringify({requests,includeSpreadsheetInResponse:false});
   if(Buffer.byteLength(body)>maxRequestBytes)return 'snapshot_too_large';
   try{
@@ -305,5 +308,5 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
   const verified=await verify(after,target.marker);
   if(verified!=='published')return verified;
   const finalReport=await reportState(after);
-  return finalReport==='ready'?'published':finalReport==='missing'?'write_unconfirmed_report':finalReport;
+  return finalReport==='ready'?'published':finalReport==='missing'||finalReport==='missing_report'?'write_unconfirmed_report':finalReport;
 }

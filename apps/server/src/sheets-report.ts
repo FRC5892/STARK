@@ -44,7 +44,7 @@ const dateValidation=(id:number)=>({setDataValidation:{range:range(id,2,4,1,2),r
 
 // The report is initially populated once. All student IDs and tab aliases
 // come from literal cells; only application-owned formula strings can execute.
-export function starterReportRequests(plan:ReportPlan,email:string){
+export function starterReportRequests(plan:ReportPlan,email:string,includeIndex=true){
   const index=reportIndex(plan),ir=quote(index.title),id=plan.reportId;
   const lookup=(column:number)=>`VLOOKUP($B$2,${ir}!$A$2:$F,${column},FALSE)`;
   const indirect=(column:number,ref:string)=>`INDIRECT("'"&SUBSTITUTE(${lookup(column)},"'","''")&"'!${ref}")`;
@@ -63,13 +63,13 @@ export function starterReportRequests(plan:ReportPlan,email:string){
   ];
   const indexRows=Math.max(100,index.rows.length);
   return [
-    addSheet(index.id,index.title,indexRows,index.columns,1),
+    ...(includeIndex?[addSheet(index.id,index.title,indexRows,index.columns,1),
     metadata(index.id,'stark.season.dataset',index.ownership),
     metadata(index.id,'stark.snapshot',index.marker),
     {addProtectedRange:{protectedRange:{range:{sheetId:index.id},description:'STARK managed season lookup',warningOnly:false,editors:{users:[email]}}}},
     rowsRequest(index.id,index.rows),
     format(range(index.id,1,indexRows,1,3),dateFormat,'userEnteredFormat.numberFormat'),
-    format(range(index.id,0,1,0,6),{textFormat:{bold:true}},'userEnteredFormat.textFormat.bold'),
+    format(range(index.id,0,1,0,6),{textFormat:{bold:true}},'userEnteredFormat.textFormat.bold')]:[]),
     addSheet(id,plan.reportTitle,1000,7,8),
     metadata(id,'stark.season.dataset',plan.ownership+':report'),
     rowsRequest(id,reportRows),
