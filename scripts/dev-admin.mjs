@@ -222,7 +222,7 @@ async function checkPreview(page, role) {
   await dialog.getByLabel('First name',{exact:true}).fill('Morgan');
   await dialog.getByLabel('Last name',{exact:true}).fill('Fixture');
   await dialog.getByRole('button',{name:'Add',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Edit Morgan Fixture (000777)'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit Morgan Fixture (••••0777)'})).toBeVisible();
   const reports=page.getByRole('link',{name:'Hours',exact:true});
   await expect(reports).toHaveAttribute('href','/admin/?view=reports');
   await reports.click();
