@@ -1,14 +1,14 @@
-import { Badge, Card, DataList, Flex, Heading, Link, Separator, Text } from '@radix-ui/themes';
+import { Badge, Card, DataList, Flex, Heading, Link, Text } from '@radix-ui/themes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import { AdminButton, AdminError, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminEvenControlForm, AdminTextField, AdminMenuFlow, AdminPageText, AdminTimestamp } from './admin-controls.js';
+import { AdminButton, AdminError, AdminLoading, AdminPrimaryButton, AdminEvenControlForm, AdminTextField, AdminMenuFlow, AdminPageText, AdminTimestamp, AdminSubmitActions } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
-import { AdminHistoryMenu, HistoryPagination, type HistoryPage } from './admin-audit.js';
+import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { adminJson, adminFailure } from './admin-api.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { RosterCsvTransfer } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
-import { defaultRange, validDate, validStoredRange, ReportDateField, type ReportRange } from './attendance-reports.js';
+import { defaultRange, validDate, validStoredRange, ReportDateField, type ReportRange } from './admin-date.js';
 import { studentsResource } from './data-provider.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
@@ -143,7 +143,7 @@ function GoogleConfiguration(){
       </Flex>
       <AdminEvenControlForm onSubmit={save} data-reload-busy={busy} data-reload-dirty={dirty}
         beforeActions={error&&<AdminError>{error}</AdminError>}
-        actions={<><AdminButton disabled={busy} onClick={close}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!dirty}>{busy?'Saving…':'Save'}</AdminPrimaryButton></>}>
+        actions={<AdminSubmitActions cancelDisabled={busy} onCancel={close} submitDisabled={busy||!dirty}>{busy?'Saving…':'Save'}</AdminSubmitActions>}>
         <AdminTextField label="Spreadsheet link" type="url" placeholder="https://docs.google.com/spreadsheets/…" required value={draft.workbookUrl} maxLength={2048} disabled={busy} onChange={event=>{setError('');setDraft({...draft,workbookUrl:event.target.value});}}/>
         <AdminTextField label="Season name" placeholder="2027" required maxLength={60} disabled={busy} value={draft.seasonLabel} onChange={event=>{setError('');setDraft({...draft,seasonLabel:event.target.value});}}/>
         <ReportDateField label="Season start" disabled={busy} value={draft.from} onChange={event=>{setError('');setDraft({...draft,from:event.target.value});}}/>
@@ -177,7 +177,7 @@ function HoursCsvTransfer({accountId}:{accountId:string}){
     <Flex justify="end"><AdminButton size="3" ref={trigger} onClick={()=>{if(canLeaveDraft()){setDraft(range);setError('');setOpen(true);}}}>Export CSV</AdminButton></Flex>
     {open&&<AdminDialog id="hours-export-dialog" title="Export attendance hours" formLayout onDismiss={close} restoreFocus={()=>trigger.current}>
       <AdminEvenControlForm onSubmit={download} data-reload-busy={busy} data-reload-dirty={draft.from!==range.from||draft.to!==range.to} beforeActions={error&&<AdminError>{error}</AdminError>}
-        actions={<><AdminButton disabled={busy} onClick={close}>Cancel</AdminButton><AdminPrimaryButton disabled={busy} type="submit">{busy?'Exporting…':'Export CSV'}</AdminPrimaryButton></>}>
+        actions={<AdminSubmitActions cancelDisabled={busy} onCancel={close} submitDisabled={busy}>{busy?'Exporting…':'Export CSV'}</AdminSubmitActions>}>
         <ReportDateField label="From" disabled={busy} value={draft.from} onChange={event=>{setError('');setDraft({...draft,from:event.target.value});}}/>
         <ReportDateField label="To" disabled={busy} value={draft.to} onChange={event=>{setError('');setDraft({...draft,to:event.target.value});}}/>
       </AdminEvenControlForm>
@@ -188,20 +188,18 @@ function HoursCsvTransfer({accountId}:{accountId:string}){
 type TransferHistoryEntry={id:string;actor:string;action:string;occurredAt:string;rowCount:number|null;from:string|null;to:string|null};
 const labels:Record<string,string>={ROSTER_CSV_EXPORT:'Roster exported',ROSTER_CSV_PREVIEW:'Roster import previewed',ROSTER_CSV_IMPORT:'Roster imported',HOURS_CSV_EXPORT:'Hours exported',SHEETS_DRAFT_SAVED:'Google Sheets configuration saved',SHEETS_SAMPLE_SUCCEEDED:'Sample sync completed',SHEETS_SAMPLE_FAILED:'Sample sync not confirmed',SHEETS_SAMPLE_STARTED:'Sample sync started'};
 function SyncHistory(){
-  const [page,setPage]=useState(1);
-  const history=useQuery({queryKey:['dataTransferHistory',page],queryFn:({signal})=>adminJson<HistoryPage<TransferHistoryEntry>>(base+'/history?page='+page,{signal}),retry:false,gcTime:0});
+  const {history,page,setPage}=useAdminHistoryPage(['dataTransferHistory'],
+    (page,signal)=>adminJson<HistoryPage<TransferHistoryEntry>>(base+'/history?page='+page,{signal}),true);
   return <><Flex direction="column" gap="3" role="region" aria-label="Data transfers">
-    {history.isPending?<AdminLoading>Loading history…</AdminLoading>:history.isError?<AdminError>Could not load transfer history. Try reopening the dialog</AdminError>:history.data.logs.length===0?<AdminEmptyState>No transfers yet</AdminEmptyState>:
-      <Flex direction="column" gap="3" role="list" aria-label="Transfer history">{history.data.logs.map((entry,index)=><Flex key={entry.id} direction="column" gap="3" role="listitem">
-        {index>0&&<Separator size="4"/>}
-        <DataList.Root size="2" orientation="vertical">
+    <AdminHistoryContent history={history} subject="transfer" loading="Loading history…" empty="No transfers yet" error="Could not load transfer history. Try reopening the dialog" retry={false}>
+      {entries=><AdminHistoryList entries={entries} label="Transfer history" renderEntry={entry=><DataList.Root size="2" orientation="vertical">
           <DataList.Item><DataList.Label>Action</DataList.Label><DataList.Value>{labels[entry.action]??'Data transfer'}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Performed by</DataList.Label><DataList.Value>{entry.actor}</DataList.Value></DataList.Item>
           <DataList.Item><DataList.Label>Date</DataList.Label><DataList.Value><AdminTimestamp value={entry.occurredAt}/></DataList.Value></DataList.Item>
           {entry.rowCount!==null&&<DataList.Item><DataList.Label>Records</DataList.Label><DataList.Value>{entry.rowCount}</DataList.Value></DataList.Item>}
           {entry.from&&entry.to&&<DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{formatDay(entry.from)} – {formatDay(entry.to)}</DataList.Value></DataList.Item>}
-        </DataList.Root>
-      </Flex>)}</Flex>}
+        </DataList.Root>}/>}
+    </AdminHistoryContent>
   </Flex><HistoryPagination page={page} busy={history.isFetching} hasNext={!!history.data?.hasMore} onPage={setPage}/></>;
 }
 

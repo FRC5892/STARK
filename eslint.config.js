@@ -23,4 +23,26 @@ export default tseslint.config(
       ] }],
     },
   },
+  {
+    files: ['apps/admin/src/**/*.{ts,tsx}'],
+    ignores: ['apps/admin/src/admin-controls.tsx'],
+    rules: {
+      'no-restricted-syntax': ['error',{
+        selector: "JSXOpeningElement[name.type='JSXMemberExpression'][name.object.name='Table'][name.property.name='Root']",
+        message: 'Use AdminDataTable for shared table size, surface and accessible caption.',
+      },{
+        selector: "JSXOpeningElement[name.type='JSXMemberExpression'][name.object.name=/^(TextField|Select)$/][name.property.name='Root']",
+        message: 'Use shared AdminTextField, AdminSelectField or a shared student field.',
+      }],
+    },
+  },
+  {
+    files: ['apps/enrollment/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error',{
+        selector: "JSXOpeningElement[name.type='JSXMemberExpression'][name.object.name=/^(TextField|Select)$/][name.property.name='Root']",
+        message: 'Use the shared Radix form or student field components.',
+      }],
+    },
+  },
 );

@@ -82,3 +82,24 @@ export async function expectHistoryHeader(scope:Locator,title:string){
   await expect(records).toHaveCSS('overflow-y','auto');
   await expect(records.getByRole('button',{name:'Close',exact:true})).toHaveCount(0);
 }
+
+// The same identity input contract must survive all three workflows, while
+// public enrollment can use autofill and staff review can lock a matched ID.
+export async function expectStudentIdentityFields(scope:Locator,autofill:'public'|'off'|'default'){
+  const fields=[
+    ['Student ID',64,true,'off'],
+    ['First name',100,true,'given-name'],
+    ['Last name',100,true,'family-name'],
+    ['Preferred first name (optional)',100,false,'nickname'],
+  ] as const;
+  for(const [label,maxLength,required,autoComplete] of fields){
+    const input=scope.getByRole('textbox',{name:label,exact:true});
+    await expect(input).toHaveAttribute('maxlength',String(maxLength));
+    await expect(input).toHaveJSProperty('required',required);
+    if(autofill==='default')await expect(input).not.toHaveAttribute('autocomplete');
+    else await expect(input).toHaveAttribute('autocomplete',autofill==='off'?'off':autoComplete);
+  }
+  const id=scope.getByRole('textbox',{name:'Student ID',exact:true});
+  await expect(id).toHaveAttribute('inputmode','numeric');
+  await expect(id).toHaveAttribute('pattern','[0-9]+');
+}

@@ -1,9 +1,10 @@
-import { Badge, Card, Flex, SegmentedControl, Spinner, TabNav, Text, Theme } from '@radix-ui/themes';
+import { StarkRadixTheme } from '../../../packages/shared/ui/stark-radix-theme.js';
+import { StarkPageTitle, RefreshIcon } from '../../../packages/shared/ui/brand-components.js';
+import { Badge, Card, Flex, SegmentedControl, Spinner, TabNav, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
 import { AdminButton, AdminError, AdminCheckbox, AdminIconButton, AdminSectionNavigation } from './admin-controls.js';
-import { RefreshIcon } from './refresh-icon.js';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useQuery } from '@tanstack/react-query';
@@ -57,7 +58,6 @@ function SignInForm() {
 }
 
 function AuthHome() {
-  const dark=useMediaQuery('(prefers-color-scheme: dark)');
   const narrowNavigation=useMediaQuery('(max-width: 359px)');
   const reduceMotion=useMediaQuery('(prefers-reduced-motion: reduce)');
   const [state, setState] = useState<AuthState>({status:'loading'});
@@ -209,9 +209,9 @@ function AuthHome() {
   }
   const reload=()=>setReloadMessage(reloadApp() ? '' : 'Wait for the current action to finish before reloading');
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';
-  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
-    <header className={showAuthLayout?'stark-heading admin-heading admin-heading-auth':'stark-heading admin-heading'}>
-      <h1 className="stark-page-title"><span className="stark-brand">STARK</span> Admin</h1>
+  return <StarkRadixTheme><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
+    <header className={showAuthLayout?'stark-heading stark-heading-grid admin-heading admin-heading-auth':'stark-heading stark-heading-grid admin-heading'}>
+      <StarkPageTitle app="Admin"/>
       <div className="stark-heading-actions" role="group" aria-label="App actions">
         <AdminIconButton aria-label={update?'Update':'Reload app'} title={update?'Update available':'Reload app'}
           data-update-ready={update?true:undefined} color={update?'orange':undefined}
@@ -257,7 +257,7 @@ function AuthHome() {
             shownView==='reviews'?<AttendanceReviews/>:<StudentWorkspace accountId={state.user.id} view={shownView} navigate={navigate}/>}
         </div></> : null}
     </div>
-  </main></Theme>;
+  </main></StarkRadixTheme>;
 }
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing root');

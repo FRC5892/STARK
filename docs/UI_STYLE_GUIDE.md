@@ -4,6 +4,17 @@ Use these patterns across the app. [Shared CSS](../packages/shared/src/brand.css
 
 Admin uses stock Radix Themes and Primitives with React Admin's `ra-core` for data. Enrollment shares the Radix form controls. Kiosk uses native controls and shared CSS for compatibility with the Pi.
 
+## Shared components and styles
+
+Prefer existing components before adding a new pattern; fix shared behavior in one place instead of copying markup or CSS.
+
+- Use `StarkPageTitle` and `RefreshIcon` for all three apps and `StarkRadixTheme` for the system-themed Admin and Enrollment. Keep the native Kiosk independent of Radix.
+- Use `StudentIdentityTextField` for roster editing and enrollment review, and `EnrollmentIdentityTextField` for student self-enrollment. They share the labels, required fields, numeric ID rules and name limits; self-enrollment uses browser autofill, staff editing does not require it. Share `FormGraduationYearField` as well.
+- Admin record listings use `AdminRecordList`, `AdminRecordCard`, `AdminIdentityActionCard` (identity with status and action) and `AdminDataTable` with `AdminTableRow`. Keep their record-specific content and accessible labels in each feature.
+- Use `AdminSubmitActions` inside the shared evenly spaced dialog form for the Cancel and submit pair. Use `admin-date`'s `ReportDateField` for native date fields and date validation.
+- For paged history, reuse `useAdminHistoryPage`, `AdminHistoryContent`, `AdminHistoryList` and `HistoryPagination` within the shared fixed-header dialog. Keep feature-specific record details, error language and permission rules.
+- Share layout styles (such as `stark-heading-grid` and `admin-history-list`) and existing brand tokens; use stock Radix props for sizing and spacing. Only create a new abstraction when the pattern is genuinely shared.
+
 ## Units and vertical rhythm
 
 | Use | Shared spacing token |

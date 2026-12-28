@@ -1,11 +1,12 @@
+import { StarkRadixTheme } from '../../../packages/shared/ui/stark-radix-theme.js';
+import { StarkPageTitle } from '../../../packages/shared/ui/brand-components.js';
 import {useEffect,useState,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Button,Text,Theme} from '@radix-ui/themes';
+import {Button,Text} from '@radix-ui/themes';
 import '@radix-ui/themes/styles.css';
-import {FormEvenControlForm,FormPrimaryButton,FormGraduationYearField,FormTextField} from '../../../packages/shared/ui/radix-form.js';
-import {useMediaQuery} from '../../../packages/shared/ui/use-media-query.js';
+import {FormEvenControlForm,FormPrimaryButton,FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
-import {studentIdPattern,studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
+import {EnrollmentIdentityTextField,studentIdentityFields} from '../../../packages/shared/ui/student-fields.js';
 import './style.css';
 
 type Screen='loading'|'open'|'closed'|'sent'|'unavailable';
@@ -24,7 +25,6 @@ async function enrollment(action:'session'|'submit',data:Record<string,unknown>,
   });
 }
 function Enrollment(){
-  const dark=useMediaQuery('(prefers-color-scheme: dark)');
   const [screen,setScreen]=useState<Screen>(()=>/^[A-Za-z0-9_-]{43}$/.test(token)?'loading':'closed');
   const [session,setSession]=useState<{name:string;expiresAt:string}|null>(null);
   const [draft,setDraft]=useState(empty);
@@ -74,8 +74,8 @@ function Enrollment(){
     }catch{setError('Could not confirm your enrollment. Try again');}
     finally{setSaving(false);}
   }
-  return <Theme asChild appearance={dark?'dark':'light'} accentColor="orange" grayColor="slate" radius="large" panelBackground="solid" hasBackground={false}><main data-stark-radix className="stark-ui enrollment-shell" data-reload-busy={saving} data-reload-dirty={Object.values(draft).some(Boolean)}>
-    <header className="stark-heading"><h1 className="stark-page-title"><span className="stark-brand">STARK</span> Enrollment</h1></header>
+  return <StarkRadixTheme><main data-stark-radix className="stark-ui enrollment-shell" data-reload-busy={saving} data-reload-dirty={Object.values(draft).some(Boolean)}>
+    <header className="stark-heading"><StarkPageTitle app="Enrollment"/></header>
     <section className="enrollment-content">
       {screen==='loading'?<p role="status">Checking enrollment link…</p>:
       screen==='closed'?<><h2>You need an enrollment link</h2><p>Ask a mentor for a new link</p></>:
@@ -87,18 +87,12 @@ function Enrollment(){
         <FormEvenControlForm onSubmit={send}
           beforeActions={error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}
           actions={<FormPrimaryButton type="submit" size="3" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</FormPrimaryButton>}>
-          <FormTextField label="Student ID" required inputMode="numeric" pattern={studentIdPattern} autoComplete="off" maxLength={studentIdMaxLength}
-            value={draft.externalId} disabled={saving} onChange={e=>update('externalId',e.target.value)}/>
-          <FormTextField label="First name" required autoComplete="given-name" maxLength={100}
-            value={draft.firstName} disabled={saving} onChange={e=>update('firstName',e.target.value)}/>
-          <FormTextField label="Last name" required autoComplete="family-name" maxLength={100}
-            value={draft.lastName} disabled={saving} onChange={e=>update('lastName',e.target.value)}/>
-          <FormTextField label="Preferred first name (optional)" autoComplete="nickname" maxLength={100}
-            value={draft.preferredName} disabled={saving} onChange={e=>update('preferredName',e.target.value)}/>
+          {studentIdentityFields.map(field=><EnrollmentIdentityTextField key={field} field={field}
+            value={draft[field]} disabled={saving} onChange={e=>update(field,e.target.value)}/>)}
           <FormGraduationYearField required value={draft.graduationYear} disabled={saving} onValueChange={value=>update('graduationYear',value)}/>
         </FormEvenControlForm>
       </>}
     </section>
-  </main></Theme>;
+  </main></StarkRadixTheme>;
 }
 createRoot(document.getElementById('root')!).render(<Enrollment/>);

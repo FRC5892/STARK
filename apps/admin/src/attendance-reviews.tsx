@@ -1,7 +1,7 @@
 import { Badge, Card, Checkbox, DataList, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow } from './admin-controls.js';
+import { AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow, AdminDataTable } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
@@ -102,8 +102,7 @@ function ReviewTable({entries,onSelectPage}:{
 }) {
   const picked=entries.filter(entry=>entry.selected).length;
   const checked=picked===entries.length?true:picked===0?false:'indeterminate';
-  return <Table.Root variant="surface" size="2">
-    <caption className="admin-section-heading">Pending reviews</caption>
+  return <AdminDataTable caption="Pending reviews">
     <Table.Header><Table.Row>
       <Table.ColumnHeaderCell><Flex asChild align="center" gap="2">
         <label>
@@ -128,7 +127,7 @@ function ReviewTable({entries,onSelectPage}:{
         <Table.Cell><ReviewActions {...props}/></Table.Cell>
       </AdminTableRow>;
     })}</Table.Body>
-  </Table.Root>;
+  </AdminDataTable>;
 }
 
 function ReviewHistory() {

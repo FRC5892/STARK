@@ -1,16 +1,15 @@
-import { Card, Flex, Grid, Table, Text } from '@radix-ui/themes';
+import { Flex, Table, Text } from '@radix-ui/themes';
 import { useMediaQuery } from './use-media-query.js';
 import { useAdminInfo } from './admin-notifications.js';
 import { historyActionLabel } from './history-language.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminPageText, AdminMenuFlow, AdminPrimaryButton, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminButton, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow } from './admin-controls.js';
+import { AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow, AdminDataTable, AdminRecordList, AdminIdentityActionCard, AdminSubmitActions } from './admin-controls.js';
 import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCreate, useUpdate } from 'ra-core';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
-import './staff.css';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson, mappedAdminError,adminFailure,AdminDisplayError } from './admin-api.js';
 
@@ -36,8 +35,13 @@ function AdminAccountStatus({user}:{user:AdminAccount}) {
   return <AdminStatusBadge state={!user.active?'disabled':user.bound?'active':'pending'}/>;
 }
 
+function AdminRoleField({value,disabled,onValueChange}:{value:Role;disabled:boolean;onValueChange:(value:string)=>void}) {
+  return <AdminSelectField label="Role" value={value} disabled={disabled} onValueChange={onValueChange}>
+    <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
+  </AdminSelectField>;
+}
 function AdminAccountIdentity({user,showRole=false}:{user:AdminAccount;showRole?:boolean}) {
-  return <Flex direction="column" gap="1" className="staff-identity">
+  return <Flex direction="column" gap="1" className="staff-identity admin-record-identity">
     <Text weight="medium">{user.displayName || user.email}</Text>
     {user.displayName&&<Text size="2" color="gray">{user.email}</Text>}
     {showRole&&<Text size="2" color="gray">{adminRoleLabels[user.role]}</Text>}
@@ -126,7 +130,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty || !!confirmation}>
       <Flex asChild direction="column" gap="4"><header>
         <h2 className="admin-section-heading">Users</h2>
-        <AdminMenuFlow label="User actions" menu={!accessDenied&&<AdminAudit kind="security" menuRef={addMenu} addAction={{label:"Add user",disabled:busy,onSelect:()=>setShowAdd(true)}} read={readSecurityAudit} listClassName="staff-audit-list" renderEntry={log=>
+        <AdminMenuFlow label="User actions" menu={!accessDenied&&<AdminAudit kind="security" menuRef={addMenu} addAction={{label:"Add user",disabled:busy,onSelect:()=>setShowAdd(true)}} read={readSecurityAudit} renderEntry={log=>
             <AuditRecordDetails fields={[
               ['Time',new Date(log.occurredAt).toLocaleString()],
               ['Action',historyActionLabel(log.action)],
@@ -141,19 +145,11 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to users':'Could not load users. Try reloading the app'}</AdminError>}
         {!loaded?(!listError&&(isFetching?<AdminLoading page>Loading users…</AdminLoading>:<AdminError page>Could not load users</AdminError>)):
           users.length===0?<AdminEmptyState page>No users yet</AdminEmptyState>:
-          compact?<Flex direction="column" gap="3" role="list" aria-label="User accounts">
-            {users.map(user=><Card key={user.id} size="2" variant="surface" role="listitem" data-account-record={user.id}>
-              <Grid columns="minmax(0, 1fr) auto" gap="3">
-                <AdminAccountIdentity user={user} showRole/>
-                <Flex direction="column" align="end" justify="between" gap="2">
-                  <AdminAccountStatus user={user}/>
-                  {editButton(user)}
-                </Flex>
-              </Grid>
-            </Card>)}
-          </Flex>:
-          <Table.Root variant="surface" size="2">
-            <caption className="admin-section-heading">User accounts</caption>
+          compact?<AdminRecordList label="User accounts">
+            {users.map(user=><AdminIdentityActionCard key={user.id} data-account-record={user.id}
+              identity={<AdminAccountIdentity user={user} showRole/>} status={<AdminAccountStatus user={user}/>} action={editButton(user)}/>)}
+          </AdminRecordList>:
+          <AdminDataTable caption="User accounts">
             <Table.Header><Table.Row>
               <Table.ColumnHeaderCell>Account</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Actions</Text></Table.ColumnHeaderCell>
@@ -162,22 +158,19 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell><Text wrap="nowrap">{adminRoleLabels[user.role]}</Text></Table.Cell>
               <Table.Cell><AdminAccountStatus user={user}/></Table.Cell><Table.Cell justify="end">{editButton(user)}</Table.Cell>
             </AdminTableRow>)}</Table.Body>
-          </Table.Root>}
+          </AdminDataTable>}
       </section>
       {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Enter a Google email and choose a role. No invitation email is sent" onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
         <AdminEvenControlForm onSubmit={add} aria-labelledby="admin-add-dialog-title" feedback={feedback('approve')}
-          actions={<><AdminButton disabled={busy} onClick={closeAdd}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminPrimaryButton></>}>
+          actions={<AdminSubmitActions cancelDisabled={busy} onCancel={closeAdd} submitDisabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminSubmitActions>}>
           <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
-          <AdminSelectField label="Role" value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}><option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option></AdminSelectField>
+          <AdminRoleField value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}/>
         </AdminEvenControlForm>
       </AdminDialog>}
       {draft&&<AdminDialog formLayout id="admin-edit-dialog" title="Edit user" description={draft.original.email} onDismiss={closeEdit}>
         <AdminEvenControlForm aria-labelledby="admin-edit-dialog-title" onSubmit={save} feedback={feedback('edit')}
-          actions={<><AdminButton disabled={changingData} onClick={closeEdit}>Cancel</AdminButton>
-            <AdminPrimaryButton type="submit" disabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminPrimaryButton></>}>
-            <AdminSelectField label="Role" value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}>
-              <option value="MENTOR">{adminRoleLabels.MENTOR}</option><option value="SYSTEM_ADMIN">{adminRoleLabels.SYSTEM_ADMIN}</option>
-            </AdminSelectField>
+          actions={<AdminSubmitActions cancelDisabled={changingData} onCancel={closeEdit} submitDisabled={busy||!editDirty}>{changingData?'Saving…':'Save'}</AdminSubmitActions>}>
+            <AdminRoleField value={draft.role} disabled={busy} onValueChange={value=>setDraft({...draft,role:value as Role})}/>
             <AdminAvailabilityField label="Account status" checked={draft.active}
               disabled={busy} onCheckedChange={active=>setDraft({...draft,active})}/>
         </AdminEvenControlForm>

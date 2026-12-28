@@ -1,5 +1,5 @@
 import {rosterPage} from './roster-fixture';
-import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields} from './shared-form-checks';
 import {expect,test} from '@playwright/test';
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
@@ -94,7 +94,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expectEvenControlRows(page.locator('form'),5);
   if(process.env.STARK_PREVIEW_DIR)await page.locator('form').screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment form.png',animations:'disabled'});
   const studentId=page.getByLabel('Student ID');
-  await expect(studentId).toHaveAttribute('required','');
+  await expectStudentIdentityFields(page.locator('form'),'public');
   await expect(studentId.locator('..')).toHaveClass(/rt-TextFieldRoot/);
   await studentId.fill('00007401');
   await page.getByLabel('First name',{exact:true}).fill('Ada');
@@ -242,6 +242,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(review.getByLabel('Last name',{exact:true})).toHaveValue('Fixture');
   await expect(review.getByText('Current last name: Previous',{exact:true})).toHaveCount(0);
   await expect(review.getByLabel('Last name',{exact:true})).toHaveAccessibleName('Last name');
+  await expectStudentIdentityFields(review,'default');
   await expect(review.getByLabel('Student ID',{exact:true})).toHaveJSProperty('readOnly',true);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment review dialog.png',animations:'disabled'});
   await page.setViewportSize({width:320,height:844});
