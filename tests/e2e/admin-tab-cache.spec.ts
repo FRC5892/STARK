@@ -18,10 +18,10 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
     if(refreshing)await adminGate;
     return route.fulfill({json:{users:[owner,{...owner,id:'backup',email:refreshing?'new@example.test':'old@example.test'}]}});
   });
-  await page.route('**/api/v1/admin/students',async route=>{
+  await page.route('**/api/v1/admin/students/search',async route=>{
     const refreshing=refetch;
     if(refreshing)await studentGate;
-    return route.fulfill({json:{students:[{id:'student',externalId:'000123',firstName:refreshing?'Updated':'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:date}]}});
+    return route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'000123',firstName:refreshing?'Updated':'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:date}]}});
   });
   await page.route('**/api/v1/admin/kiosks',async route=>{
     const refreshing=refetch;
@@ -50,7 +50,7 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
     await secondAdmins;
     await expect(showing('old@example.test')).toBeVisible();
     // A background request must not lock the tab bar.
-    const secondStudents=page.waitForRequest('**/api/v1/admin/students');
+    const secondStudents=page.waitForRequest('**/api/v1/admin/students/search');
     await tab('Students').click();
     await secondStudents;
     await expect(showing('Cached Student')).toBeVisible();
@@ -83,9 +83,9 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   let expired=false;
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[user]}}));
-  await page.route('**/api/v1/admin/students',route=>expired
+  await page.route('**/api/v1/admin/students/search',route=>expired
     ?route.fulfill({status:401,json:{error:'not_authenticated'}})
-    :route.fulfill({json:{students:[{id:'student',externalId:'000123',firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-17T16:00:00.000Z'}]}}));
+    :route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'000123',firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-17T16:00:00.000Z'}]}}));
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await page.goto('/admin/?view=students');
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
@@ -110,7 +110,7 @@ test('session rechecks preserve a draft during an outage, then clear the old sco
   let fresh=false;
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[owner,
     {...owner,id:'fixture',email:fresh?'fresh@example.test':'cached@example.test',displayName:null,active:true,bound:true}]}}));
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:0}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.goto('/admin/?view=admins');
@@ -153,7 +153,7 @@ test('definite session expiry on resume hides private lists and removes saved se
   const prefix='stark:admin-filters:v1:'+user.id+':';
   let expired=false;
   await page.route('**/api/v1/auth/me',route=>expired?route.fulfill({status:401,json:{error:'not_authenticated'}}):route.fulfill({json:{user}}));
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[{id:'student',externalId:'000123',
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'000123',
     firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-17T16:00:00.000Z'}]}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.goto('/admin/?view=students');
@@ -165,6 +165,27 @@ test('definite session expiry on resume hides private lists and removes saved se
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   await expect(page.getByText('Cached Student',{exact:true})).toHaveCount(0);
-  expect(await page.evaluate(key=>localStorage.getItem(key+'students.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>sessionStorage.getItem(key+'students.search'),prefix)).toBeNull();
   expect(await page.evaluate(key=>localStorage.getItem(key+'students.sort'),prefix)).toBe('"year"');
+});
+
+test('private roster locks after fifteen minutes without identity verification',async({page})=>{
+  await page.clock.install();
+  const user={id:'owner',displayName:'Synthetic Owner',email:'owner@example.test',role:'SYSTEM_ADMIN'};
+  let offline=false;
+  await page.route('**/api/v1/auth/me',route=>offline?route.fulfill({status:503,json:{error:'authentication_unavailable'}}):route.fulfill({json:{user}}));
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{total:1,matched:1,hasMore:false,students:[
+    {id:'student',externalId:'••••0123',firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true} ]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
+  await page.goto('/admin/?view=students');
+  await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
+  offline=true;
+  await page.clock.fastForward(5*60*1000);
+  await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
+  await page.clock.fastForward(11*60*1000);
+  await expect(page.getByText('Cached Student',{exact:true})).toHaveCount(0);
+  offline=false;
+  await page.clock.fastForward(1500);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
 });

@@ -63,6 +63,7 @@ function AuthHome() {
   const [state, setState] = useState<AuthState>({status:'loading'});
   const currentState=useRef(state);
   const validation=useRef<AbortController|null>(null);
+  const lastVerified=useRef(0);
   const logoutInProgress=useRef(false);
   const [error, setError] = useState('');
   const [view, setView] = useState<AdminView>(() => {
@@ -101,6 +102,7 @@ function AuthHome() {
       setState(next);
     }
     function clearAccess() {
+      lastVerified.current=0;
       invalidateAdminAccess();
       adminQueryClient.clear();
       clearAdminSearches();
@@ -122,6 +124,13 @@ function AuthHome() {
     async function check(){
       if(closed||validation.current||logoutInProgress.current||document.hidden||
         currentState.current.status==='signed-out')return;
+      // Limit stale student data on a shared or disconnected device. A
+      // brief outage preserves work, but an unverified session cannot keep
+      // private lists visible indefinitely.
+      if(currentState.current.status==='signed-in'&&lastVerified.current&&Date.now()-lastVerified.current>=15*60_000){
+        clearAccess();
+        updateState({status:'unavailable'});
+      }
       const abort=new AbortController();
       validation.current=abort;
       const timeout=window.setTimeout(()=>abort.abort(),10_000);
@@ -144,10 +153,11 @@ function AuthHome() {
         const user=body?.user as Partial<HumanUser>|undefined;
         if(!response.ok||typeof user?.id!=='string'||typeof user.email!=='string'||
           (user.role!=='SYSTEM_ADMIN'&&user.role!=='MENTOR'))throw new Error('Sign-in unavailable');
+        lastVerified.current=Date.now();
         const next:HumanUser={id:user.id,email:user.email,displayName:typeof user.displayName==='string'?user.displayName:null,role:user.role};
         const previous=currentState.current;
         if(previous.status==='signed-in'){
-          if(previous.user.id!==next.id||previous.user.role!==next.role)clearAccess();
+          if(previous.user.id!==next.id||previous.user.role!==next.role){clearAccess();lastVerified.current=Date.now();}
           else if(previous.user.email===next.email&&previous.user.displayName===next.displayName)return;
         }else clearAdminSearches(next.id);
         updateState({status:'signed-in',user:next});

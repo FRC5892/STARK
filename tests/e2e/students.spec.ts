@@ -1,3 +1,4 @@
+import {rosterPage} from './roster-fixture';
 import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 import {test,expect} from '@playwright/test';
 
@@ -19,7 +20,10 @@ test('mentor can manage student roster on phone and wider display',async({page})
       students.push(created);await route.fulfill({status:201,json:{student:created}});
     }else await route.fulfill({json:{students}});
   });
+  await page.route('**/api/v1/admin/students/search',route=>rosterPage(route,students));
+  await page.route('**/api/v1/admin/students/new-student',route=>route.fulfill({json:{student:students.find(s=>s.id==='new-student')}}));
   await page.route('**/api/v1/admin/students/synthetic-student',async route=>{
+    if(route.request().method()==='GET')return route.fulfill({json:{student:students.find(s=>s.id===student.id)}});
     const data=route.request().postDataJSON();
     expect(data.expectedUpdatedAt).toBe(updatedAt);
     expect(data.firstName).toBe('Corrected');
@@ -46,7 +50,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   }).toBe(true);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students phone.png',animations:'disabled'});
   await search.fill('000123');
-  await page.getByRole('button',{name:'Edit Test Student (000123)'}).click();
+  await page.getByRole('button',{name:'Edit Test Student (••••0123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
   const yearField=page.getByRole('combobox',{name:'Graduation year (optional)',exact:true});
   await expect(yearField).toHaveText('2017');
@@ -88,7 +92,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const status=filters.getByRole('combobox',{name:'Status',exact:true});
   await status.click();
   await page.getByRole('option',{name:'Inactive',exact:true}).click();
-  const editedRow=page.getByRole('button',{name:'Edit Test Student (000123)'});
+  const editedRow=page.getByRole('button',{name:'Edit Test Student (••••0123)'});
   await editedRow.click();
   const studentMenu=page.getByRole('button',{name:'Student actions menu',exact:true});
   await studentMenu.click();
@@ -168,15 +172,15 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.emulateMedia({colorScheme:'light'});
   await status.click();
   await page.getByRole('option',{name:'All students',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Edit Nickname Synthetic (000456)'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit Nickname Synthetic (••••0456)'})).toBeVisible();
   const table=page.getByRole('table',{name:'Students'});
   await expect(table).toBeVisible();
   await expect(table.getByRole('columnheader')).toHaveText(['Student','Student ID','Graduation year','Status','Actions']);
   await expect(table.getByRole('row').filter({hasText:'Nickname Synthetic'}).getByText('Active',{exact:true})).toBeVisible();
-  await table.getByRole('button',{name:'Edit Nickname Synthetic (000456)'}).click();
+  await table.getByRole('button',{name:'Edit Nickname Synthetic (••••0456)'}).click();
   await expect(editStudent).toBeVisible();
   await editStudent.getByRole('button',{name:'Cancel',exact:true}).click();
-  await expect(table.getByRole('button',{name:'Edit Nickname Synthetic (000456)'})).toBeFocused();
+  await expect(table.getByRole('button',{name:'Edit Nickname Synthetic (••••0456)'})).toBeFocused();
   await expect.poll(async()=>{
     const [query,statusBox,sortBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
     return !!query&&!!statusBox&&!!sortBox&&Math.abs(query.y-statusBox.y)<=1&&
@@ -193,7 +197,7 @@ test('System Admin Sync offers roster CSV preview, explicit confirmation and exp
   const csv='Student ID,First name,Last name,Graduation year\r\n000456,Casey,Sample,2030\r\n';
   let imported=false;
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'csv-admin',email:'admin@example.test',displayName:'Synthetic System Admin',role:'SYSTEM_ADMIN'}}}));
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:imported?[student]:[]}}));
+  await page.route('**/api/v1/admin/students/search',route=>rosterPage(route,imported?[student]:[]));
   await page.route('**/api/v1/admin/students/import/preview',route=>{
     expect(route.request().postDataJSON()).toEqual({csv});
     return route.fulfill({json:{revision:'preview',rows:[{...student,row:1,action:'add',detail:'Add new student'}]}});
@@ -240,5 +244,26 @@ test('System Admin Sync offers roster CSV preview, explicit confirmation and exp
   await transfer.getByRole('button',{name:'Export CSV'}).click();
   expect((await download).suggestedFilename()).toBe('stark-student-roster.csv');
   await page.getByRole('link',{name:'Students',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Edit Casey Sample (000456)'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit Casey Sample (••••0456)'})).toBeVisible();
+});
+
+test('the roster paginates masked results and searches across all pages',async({page})=>{
+  const students=Array.from({length:30},(_,i)=>({id:'p'+i,externalId:'000000'+String(i).padStart(4,'0'),firstName:'Sample',lastName:'Student '+String(i).padStart(2,'0'),preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-20T00:00:00Z'}));
+  await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'mentor',email:'mentor@example.test',displayName:'Synthetic Mentor',role:'MENTOR'}}}));
+  await page.route('**/api/v1/admin/students/search',route=>rosterPage(route,students));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
+  await page.route('**/api/v1/admin/students/p29',route=>route.fulfill({json:{student:students[29]}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/admin/?view=students');
+  await expect(page.getByText('30 of 30 students',{exact:true})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Students'}).getByRole('listitem')).toHaveCount(25);
+  await expect(page.getByText(students[0].externalId,{exact:false})).toHaveCount(0);
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await expect(page.getByRole('list',{name:'Students'}).getByRole('listitem')).toHaveCount(5);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students paged masked IDs.png',animations:'disabled',fullPage:true});
+  await page.getByRole('searchbox',{name:'Search students'}).fill(students[29].externalId);
+  await expect(page.getByText('1 of 30 students',{exact:true})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Students'}).getByRole('listitem')).toHaveCount(1);
+  await page.getByRole('button',{name:'Edit Sample Student 29 (••••0029)'}).click();
+  await expect(page.getByLabel('Student ID',{exact:true})).toHaveValue(students[29].externalId);
 });

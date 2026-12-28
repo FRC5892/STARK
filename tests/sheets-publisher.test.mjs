@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {generateKeyPairSync} from 'node:crypto';
 import test from 'node:test';
-import {publishSeasonalSnapshot,snapshotMarker} from '../apps/server/dist/sheets-publisher.js';
+import {publishSeasonalSnapshot,snapshotMarker} from '../apps/server/dist/sheets-publisher-transport.js';
 import {sampleReportPlan,starterReportRequests} from '../apps/server/dist/sheets-report.js';
 
 const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
@@ -428,4 +428,49 @@ test('stable sample tabs use readable names and top instructions, refresh dates 
   assert.equal(g.cellWrites.get(plan.indexId)[2].values[2].userEnteredValue.numberValue,46569);
   assert.equal(await publishSeasonalSnapshot(credentials,next,changed,g.fetcher,true,true),'published');
   assert.equal(g.writes,2);
+});
+
+test('real publication requires verified school owner and exact approved individual permissions',async()=>{
+  const {publishApprovedSeasonalSnapshot,publishSampleSnapshot}=await import('../apps/server/dist/sheets-publisher.js');
+  const approval={workbookId,ownerEmail,members:[{email:'school.reader@example.test',role:'reader'}]};
+  const permissions=[{type:'user',role:'owner',emailAddress:ownerEmail},{type:'user',role:'writer',emailAddress:email},
+    {type:'user',role:'reader',emailAddress:'school.reader@example.test'}];
+  const t=target();
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,undefined,never),'audience_not_approved');
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,{...approval,workbookId:'other'},never),'audience_not_approved');
+  assert.equal(await publishSampleSnapshot(credentials,t,snapshot,false,never),'invalid_snapshot');
+  function audienceFetch(g,entries=permissions,owner=ownerEmail,opts={}){
+    return async(url,options)=>{
+      const u=new URL(url);
+      if(u.origin==='https://www.googleapis.com'&&u.pathname==='/drive/v3/files/'+workbookId&&u.searchParams.get('fields')?.includes('capabilities')){
+        assert.equal(options.method,'GET');
+        assert.equal(options.headers.Authorization,'Bearer owner-fixture');
+        return Response.json({id:workbookId,mimeType:'application/vnd.google-apps.spreadsheet',owners:[{emailAddress:owner}],capabilities:{canShare:opts.canShare??true},...(opts.sharedDrive?{driveId:'other'}:{})});
+      }
+      if(u.origin==='https://www.googleapis.com'&&u.pathname==='/drive/v3/files/'+workbookId+'/permissions'){
+        assert.equal(options.method,'GET');assert.equal(options.headers.Authorization,'Bearer owner-fixture');
+        assert.equal(u.searchParams.get('includePermissionsForView'),'published');
+        return Response.json({permissions:entries,...(opts.nextPageToken?{nextPageToken:opts.nextPageToken}:{})});
+      }
+      return g.fetcher(url,options);
+    };
+  }
+  for(const entry of [{type:'anyone',role:'reader'}, {type:'domain',role:'reader'}, {type:'group',role:'reader'},
+      {type:'user',role:'writer',emailAddress:'school.reader@example.test'},{type:'user',role:'reader',emailAddress:'unapproved@example.test'},
+      {type:'user',role:'reader',emailAddress:'school.reader@example.test',view:'published'}]){
+    const g=google();
+    assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,approval,audienceFetch(g,[...permissions,entry])),'audience_mismatch');
+    assert.equal(g.writes,0);
+  }
+  for(const opts of [{canShare:false},{sharedDrive:true},{nextPageToken:'repeat'}]){
+    const g=google();
+    assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,approval,audienceFetch(g,permissions,ownerEmail,opts)),'audience_unverified');
+    assert.equal(g.writes,0);
+  }
+  const wrong=google();
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,approval,audienceFetch(wrong,permissions,'other@example.test')),'audience_mismatch');
+  assert.equal(wrong.writes,0);
+  const g=google();
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,approval,audienceFetch(g)),'published');
+  assert.equal(g.writes,1);
 });

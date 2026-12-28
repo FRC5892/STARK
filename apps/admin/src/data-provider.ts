@@ -35,6 +35,13 @@ export function useAdminList<RecordType extends RaRecord>(resource:string) {
   return {records,meta,isFetching,error,refetch,accessDenied,loading:data===undefined&&isFetching,updatedAt:records===undefined?undefined:meta?.loadedAt};
 }
 
+export function useStudentPage<RecordType extends RaRecord>(filter:{search:string;status:string;sort:string},page:number) {
+  const {data,meta,error,isFetching,refetch}=useGetList<RecordType>(studentsResource,{filter,pagination:{page,perPage:25}},
+    adminListOptions);
+  const accessDenied=error instanceof HttpError&&(error.status===401||error.status===403);
+  return {records:accessDenied?undefined:data,meta,error,isFetching,refetch,accessDenied,loading:data===undefined&&isFetching};
+}
+
 const studentsPath='/api/v1/admin/students';
 const accountsPath='/api/v1/admin/users';
 const kiosksPath='/api/v1/admin/kiosks';
@@ -82,9 +89,10 @@ export const adminDataProvider:DataProvider={
   supportAbortSignal:true,
   async getList<RecordType extends RaRecord>(resource:string,{signal,pagination,filter}:GetListParams){
     if(resource===studentsResource){
-      // STARK returns the small roster in one request. Roster filtering is local.
-      const {students}=await readList<{students:RecordType[]}>(studentsPath,signal);
-      return {data:students,total:students.length,meta:{loadedAt:Date.now()}};
+      const page=pagination?.page??1;
+      const {students,total,matched,hasMore}=await adminJson<{students:RecordType[];total:number;matched:number;hasMore:boolean}>
+        (studentsPath+'/search',{method:'POST',body:{search:typeof filter?.search==='string'?filter.search:'',status:filter?.status??'all',sort:filter?.sort??'name',page},signal});
+      return {data:students,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now(),total,matched,hasMore}};
     }
     if(resource===adminAccountsResource){
       const {users}=await readList<{users:RecordType[]}>(accountsPath,signal);

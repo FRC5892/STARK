@@ -8,7 +8,7 @@ async function sparseAdmin(page:Page){
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[user]}}));
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('No kiosks yet')).toBeVisible();
 }

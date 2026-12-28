@@ -13,7 +13,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     rosterTitle:'Read only - Sample roster',dailyTitle:'Read only - Sample daily hours',state:'idle',lastSuccessfulAt:null,error:null};
   let serviceAccountEmail:string|null='stark-sync@fixture.iam.gserviceaccount.com';
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{...owner,role}}}));
-  await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',r=>r.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
   await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[],hasMore:false}}));
   await page.route('**/api/v1/admin/sync/configuration',r=>{

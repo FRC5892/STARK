@@ -115,7 +115,16 @@ async function installFixtures(context, origin, role) {
     if(path==='admin/sync/history'&&method==='GET')return reply({logs:transferLogs,hasMore:false});
     if((path==='admin/students/export.csv'||path.startsWith('admin/students/import/'))&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     if(resource==='students'){
-      if(!id&&method==='GET')return reply({students});
+      if((!id&&method==='GET')||(id==='search'&&method==='POST')){
+        const {search='',status='all',sort='name',page=1}=body;
+        const q=String(search).toLowerCase();
+        const matches=students.filter(student=>(status==='all'||student.active===(status==='active'))&&
+          [student.externalId,[student.firstName,student.lastName].join(' '),[student.lastName,student.firstName].join(' '),
+            [student.preferredName||student.firstName,student.lastName].join(' '),String(student.graduationYear??'')].some(v=>v.toLowerCase().includes(q)))
+          .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||(a.lastName??'').localeCompare(b.lastName??''):(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??''));
+        const rows=matches.slice((page-1)*25,page*25).map(s=>{const visible=Math.min(4,Math.max(0,s.externalId.length-2));return {...s,externalId:'••••'+(visible?s.externalId.slice(-visible):'')};});
+        return reply({students:rows,total:students.length,matched:matches.length,hasMore:matches.length>page*25});
+      }
       if(!id&&method==='POST'){
         if(students.some(s=>s.externalId===body.externalId))return fail('duplicate_id',409);
         const student={...body,id:randomUUID(),updatedAt:now()};
@@ -124,6 +133,7 @@ async function installFixtures(context, origin, role) {
       }
       const student=students.find(s=>s.id===id);
       if(!student)return fail('not_found',404);
+      if(!action&&method==='GET')return reply({student});
       if(action==='audit'&&method==='GET')return reply({logs:studentLogs.get(id)??[]});
       if(!action&&method==='PATCH'){
         const {expectedUpdatedAt,...changes}=body;
@@ -212,7 +222,7 @@ async function checkPreview(page, role) {
   await dialog.getByLabel('First name',{exact:true}).fill('Morgan');
   await dialog.getByLabel('Last name',{exact:true}).fill('Fixture');
   await dialog.getByRole('button',{name:'Add',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Edit Morgan Fixture (000777)'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit Morgan Fixture (••••0777)'})).toBeVisible();
   const reports=page.getByRole('link',{name:'Hours',exact:true});
   await expect(reports).toHaveAttribute('href','/admin/?view=reports');
   await reports.click();

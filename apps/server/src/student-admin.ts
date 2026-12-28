@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { parseRosterCsv, rosterCsv, RosterCsvValidationError } from './student-roster-csv.js';
 import express from 'express';
 import { z } from 'zod';
+import {rateLimit} from 'express-rate-limit';
+import {maskStudentId} from '@stark/shared';
 import { studentIdFormSchema } from './student-id-schema.js';
 import type { createDatabase } from './database.js';
 import { rosterLock } from './transaction-locks.js';
@@ -20,6 +22,7 @@ const fields = z.strictObject({
 });
 const edit = fields.extend({ expectedUpdatedAt: z.iso.datetime() });
 type Fields = z.infer<typeof fields>;
+type StudentFieldsForList=Omit<Fields,'firstName'|'lastName'>&{id:string;firstName:string|null;lastName:string|null};
 function snapshot(student: Omit<Fields,'firstName'|'lastName'> & {firstName:string|null;lastName:string|null}) {
   const {externalId,firstName,lastName,preferredName,graduationYear,active}=student;
   return {externalId,firstName,lastName,preferredName,graduationYear,active};
@@ -115,9 +118,57 @@ export function createStudentAdmin(db: Database, origin: string) {
     res.status(result.status).json(result.error?{error:result.error}:{added:result.added,completed:result.completed,skipped:result.skipped});
   });
   router.use(express.json({limit:'8kb'}));
-  router.get('/',async (_req,res)=>{
-    const students = await db.orm.public.Student.orderBy(s=>s.lastName.asc()).all();
-    res.json({students});
+  const rosterPage=z.strictObject({
+    search:z.string().trim().max(200).default(''),
+    status:z.enum(['active','inactive','all']).default('all'),
+    sort:z.enum(['name','id','year']).default('name'),
+    page:z.number().int().min(1).max(10000).default(1),
+  });
+  const pageSize=25;
+  const listStudents:express.RequestHandler=async(req,res)=>{
+    const parsed=rosterPage.safeParse(req.method==='POST'?req.body:{});
+    if(!parsed.success){res.status(400).json({error:'invalid_input'});return;}
+    const {search,status,sort,page}=parsed.data;
+    // Never return the complete roster or full student IDs in a list.
+    // Filter/order before the page boundary, preserve the user's total badge,
+    // and keep the query and counts in one database snapshot.
+    const [row]=await db.query(db.raw.sql`
+      WITH matched AS (
+        SELECT id,external_id,first_name,last_name,preferred_name,graduation_year,active
+        FROM students
+        WHERE (${status}='all' OR active=(${status}='active')) AND
+          (${search}='' OR strpos(lower(external_id),lower(${search}))>0 OR
+            strpos(lower(concat_ws(' ',first_name,last_name)),lower(${search}))>0 OR
+            strpos(lower(concat_ws(' ',last_name,first_name)),lower(${search}))>0 OR
+            strpos(lower(concat_ws(' ',coalesce(preferred_name,first_name),last_name)),lower(${search}))>0 OR
+            strpos(coalesce(graduation_year::text,''),${search})>0)
+      ), ordered AS (
+        SELECT *,row_number() OVER (ORDER BY
+          CASE WHEN ${sort}='id' THEN external_id END,
+          CASE WHEN ${sort}='year' THEN graduation_year END NULLS LAST,
+          coalesce(lower(last_name),''),coalesce(lower(first_name),''),id) AS position
+        FROM matched
+      ), chunk AS (
+        SELECT * FROM ordered ORDER BY position LIMIT ${pageSize} OFFSET ${(page-1)*pageSize}
+      )
+      SELECT jsonb_build_object('total',(SELECT count(*) FROM students),'matched',(SELECT count(*) FROM matched),
+        'students',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'externalId',external_id,
+          'firstName',first_name,'lastName',last_name,'preferredName',preferred_name,
+          'graduationYear',graduation_year,'active',active) ORDER BY position) FROM chunk),'[]'::jsonb))::text AS result
+    `.returnsRow({result:'pg/text@1'}).build());
+    const value=JSON.parse(row!.result) as {total:number;matched:number;students:Array<StudentFieldsForList>};
+    res.json({...value,hasMore:page*pageSize<value.matched,students:value.students.map(s=>({...s,externalId:maskStudentId(s.externalId)}))});
+  };
+  // Search may contain school IDs or names. POST keeps it out of URLs.
+  router.get('/',listStudents);
+  router.post('/search',listStudents);
+  router.get('/:id',rateLimit({windowMs:60_000,limit:60,keyGenerator:req=>(req.user as HumanPrincipal).id,
+    standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited'}}),async(req,res)=>{
+    const id=z.uuid().safeParse(req.params.id);
+    if(!id.success){res.status(400).json({error:'invalid_input'});return;}
+    const student=await db.orm.public.Student.where({id:id.data}).first();
+    if(!student){res.status(404).json({error:'not_found'});return;}
+    res.json({student:{id:student.id,...snapshot(student),updatedAt:student.updatedAt}});
   });
   router.get('/:id/audit',async (req,res)=>{
     const id=z.uuid().safeParse(req.params.id);

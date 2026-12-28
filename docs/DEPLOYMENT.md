@@ -58,7 +58,7 @@ The [Google Sheets PRD](GOOGLE_SHEETS_PRD.md) describes the planned one-way publ
 
 1. Create or obtain a disposable, school-approved test Google spreadsheet with no real student information. Keep General access **Restricted**.
 2. Copy the service account email from the Service Accounts page (it looks like `stark-sheets-sync@example-project.iam.gserviceaccount.com`). In the spreadsheet's **Share** dialog, add that exact email as **Editor**. This is spreadsheet-level permission, not a Google Cloud project IAM role. Do not share an entire Drive folder or grant public access.
-3. Keep a copy of the workbook URL for the STARK setup. If the school blocks external sharing, ask the authorized school administrator to approve the intended identity or an alternative integration approach; do not work around district restrictions. Before any future real-data publishing, confirm the school-approved owner, audience, fields, retention and access policy. Protected or hidden tabs don't prevent workbook readers from seeing their contents.
+3. Keep a copy of the workbook URL for the STARK setup. If the school blocks external sharing, ask the authorized school administrator to approve the intended identity or an alternative integration approach; do not work around district restrictions. Before any future real-data publishing, confirm the school-approved owner, exact individual audience and roles, fields, retention and access policy. The live publisher rejects mismatched, broad, published-link, group, and incomplete permissions. School access administration remains essential because sharing can change after a check. Protected or hidden tabs don't prevent workbook readers from seeing their contents.
 
 ### 3. Provision the server credential
 

@@ -173,7 +173,7 @@ Mentors open named sessions (1–24 hours, default 24), share a QR or URL, repla
 
 ## Admin dashboard
 
-Hours, Pending and Students are primary tabs. System Admins also have Settings, with Users, Kiosks and Sync. The visible tab is preserved on reload. Persist the last applied Hours dates, search, sort and total-hours bounds and Student filters in the same browser per account; clear student search text from both screens when access ends or the account or role changes. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
+Hours, Pending and Students are primary tabs. System Admins also have Settings, with Users, Kiosks and Sync. The visible tab is preserved on reload. Persist non-sensitive Hours dates, sorting and hour ranges and Student status/sort preferences per account. Keep student search text in the browser session only and clear it when access ends or identity/role changes. Mask student IDs in paged list views; load the complete detail only when an authorized mentor opens an individual student. Lock private Admin content after 15 minutes without identity verification. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
 
 Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. A dedicated real-time Admin presence dashboard and individual session history remain future work.
 

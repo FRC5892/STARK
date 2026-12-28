@@ -181,6 +181,17 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     assert.equal(read.status,200);
     assert.equal(read.headers['cache-control'],'no-store');
     assert.ok(JSON.parse(read.body).students.some(s=>s.id===student.id));
+    assert.ok(!read.body.includes(synthetic.externalId));
+    assert.equal((await send(server,roster+'/search',{method:'POST',body:{}})).status,401);
+    const searched=await send(server,roster+'/search',{...mentorOptions,method:'POST',body:{search:synthetic.externalId,status:'active',sort:'name',page:1}});
+    assert.equal(searched.status,200,searched.body);
+    assert.equal(JSON.parse(searched.body).matched,1);
+    assert.equal(JSON.parse(searched.body).students[0].externalId,'••••4321');
+    assert.ok(!searched.body.includes(synthetic.externalId));
+    const single=await send(server,roster+'/'+student.id,mentorOptions);
+    assert.equal(single.status,200);
+    assert.equal(JSON.parse(single.body).student.externalId,synthetic.externalId);
+
     assert.equal((await send(server,roster,{...requestOptions,method:'POST',body:synthetic})).status,409);
     const corrected={...synthetic,externalId:'000987654322',lastName:'Corrected',active:false,expectedUpdatedAt:student.updatedAt};
     const changed=await send(server,roster+'/'+student.id,{...requestOptions,method:'PATCH',body:corrected});
@@ -294,6 +305,7 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
       {method:'GET',path:'/api/v1/admin/attendance/reviews/count',mentor:true},
       {method:'POST',path:'/api/v1/admin/attendance/reviews',mentor:true},
       {method:'GET',path:roster,mentor:true},
+      {method:'GET',path:roster+'/'+student.id,mentor:true},
       {method:'GET',path:roster+'/'+student.id+'/audit',mentor:true},
       {method:'GET',path:roster+'/'+student.id+'/audit?page=2',mentor:true},
       {method:'GET',path:'/api/v1/admin/enrollment/history?page=2',mentor:true},

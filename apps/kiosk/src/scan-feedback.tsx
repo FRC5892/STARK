@@ -30,7 +30,7 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
       {unconfirmed&&<p className="stark-warning">{unconfirmed}</p>}
       {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning">Saved scans are waiting for this kiosk to reconnect</p>}
       {foreign&&!obsolete&&<p className="stark-warning">Saved scans belong to a different kiosk setup</p>}
-      {cleared&&<><p className="stark-warning">Saved scans from an earlier kiosk setup were cleared. Their attendance could not be confirmed</p>
+      {cleared&&<><p className="stark-warning">Older saved scans were cleared. Ask a mentor to check their attendance</p>
         <button ref={!unconfirmed?retryRef:undefined} type="button" onClick={dismissCleared}>Dismiss warning</button></>}
     </div>
     {unconfirmed&&<button ref={retryRef} type="button" disabled={!online||sending} onClick={retry}>Retry saved scan</button>}
