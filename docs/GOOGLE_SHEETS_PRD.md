@@ -159,7 +159,7 @@ Implementation sequence: System Admin Sync sub-tab, draft configuration and CSV 
 
 ## References
 
-- [Current STARK API and manual Hours CSV](attendance-integration-api.md): existing authenticated, System Admin-only transfer contract.
+- [Manual Hours CSV](attendance-integration-api.md): authenticated System Admin-only transfer; the separate integration API is retired.
 - [Google service account authentication](https://developers.google.com/identity/protocols/oauth2/service-account)
 - [Google Sheets authorization scopes](https://developers.google.com/workspace/sheets/api/scopes): scope is at workbook level, not individual tabs.
 - [Protect sheets and ranges](https://support.google.com/docs/answer/1218656): editing safeguard, not a privacy boundary.

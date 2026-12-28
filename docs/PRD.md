@@ -163,10 +163,10 @@ Each student has a permanent internal identity and a unique numeric ID. Store fi
 
 ## Self-service enrollment
 
-Mentors open named sessions (1–168 hours, default 24), share a QR or URL, replace a lost link, or close a session early. Students enroll on their own phones without a Google account. Each submission belongs to its session; replacing a link invalidates the old one, not the submissions.
+Mentors open named sessions (1–24 hours, default 24), share a QR or URL, replace a lost link, or close a session early. Students enroll on their own phones without a Google account. Each submission belongs to its session; replacing a link invalidates the old one, not the submissions.
 
 - Collect numeric student ID, first and last name, optional preferred name and graduation year. Students choose from this year's graduating class through five years ahead. Staff may also retain historical years.
-- Accept nonconflicting new IDs; leave identical existing active records unchanged. Send edits, reactivations, provisional identities and potential conflicts to mentor review. On approval, preserve existing attendance and the same permanent identity.
+- Send all new identities, edits, reactivations, provisional identities and potential conflicts to mentor review; leave identical existing active records unchanged. Cap each session at 250 submissions and collapse repeat pending submissions. On approval, preserve existing attendance and the same permanent identity.
 - Never disclose existing data or attendance to the public submitter. Use a uniform receipt, rate-limit and validate requests, and prevent duplicate creation atomically.
 - Students contains Roster (default) and Enrollment sub-tabs. Enrollment has session counts and closing dates, Add session first and History last in the operations menu, and shared creation, sharing and review dialogs. The Enrollment badge shows pending reviews even after a session closes; reviews remain independent of open sessions. Hide the Needs review section when no reviews are pending.
 - Offer copy, PNG download and native Share where available. Enrollment is separate from attendance and cannot submit scans or return hours.
@@ -185,7 +185,7 @@ See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full sco
 
 ### Secure access for integrations
 
-The [read-only attendance API preview](attendance-integration-api.md) requires a System Admin session and an inclusive ISO date range. It returns opaque student keys and aggregate counts/hours, not names or badge IDs. External machine credentials do not exist yet. Any future approved machine client must use HTTPS, scoped revocable authorization, expiry, rotation, rate limits and explicit read-only permissions; never expose a public student-data feed. The planned Sheets publisher does not require a public API.
+The dedicated attendance integration API is retired. [Google Sheets sync](GOOGLE_SHEETS_PRD.md) is the intended external reporting copy; [manual Hours CSV](attendance-integration-api.md) is System Admin only. Never expose a public student-data feed.
 
 ## Required reports
 

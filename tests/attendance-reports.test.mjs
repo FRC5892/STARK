@@ -5,7 +5,6 @@ import test from 'node:test';
 import express from 'express';
 import { Pool } from 'pg';
 import { createAttendanceReports } from '../apps/server/dist/attendance-reports.js';
-import { createIntegrationReports } from '../apps/server/dist/integration-reports.js';
 import {loadSeasonalSnapshot} from '../apps/server/dist/sheets-snapshot.js';
 import { createDatabase } from '../apps/server/dist/database.js';
 
@@ -53,10 +52,6 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       next();
     });
     app.use('/reports',createAttendanceReports(db,clock));
-    app.use('/integration',createIntegrationReports(db,(req,res,next)=>{
-      if(req.headers['x-test-reader']!=='allowed'){res.sendStatus(401);return;}
-      next();
-    },clock));
     server=app.listen(0,'127.0.0.1');
     await once(server,'listening');
     const base='http://127.0.0.1:'+server.address().port+'/reports';
@@ -101,23 +96,6 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.ok(snapshot.roster.some(r=>r.studentId===newStudent.externalId&&r.preferredName==='Ari'));
     assert.ok(snapshot.roster.some(r=>r.studentId===provisional.externalId&&r.firstName===''));
     assert.ok(!JSON.stringify(snapshot).includes(sage.id));
-    const integration=base.replace(/\/reports$/,'/integration/hours');
-    assert.equal((await fetch(integration+query)).status,401);
-    const feed=await fetch(integration+query,{headers:{'x-test-reader':'allowed'}});
-    assert.equal(feed.status,200);
-    assert.equal(feed.headers.get('cache-control'),'no-store');
-    const published=await feed.json();
-    assert.equal(published.from,'2026-12-16');
-    assert.equal(published.to,'2026-12-19');
-    assert.equal(published.page,1);
-    assert.ok(!JSON.stringify(published).includes(provisional.externalId));
-    assert.deepEqual(published.rows,rows.map(({id,studentName,lastAttendedDay,...totals})=>{
-      assert.ok(studentName);
-      assert.ok(lastAttendedDay===null||typeof lastAttendedDay==='string');
-      return {studentKey:id,...totals};
-    }));
-    assert.equal((await fetch(integration+query+'&search=Ari',{headers:{'x-test-reader':'allowed'}})).status,400);
-    assert.equal((await fetch(integration+query+'&sort=date-desc',{headers:{'x-test-reader':'allowed'}})).status,400);
     const filtered=async(suffix)=>{
       const response=await get(query+suffix);
       assert.equal(response.status,200,await response.clone().text());

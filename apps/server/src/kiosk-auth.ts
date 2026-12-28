@@ -50,8 +50,8 @@ async function closeActivation(tx:Tx, active:Activation, actorId:string, reason:
   await tx.orm.public.KioskActivation.where({id:active.id}).updateFirst({openSlot:null,closedAt:new Date(),closedById:actorId,closeReason:reason});
   await tx.orm.public.KioskAudit.create({deviceId:active.deviceId,actorId,action:'KIOSK_ACTIVATION_CLOSED',detail:reason+': '+active.id});
 }
-function limiter(key:string, limit:number) {
-  return rateLimit({windowMs:60_000,limit,keyGenerator:()=>key,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited'}});
+function limiter(key:string, limit:number,scope:'public'|'device'|'pair'|'admin'='public') {
+  return rateLimit({windowMs:60_000,limit,keyGenerator:(req,res)=>key+':'+(scope==='device'?res.locals.kioskRateId:scope==='pair'?res.locals.pairRateId:scope==='admin'?(req.user as HumanPrincipal).id:'public'),standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited'}});
 }
 
 export function createKioskAdmin(db:DB, origin:string) {
@@ -85,7 +85,7 @@ export function createKioskAdmin(db:DB, origin:string) {
     `.returnsRow({entry:'pg/text@1'}).build());
     res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),size));
   });
-  router.post('/pair',limiter('kiosk-approve',20),async(req,res)=>{
+  router.post('/pair',limiter('kiosk-approve',20,'admin'),async(req,res)=>{
     const parsed=registration.safeParse(req.body);
     if(!parsed.success){res.status(400).json({error:'invalid_input'});return;}
     const actorId=(req.user as HumanPrincipal).id;
@@ -116,7 +116,7 @@ export function createKioskAdmin(db:DB, origin:string) {
     });
     res.status(result.status).json(result.error?{error:result.error}:{ok:true});
   });
-  router.post('/:id/test',limiter('kiosk-test-control',40),async(req,res)=>{
+  router.post('/:id/test',limiter('kiosk-test-control',40,'admin'),async(req,res)=>{
     const id=z.uuid().safeParse(req.params.id), parsed=testCommand.safeParse(req.body);
     if(!id.success||!parsed.success){res.status(400).json({error:'invalid_input'});return;}
     const actorId=(req.user as HumanPrincipal).id;
@@ -180,7 +180,20 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     if(req.method!=='GET' && req.get('origin')!==origin){res.status(403).json({error:'invalid_origin'});return;}
     next();
   });
-  router.get('/status',limiter('kiosk-status',300),async(req,res)=>{
+  // Unpaired and invalid credentials never consume a registered kiosk's
+  // quota. Only a verified internal device identity keys its limiter.
+  const authenticateDevice=(statusOnly=false):express.RequestHandler=>async(req,res,next)=>{
+    const secret=cookieValue(req,deviceName);
+    const device=secret?await db.orm.public.KioskDevice.where({credentialHash:credentialHash(secret)}).select('id','revokedAt').first():null;
+    if(!device||device.revokedAt){
+      if(statusOnly){if(secret)res.clearCookie(deviceName,cookie);res.json({status:'unpaired'});}
+      else res.status(401).json({error:'not_authenticated'});
+      return;
+    }
+    res.locals.kioskRateId=device.id;
+    next();
+  };
+  router.get('/status',authenticateDevice(true),limiter('kiosk-status',300,'device'),async(req,res)=>{
     const secret=cookieValue(req,deviceName);
     if(!secret){res.json({status:'unpaired'});return;}
     const data=await db.transaction(async tx=>{
@@ -200,12 +213,8 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     res.json({status:data.status,device:data,...(liveAttendance?{attendanceAvailable:true}:barcodePilot?{barcodePilot:true}:{}),
       ...(data.test||showLiveRoster&&data.status==='active'?{rosterAvailable:true}:{})});
   });
-  const requireDeviceCookie:express.RequestHandler=(req,res,next)=>{
-    // Unpaired traffic never reaches the parser or database.
-    if(!cookieValue(req,deviceName)){res.status(401).json({error:'not_authenticated'});return;}
-    next();
-  };
-  router.get('/attendance/roster',requireDeviceCookie,limiter('kiosk-roster',300),async(req,res)=>{
+  const requireDeviceCookie=authenticateDevice();
+  router.get('/attendance/roster',requireDeviceCookie,limiter('kiosk-roster',300,'device'),async(req,res)=>{
     const result=await readKioskRoster(db,credentialHash(cookieValue(req,deviceName)!),showLiveRoster);
     if('status' in result){
       res.status(result.status).json({error:result.status===401?'not_authenticated':'forbidden'});
@@ -213,7 +222,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     }
     res.json(result);
   });
-  router.post('/attendance/test',requireDeviceCookie,limiter('kiosk-test-barcode',300),express.json({limit:'1kb'}),async(req,res)=>{
+  router.post('/attendance/test',requireDeviceCookie,limiter('kiosk-test-barcode',300,'device'),express.json({limit:'1kb'}),async(req,res)=>{
     const result=await recordKioskTest(db,credentialHash(cookieValue(req,deviceName)!),req.body);
     if('error' in result){
       res.status(result.error==='not_authenticated'?401:result.error==='request_mismatch'?409:400).json(result);
@@ -223,7 +232,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
   });
   // Legacy Test URLs remain aliases during client updates and saved-request replay.
   router.post(['/attendance/manual/preview','/attendance/test/manual/preview'],requireDeviceCookie,
-    limiter('kiosk-manual-preview',120),express.json({limit:'1kb'}),async(req,res)=>{
+    limiter('kiosk-manual-preview',120,'device'),express.json({limit:'1kb'}),async(req,res)=>{
       const result=await previewKioskManual(db,credentialHash(cookieValue(req,deviceName)!),req.body,liveAttendance,
         undefined,manualSigningKey,req.path.includes('/test/'));
       if('error' in result){
@@ -233,7 +242,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
       res.json(result);
     });
   router.post(['/attendance/manual/confirm','/attendance/test/manual/confirm'],requireDeviceCookie,
-    limiter('kiosk-manual-confirm',120),express.json({limit:'2kb'}),async(req,res)=>{
+    limiter('kiosk-manual-confirm',120,'device'),express.json({limit:'2kb'}),async(req,res)=>{
       const legacy=req.path.includes('/test/');
       const result=await recordKioskManual(db,credentialHash(cookieValue(req,deviceName)!),req.body,liveAttendance,
         undefined,manualSigningKey,legacy);
@@ -251,7 +260,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     });
   if(liveAttendance||barcodePilot) router.post('/attendance/barcode',
     requireDeviceCookie,
-    limiter('barcode-pilot',300),
+    limiter('barcode-pilot',300,'device'),
     express.json({limit:'1kb'}),
     async(req,res)=>{
       if(!liveAttendance&&!isPilotId(req.body?.externalId)){res.status(400).json({error:'not_pilot_id'});return;}
@@ -294,7 +303,14 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     res.cookie(pairName,data.secret,{...cookie,maxAge:Math.max(1,data.expiresAt.getTime()-Date.now())});
     res.json({code:codeFor(data.secret),expiresAt:data.expiresAt});
   });
-  router.post('/pair/claim',limiter('kiosk-claim',100),async(req,res)=>{
+  const authenticatePair:express.RequestHandler=async(req,res,next)=>{
+    const secret=cookieValue(req,pairName);
+    const pair=secret?await db.orm.public.KioskPairing.where({browserHash:credentialHash(secret)}).select('id','expiresAt').first():null;
+    if(!pair||pair.expiresAt<=new Date()){res.status(409).json({error:'pairing_invalid'});return;}
+    res.locals.pairRateId=pair.id;
+    next();
+  };
+  router.post('/pair/claim',authenticatePair,limiter('kiosk-claim',100,'pair'),async(req,res)=>{
     const secret=cookieValue(req,pairName);
     if(!secret){res.status(409).json({error:'pairing_invalid'});return;}
     const result=await db.transaction(async tx=>{

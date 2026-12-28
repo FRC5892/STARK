@@ -18,7 +18,8 @@ const details=z.strictObject({
   graduationYear:z.number().int().min(1900).max(2200),
 });
 const submit=details.extend({token,requestId:id});
-const sessionInput=z.strictObject({name,expiresInHours:z.number().int().min(1).max(168)});
+const sessionInput=z.strictObject({name,expiresInHours:z.number().int().min(1).max(24)});
+const maximumSubmissionsPerSession=250;
 const approve=details.extend({externalId,decision:z.literal('approve'),
   expectedStudentId:id.nullable(),expectedUpdatedAt:z.iso.datetime().nullable()});
 const review=z.discriminatedUnion('decision',[approve,z.strictObject({decision:z.literal('reject')})]);
@@ -48,7 +49,7 @@ function same(a:Fields,b:Identity) {
 }
 const receipt={message:'Enrollment received'};
 function throttle(key:string,limit:number){
-  return rateLimit({windowMs:60_000,limit,keyGenerator:()=>key,standardHeaders:'draft-8',legacyHeaders:false,
+  return rateLimit({windowMs:60_000,limit,keyGenerator:(_req,res)=>key+':'+res.locals.enrollmentRateId,standardHeaders:'draft-8',legacyHeaders:false,
     message:{error:'rate_limited'}});
 }
 
@@ -61,7 +62,18 @@ export function createPublicEnrollment(db:DB,origin:string){
     next();
   });
   const json=express.json({limit:'4kb'});
-  router.post('/session',throttle('enrollment-session',240),json,async(req,res)=>{
+  // Resolve the opaque link before applying a per-session budget. Invalid
+  // traffic cannot exhaust the budget of an unrelated, valid enrollment.
+  const resolveSession:express.RequestHandler=async(req,res,next)=>{
+    const checked=token.safeParse(req.body?.token);
+    const session=checked.success?await db.orm.public.EnrollmentSession.where({tokenHash:hash(checked.data)}).select('id').first():null;
+    // Keep schema error behavior for malformed submissions. Unknown tokens
+    // never access another session's counter.
+    if(!session){res.status(checked.success||req.path==='/session'?404:400).json({error:checked.success||req.path==='/session'?'enrollment_unavailable':'invalid_input'});return;}
+    res.locals.enrollmentRateId=session.id;
+    next();
+  };
+  router.post('/session',json,resolveSession,throttle('enrollment-session',240),async(req,res)=>{
     const checked=z.strictObject({token}).safeParse(req.body);
     if(!checked.success){res.status(404).json({error:'enrollment_unavailable'});return;}
     const session=await db.orm.public.EnrollmentSession.where({tokenHash:hash(checked.data.token)}).first();
@@ -70,7 +82,7 @@ export function createPublicEnrollment(db:DB,origin:string){
     }
     res.json({name:session.name,expiresAt:session.expiresAt});
   });
-  router.post('/submit',throttle('enrollment-submit',120),json,async(req,res)=>{
+  router.post('/submit',json,resolveSession,throttle('enrollment-submit',120),async(req,res)=>{
     const checked=submit.safeParse(req.body);
     if(!checked.success){res.status(400).json({error:'invalid_input'});return;}
     const {token:secret,requestId,...data}=checked.data;
@@ -81,21 +93,24 @@ export function createPublicEnrollment(db:DB,origin:string){
       const submissions=tx.orm.public.EnrollmentSubmission;
       if(await submissions.where({sessionId:session.id,requestId}).first())return true;
       if(session.closedAt||session.expiresAt.getTime()<=Date.now())return false;
+      // Bound exposure and untrusted storage even if a QR link is forwarded.
+      const existingPending=await submissions.where({sessionId:session.id,externalId:data.externalId,status:'pending'}).all();
+      if(existingPending.some(item=>item.firstName===data.firstName&&item.lastName===data.lastName&&
+        item.preferredName===data.preferredName&&item.graduationYear===data.graduationYear))return true;
+      const [count]=await tx.query(tx.raw.sql`SELECT count(*)::text AS count FROM enrollment_submissions
+        WHERE session_id=${session.id}::uuid`.returnsRow({count:'pg/text@1'}).build());
+      if(Number(count?.count??0)>=maximumSubmissionsPerSession)return false;
       const students=tx.orm.public.Student;
       const match=await students.where({externalId:data.externalId}).first();
-      let studentId=match?.id??null;
+      const studentId=match?.id??null;
       let status='pending',reason='new';
       if(match){
         if(same(data,match)){status='unchanged';reason='unchanged';}
         else if(!match.firstName||!match.lastName)reason='provisional';
         else reason=match.active?'existing':'inactive';
       }else if((await students.all()).some(student=>similar(data,student))){reason='possible_duplicate';}
-      else{
-        const student=await students.create({...data,externalId:data.externalId,active:true});
-        studentId=student.id;status='enrolled';
-        await tx.orm.public.StudentAudit.create({studentId,actorId:session.createdById,
-          action:'SELF_ENROLLED',before:null,after:snapshot(student)});
-      }
+      // A possession-only enrollment link cannot prove a student's identity.
+      // New identities stay pending until a signed-in mentor approves them.
       await submissions.create({...data,sessionId:session.id,requestId,studentId,status,reason});
       return true;
     });

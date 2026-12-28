@@ -1,6 +1,5 @@
 import {createEnrollmentAdmin,createPublicEnrollment} from './enrollment.js';
 import { createAttendanceReports } from './attendance-reports.js';
-import { createIntegrationReports } from './integration-reports.js';
 import { createAttendanceReviews } from './attendance-reviews.js';
 import { Router, type RequestHandler } from 'express';
 import session from 'express-session';
@@ -10,7 +9,7 @@ import passport from 'passport';
 import { Strategy as GoogleStrategy, type Profile } from 'passport-google-oauth20';
 import { Pool } from 'pg';
 import { z } from 'zod';
-import { hasPermission, loadHumanPrincipal, resolveGoogleIdentity, type GoogleIdentity, type HumanPrincipal } from './human-identity.js';
+import { loadHumanPrincipal, resolveGoogleIdentity, type GoogleIdentity, type HumanPrincipal } from './human-identity.js';
 import { createKioskAdmin, createKioskAuth } from './kiosk-auth.js';
 import { createStaffAdmin } from './staff-admin.js';
 import { createStudentAdmin } from './student-admin.js';
@@ -117,10 +116,13 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
     }
     next();
   });
-  // Shared per-instance cap avoids trusting spoofable forwarded client IPs.
-  router.use(['/auth/google', '/auth/google/callback'], rateLimit({ windowMs: 60_000, limit: 80,
-    keyGenerator: () => 'human-oauth', standardHeaders: 'draft-8', legacyHeaders: false,
-    message: { error: 'authentication_rate_limited' } }));
+  // New OAuth starts have a bounded public budget. Callback verification
+  // has a separate session-scoped budget so unrelated starts cannot block
+  // a browser that already has a server-side OAuth state.
+  const startLimit=rateLimit({windowMs:60_000,limit:80,keyGenerator:()=> 'human-oauth-start',
+    standardHeaders:'draft-8',legacyHeaders:false,message:{error:'authentication_rate_limited'}});
+  const callbackLimit=rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>typeof req.session.rememberHumanSignIn==='boolean'?req.sessionID:'no-state',
+    standardHeaders:'draft-8',legacyHeaders:false,message:{error:'authentication_rate_limited'}});
   router.use(['/auth','/admin'], session({
     name, secret: config.sessionSecret, store, cookie,
     // Compute terminates TLS ahead of Express; only session cookie security
@@ -147,9 +149,9 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   };
   const redirectToGoogle = auth.authenticate('google', { scope: ['openid', 'email', 'profile'] });
   router.route('/auth/google')
-    .get(startGoogleSignIn, redirectToGoogle)
-    .post(startGoogleSignIn, redirectToGoogle);
-  router.get('/auth/google/callback',
+    .get(startLimit,startGoogleSignIn, redirectToGoogle)
+    .post(startLimit,startGoogleSignIn, redirectToGoogle);
+  router.get('/auth/google/callback',callbackLimit,
     (req, res, next) => {
       // Carry the server-side preference through Passport's session rotation.
       res.locals.rememberHumanSignIn = req.session.rememberHumanSignIn === true;
@@ -182,13 +184,6 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   });
   router.use('/admin/attendance/reviews', createAttendanceReviews(db, config.origin));
   router.use('/admin/attendance/reports', createAttendanceReports(db));
-  router.use('/admin/integrations/attendance',createIntegrationReports(db,(req,res,next)=>{
-    if(!req.user){res.status(401).json({error:'not_authenticated'});return;}
-    if(!hasPermission(req.user as HumanPrincipal,'settings.manage')){
-      res.status(403).json({error:'forbidden'});return;
-    }
-    next();
-  }));
   router.use('/admin/enrollment',createEnrollmentAdmin(db,config.origin));
   router.use('/enrollment',createPublicEnrollment(db,config.origin));
   router.use('/admin/sync', createSyncAdmin(db, config.origin, config.sheetsServiceAccount));

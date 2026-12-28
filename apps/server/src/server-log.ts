@@ -52,7 +52,6 @@ const areas = [
   ['/api/v1/admin/attendance/reports/export', 'hours_export'],
   ['/api/v1/admin/attendance/reports', 'hours'],
   ['/api/v1/admin/attendance/reviews', 'pending'],
-  ['/api/v1/admin/integrations', 'integration'],
   ['/api/v1/admin/students', 'students'],
   ['/api/v1/admin/enrollment', 'enrollment_admin'],
   ['/api/v1/admin/kiosks', 'kiosks'],
