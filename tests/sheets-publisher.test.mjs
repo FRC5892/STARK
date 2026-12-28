@@ -286,7 +286,7 @@ test('owner metadata denied, missing, unrelated or shared-drive ownership never 
 });
 
 
-test('sample report and protected season lookup are created atomically once, then never rewritten',async()=>{
+test('sample report and protected season lookup are created atomically and existing staff edits preserved',async()=>{
   const g=google(),t=target(),plan=sampleReportPlan(t,snapshot);
   // Rehearse upgrade from the already published two-tab snapshot.
   assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
@@ -324,10 +324,53 @@ test('sample report and protected season lookup are created atomically once, the
   assert.equal(await publishSeasonalSnapshot(credentials,next,snapshot,g.fetcher,true,true),'published');
   assert.equal(g.writes,3);
   g.sheets.splice(g.sheets.indexOf(report),1);
+  // Recovery remains strictly read-only even if the sample report is missing.
+  assert.equal(await publishSeasonalSnapshot(credentials,next,snapshot,g.fetcher,true,true),'published');
+  assert.equal(g.writes,3);
   const later=target({mode:'refresh',previousMarker:next.marker,publishedAt:'2027-01-07T07:00:00.000Z'});
   assert.equal(await publishSeasonalSnapshot(credentials,later,snapshot,g.fetcher,false,true),'published');
-  assert.equal(g.sheets.some(s=>s.properties.sheetId===plan.reportId),false);
+  const restored=g.sheets.find(s=>s.properties.sheetId===plan.reportId);
+  assert.equal(restored.properties.title,plan.reportTitle);
   assert.equal(g.writes,4);
+  assert.deepEqual(g.lastBatch.filter(r=>r.addSheet).map(r=>r.addSheet.properties.sheetId),[plan.reportId]);
+  assert.deepEqual(g.cellWrites.get(plan.indexId),indexRows);
+  assert.equal(g.sheets.find(s=>s.properties.sheetId===plan.indexId),index);
+  assert.equal(await publishSeasonalSnapshot(credentials,later,snapshot,g.fetcher,false,true),'published');
+  assert.equal(g.writes,4);
+});
+
+test('repairing a missing sample report refuses an unrelated sheet with the original name or ID',async()=>{
+  const t=target(),plan=sampleReportPlan(t,snapshot);
+  for(const collision of [{...other.properties,sheetId:987654,title:plan.reportTitle},{...other.properties,sheetId:plan.reportId}]){
+    const g=google();
+    assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,true),'published');
+    const report=g.sheets.find(s=>s.properties.sheetId===plan.reportId);
+    g.sheets.splice(g.sheets.indexOf(report),1,{...other,properties:collision});
+    const refresh=target({mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'});
+    assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher,false,true),'target_conflict');
+    assert.equal(g.writes,1);
+  }
+});
+
+test('new sample publication cannot report success when the report is missing on readback',async()=>{
+  const g=google(),t=target(),plan=sampleReportPlan(t,snapshot);
+  const fetcher=async(url,options)=>{
+    const result=await g.fetcher(url,options);
+    if(String(url).endsWith(':batchUpdate')){
+      const report=g.sheets.find(s=>s.properties.sheetId===plan.reportId);
+      if(report)g.sheets.splice(g.sheets.indexOf(report),1);
+    }
+    return result;
+  };
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,fetcher,false,true),'write_unconfirmed_report');
+  assert.equal(g.writes,1);
+  // The raw datasets are confirmed; a later explicit refresh can restore the report.
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true,true),'published');
+  assert.equal(g.writes,1);
+  const next=target({mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'});
+  assert.equal(await publishSeasonalSnapshot(credentials,next,snapshot,g.fetcher,false,true),'published');
+  assert.equal(g.sheets.some(s=>s.properties.sheetId===plan.reportId),true);
+  assert.equal(g.writes,2);
 });
 
 test('report creation is collision-safe and handles a lost response without repeating the batch',async()=>{
