@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 import type {createDatabase} from './database.js';
 import {rosterLock,type Transaction} from './transaction-locks.js';
 import {publishSeasonalSnapshot,snapshotMarker,type PublishTarget,type PublishResult} from './sheets-publisher.js';
+import {sampleTabTitles} from './sheets-report.js';
 import type {SeasonalSnapshot} from './sheets-snapshot.js';
 
 type Database=ReturnType<typeof createDatabase>;
@@ -24,16 +25,16 @@ export async function draftHasUnresolvedSample(tx:Transaction,draft:Draft){
     .orderBy(r=>r.queuedAt.desc()).first();
   return runningOrUncertain(latest);
 }
-function plan(draft:Draft){
-  const digest=createHash('sha256').update('stark-sample-v1:'+draft.id+':'+draft.revision).digest();
+function plan(draft:Draft,connection:Connection,legacy=false){
+  const digest=createHash('sha256').update(legacy?'stark-sample-v1:'+draft.id+':'+draft.revision:'stark-stable-sample-v2:'+connection.id).digest();
   const rosterTabId=(digest.readUInt32BE(0)&0x7fffffff)||1;
   let dailyHoursTabId=(digest.readUInt32BE(4)&0x7fffffff)||2;
   if(dailyHoursTabId===rosterTabId)dailyHoursTabId=rosterTabId===2147483647?1:rosterTabId+1;
   const hex=digest.toString('hex');
   // Separate ownership namespace from the real season, even on the same workbook.
   const seasonId=hex.slice(0,8)+'-'+hex.slice(8,12)+'-4'+hex.slice(13,16)+'-a'+hex.slice(17,20)+'-'+hex.slice(20,32);
-  const seasonLabel='STARK Sample '+draft.label.slice(0,24).trim()+' '+draft.id.slice(0,8)+'-r'+draft.revision;
-  return {seasonId,seasonLabel,rosterTabId,dailyHoursTabId};
+  const seasonLabel=legacy?'STARK Sample '+draft.label.slice(0,24).trim()+' '+draft.id.slice(0,8)+'-r'+draft.revision:'STARK Sample';
+  return {seasonId,seasonLabel,rosterTabId,dailyHoursTabId,...(legacy?{}:{layout:'stable-sample' as const})};
 }
 function sampleSnapshot(draft:Draft):SeasonalSnapshot{
   const next=new Date(draft.fromDay+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);
@@ -52,11 +53,15 @@ const scope=(draft:Draft,connection:Connection)=>({mode:'sample',connectionId:co
   seasonRevision:draft.revision,connectionRevision:connection.revision});
 export async function sampleStatus(db:Database,draft:Draft,connection:Connection,clock=()=>new Date()){
   const runs=db.orm.public.SheetSyncRun.where(scope(draft,connection));
-  const [last,success]=await Promise.all([runs.orderBy(r=>r.queuedAt.desc()).first(),
-    runs.where({state:'succeeded'}).orderBy(r=>r.queuedAt.desc()).first()]);
-  const {seasonLabel}=plan(draft);
+  const stable=plan(draft,connection);
+  const current=await runs.orderBy(r=>r.queuedAt.desc()).first();
+  const legacy=runningOrUncertain(current)&&current?.rosterTabId!==stable.rosterTabId;
+  const target=legacy?plan(draft,connection,true):stable;
+  const selected=runs.where({rosterTabId:target.rosterTabId,dailyHoursTabId:target.dailyHoursTabId});
+  const [last,success]=await Promise.all([selected.orderBy(r=>r.queuedAt.desc()).first(),
+    selected.where({state:'succeeded'}).orderBy(r=>r.queuedAt.desc()).first()]);
   const recovering=runningOrUncertain(last)&&!(last?.state==='running'&&last.leaseUntil&&last.leaseUntil>clock());
-  return {rosterTitle:seasonLabel+' Roster',dailyTitle:seasonLabel+' Daily hours',
+  return {rosterTitle:legacy?target.seasonLabel+' Roster':sampleTabTitles.roster,dailyTitle:legacy?target.seasonLabel+' Daily hours':sampleTabTitles.daily,
     state:recovering?'unconfirmed':last?.state==='running'?'running':last?.state==='succeeded'?'succeeded':last?.state==='failed'?'failed':'idle',
     lastSuccessfulAt:success?.startedAt?.toISOString()??null,error:recovering?(unconfirmed(last?.errorCode)?last!.errorCode:'write_unconfirmed'):last?.errorCode??null};
 }
@@ -86,12 +91,18 @@ export async function runSampleSync(db:Database,actorId:string,expectedRevision:
         AND id::text <> ${last?.id??''}
     `.returnsRow({count:'pg/text@1'}).build());
     if(Number(other[0]?.count??0)>0)return {error:'sync_in_progress',status:409} as const;
-    const prior=await scoped.where({state:'succeeded'}).orderBy(r=>r.queuedAt.desc()).first();
     const recovering=runningOrUncertain(last);
+    const stable=plan(draft,connection);
+    // Reconcile any v1 in-flight revision with precisely its old IDs/marker.
+    // New publications use one v2 sample set per workbook connection.
+    const legacy=recovering&&last?.rosterTabId!==stable.rosterTabId;
+    const proposed=legacy?plan(draft,connection,true):stable;
+    const history=legacy?scoped:tx.orm.public.SheetSyncRun.where({mode:'sample',connectionId:connection.id});
+    const prior=await history.where({state:'succeeded',rosterTabId:proposed.rosterTabId,dailyHoursTabId:proposed.dailyHoursTabId})
+      .orderBy(r=>r.queuedAt.desc()).first();
     if(checkOnly&&!recovering)return last?.state==='succeeded'?{verified:true,status:200} as const:{error:'stale_configuration',status:409} as const;
     const startedAt=recovering?last!.startedAt:now;
     if(!startedAt)throw new Error('Missing sample start time');
-    const proposed=plan(draft);
     const targetBase:Omit<PublishTarget,'marker'>={...proposed,workbookId:connection.workbookId,
       mode:prior?'refresh':'create',...(prior?.snapshotMarker?{previousMarker:prior.snapshotMarker}:{}),publishedAt:startedAt.toISOString()};
     const snapshot=sampleSnapshot(draft);

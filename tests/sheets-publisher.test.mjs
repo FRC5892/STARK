@@ -404,3 +404,28 @@ test('starter formulas are reusable for several seasons and never interpolate us
   assert.ok(f.includes("VLOOKUP($B$2"));
   assert.ok(!f.includes('2026 Roster'));
 });
+
+test('stable sample tabs use readable names and top instructions, refresh dates without rewriting the report',async()=>{
+  const g=google(),t=target({layout:'stable-sample'}),plan=sampleReportPlan(t,snapshot);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,true),'published');
+  const titles=g.sheets.slice(1).map(s=>s.properties.title);
+  assert.deepEqual(titles,['Read only - Sample roster','Read only - Sample daily hours','Read only - Sample seasons','Sample Hours report']);
+  for(const id of [t.rosterTabId,t.dailyHoursTabId,plan.indexId]){
+    assert.match(g.cellWrites.get(id)[0].values[0].userEnteredValue.stringValue,/^Read only:/);
+  }
+  const rows=g.cellWrites.get(plan.reportId);
+  assert.match(rows[0].values[1].userEnteredValue.stringValue,/B3 and B4/);
+  const f=rows[8].values[0].userEnteredValue.formulaValue;
+  assert.match(f,/A6:F/);assert.match(f,/A6:C/);assert.match(f,/\$A\$3:\$F\$3/);
+  rows[2].values[1].userEnteredValue={numberValue:46389};
+  const saved=structuredClone(rows);
+  const changed={...snapshot,to:'2027-07-01'};
+  const next=target({layout:'stable-sample',mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'},changed);
+  assert.equal(await publishSeasonalSnapshot(credentials,next,changed,g.fetcher,false,true),'published');
+  assert.deepEqual(g.sheets.slice(1).map(s=>s.properties.title),titles);
+  assert.equal(g.lastBatch.filter(r=>r.addSheet).length,0);
+  assert.deepEqual(g.cellWrites.get(plan.reportId),saved);
+  assert.equal(g.cellWrites.get(plan.indexId)[2].values[2].userEnteredValue.numberValue,46569);
+  assert.equal(await publishSeasonalSnapshot(credentials,next,changed,g.fetcher,true,true),'published');
+  assert.equal(g.writes,2);
+});
