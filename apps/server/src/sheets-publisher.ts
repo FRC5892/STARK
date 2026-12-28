@@ -3,8 +3,8 @@ import {createHash} from 'node:crypto';
 import {getSheetsToken,sheetsServiceAccountEmail,writeScope} from './google-sheets-access.js';
 import type {SeasonalSnapshot} from './sheets-snapshot.js';
 
-// Only a future authorized, serialized job may call this transport. It is
-// deliberately not wired to an HTTP endpoint or a live database in this slice.
+// Only an authorized, serialized job may call this transport. The current
+// Admin caller supplies fixed synthetic records, never a live database snapshot.
 export type PublishTarget={
   workbookId:string; seasonId:string; seasonLabel:string;
   rosterTabId:number; dailyHoursTabId:number;
@@ -147,7 +147,7 @@ function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:str
 // a single atomic batch. Never adopt a user tab based on its title, delete a
 // sheet or try to repair someone else's protection. Known IDs and metadata are
 // both required. A lost response is reconciled by the exact marker on both tabs.
-export async function publishSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,fetcher:typeof fetch=fetch):Promise<PublishResult>{
+export async function publishSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,fetcher:typeof fetch=fetch,verifyOnly=false):Promise<PublishResult>{
   if(!targetSchema.safeParse(target).success||target.seasonLabel!==target.seasonLabel.trim())return 'invalid_target';
   if(snapshot.roster.length+4>maxGridRows||snapshot.daily.length+4>maxGridRows)return 'snapshot_too_large';
   if(!snapshotSchema.safeParse(snapshot).success)return 'invalid_snapshot';
@@ -192,6 +192,7 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
   const before=await read();
   if(typeof before==='string')return before;
   if(hasMarker(before,ds,email,target.marker))return 'published';
+  if(verifyOnly)return 'write_unconfirmed';
   if(target.mode==='create'){
     if(ds.some(d=>before.some(s=>s.properties.sheetId===d.id||sameTitle(s.properties.title,d.title))))return 'target_conflict';
   }else if(!hasMarker(before,ds,email,target.previousMarker!))return 'target_conflict';

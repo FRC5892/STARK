@@ -2086,6 +2086,13 @@
                   "kind": "scalar"
                 }
               },
+              "dailyHoursTabId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
               "errorCode": {
                 "nullable": true,
                 "type": {
@@ -2120,6 +2127,13 @@
                   }
                 }
               },
+              "mode": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "queuedAt": {
                 "nullable": false,
                 "type": {
@@ -2131,6 +2145,13 @@
                 }
               },
               "rosterCount": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "rosterTabId": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/int4@1",
@@ -2250,6 +2271,9 @@
                 "dailyHoursCount": {
                   "column": "daily_hours_count"
                 },
+                "dailyHoursTabId": {
+                  "column": "daily_hours_tab_id"
+                },
                 "errorCode": {
                   "column": "error_code"
                 },
@@ -2262,11 +2286,17 @@
                 "leaseUntil": {
                   "column": "lease_until"
                 },
+                "mode": {
+                  "column": "mode"
+                },
                 "queuedAt": {
                   "column": "queued_at"
                 },
                 "rosterCount": {
                   "column": "roster_count"
+                },
+                "rosterTabId": {
+                  "column": "roster_tab_id"
                 },
                 "seasonId": {
                   "column": "season_id"
@@ -5002,6 +5032,11 @@
             "sheet_sync_runs": {
               "checks": [
                 {
+                  "expression": "mode IN ('live','sample') AND (mode <> 'sample' OR (trigger = 'manual' AND roster_tab_id IS NOT NULL AND daily_hours_tab_id IS NOT NULL AND roster_tab_id > 0 AND daily_hours_tab_id > 0 AND roster_tab_id <> daily_hours_tab_id))",
+                  "name": "sheet_sync_run_mode_2b67b3aa",
+                  "prefix": "sheet_sync_run_mode"
+                },
+                {
                   "expression": "state IN ('queued','running','succeeded','failed','cancelled') AND ((trigger = 'manual' AND actor_id IS NOT NULL) OR (trigger = 'scheduled' AND actor_id IS NULL)) AND connection_revision > 0 AND season_revision > 0 AND attempt >= 0 AND (roster_count IS NULL OR roster_count >= 0) AND (daily_hours_count IS NULL OR daily_hours_count >= 0)",
                   "name": "sheet_sync_run_valid_914c0bc8",
                   "prefix": "sheet_sync_run_valid"
@@ -5037,6 +5072,11 @@
                   "dataType": "pg/int4",
                   "nullable": true
                 },
+                "daily_hours_tab_id": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
                 "error_code": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -5063,6 +5103,15 @@
                     "precision": 3
                   }
                 },
+                "mode": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "live"
+                  },
+                  "nullable": false
+                },
                 "queued_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -5076,6 +5125,11 @@
                   }
                 },
                 "roster_count": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": true
+                },
+                "roster_tab_id": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
                   "nullable": true
@@ -5694,7 +5748,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5f358c3f35beb473c5ff2495ac0f904a7c74bf416f6f4112295e3768efb0f7da"
+    "storageHash": "95310daf5446615aeb46158bed47653a3fe3bf0074be313f7c45478cfb7dc945"
   },
   "execution": {
     "executionHash": "612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef",

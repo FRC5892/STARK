@@ -45,7 +45,7 @@ A previous project rename demonstrated that Composer state depends on the origin
 
 ## Google Sheets connection test
 
-The [Google Sheets PRD](GOOGLE_SHEETS_PRD.md) describes the planned one-way publisher. The current release supports configuration and synthetic read/write testing only; the seasonal publisher core is implemented but not connected to live execution. It does not publish student data or run scheduled syncs. The Google sign-in OAuth client authenticates human users; the service account below is a separate identity used only by the server for Sheets.
+The [Google Sheets PRD](GOOGLE_SHEETS_PRD.md) describes the planned one-way publisher. The current release supports configuration, the temporary connection test and a tracked synthetic seasonal publication. It does not publish real student data or run scheduled syncs. The Google sign-in OAuth client authenticates human users; the service account below is a separate identity used only by the server for Sheets.
 
 ### 1. Create the Google identity
 
@@ -74,7 +74,9 @@ See [Google key management](https://docs.cloud.google.com/iam/docs/keys-create-d
 1. Sign in as a System Admin and open **Settings → Sync → Edit**. Verify the displayed service account email matches the intended Google identity; the email can be copied for sharing. If it is absent, check the server credential rather than entering keys in the browser.
 2. Paste the approved test spreadsheet URL, enter the season name and inclusive start/end dates, and save. These are stored in STARK and can change without redeploying.
 3. Select **Test connection** and confirm the synthetic write test. STARK creates a uniquely named temporary hidden tab, writes and reads back a single sample cell, then deletes only that verified test tab. **Read and write access verified** means these steps completed. No roster or hours data is accessed. The result is transient; test again after credential or workbook changes.
-4. Leave publishing off. **Sync** remains unavailable until the publisher is connected to an authorized job and separately approved.
+4. In the same disposable workbook, select **Sync** and confirm **Sync sample data**. The dialog names the two protected STARK Sample tabs. The app writes three fictional students and two daily totals, including a zero-hour example and literal leading-zero IDs. It never queries the live roster for this test.
+5. Open the saved workbook and verify the two sample tabs, numeric date/hour formatting, headers, protections and other existing tabs. Select Sync again to refresh the same two tabs without duplication. Admin shows the last successful sample sync; transfer History records each outcome. The sample tabs remain for inspection and are not official season tabs. Remove them manually from the disposable workbook only after testing is finished; a changed draft uses a separate sample tab pair.
+6. If the previous result is uncertain, select Sync to check the exact previous marker without writing again. Editing stays unavailable until the prior run is confirmed. If it cannot be confirmed, inspect the sample tabs and contact the STARK operator; do not delete or change their markers/protection to force a retry. Real student sync remains off until school approval and explicit activation.
 
 ### Troubleshooting
 
@@ -83,6 +85,7 @@ See [Google key management](https://docs.cloud.google.com/iam/docs/keys-create-d
 | Deploy stops before release | All five production variable names exist; the Sheets secret is saved, even if set to `disabled`. |
 | Service account missing or credential invalid | The correct production group contains the full, unmodified service account JSON; the key/account is active; main was redeployed. |
 | Access denied or write access denied | The Sheets API is enabled in the key's project; the URL is correct; the exact displayed email is an Editor on the workbook; approved sharing rules permit access. |
+| Sample sync cannot be confirmed | Wait for the job to finish, then select Sync to check its outcome without writing. If it remains unconfirmed, preserve the sample tabs for diagnosis; do not start overlapping writes. |
 | Google unavailable | Check API availability, quota and connectivity. Retry later rather than widening permissions. |
 | Test or cleanup could not be confirmed | Inspect the test workbook's hidden tabs for the uniquely named STARK connection test tab and verify it contains only a STARK synthetic test marker before removing it. Never remove unrelated content. Then retry. |
 

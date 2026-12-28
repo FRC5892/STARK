@@ -6,6 +6,7 @@ import {historyPage,historyPageSize,pageResult} from './history-pagination.js';
 import {rosterLock} from './transaction-locks.js';
 import {checkSheetsReadAccess,checkSheetsWriteAccess,sheetsServiceAccountEmail} from './google-sheets-access.js';
 import {rateLimit} from 'express-rate-limit';
+import {sampleStatus,runSampleSync,syncLock,draftHasUnresolvedSample,sampleTransport,type SampleTransport} from './sheets-sample-job.js';
 
 type Database=ReturnType<typeof createDatabase>;
 const workbookId=(value:string):string|null=>{
@@ -22,7 +23,7 @@ const draftBody=z.strictObject({
   expectedRevision:z.number().int().positive().nullable(),
 }).refine(value=>value.from!=='0000-01-01'&&!value.from.startsWith('0000-')&&!value.to.startsWith('0000-')&&value.from<=value.to);
 
-export function createSyncAdmin(db:Database,origin:string,credentials?:string,checkAccess=checkSheetsReadAccess,checkWrite=checkSheetsWriteAccess){
+export function createSyncAdmin(db:Database,origin:string,credentials?:string,checkAccess=checkSheetsReadAccess,checkWrite=checkSheetsWriteAccess,publishSample:SampleTransport=sampleTransport,clock=()=>new Date()){
   const router=express.Router();
   const serviceAccountEmail=sheetsServiceAccountEmail(credentials);
   router.use((req,res,next)=>{
@@ -35,11 +36,11 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
   router.use(express.json({limit:'8kb'}));
   router.get('/configuration',async(_req,res)=>{
     const draft=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
-    if(!draft){res.json({draft:null,publicationAvailable:false,serviceAccountEmail});return;}
+    if(!draft){res.json({draft:null,publicationAvailable:false,serviceAccountEmail,sample:null});return;}
     const connection=await db.orm.public.SheetSyncConnection.where({id:draft.connectionId}).first();
     if(!connection)throw new Error('Missing sync connection');
     res.json({draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+connection.workbookId+'/edit',seasonLabel:draft.label,
-      from:draft.fromDay,to:draft.toDay,revision:draft.revision},publicationAvailable:false,serviceAccountEmail});
+      from:draft.fromDay,to:draft.toDay,revision:draft.revision},publicationAvailable:false,serviceAccountEmail,sample:await sampleStatus(db,draft,connection,clock)});
   });
   router.put('/configuration',async(req,res)=>{
     const parsed=draftBody.safeParse(req.body);
@@ -49,12 +50,13 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
     const actorId=(req.user as HumanPrincipal).id;
     const result=await db.transaction(async tx=>{
       await rosterLock(tx);
-      await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, 6246)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
+      await syncLock(tx);
       const actor=await tx.orm.public.User.where({id:actorId}).first();
       if(!actor?.active||!actor.googleSubject||actor.role!=='SYSTEM_ADMIN')return {status:403,error:'forbidden'};
       const seasons=tx.orm.public.SheetSyncSeason,connections=tx.orm.public.SheetSyncConnection;
       const draft=await seasons.where({slot:'draft'}).first();
       if((draft?.revision??null)!==expectedRevision)return {status:409,error:'stale_configuration'};
+      if(draft&&await draftHasUnresolvedSample(tx,draft))return {status:409,error:'sample_recovery_required'};
       const oldConnection=await connections.where({workbookId:id}).first();
       if(oldConnection){
         const existing=await seasons.where({connectionId:oldConnection.id,label:seasonLabel}).first();
@@ -68,10 +70,10 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
         await seasons.create({...fields,state:'draft',slot:'draft'});
       if(!saved)throw new Error('Missing saved draft');
       await tx.orm.public.DataTransferAudit.create({actorId,action:'SHEETS_DRAFT_SAVED',fromDay:from,toDay:to});
-      return {status:200,draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+id+'/edit',seasonLabel,from,to,revision:saved.revision}};
+      return {status:200,saved,connection,draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+id+'/edit',seasonLabel,from,to,revision:saved.revision}};
     });
     if(result.status!==200){res.status(result.status).json({error:result.error});return;}
-    res.json({draft:result.draft,publicationAvailable:false,serviceAccountEmail});
+    res.json({draft:result.draft,publicationAvailable:false,serviceAccountEmail,sample:await sampleStatus(db,result.saved!,result.connection!,clock)});
   });
   // Connectivity check for the saved draft only. An explicit write test uses a synthetic tab. Never accept a URL,
   // key or token from a browser; never publish data or mark a season active.
@@ -93,15 +95,41 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
     if(current?.id!==draft.id||current.revision!==draft.revision){res.status(409).json({error:'stale_configuration'});return;}
     res.json({result,revision:draft.revision});
   });
+  // A separately authorized sample run writes ONLY synthetic constants to
+  // clearly labeled tabs. Real publication stays unavailable.
+  router.post('/sample-sync',rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>String((req.user as HumanPrincipal).id),standardHeaders:'draft-8',legacyHeaders:false,message:{error:'test_rate_limited'}}),async(req,res)=>{
+    const body=z.strictObject({expectedRevision:z.number().int().positive(),confirmSample:z.literal(true),checkOnly:z.boolean().optional()}).safeParse(req.body);
+    if(!body.success){res.status(400).json({error:'invalid_input'});return;}
+    const actorId=(req.user as HumanPrincipal).id;
+    const outcome=await runSampleSync(db,actorId,body.data.expectedRevision,credentials,publishSample,clock,body.data.checkOnly===true);
+    const actor=await db.orm.public.User.where({id:actorId}).first();
+    if(!actor?.active||!actor.googleSubject||actor.role!=='SYSTEM_ADMIN'){res.status(403).json({error:'forbidden'});return;}
+    if(outcome.status!==200){res.status(outcome.status).json({error:outcome.error});return;}
+    const draft=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
+    if(!draft||draft.revision!==body.data.expectedRevision){res.status(409).json({error:'stale_configuration'});return;}
+    const connection=await db.orm.public.SheetSyncConnection.where({id:draft.connectionId}).first();
+    if(!connection){res.status(409).json({error:'stale_configuration'});return;}
+    res.json({result:outcome.result,revision:draft.revision,sample:await sampleStatus(db,draft,connection,clock)});
+  });
   router.get('/history',async(req,res)=>{
     const page=historyPage.optional().safeParse(req.query.page);
     if(!page.success){res.status(400).json({error:'invalid_input'});return;}
     const size=historyPageSize;
     const rows=await db.query(db.raw.sql`
+      WITH transfers AS (
+        SELECT a.id,a.actor_id,a.action,a.row_count,a.from_day,a.to_day,a.occurred_at
+        FROM data_transfer_audit a
+        UNION ALL
+        SELECT r.id,r.actor_id,CASE WHEN r.state='succeeded' THEN 'SHEETS_SAMPLE_SUCCEEDED'
+          WHEN r.state='failed' THEN 'SHEETS_SAMPLE_FAILED' ELSE 'SHEETS_SAMPLE_STARTED' END,
+          CASE WHEN r.state='succeeded' THEN r.roster_count+r.daily_hours_count ELSE NULL END,
+          NULL::text,NULL::text,coalesce(r.finished_at,r.started_at,r.queued_at)
+        FROM sheet_sync_runs r WHERE r.mode='sample'
+      )
       SELECT jsonb_build_object('id',a.id,'actor',coalesce(u.display_name,u.email),'action',a.action,
         'rowCount',a.row_count,'from',a.from_day,'to',a.to_day,
         'occurredAt',to_char(a.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text AS entry
-      FROM data_transfer_audit a JOIN users u ON u.id=a.actor_id
+      FROM transfers a JOIN users u ON u.id=a.actor_id
       ORDER BY a.occurred_at DESC,a.id LIMIT ${size+1} OFFSET ${((page.data??1)-1)*size}
     `.returnsRow({entry:'pg/text@1'}).build());
     res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),size));

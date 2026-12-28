@@ -351,7 +351,7 @@ model SheetSyncSeason {
   @@map("sheet_sync_seasons")
 }
 
-// Future publisher state; no runs are queued by this foundation release.
+// Durable publisher job metadata, including isolated synthetic rehearsals.
 model SheetSyncRun {
   id                  Uuid      @id @onCreate(uuid())
   connectionId        Uuid      @map("connection_id")
@@ -361,6 +361,9 @@ model SheetSyncRun {
   connectionRevision  Int       @map("connection_revision")
   seasonRevision      Int       @map("season_revision")
   trigger             String
+  mode                String   @default("live")
+  rosterTabId         Int?     @map("roster_tab_id")
+  dailyHoursTabId     Int?     @map("daily_hours_tab_id")
   actorId             Uuid?     @map("actor_id")
   actor               User?     @relation(fields: [actorId], references: [id], onDelete: Restrict)
   state               String
@@ -377,6 +380,7 @@ model SheetSyncRun {
   @@index([seasonId, queuedAt])
   @@index([state, queuedAt])
   @@check(expression: sql`state IN ('queued','running','succeeded','failed','cancelled') AND ((trigger = 'manual' AND actor_id IS NOT NULL) OR (trigger = 'scheduled' AND actor_id IS NULL)) AND connection_revision > 0 AND season_revision > 0 AND attempt >= 0 AND (roster_count IS NULL OR roster_count >= 0) AND (daily_hours_count IS NULL OR daily_hours_count >= 0)`, name: "sheet_sync_run_valid")
+  @@check(expression: sql`mode IN ('live','sample') AND (mode <> 'sample' OR (trigger = 'manual' AND roster_tab_id IS NOT NULL AND daily_hours_tab_id IS NOT NULL AND roster_tab_id > 0 AND daily_hours_tab_id > 0 AND roster_tab_id <> daily_hours_tab_id))`, name: "sheet_sync_run_mode")
   @@map("sheet_sync_runs")
 }
 

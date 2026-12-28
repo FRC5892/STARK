@@ -8,17 +8,26 @@ import {createSyncAdmin} from '../apps/server/dist/sync-admin.js';
 test('Sync configuration is an audited System Admin-only draft and cannot enable publication',async()=>{
   assert.ok(process.env.DATABASE_URL,'Use a disposable test database');
   const db=createDatabase(process.env.DATABASE_URL);
-  const {User,SheetSyncConnection,SheetSyncSeason,SheetSyncRun,DataTransferAudit}=db.orm.public;
+  const {Student,User,SheetSyncConnection,SheetSyncSeason,SheetSyncRun,DataTransferAudit}=db.orm.public;
   const origin='http://localhost:3000';
+  const privateFixture=await Student.create({externalId:'09999999999999',firstName:'Private Fixture',lastName:'Not Exported'});
   const actor=await User.create({email:'sync-admin@example.test',googleSubject:'synthetic-sync-admin',role:'SYSTEM_ADMIN',displayName:'Sample Admin'});
   const app=express();
   app.use((req,_res,next)=>{const role=req.get('x-test-role');if(role)req.user={id:actor.id,role,email:actor.email,displayName:actor.displayName};next();});
   let checks=0,writes=0;
+  let publications=[],result='published',pause,release,clockTime=new Date('2027-01-01T07:00:00Z');
+  const clock=()=>clockTime;
   const serviceAccountEmail='stark-sync@fixture.iam.gserviceaccount.com';
   const secret=JSON.stringify({type:'service_account',client_email:serviceAccountEmail,private_key:'synthetic-private-key'});
   app.use('/sync',createSyncAdmin(db,origin,secret,async(value,id)=>{
     checks++;assert.equal(value,secret);assert.equal(id,'synthetic_workbook_123');return 'read_access_verified';
-  },async(value,id)=>{writes++;assert.equal(value,secret);assert.equal(id,'synthetic_workbook_123');return 'write_access_verified';}));
+  },async(value,id)=>{writes++;assert.equal(value,secret);assert.equal(id,'synthetic_workbook_123');return 'write_access_verified';},async(value,target,snapshot,verifyOnly)=>{
+    assert.equal(value,secret);
+    assert.equal(target.workbookId,'synthetic_workbook_123');
+    publications.push({target,snapshot,verifyOnly});
+    if(pause){const pending=pause;pause=null;await pending;}
+    return result;
+  },clock));
   const server=app.listen(0,'127.0.0.1');
   await once(server,'listening');
   const base='http://127.0.0.1:'+server.address().port+'/sync';
@@ -30,7 +39,7 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     assert.equal((await call('/configuration',{role:'MENTOR',body:fixture})).status,403);
     assert.equal((await call('/history',{role:'MENTOR'})).status,403);
     assert.equal((await call('/configuration',{body:fixture,requestOrigin:'https://wrong.test'})).status,403);
-    assert.deepEqual(await (await call('/configuration')).json(),{draft:null,publicationAvailable:false,serviceAccountEmail});
+    assert.deepEqual(await (await call('/configuration')).json(),{draft:null,publicationAvailable:false,serviceAccountEmail,sample:null});
     for(const change of [{workbookUrl:'https://evil.test/spreadsheets/d/a/edit'},{workbookUrl:'https://docs.google.com@evil.test/spreadsheets/d/a/edit'},{seasonLabel:'Bad/Name'},{from:'2027-02-30'},{from:'2028-01-01'},{enabled:true},{credentialRef:'x'}]){
       assert.equal((await call('/configuration',{body:{...fixture,...change}})).status,400);
     }
@@ -38,7 +47,9 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     assert.equal(response.status,200,await response.clone().text());
     assert.equal(response.headers.get('cache-control'),'no-store');
     const first=await response.json();
-    assert.deepEqual(first,{draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_workbook_123/edit',seasonLabel:'2027',from:fixture.from,to:fixture.to,revision:1},publicationAvailable:false,serviceAccountEmail});
+    assert.deepEqual(first.draft,{workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_workbook_123/edit',seasonLabel:'2027',from:fixture.from,to:fixture.to,revision:1});
+    assert.equal(first.publicationAvailable,false);assert.equal(first.serviceAccountEmail,serviceAccountEmail);
+    assert.equal(first.sample.state,'idle');assert.match(first.sample.rosterTitle,/^STARK Sample .* Roster$/);
     assert.deepEqual(await (await call('/configuration')).json(),first);
     assert.ok(!JSON.stringify(first).includes('synthetic-private-key'));
     const probe=(options={})=>call('/test-connection',{method:'POST',body:{expectedRevision:1},...options});
@@ -81,12 +92,86 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     assert.ok(history.logs.every(a=>a.actor==='Sample Admin'&&a.action==='SHEETS_DRAFT_SAVED'&&a.from==='2027-01-01'));
     assert.ok(!JSON.stringify(history).includes('synthetic_workbook_123'));
     assert.equal((await call('/history?page=0')).status,400);
+    const run=(options={})=>call('/sample-sync',{method:'POST',body:{expectedRevision:2,confirmSample:true},...options});
+    assert.equal((await run({role:null})).status,401);
+    assert.equal((await run({role:'MENTOR'})).status,403);
+    assert.equal((await run({requestOrigin:'https://wrong.test'})).status,403);
+    assert.equal((await run({body:{expectedRevision:2}})).status,400);
+    assert.equal((await run({body:{expectedRevision:1,confirmSample:true}})).status,409);
+    assert.equal(publications.length,0);
+    // A request in flight has a durable run and blocks other writers/edits.
+    pause=new Promise(resolve=>{release=resolve;});
+    const request=run();
+    // Wait for transport entry rather than relying on a fixed delay.
+    const deadline=Date.now()+5000;
+    while(publications.length===0&&Date.now()<deadline)await new Promise(r=>setTimeout(r,5));
+    assert.equal(publications.length,1);
+    const running=await (await call('/configuration')).json();
+    assert.equal(running.sample.state,'running');
+    assert.equal((await run()).status,409);
+    assert.equal((await call('/configuration',{body:{...fixture,expectedRevision:2,seasonLabel:'Other'}})).status,409);
+    release();
+    const published=await request;assert.equal(published.status,200,await published.clone().text());
+    const firstSample=await published.json();
+    assert.equal(firstSample.result,'published');assert.equal(firstSample.sample.state,'succeeded');
+    assert.equal(firstSample.sample.lastSuccessfulAt,clockTime.toISOString());
+    assert.equal(publications[0].snapshot.roster.length,3);
+    assert.equal(publications[0].snapshot.daily.length,2);
+    assert.ok(publications[0].snapshot.roster.every(s=>s.lastName==='Sample'));
+    assert.ok(!JSON.stringify(publications).includes(privateFixture.externalId));
+    assert.ok(publications[0].target.seasonLabel.startsWith('STARK Sample'));
+    assert.equal(publications[0].verifyOnly,false);
+    const stored=(await SheetSyncRun.all())[0];
+    assert.equal(stored.state,'succeeded');assert.equal(stored.mode,'sample');assert.equal(stored.attempt,1);
+    assert.equal(stored.snapshotMarker,publications[0].target.marker);
+    assert.equal(stored.rosterTabId,publications[0].target.rosterTabId);
+    // Failure with an ambiguous batch result retains the previous success and
+    // blocks config changes; the next click only reconciles the same marker.
+    clockTime=new Date('2027-01-01T07:02:00Z');result='write_unconfirmed';
+    const uncertain=await run();assert.equal(uncertain.status,200);
+    const unknown=await uncertain.json();assert.equal(unknown.sample.state,'unconfirmed');
+    assert.equal(unknown.sample.lastSuccessfulAt,firstSample.sample.lastSuccessfulAt);
+    assert.equal(publications[1].target.mode,'refresh');assert.equal(publications[1].target.previousMarker,stored.snapshotMarker);
+    assert.equal((await call('/configuration',{body:{...fixture,expectedRevision:2}})).status,409);
+    clockTime=new Date('2027-01-01T07:03:00Z');result='published';
+    const recovered=await run({body:{expectedRevision:2,confirmSample:true,checkOnly:true}});assert.equal(recovered.status,200,await recovered.clone().text());
+    const recoveredStatus=(await recovered.json()).sample;
+    assert.equal(recoveredStatus.state,'succeeded');assert.equal(recoveredStatus.lastSuccessfulAt,'2027-01-01T07:02:00.000Z');
+    assert.equal(publications[2].verifyOnly,true);
+    assert.deepEqual(publications[2].target,publications[1].target);
+    assert.deepEqual(publications[2].snapshot,publications[1].snapshot);
+    assert.equal((await SheetSyncRun.all()).length,2);
+    const alreadyRecovered=await run({body:{expectedRevision:2,confirmSample:true,checkOnly:true}});
+    assert.equal(alreadyRecovered.status,200);assert.equal(publications.length,3);
+    const after=await SheetSyncSeason.where({slot:'draft'}).first();
+    assert.equal(after.lastPublishedAt,null);assert.equal(after.rosterTabId,null);assert.equal(after.state,'draft');
+    assert.equal((await SheetSyncConnection.where({id:connection.id}).first()).enabled,false);
+    const afterHistory=await(await call('/history')).json();
+    assert.equal(afterHistory.logs.filter(r=>r.action==='SHEETS_SAMPLE_SUCCEEDED').length,2);
+    assert.ok(!JSON.stringify(afterHistory).includes(stored.snapshotMarker));
+    // An expired worker may have made a write just before crashing. Recovery
+    // may check its marker, but never issue a second batch.
+    clockTime=new Date('2027-01-01T07:04:00Z');result='write_unconfirmed';
+    pause=new Promise(resolve=>{release=resolve;});
+    const interrupted=run();
+    const deadline2=Date.now()+5000;
+    while(publications.length<4&&Date.now()<deadline2)await new Promise(r=>setTimeout(r,5));
+    assert.equal(publications.length,4);
+    clockTime=new Date('2027-01-01T07:06:00Z');result='published';
+    const recoveredLease=await run();
+    assert.equal(recoveredLease.status,200,await recoveredLease.clone().text());
+    assert.equal(publications[4].verifyOnly,true);
+    assert.deepEqual(publications[4].target,publications[3].target);
+    release();
+    assert.equal((await interrupted).status,409); // stale attempt cannot finalize
+    assert.equal((await SheetSyncRun.all()).length,3);
   }finally{
     await new Promise(resolve=>server.close(resolve));
     const connection=await SheetSyncConnection.where({workbookId:'synthetic_workbook_123'}).first();
-    if(connection){await SheetSyncSeason.where({connectionId:connection.id}).deleteAll();await SheetSyncConnection.where({id:connection.id}).deleteFirst();}
+    if(connection){await SheetSyncRun.where({connectionId:connection.id}).deleteAll();await SheetSyncSeason.where({connectionId:connection.id}).deleteAll();await SheetSyncConnection.where({id:connection.id}).deleteFirst();}
     await DataTransferAudit.where({actorId:actor.id}).deleteAll();
     await User.where({id:actor.id}).deleteFirst();
+    await Student.where({id:privateFixture.id}).deleteFirst();
     await db.close();
   }
 });

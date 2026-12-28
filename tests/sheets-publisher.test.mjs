@@ -173,3 +173,35 @@ test('empty snapshots keep headers and protection; excessive batches stop before
   assert.equal(await publishSeasonalSnapshot(credentials,target({},huge),huge,big.fetcher),'snapshot_too_large');
   assert.equal(big.writes,0);
 });
+
+test('recovery verifies the specific marker without ever retrying a write',async()=>{
+  const t=target(),g=google();
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'write_unconfirmed');
+  assert.equal(g.writes,0);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'published');
+  assert.equal(g.writes,1);
+  const otherMarker=target({publishedAt:'2027-01-05T07:00:00.000Z'});
+  assert.equal(await publishSeasonalSnapshot(credentials,otherMarker,snapshot,g.fetcher,true),'write_unconfirmed');
+  assert.equal(g.writes,1);
+});
+
+test('normal-shaped season data fits the documented batch guard or fails without altering either managed tab',async()=>{
+  const roster=Array.from({length:100},(_,i)=>({
+    studentId:String(i+1).padStart(13,'0'),firstName:'Student '+i,lastName:'Sample',preferredName:'',graduationYear:2027,active:true,
+  }));
+  const build=(days)=>({from:'2027-01-01',to:'2027-06-01',roster,daily:Array.from({length:days},(_,i)=>{
+    const day=new Date(Date.UTC(2027,0,1+i)).toISOString().slice(0,10);
+    return roster.map(s=>({studentId:s.studentId,day,totalMs:9_012_345}));
+  }).flat()});
+  const regular=build(100),larger=build(144),g=google();
+  const initial=target({},regular);
+  assert.equal(await publishSeasonalSnapshot(credentials,initial,regular,g.fetcher),'published');
+  assert.equal(g.cellWrites.get(20).length,10_004);
+  const before=structuredClone(g.sheets);
+  const refresh=target({mode:'refresh',previousMarker:initial.marker,publishedAt:'2027-01-05T07:00:00.000Z'},larger);
+  assert.equal(await publishSeasonalSnapshot(credentials,refresh,larger,g.fetcher),'snapshot_too_large');
+  assert.equal(g.writes,1);
+  assert.deepEqual(g.sheets,before);
+  assert.equal(g.cellWrites.get(20).length,10_004);
+});

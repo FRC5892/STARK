@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'5f358c3f35beb473c5ff2495ac0f904a7c74bf416f6f4112295e3768efb0f7da'>;
+  StorageHashBase<'95310daf5446615aeb46158bed47653a3fe3bf0074be313f7c45478cfb7dc945'>;
 export type ExecutionHash =
   ExecutionHashBase<'612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef'>;
 export type ProfileHash =
@@ -530,12 +530,15 @@ export namespace Models {
     connectionId: FieldOutputTypes['public']['SheetSyncRun']['connectionId'];
     connectionRevision: FieldOutputTypes['public']['SheetSyncRun']['connectionRevision'];
     dailyHoursCount: FieldOutputTypes['public']['SheetSyncRun']['dailyHoursCount'];
+    dailyHoursTabId: FieldOutputTypes['public']['SheetSyncRun']['dailyHoursTabId'];
     errorCode: FieldOutputTypes['public']['SheetSyncRun']['errorCode'];
     finishedAt: FieldOutputTypes['public']['SheetSyncRun']['finishedAt'];
     id: FieldOutputTypes['public']['SheetSyncRun']['id'];
     leaseUntil: FieldOutputTypes['public']['SheetSyncRun']['leaseUntil'];
+    mode: FieldOutputTypes['public']['SheetSyncRun']['mode'];
     queuedAt: FieldOutputTypes['public']['SheetSyncRun']['queuedAt'];
     rosterCount: FieldOutputTypes['public']['SheetSyncRun']['rosterCount'];
+    rosterTabId: FieldOutputTypes['public']['SheetSyncRun']['rosterTabId'];
     seasonId: FieldOutputTypes['public']['SheetSyncRun']['seasonId'];
     seasonRevision: FieldOutputTypes['public']['SheetSyncRun']['seasonRevision'];
     snapshotMarker: FieldOutputTypes['public']['SheetSyncRun']['snapshotMarker'];
@@ -2115,6 +2118,12 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly daily_hours_tab_id: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly error_code: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -2141,6 +2150,16 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                   readonly many: false;
                 };
+                readonly mode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'live'>;
+                  };
+                  readonly many: false;
+                };
                 readonly queued_at: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -2150,6 +2169,12 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly roster_count: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly roster_tab_id: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
                   readonly nullable: true;
@@ -3978,6 +4003,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
+              readonly dailyHoursTabId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
               readonly errorCode: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -4002,6 +4031,10 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 3 };
                 };
               };
+              readonly mode: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly queuedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -4011,6 +4044,10 @@ type ContractBase = Omit<
                 };
               };
               readonly rosterCount: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly rosterTabId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
               };
@@ -4087,12 +4124,15 @@ type ContractBase = Omit<
                 readonly connectionId: { readonly column: 'connection_id' };
                 readonly connectionRevision: { readonly column: 'connection_revision' };
                 readonly dailyHoursCount: { readonly column: 'daily_hours_count' };
+                readonly dailyHoursTabId: { readonly column: 'daily_hours_tab_id' };
                 readonly errorCode: { readonly column: 'error_code' };
                 readonly finishedAt: { readonly column: 'finished_at' };
                 readonly id: { readonly column: 'id' };
                 readonly leaseUntil: { readonly column: 'lease_until' };
+                readonly mode: { readonly column: 'mode' };
                 readonly queuedAt: { readonly column: 'queued_at' };
                 readonly rosterCount: { readonly column: 'roster_count' };
+                readonly rosterTabId: { readonly column: 'roster_tab_id' };
                 readonly seasonId: { readonly column: 'season_id' };
                 readonly seasonRevision: { readonly column: 'season_revision' };
                 readonly snapshotMarker: { readonly column: 'snapshot_marker' };
