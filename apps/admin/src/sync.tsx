@@ -128,7 +128,7 @@ function GoogleConfiguration(){
       <AdminPrimaryButton size="3" disabled={!current||!sample||!serviceAccountEmail||config.isError||checking||sampleBusy}
         onClick={()=>requestConfirmation({title:sampleUnconfirmed?'Check sample sync':'Sync sample data',
           description:sampleUnconfirmed?'Check whether the previous sample completed. No cells will be written':
-            `Write 3 sample students and 2 daily totals to protected tabs in the saved disposable spreadsheet, and create an editable Hours report and protected season lookup once: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
+            `Write 3 sample students and 2 daily totals to protected tabs in the saved disposable spreadsheet, and reuse the editable Sample Hours report and protected season lookup: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
           action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':'Sync'}</AdminPrimaryButton>
     </Flex>
     {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}

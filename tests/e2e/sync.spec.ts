@@ -10,7 +10,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   type Draft={workbookUrl:string;seasonLabel:string;from:string;to:string;revision:number};
   let saved:Draft|null=null;
   let sample:{rosterTitle:string;dailyTitle:string;state:string;lastSuccessfulAt:string|null;error:string|null}={
-    rosterTitle:'STARK Sample 2027 fixture-r1 Roster',dailyTitle:'STARK Sample 2027 fixture-r1 Daily hours',state:'idle',lastSuccessfulAt:null,error:null};
+    rosterTitle:'Read only - Sample roster',dailyTitle:'Read only - Sample daily hours',state:'idle',lastSuccessfulAt:null,error:null};
   let serviceAccountEmail:string|null='stark-sync@fixture.iam.gserviceaccount.com';
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{...owner,role}}}));
   await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
@@ -91,7 +91,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(page.getByText('Sample data only. Real student sync is off')).toBeVisible();
   await sync.click();
   const publish=page.getByRole('dialog',{name:'Sync sample data'});
-  await expect(publish.getByText(/STARK Sample 2027 fixture-r1 Roster/)).toBeVisible();
+  await expect(publish.getByText(/Read only - Sample roster/)).toBeVisible();
   await expect(publish.getByText(/No real student data/)).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync sample confirmation phone.png',animations:'disabled'});
   await publish.getByRole('button',{name:'Cancel'}).click();expect(sampleRuns).toBe(0);

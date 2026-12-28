@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {createHash} from 'node:crypto';
 import {getSheetsToken,sheetsServiceAccountEmail,writeScope} from './google-sheets-access.js';
-import {reportIndex,sampleReportPlan,starterReportRequests} from './sheets-report.js';
+import {reportIndex,sampleReportPlan,starterReportRequests,sampleTabTitles,refreshSampleIndexRequests} from './sheets-report.js';
 import type {SeasonalSnapshot} from './sheets-snapshot.js';
 
 // Only an authorized, serialized job may call this transport. The current
@@ -13,6 +13,7 @@ export type PublishTarget={
   // A retry of a first publish may reconcile its own exact snapshot only.
   mode:'create'|'refresh'; previousMarker?:string; marker:string;
   publishedAt:string;
+  layout?:'stable-sample';
 };
 export type UnconfirmedResult='write_unconfirmed'|
   'write_unconfirmed_response'|'write_unconfirmed_tabs'|'write_unconfirmed_metadata'|
@@ -31,7 +32,7 @@ const targetSchema=z.strictObject({
   workbookId:z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),seasonId:z.uuid(),
   seasonLabel:z.string().trim().min(1).max(60).refine(v=>!/[\x00-\x1f:\\\/?*\[\]]/.test(v)),
   rosterTabId:id,dailyHoursTabId:id,mode:z.enum(['create','refresh']),
-  previousMarker:marker.optional(),marker,publishedAt:z.iso.datetime(),
+  previousMarker:marker.optional(),marker,publishedAt:z.iso.datetime(),layout:z.literal('stable-sample').optional(),
 }).refine(v=>v.rosterTabId!==v.dailyHoursTabId&&
   (v.mode==='refresh' ? v.previousMarker!==undefined : v.previousMarker===undefined));
 const snapshotSchema=z.strictObject({
@@ -46,7 +47,10 @@ type Dataset={
   id:number; title:string; ownership:string; columns:number; rows:Cell[][];
 };
 function datasets(t:Omit<PublishTarget,'marker'>,s:SeasonalSnapshot):Dataset[]{
-  const prefix=(headers:Cell[]):Cell[][]=>[
+  const stable=t.layout==='stable-sample';
+  const titles=stable?sampleTabTitles:{roster:t.seasonLabel+' Roster',daily:t.seasonLabel+' Daily hours'};
+  const prefix=(headers:Cell[],description:string):Cell[][]=>[
+    ...(stable?[[description]]:[]),
     ['Season',t.seasonLabel],['Season dates (from / to)',s.from,s.to],
     ['Last synced (Central)',new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'long',timeZone:'America/Chicago'}).format(new Date(t.publishedAt))],
     headers,
@@ -54,11 +58,11 @@ function datasets(t:Omit<PublishTarget,'marker'>,s:SeasonalSnapshot):Dataset[]{
   // Daily dates are real serial-number dates and hours retain raw numeric precision.
   const dateSerial=(date:string)=>Date.parse(date+'T00:00:00Z')/86_400_000+25569;
   return [
-    {id:t.rosterTabId,title:t.seasonLabel+' Roster',ownership:t.seasonId+':roster',columns:6,
-      rows:[...prefix(['Student ID','First name','Last name','Preferred name','Graduation year','Status']),
+    {id:t.rosterTabId,title:titles.roster,ownership:t.seasonId+':roster',columns:6,
+      rows:[...prefix(['Student ID','First name','Last name','Preferred name','Graduation year','Status'],'Read only: STARK updates this roster. Make student changes in STARK Admin.'),
         ...s.roster.map(r=>[r.studentId,r.firstName,r.lastName,r.preferredName,r.graduationYear,r.active?'Active':'Inactive'])]},
-    {id:t.dailyHoursTabId,title:t.seasonLabel+' Daily hours',ownership:t.seasonId+':daily',columns:3,
-      rows:[...prefix(['Student ID','Date','Total hours']),
+    {id:t.dailyHoursTabId,title:titles.daily,ownership:t.seasonId+':daily',columns:3,
+      rows:[...prefix(['Student ID','Date','Total hours'],'Read only: STARK updates daily totals. Use Sample Hours report to choose dates.'),
         ...s.daily.map(r=>[r.studentId,dateSerial(r.day),r.totalMs/3_600_000])]},
   ];
 }
@@ -154,10 +158,11 @@ const addMetadata=(sheetId:number,key:string,value:string)=>({createDeveloperMet
   metadataKey:key,metadataValue:value,visibility:'PROJECT',location:{sheetId}
 }}});
 function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:string){
-  const rowCount=Math.max(d.rows.length,current?.properties.gridProperties?.rowCount??0,5);
+  const headerRows=t.layout==='stable-sample'?5:4;
+  const rowCount=Math.max(d.rows.length,current?.properties.gridProperties?.rowCount??0,headerRows+1);
   const requests:unknown[]=[];
   if(!current){
-    requests.push({addSheet:{properties:{sheetId:d.id,title:d.title,gridProperties:{rowCount,columnCount:d.columns,frozenRowCount:4}}}});
+    requests.push({addSheet:{properties:{sheetId:d.id,title:d.title,gridProperties:{rowCount,columnCount:d.columns,frozenRowCount:headerRows}}}});
     requests.push(addMetadata(d.id,metadataKey,d.ownership),addMetadata(d.id,markerKey,t.marker));
     requests.push({addProtectedRange:{protectedRange:{range:{sheetId:d.id},description:'STARK managed data',warningOnly:false,editors:{users:[email]}}}});
   }else{
@@ -177,14 +182,20 @@ function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:str
   const format=(startRowIndex:number,startColumnIndex:number,endColumnIndex:number,userEnteredFormat:unknown)=>({
     repeatCell:{range:{sheetId:d.id,startRowIndex,endRowIndex:rowCount,startColumnIndex,endColumnIndex},
       cell:{userEnteredFormat},fields:'userEnteredFormat.numberFormat'}});
-  requests.push(format(4,0,1,{numberFormat:{type:'TEXT',pattern:'@'}}));
+  requests.push(format(headerRows,0,1,{numberFormat:{type:'TEXT',pattern:'@'}}));
   if(d.id===t.dailyHoursTabId){
-    requests.push(format(4,1,2,{numberFormat:{type:'DATE',pattern:'yyyy-mm-dd'}}));
-    requests.push(format(4,2,3,{numberFormat:{type:'NUMBER',pattern:'0.00'}}));
+    requests.push(format(headerRows,1,2,{numberFormat:{type:'DATE',pattern:'yyyy-mm-dd'}}));
+    requests.push(format(headerRows,2,3,{numberFormat:{type:'NUMBER',pattern:'0.00'}}));
   }
-  requests.push({repeatCell:{range:{sheetId:d.id,startRowIndex:3,endRowIndex:4,startColumnIndex:0,endColumnIndex:d.columns},
+  requests.push({repeatCell:{range:{sheetId:d.id,startRowIndex:headerRows-1,endRowIndex:headerRows,startColumnIndex:0,endColumnIndex:d.columns},
     cell:{userEnteredFormat:{textFormat:{bold:true}}},fields:'userEnteredFormat.textFormat.bold'}});
-  if(!current)requests.push({autoResizeDimensions:{dimensions:{sheetId:d.id,dimension:'COLUMNS',startIndex:0,endIndex:d.columns}}});
+  if(t.layout==='stable-sample'){
+    // Keep the instructions visible without allowing them to expand column A.
+    requests.push({repeatCell:{range:{sheetId:d.id,startRowIndex:0,endRowIndex:1,startColumnIndex:0,endColumnIndex:1},
+      cell:{userEnteredFormat:{textFormat:{bold:true},wrapStrategy:'WRAP'}},fields:'userEnteredFormat.textFormat.bold,userEnteredFormat.wrapStrategy'}});
+    if(!current)requests.push({updateDimensionProperties:{range:{sheetId:d.id,dimension:'COLUMNS',startIndex:0,endIndex:1},properties:{pixelSize:260},fields:'pixelSize'}},
+      {updateDimensionProperties:{range:{sheetId:d.id,dimension:'ROWS',startIndex:0,endIndex:1},properties:{pixelSize:64},fields:'pixelSize'}});
+  }else if(!current)requests.push({autoResizeDimensions:{dimensions:{sheetId:d.id,dimension:'COLUMNS',startIndex:0,endIndex:d.columns}}});
   return requests;
 }
 
@@ -194,7 +205,7 @@ function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:str
 // both required. A lost response is reconciled by the exact marker on both tabs.
 export async function publishSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,fetcher:typeof fetch=fetch,verifyOnly=false,includeSampleReport=false):Promise<PublishResult>{
   if(!targetSchema.safeParse(target).success||target.seasonLabel!==target.seasonLabel.trim())return 'invalid_target';
-  if(snapshot.roster.length+4>maxGridRows||snapshot.daily.length+4>maxGridRows)return 'snapshot_too_large';
+  if(snapshot.roster.length+(target.layout==='stable-sample'?5:4)>maxGridRows||snapshot.daily.length+(target.layout==='stable-sample'?5:4)>maxGridRows)return 'snapshot_too_large';
   if(!snapshotSchema.safeParse(snapshot).success)return 'invalid_snapshot';
   const roster=new Set(snapshot.roster.map(r=>r.studentId)),seen=new Set<string>();
   if(roster.size!==snapshot.roster.length)return 'invalid_snapshot';
@@ -292,6 +303,9 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
   if(ds.some(d=>(find(before,d)?.properties.gridProperties?.rowCount??0)>maxGridRows))return 'snapshot_too_large';
   const requests=ds.flatMap(d=>requestsFor(d,find(before,d),target,email));
   if(report&&(state==='missing'||state==='missing_report'))requests.push(...starterReportRequests(report,email,state==='missing'));
+  // A stable sample index is protected and refreshed together with the raw
+  // data, including whenever the configuration dates change.
+  if(report?.stable&&index&&state!=='missing')requests.push(...refreshSampleIndexRequests(report));
   const body=JSON.stringify({requests,includeSpreadsheetInResponse:false});
   if(Buffer.byteLength(body)>maxRequestBytes)return 'snapshot_too_large';
   try{

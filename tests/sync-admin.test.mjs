@@ -49,7 +49,7 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     const first=await response.json();
     assert.deepEqual(first.draft,{workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_workbook_123/edit',seasonLabel:'2027',from:fixture.from,to:fixture.to,revision:1});
     assert.equal(first.publicationAvailable,false);assert.equal(first.serviceAccountEmail,serviceAccountEmail);
-    assert.equal(first.sample.state,'idle');assert.match(first.sample.rosterTitle,/^STARK Sample .* Roster$/);
+    assert.equal(first.sample.state,'idle');assert.equal(first.sample.rosterTitle,'Read only - Sample roster');
     assert.deepEqual(await (await call('/configuration')).json(),first);
     assert.ok(!JSON.stringify(first).includes('synthetic-private-key'));
     const probe=(options={})=>call('/test-connection',{method:'POST',body:{expectedRevision:1},...options});
@@ -166,6 +166,22 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     release();
     assert.equal((await interrupted).status,409); // stale attempt cannot finalize
     assert.equal((await SheetSyncRun.all()).length,3);
+    // A different saved season date range retains exactly the same sample
+    // destination, even across the revision boundary.
+    const modified=await call('/configuration',{body:{...fixture,to:'2027-01-02',seasonLabel:'New sample dates',expectedRevision:2}});
+    assert.equal(modified.status,200,await modified.clone().text());
+    assert.equal((await modified.json()).draft.revision,3);
+    clockTime=new Date('2027-01-01T07:08:00Z');
+    const resynced=await run({body:{expectedRevision:3,confirmSample:true}});
+    assert.equal(resynced.status,200,await resynced.clone().text());
+    assert.equal(publications[5].target.mode,'refresh');
+    assert.equal(publications[5].target.previousMarker,publications[4].target.marker);
+    assert.equal(publications[5].target.rosterTabId,publications[0].target.rosterTabId);
+    assert.equal(publications[5].target.dailyHoursTabId,publications[0].target.dailyHoursTabId);
+    assert.equal(publications[5].target.seasonId,publications[0].target.seasonId);
+    assert.equal(publications[5].snapshot.to,'2027-01-02');
+    assert.notEqual(publications[5].target.marker,publications[4].target.marker);
+
   }finally{
     await new Promise(resolve=>server.close(resolve));
     const connection=await SheetSyncConnection.where({workbookId:'synthetic_workbook_123'}).first();
