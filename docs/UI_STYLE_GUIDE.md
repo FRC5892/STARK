@@ -125,11 +125,15 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ![Spreadsheet sharing and setup instructions on a narrow phone](screenshots/style/admin-sync-setup-narrow.png)
 
-![Configured Sync on wide screens; publication remains unavailable](screenshots/style/admin-sync-wide.png)
+![Configured Sync on wide screens; only sample publication is available](screenshots/style/admin-sync-wide.png)
 
 ![Confirm a temporary synthetic write test](screenshots/style/admin-sync-test-confirmation.png)
 
-![Synthetic Google Sheets read and write access verified on a phone; publishing remains disabled](screenshots/style/admin-sync-access-verified.png)
+![Synthetic Google Sheets read and write access verified on a phone; real student publishing remains off](screenshots/style/admin-sync-access-verified.png)
+
+![Confirm sample-only seasonal publication](screenshots/style/admin-sync-sample-confirmation.png)
+
+![Sample publication status and last successful sync on a phone](screenshots/style/admin-sync-sample-success.png)
 
 ![Configured Sync on narrow phones](screenshots/style/admin-sync-narrow.png)
 

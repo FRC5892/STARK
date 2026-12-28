@@ -1,4 +1,4 @@
-import { Badge, Card, DataList, Flex, Heading, Separator, Text } from '@radix-ui/themes';
+import { Badge, Card, DataList, Flex, Heading, Link, Separator, Text } from '@radix-ui/themes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { AdminButton, AdminError, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminEvenControlForm, AdminTextField, AdminMenuFlow, AdminPageText, AdminTimestamp } from './admin-controls.js';
@@ -13,21 +13,25 @@ import { studentsResource } from './data-provider.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
 type SyncDraft={workbookUrl:string;seasonLabel:string;from:string;to:string;revision:number};
-type Configuration={draft:SyncDraft|null;publicationAvailable:false;serviceAccountEmail:string|null};
+type SampleStatus={rosterTitle:string;dailyTitle:string;state:'idle'|'running'|'succeeded'|'failed'|'unconfirmed';lastSuccessfulAt:string|null;error:string|null};
+type Configuration={draft:SyncDraft|null;publicationAvailable:false;serviceAccountEmail:string|null;sample?:SampleStatus|null};
 type DraftInput=Omit<SyncDraft,'revision'>;
 const base='/api/v1/admin/sync';
 const syncKey=['sheetSyncConfiguration'] as const;
 const blank:DraftInput={workbookUrl:'',seasonLabel:'',from:'',to:''};
-const errorMessages={invalid_input:'Check the Google Sheet link, season name and dates',stale_configuration:'The configuration changed. Close and reload before editing again',season_exists:'This workbook already has that season',forbidden:'You no longer have access to Sync'};
+const errorMessages={invalid_input:'Check the Google Sheet link, season name and dates',stale_configuration:'The configuration changed. Close and reload before editing again',season_exists:'This workbook already has that season',forbidden:'You no longer have access to Sync',sample_recovery_required:'Confirm the previous sample sync before editing',sync_in_progress:'A sync is already running',test_rate_limited:'Too many attempts. Try again in a minute'};
 const accessMessages:Record<string,string>={write_access_verified:'Read and write access confirmed. Temporary test tab removed',write_access_denied:'Share the spreadsheet with the service account as an Editor',write_test_incomplete:'Could not confirm the test or cleanup. Check for a hidden STARK connection test tab before trying again',read_access_verified:'Workbook access confirmed. No cells were read or changed',credentials_missing:'The Google service account is not set up. Follow the setup instructions in Edit',credentials_invalid:'Google could not authenticate the service account. Check the server credential',access_denied:'Check that the Sheets API is enabled and the workbook is shared with the service account',google_unavailable:'Could not reach Google Sheets. Try again'};
+const sampleErrors:Record<string,string>={credentials_missing:accessMessages.credentials_missing!,credentials_invalid:accessMessages.credentials_invalid!,access_denied:accessMessages.access_denied!,google_unavailable:accessMessages.google_unavailable!,target_conflict:'Sample tabs conflict with existing content or protection. Check the spreadsheet before retrying',write_unconfirmed:'Could not confirm the previous sample. Select Sync to check its result without writing again',snapshot_too_large:'Sample exceeds the permitted size',invalid_snapshot:'Could not prepare the sample',invalid_target:'Could not prepare the sample tabs'};
 const formatDay=(day:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(day+'T00:00:00Z'));
 
 function GoogleConfiguration(){
   const queryClient=useQueryClient();
-  const config=useQuery({queryKey:syncKey,queryFn:({signal})=>adminJson<Configuration>(base+'/configuration',{signal}),retry:false,gcTime:0});
+  const config=useQuery({queryKey:syncKey,queryFn:({signal})=>adminJson<Configuration>(base+'/configuration',{signal}),retry:false,gcTime:0,refetchInterval:query=>query.state.data?.sample?.state==='running'?3000:false});
   const [editing,setEditing]=useState(false);
   const [copyNotice,setCopyNotice]=useState('');
   const [checking,setChecking]=useState(false);
+  const [syncing,setSyncing]=useState(false);
+  const [syncError,setSyncError]=useState('');
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [accessResult,setAccessResult]=useState<{result:string;revision:number}|null>(null);
   const [draft,setDraft]=useState<DraftInput>(blank);
@@ -39,6 +43,18 @@ function GoogleConfiguration(){
   const current=config.data?.draft;
   const serviceAccountEmail=config.data?.serviceAccountEmail;
   const dirty=JSON.stringify(draft)!==JSON.stringify(baseline);
+  const sample=config.data?.sample;
+  const sampleBusy=syncing||sample?.state==='running';
+  const sampleUnconfirmed=sample?.state==='unconfirmed';
+  async function syncSample(){
+    if(!current||!sample||sampleBusy)return;
+    setSyncing(true);setSyncError('');setAccessResult(null);
+    try{
+      const response=await adminJson<{result:string;revision:number;sample:SampleStatus}>(base+'/sample-sync',{method:'POST',body:{expectedRevision:current.revision,confirmSample:true,checkOnly:sampleUnconfirmed}});
+      if(response.revision===current.revision)queryClient.setQueryData<Configuration>(syncKey,old=>old?.draft?.revision===response.revision?{...old,sample:response.sample}:old);
+    }catch(cause){setSyncError(adminFailure(cause,errorMessages,'Could not confirm the sync. Reload to check its status'));}
+    finally{setSyncing(false);await queryClient.invalidateQueries({queryKey:syncKey});await queryClient.invalidateQueries({queryKey:['dataTransferHistory']});}
+  }
   async function checkConnection(){
     if(!current||checking)return;
     setChecking(true);setAccessResult(null);
@@ -52,7 +68,7 @@ function GoogleConfiguration(){
   const access=accessResult?.revision===current?.revision?accessResult:null;
   const verified=access?.result==='write_access_verified'||access?.result==='read_access_verified';
   function open(){
-    if(!config.data||checking||!canLeaveDraft())return;
+    if(!config.data||checking||sampleBusy||sampleUnconfirmed||!canLeaveDraft())return;
     const value=current?{workbookUrl:current.workbookUrl,seasonLabel:current.seasonLabel,from:current.from,to:current.to}:blank;
     setBaseline(value);setDraft(value);setRevision(current?.revision??null);setError('');setCopyNotice('');setEditing(true);
   }
@@ -72,7 +88,7 @@ function GoogleConfiguration(){
     try{
       const result=await adminJson<Configuration>(base+'/configuration',{method:'PUT',body:{...draft,expectedRevision:revision}});
       queryClient.setQueryData(syncKey,result);
-      setAccessResult(null);
+      setAccessResult(null);setSyncError('');
       await queryClient.invalidateQueries({queryKey:['dataTransferHistory']});
       setEditing(false);
     }catch(cause){setError(adminFailure(cause,errorMessages,'Could not confirm the configuration. Reload before trying again'));}
@@ -80,22 +96,30 @@ function GoogleConfiguration(){
   }
   return <Card size="2" variant="surface"><Flex direction="column" gap="3">
     <Flex align="center" justify="between" gap="2" wrap="wrap">
-      <Heading as="h3" size="3">Google Sheets</Heading><Badge color={verified?'green':'gray'} radius="full">{access?.result==='write_access_verified'?'Read and write access verified':verified?'Read access verified':'Not connected'}</Badge>
+      <Heading as="h3" size="3">Google Sheets</Heading><Badge color={sampleBusy?'gray':sampleUnconfirmed?'orange':sample?.state==='failed'?'red':verified||sample?.state==='succeeded'?'green':'gray'} radius="full">{sampleBusy?'Syncing sample':sampleUnconfirmed?'Check sample sync':sample?.state==='failed'?'Sample failed':access?.result==='write_access_verified'?'Read and write access verified':verified?'Read access verified':sample?.state==='succeeded'?'Sample synced':'Not connected'}</Badge>
     </Flex>
     <Text size="2">Publish the roster and daily hours to an approved Google Sheet</Text>
     {config.isPending?<AdminLoading>Loading configuration…</AdminLoading>:config.isError?<AdminError>Could not load sync configuration. Try reloading the app</AdminError>:current?
       <DataList.Root size="2" orientation={{initial:"vertical",sm:"horizontal"}}>
-        <DataList.Item><DataList.Label>Spreadsheet</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}>{current.workbookUrl}</Text></DataList.Value></DataList.Item>
+        <DataList.Item><DataList.Label>Spreadsheet</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}><Link href={current.workbookUrl} target="_blank" rel="noopener noreferrer">{current.workbookUrl}</Link></Text></DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Season</DataList.Label><DataList.Value>{current.seasonLabel}</DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{formatDay(current.from)} – {formatDay(current.to)}</DataList.Value></DataList.Item>
-        <DataList.Item><DataList.Label>Last successful sync</DataList.Label><DataList.Value>Never</DataList.Value></DataList.Item>
+        <DataList.Item><DataList.Label>Last sample sync</DataList.Label><DataList.Value>{sample?.lastSuccessfulAt?<AdminTimestamp value={sample.lastSuccessfulAt}/>: 'Never'}</DataList.Value></DataList.Item>
       </DataList.Root>:<Text size="2" color="gray">No configuration saved. Select Edit for setup instructions</Text>}
-    <Text size="2" color="gray">Publishing is not available yet. Test the connection using synthetic data only</Text>
+    <Text size="2" color="gray">Sample data only. Real student sync is off</Text>
+    {sample?.state==='succeeded'&&<Text size="2" color="green" role="status">Sample roster and daily hours synced</Text>}
+    {sampleBusy&&<Text size="2" color="gray" role="status">Sample sync in progress…</Text>}
+    {sample?.error&&!sampleBusy&&<Text size="2" color="red" role="status">{sampleErrors[sample.error]??'Sample sync failed. Try again'}</Text>}
+    {syncError&&<AdminError>{syncError}</AdminError>}
     {access&&<Text size="2" color={verified?'green':'red'} role="status">{accessMessages[access.result]??access.result}</Text>}
     <Flex justify="end" gap="2" wrap="wrap">
-      <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking} onClick={open}>Edit</AdminButton>
-      <AdminButton size="3" disabled={!current||config.isError||checking} onClick={()=>requestConfirmation({title:'Test Google Sheets connection',description:'Create a temporary hidden tab in the saved spreadsheet, write and verify a sample cell, then remove the tab. No student data or existing tabs will be changed',action:'Test connection',onConfirm:()=>{void checkConnection();}})}>{checking?'Testing…':'Test connection'}</AdminButton>
-      <AdminPrimaryButton size="3" disabled>Sync</AdminPrimaryButton>
+      <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking||sampleBusy||sampleUnconfirmed} onClick={open}>Edit</AdminButton>
+      <AdminButton size="3" disabled={!current||config.isError||checking||sampleBusy} onClick={()=>requestConfirmation({title:'Test Google Sheets connection',description:'Create a temporary hidden tab in the saved spreadsheet, write and verify a sample cell, then remove the tab. No student data or existing tabs will be changed',action:'Test connection',onConfirm:()=>{void checkConnection();}})}>{checking?'Testing…':'Test connection'}</AdminButton>
+      <AdminPrimaryButton size="3" disabled={!current||!sample||!serviceAccountEmail||config.isError||checking||sampleBusy}
+        onClick={()=>requestConfirmation({title:sampleUnconfirmed?'Check sample sync':'Sync sample data',
+          description:sampleUnconfirmed?'Check whether the previous sample completed. No cells will be written':
+            `Write 3 sample students and 2 daily totals to two protected tabs in the saved disposable spreadsheet: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
+          action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':'Sync'}</AdminPrimaryButton>
     </Flex>
     {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}
     {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout keyboardSafe onDismiss={close} restoreFocus={()=>trigger.current}>
@@ -103,7 +127,7 @@ function GoogleConfiguration(){
         <Text size="2">1. Use a school-approved Google Sheet with General access set to Restricted</Text>
         <Text size="2">2. In Share, add STARK as Editor</Text>
         {serviceAccountEmail?<><Text size="2" weight="medium" style={{overflowWrap:'anywhere',userSelect:'text'}}>{serviceAccountEmail}</Text>
-          <Flex align="center" justify="end" gap="2" wrap="wrap">{copyNotice&&<Text size="2" role="status">{copyNotice}</Text>}<AdminButton onClick={()=>void copyEmail()}>Copy email</AdminButton></Flex></>:<Text size="2" color="gray">The Google service account is not set up yet. Follow the <a href="https://github.com/FRC5892/STARK/blob/main/docs/DEPLOYMENT.md#google-sheets-connection-test" target="_blank" rel="noreferrer">server setup instructions</a> before testing the connection</Text>}
+          <Flex align="center" justify="end" gap="2" wrap="wrap">{copyNotice&&<Text size="2" role="status">{copyNotice}</Text>}<AdminButton onClick={()=>void copyEmail()}>Copy email</AdminButton></Flex></>:<Text size="2" color="gray">The Google service account is not set up yet. Follow the <Link href="https://github.com/FRC5892/STARK/blob/main/docs/DEPLOYMENT.md#google-sheets-connection-test" target="_blank" rel="noopener noreferrer">server setup instructions</Link> before testing the connection</Text>}
         <Text size="2">3. Paste the link and enter the season name and dates. Save, then Test connection</Text>
         <Text size="2" color="gray">For testing, use a disposable spreadsheet with no student data</Text>
       </Flex>
@@ -152,7 +176,7 @@ function HoursCsvTransfer({accountId}:{accountId:string}){
 }
 
 type TransferHistoryEntry={id:string;actor:string;action:string;occurredAt:string;rowCount:number|null;from:string|null;to:string|null};
-const labels:Record<string,string>={ROSTER_CSV_EXPORT:'Roster exported',ROSTER_CSV_PREVIEW:'Roster import previewed',ROSTER_CSV_IMPORT:'Roster imported',HOURS_CSV_EXPORT:'Hours exported',SHEETS_DRAFT_SAVED:'Google Sheets configuration saved'};
+const labels:Record<string,string>={ROSTER_CSV_EXPORT:'Roster exported',ROSTER_CSV_PREVIEW:'Roster import previewed',ROSTER_CSV_IMPORT:'Roster imported',HOURS_CSV_EXPORT:'Hours exported',SHEETS_DRAFT_SAVED:'Google Sheets configuration saved',SHEETS_SAMPLE_SUCCEEDED:'Sample sync completed',SHEETS_SAMPLE_FAILED:'Sample sync not confirmed',SHEETS_SAMPLE_STARTED:'Sample sync started'};
 function SyncHistory(){
   const [page,setPage]=useState(1);
   const history=useQuery({queryKey:['dataTransferHistory',page],queryFn:({signal})=>adminJson<HistoryPage<TransferHistoryEntry>>(base+'/history?page='+page,{signal}),retry:false,gcTime:0});

@@ -1,0 +1,239 @@
+[
+  {
+    "id": "column.public.sheet_sync_runs.daily_hours_tab_id",
+    "label": "Add column \"daily_hours_tab_id\" to \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "daily_hours_tab_id",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"daily_hours_tab_id\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "daily_hours_tab_id"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"daily_hours_tab_id\" on \"sheet_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"daily_hours_tab_id\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_runs\" ADD COLUMN \"daily_hours_tab_id\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"daily_hours_tab_id\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "daily_hours_tab_id"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"daily_hours_tab_id\" on \"sheet_sync_runs\""
+        }
+      },
+      {
+        "description": "verify column \"daily_hours_tab_id\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "daily_hours_tab_id",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.sheet_sync_runs.mode",
+    "label": "Add column \"mode\" to \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "mode",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"mode\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "mode"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"mode\" on \"sheet_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"mode\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_runs\" ADD COLUMN \"mode\" text DEFAULT 'live' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"mode\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "mode"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"mode\" on \"sheet_sync_runs\""
+        }
+      },
+      {
+        "description": "verify column \"mode\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "mode",
+          "text"
+        ]
+      },
+      {
+        "description": "verify column \"mode\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "mode",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.sheet_sync_runs.roster_tab_id",
+    "label": "Add column \"roster_tab_id\" to \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "roster_tab_id",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"roster_tab_id\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "roster_tab_id"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"roster_tab_id\" on \"sheet_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"roster_tab_id\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_runs\" ADD COLUMN \"roster_tab_id\" int4"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"roster_tab_id\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "roster_tab_id"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"roster_tab_id\" on \"sheet_sync_runs\""
+        }
+      },
+      {
+        "description": "verify column \"roster_tab_id\" has type \"integer\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_runs",
+          "roster_tab_id",
+          "integer"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.sheet_sync_runs.sheet_sync_run_mode_2b67b3aa",
+    "label": "Add check constraint \"sheet_sync_run_mode_2b67b3aa\" on \"sheet_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "sheet_sync_run_mode_2b67b3aa",
+        "table": "sheet_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"sheet_sync_run_mode_2b67b3aa\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_run_mode_2b67b3aa",
+          "public",
+          "\"public\".\"sheet_sync_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"sheet_sync_run_mode_2b67b3aa\" on \"sheet_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"sheet_sync_run_mode_2b67b3aa\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_runs\" ADD CONSTRAINT \"sheet_sync_run_mode_2b67b3aa\" CHECK (mode IN ('live','sample') AND (mode <> 'sample' OR (trigger = 'manual' AND roster_tab_id IS NOT NULL AND daily_hours_tab_id IS NOT NULL AND roster_tab_id > 0 AND daily_hours_tab_id > 0 AND roster_tab_id <> daily_hours_tab_id)))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"sheet_sync_run_mode_2b67b3aa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "sheet_sync_run_mode_2b67b3aa",
+          "public",
+          "\"public\".\"sheet_sync_runs\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]
