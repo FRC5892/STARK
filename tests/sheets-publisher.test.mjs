@@ -304,6 +304,9 @@ test('sample report and protected season lookup are created atomically once, the
   assert.match(reportRows[8].values[0].userEnteredValue.formulaValue,/meetingDates>=\$B\$3,meetingDates<=\$B\$4/);
   assert.match(reportRows[8].values[0].userEnteredValue.formulaValue,/INDEX\(selectedRoster,0,6\)="Active"/);
   assert.ok(!reportRows[8].values[0].userEnteredValue.formulaValue.includes('ROUND('));
+  // A no-match FILTER must count zero, even if its error occupies one cell.
+  assert.match(reportRows[8].values[0].userEnteredValue.formulaValue,/IFNA\(COUNT\(FILTER\(meetingDates,/);
+  assert.doesNotMatch(reportRows[8].values[0].userEnteredValue.formulaValue,/ROWS\(FILTER/);
   assert.ok(g.lastBatch.some(r=>r.setDataValidation?.rule.condition.type==='ONE_OF_RANGE'));
   assert.ok(g.lastBatch.some(r=>r.setDataValidation?.rule.condition.type==='DATE_IS_VALID'));
   // Simulate staff's changed dates and notes. No readback of or writes to them.
