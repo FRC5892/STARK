@@ -11,7 +11,8 @@ type Run={id:string;attempt:number;state:string;startedAt:Date|null;finishedAt:D
   rosterTabId:number|null;dailyHoursTabId:number|null;errorCode:string|null};
 export type SampleTransport=(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,verifyOnly:boolean)=>Promise<PublishResult>;
 export const sampleTransport:SampleTransport=(credentials,target,snapshot,verifyOnly)=>publishSeasonalSnapshot(credentials,target,snapshot,fetch,verifyOnly);
-const leaseMs=90_000;
+// Allow two bounded owner-metadata lookups plus Sheets requests.
+const leaseMs=120_000;
 
 export async function syncLock(tx:Transaction){
   await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, 6246)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());

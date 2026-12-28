@@ -96,7 +96,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync sample confirmation phone.png',animations:'disabled'});
   await publish.getByRole('button',{name:'Cancel'}).click();expect(sampleRuns).toBe(0);
   await sync.click();await publish.getByRole('button',{name:'Sync',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:'The sample tabs’ permitted editors could not be confirmed'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText:'The sample tabs have unexpected permitted editors'})).toBeVisible();
   await expect(configure).toBeDisabled();
   await sync.click();
   const recheck=page.getByRole('dialog',{name:'Check sample sync'});

@@ -19,14 +19,25 @@ const never=()=>assert.fail('unexpected network request');
 
 // A small Sheets transport fixture models atomic requests and returned metadata.
 // It intentionally exposes no existing grid data in GET responses.
-function google({sheets=[structuredClone(other)],failure}={}){
-  let metaId=1,writes=0,reads=0,lastBatch;
+const ownerEmail='owner@example.test';
+function google({sheets=[structuredClone(other)],failure,ownerResponse={id:workbookId,mimeType:'application/vnd.google-apps.spreadsheet',owners:[{emailAddress:ownerEmail}]}}={}){
+  let metaId=1,writes=0,reads=0,ownerReads=0,lastBatch;
   const cellWrites=new Map();
   const fetcher=async(url,opts)=>{
     assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');assert.ok(opts.signal);
     if(String(url)==='https://oauth2.googleapis.com/token'){
-      assert.equal(JSON.parse(Buffer.from(opts.body.get('assertion').split('.')[1],'base64url')).scope,'https://www.googleapis.com/auth/spreadsheets');
+      const scope=JSON.parse(Buffer.from(opts.body.get('assertion').split('.')[1],'base64url')).scope;
+      if(scope==='https://www.googleapis.com/auth/drive.metadata.readonly')return Response.json({access_token:'owner-fixture'});
+      assert.equal(scope,'https://www.googleapis.com/auth/spreadsheets');
       return Response.json({access_token:'fixture'});
+    }
+    if(String(url).startsWith('https://www.googleapis.com/drive/v3/files/')){
+      ownerReads++;
+      assert.equal(opts.method,'GET');assert.equal(opts.headers.Authorization,'Bearer owner-fixture');
+      const parsed=new URL(url);
+      assert.equal(parsed.pathname,'/drive/v3/files/'+workbookId);
+      assert.deepEqual([...parsed.searchParams],[['fields','id,mimeType,driveId,owners(emailAddress)'],['supportsAllDrives','true']]);
+      return ownerResponse?Response.json(ownerResponse):new Response('private provider response',{status:403});
     }
     assert.equal(opts.headers.Authorization,'Bearer fixture');
     if(opts.method==='GET'){
@@ -82,13 +93,13 @@ function google({sheets=[structuredClone(other)],failure}={}){
     if(failure==='lost-after')throw new Error('ambiguous');
     return Response.json({spreadsheetId:workbookId});
   };
-  return {fetcher,sheets,cellWrites,get writes(){return writes;},get reads(){return reads;},get lastBatch(){return lastBatch;}};
+  return {fetcher,sheets,cellWrites,get writes(){return writes;},get reads(){return reads;},get ownerReads(){return ownerReads;},get lastBatch(){return lastBatch;}};
 }
 
 test('publisher creates only a protected pair using literal student IDs, numeric dates and exact hours; replay creates no duplicates',async()=>{
   const g=google(),t=target();
   assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
-  assert.equal(g.writes,1);assert.equal(g.reads,3);
+  assert.equal(g.writes,1);assert.equal(g.reads,3);assert.equal(g.ownerReads,0);
   assert.deepEqual(g.sheets[0],other);
   assert.deepEqual(g.sheets.slice(1).map(s=>s.properties.title),['2027 Roster','2027 Daily hours']);
   for(const s of g.sheets.slice(1)){
@@ -227,4 +238,41 @@ test('Google response defaults and sanitized verification reasons preserve the r
   s.developerMetadata.push(meta);
   assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'published');
   assert.equal(g.writes,1);
+});
+
+
+test('readback accepts only provider-verified owner and service account; recovery never writes',async()=>{
+  const g=google(),t=target();
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+  for(const s of g.sheets.slice(1))s.protectedRanges[0].editors.users.push(ownerEmail);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'published');
+  assert.equal(g.ownerReads,1);assert.equal(g.writes,1);
+  const refresh=target({mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'});
+  assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher),'published');
+  assert.equal(g.writes,2);
+  for(const s of g.sheets.slice(1))s.protectedRanges[0].editors.users=[ownerEmail];
+  assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher,true),'published');
+  const p=g.sheets[1].protectedRanges[0];
+  p.editors.users.push('unexpected@example.test');
+  assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher,true),'write_unconfirmed_editors');
+  p.editors.users.pop();p.editors.groups=['group@example.test'];
+  const count=g.ownerReads;
+  assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher,true),'write_unconfirmed_editors');
+  assert.equal(g.ownerReads,count); // no ownership lookup can legitimize groups
+  delete p.editors.groups;p.editors.domainUsersCanEdit=true;
+  assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher,true),'write_unconfirmed_editors');
+  assert.equal(g.ownerReads,count);assert.equal(g.writes,2);
+});
+
+test('owner metadata denied, missing, unrelated or shared-drive ownership never authorizes another write',async()=>{
+  const t=target();
+  for(const ownerResponse of [null,{id:workbookId,mimeType:'application/vnd.google-apps.spreadsheet'}, {id:'other',mimeType:'application/vnd.google-apps.spreadsheet',owners:[{emailAddress:ownerEmail}]},{id:workbookId,mimeType:'application/vnd.google-apps.spreadsheet',driveId:'shared',owners:[{emailAddress:ownerEmail}]}]){
+    const g=google({ownerResponse});
+    assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+    for(const s of g.sheets.slice(1))s.protectedRanges[0].editors.users.push(ownerEmail);
+    assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'write_unconfirmed_owner');
+    const refresh=target({mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'});
+    assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher),'owner_verification_unavailable');
+    assert.equal(g.writes,1);
+  }
 });
