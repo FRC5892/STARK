@@ -166,7 +166,7 @@ export async function openPendingQueue():Promise<OpenPendingQueue>{
     }
   }
   let db:IDBDatabase|undefined;
-  let primary:Pending[]=[];
+  const primary:Pending[]=[];
   try{
     db=await openDatabase();
     const rows=await readDatabase(db);
