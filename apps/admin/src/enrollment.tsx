@@ -24,7 +24,7 @@ type Submission={id:string;sessionId:string;externalId:string|null;firstName:str
   current:null|{id:string;externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;updatedAt:string;active:boolean}};
 type History={id:string;sessionId:string;sessionName:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
 type EnrollmentData={sessions:SessionWithCount[];pending:Submission[];activity:History[]};
-const reasons:Record<string,string>={provisional:'Student ID already has attendance but is missing student details',existing:'Changes to an existing student',
+const reasons:Record<string,string>={new:'New student',provisional:'Student ID already has attendance but is missing student details',existing:'Changes to an existing student',
   inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
 const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
 const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this request. Reload to see the decision',
@@ -284,7 +284,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
           data-reload-dirty={!!name||hours!=='24'} data-reload-busy={busy}
           actions={<><AdminButton disabled={busy} onClick={dismiss}>Cancel</AdminButton><AdminPrimaryButton type="submit" disabled={busy}>{busy?'Opening…':'Open session'}</AdminPrimaryButton></>}>
           <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
-          <AdminTextField label="Expires in hours" type="number" min={1} max={168} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
+          <AdminTextField label="Expires in hours" type="number" min={1} max={24} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
         </AdminEvenControlForm>:selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
           onReject={()=>decide(selected,null)} onBack={dismiss}/>:
           shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={dismiss}/>:null}

@@ -12,3 +12,22 @@ test-results
 # The local synthetic OAuth harness never belongs in the app image.
 scripts/dev-full-stack.mjs
 compose.dev-sandbox.yaml
+
+# Docker is for development, not carrying locally downloaded credentials/data.
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*service-account*.json
+**/*service_account*.json
+**/*-credentials.json
+**/stark-*.json
+**/secrets
+**/.secrets
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite3
+**/*.csv
+**/*.xlsx
+**/*.log

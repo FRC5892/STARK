@@ -69,9 +69,22 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     assert.equal((await publicCall('/session',{token:'z'.repeat(43)})).status,404);
     const provisional=await db.orm.public.Student.create({externalId:ids[1],firstName:null,lastName:null,preferredName:null,graduationYear:null,active:true});
     const fresh={...drafts[0],token,requestId:randomUUID()};
+    // Malformed public traffic must not spend the valid QR's allowance.
+    for(let i=0;i<121;i++)assert.equal((await publicCall('/submit',{})).status,400);
+
     const concurrent=await Promise.all([publicCall('/submit',fresh),publicCall('/submit',{...fresh,requestId:randomUUID()}),publicCall('/submit',fresh)]);
     for(const result of concurrent)assert.deepEqual(result,{status:202,value:{message:'Enrollment received'}});
     assert.equal((await publicCall('/submit',{...drafts[0],externalId:null,token,requestId:randomUUID()})).status,400);
+    // An unverified QR link cannot create an active student. Concurrent
+    // identical submissions collapse into one review.
+    assert.equal((await db.orm.public.Student.where({externalId:ids[0]}).all()).length,0);
+    const newPending=(await admin('/sessions')).value.pending.filter(s=>s.sessionId===sessionId);
+    assert.equal(newPending.length,1);
+    assert.equal(newPending[0].reason,'new');
+    assert.equal((await admin('/sessions/open')).value.sessions.find(s=>s.id===sessionId).enrolledCount,0);
+    assert.equal((await admin('/submissions/'+newPending[0].id+'/review',{decision:'approve',...drafts[0],expectedStudentId:null,expectedUpdatedAt:null})).status,200);
+    assert.deepEqual(await publicCall('/submit',{...fresh,requestId:randomUUID()}),concurrent[0]);
+
     for(const payload of [drafts[1],{...drafts[0],externalId:ids[2]}]){
       assert.deepEqual(await publicCall('/submit',{...payload,token,requestId:randomUUID()}),concurrent[0]);
     }

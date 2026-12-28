@@ -275,6 +275,11 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
       return {id:device.id,cookie:deviceCookie};
     }
     const pi=await pairDevice('Synthetic Pi'), phone=await pairDevice('Synthetic phone');
+    // Public status traffic cannot consume any registered device's budget.
+    for(let i=0;i<301;i++)assert.equal((await send(server,kiosk+'/status')).status,200);
+    assert.equal((await send(server,kiosk+'/status',{cookie:pi.cookie})).status,200);
+    assert.equal((await send(server,kiosk+'/status',{cookie:phone.cookie})).status,200);
+
 
     // Check the production router through HTTP with real server-side sessions.
     // Only invalid bodies are sent for writes here: 400 means the caller got
@@ -283,7 +288,6 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     const integrationHours='/api/v1/admin/integrations/attendance/hours';
     const hoursRange='?from=2026-12-01&to=2026-12-19';
     const protectedRoutes = [
-      {method:'GET',path:integrationHours+hoursRange,mentor:false},
       {method:'GET',path:'/api/v1/auth/me',mentor:true},
       {method:'GET',path:'/api/v1/admin/attendance/reports?from=2026-12-01&to=2026-12-19',mentor:true},
       {method:'GET',path:'/api/v1/admin/attendance/reviews',mentor:true},
@@ -342,22 +346,10 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
       }
     }
 
-    const feed=await send(server,integrationHours+hoursRange,remaining);
-    assert.equal(feed.status,200);
-    const payload=JSON.parse(feed.body);
-    assert.equal(payload.from,'2026-12-01');
-    assert.equal(payload.to,'2026-12-19');
-    assert.ok(Array.isArray(payload.rows));
-    assert.ok(!payload.rows.some(row=>row.studentKey===student.id)); // Disabled, no attendance
-    for (const row of payload.rows) {
-      assert.deepEqual(Object.keys(row).sort(),[
-        'approvedMs','completedMs','meetingCount','pendingCount','sessionCount','studentKey','totalMs',
-      ]);
+    for(const requester of [{},remaining]){
+      assert.equal((await send(server,integrationHours+hoursRange,requester)).status,404);
+      assert.equal((await send(server,integrationHours+hoursRange,{...requester,method:'POST'})).status,404);
     }
-    assert.equal((await send(server,integrationHours+'?from=2026-12-20&to=2026-12-19',remaining)).status,400);
-    const postFeed=await send(server,integrationHours+hoursRange,{...remaining,method:'POST'});
-    assert.equal(postFeed.status,405);
-    assert.equal(postFeed.headers.allow,'GET, HEAD');
 
     // A human sign-in cannot stand in for a browser-bound device credential.
     assert.deepEqual(JSON.parse((await send(server,kiosk+'/status',remaining)).body),{status:'unpaired'});

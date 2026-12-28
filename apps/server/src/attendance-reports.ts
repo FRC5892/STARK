@@ -81,24 +81,12 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
   return {students,hasMore:page!==null&&rows.length>pageSize};
 }
 
-export function attendanceHoursHandler(db:Database, view:'admin'|'integration', clock=()=>new Date()):express.RequestHandler {
+function attendanceHoursHandler(db:Database,clock=()=>new Date()):express.RequestHandler {
   return async(req,res)=>{
-    if(view==='admin'){
-      const query=adminReportQuery.safeParse(req.query);
-      if(!query.success){res.status(400).json({error:'invalid_input'});return;}
-      const {from,to,page=1,...filters}=query.data;
-      res.json(await loadAttendanceHours(db,from,to,page,clock,filters));
-      return;
-    }
-    const query=reportQuery.safeParse(req.query);
+    const query=adminReportQuery.safeParse(req.query);
     if(!query.success){res.status(400).json({error:'invalid_input'});return;}
-    const {from,to,page=1}=query.data;
-    const {students,hasMore}=await loadAttendanceHours(db,from,to,page,clock);
-    // Allowlist the integration payload. Admin names may fall back to a badge ID.
-    const rows=students.map(({id,completedMs,approvedMs,totalMs,pendingCount,meetingCount,sessionCount})=>({
-      studentKey:id,completedMs,approvedMs,totalMs,pendingCount,meetingCount,sessionCount,
-    }));
-    res.json({from,to,page,rows,hasMore});
+    const {from,to,page=1,...filters}=query.data;
+    res.json(await loadAttendanceHours(db,from,to,page,clock,filters));
   };
 }
 
@@ -112,7 +100,7 @@ export function createAttendanceReports(db:Database,clock=()=>new Date()) {
     }
     next();
   });
-  router.get('/',attendanceHoursHandler(db,'admin',clock));
+  router.get('/',attendanceHoursHandler(db,clock));
   router.get('/export',async(req,res)=>{
     if(!hasPermission(req.user as HumanPrincipal,'reports.export')){res.status(403).json({error:'forbidden'});return;}
     const query=reportQuery.safeParse(req.query);

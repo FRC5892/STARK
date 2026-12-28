@@ -48,7 +48,7 @@ This opens Admin and Kiosk with a disposable database and synthetic accounts. No
 - [Product requirements](docs/PRD.md) — what STARK should do
 - [Google Sheets sync PRD](docs/GOOGLE_SHEETS_PRD.md) — planned one-way roster and daily hours publishing
 - [Architecture and API](docs/ARCHITECTURE.md) — how it works
-- [Attendance integration API](docs/attendance-integration-api.md) — read-only hours contract
+- [Attendance CSV export](docs/attendance-integration-api.md) — authenticated manual reporting
 - [UI style guide](docs/UI_STYLE_GUIDE.md) — shared design patterns
 - [Deployment](docs/DEPLOYMENT.md) — hosting, production variables, domain, releases and recovery
 - [Google sign-in](docs/GOOGLE_AUTH_SETUP.md) and [Google Sheets service account setup](docs/DEPLOYMENT.md#google-sheets-connection-test) — separate Google credentials and connection testing

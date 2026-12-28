@@ -52,3 +52,15 @@ Thumbs.db
 # Prisma Composer local build and state artifacts
 .prisma-composer/
 .alchemy/
+
+# Never commit local service credentials or exported student records.
+*.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+*service_account*.json
+*-credentials.json
+secrets/
+.secrets/
+stark-*.csv

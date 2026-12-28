@@ -99,3 +99,5 @@ Integration tests simulate Google token and userinfo responses to verify PKCE, s
 5. Register another device the same way. Active kiosks can coexist without switching in Admin. Edit also allows renaming, disabling or revoking a device; revocation requires pairing again.
 
 Test mode is isolated from official attendance. See [local attendance flags](DEPLOYMENT.md#classroom-kiosk-roster) for a disposable regular-attendance rehearsal. Physical scanner, keypad, reconnect and browser credential persistence checks remain [pilot acceptance steps](PILOT_CHECKLIST.md).
+
+CI checks tracked files for high-confidence credential patterns and fails on high or critical npm vulnerability advisories. Keep service-account JSON, private keys and all student exports outside the repository and Docker context; use the approved secret store. The scan is a safeguard, not proof that every credential format is detected.
