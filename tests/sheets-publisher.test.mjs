@@ -150,7 +150,7 @@ test('publisher refuses collisions, missing/renamed tabs, removed protection and
 });
 
 test('ambiguous batch result reconciles exact pair without retry; invalid snapshots fail before network',async()=>{
-  for(const [failure,expected,writes] of [['lost-before','write_unconfirmed',1],['lost-after','published',1],['read-denied','access_denied',0],['write-denied','access_denied',1]]){
+  for(const [failure,expected,writes] of [['lost-before','write_unconfirmed_tabs',1],['lost-after','published',1],['read-denied','access_denied',0],['write-denied','access_denied',1]]){
     const g=google({failure});assert.equal(await publishSeasonalSnapshot(credentials,target(),snapshot,g.fetcher),expected,failure);assert.equal(g.writes,writes);
   }
   assert.equal(await publishSeasonalSnapshot('disabled',target(),snapshot,never),'credentials_missing');
@@ -176,13 +176,13 @@ test('empty snapshots keep headers and protection; excessive batches stop before
 
 test('recovery verifies the specific marker without ever retrying a write',async()=>{
   const t=target(),g=google();
-  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'write_unconfirmed');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'write_unconfirmed_tabs');
   assert.equal(g.writes,0);
   assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
   assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'published');
   assert.equal(g.writes,1);
   const otherMarker=target({publishedAt:'2027-01-05T07:00:00.000Z'});
-  assert.equal(await publishSeasonalSnapshot(credentials,otherMarker,snapshot,g.fetcher,true),'write_unconfirmed');
+  assert.equal(await publishSeasonalSnapshot(credentials,otherMarker,snapshot,g.fetcher,true),'write_unconfirmed_marker');
   assert.equal(g.writes,1);
 });
 
@@ -204,4 +204,27 @@ test('normal-shaped season data fits the documented batch guard or fails without
   assert.equal(g.writes,1);
   assert.deepEqual(g.sheets,before);
   assert.equal(g.cellWrites.get(20).length,10_004);
+});
+
+
+test('Google response defaults and sanitized verification reasons preserve the read-only recovery boundary',async()=>{
+  const g=google(),t=target();
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+  for(const s of g.sheets.slice(1)){
+    delete s.properties.sheetType;
+    Object.assign(s.protectedRanges[0].range,{startRowIndex:0,startColumnIndex:0});
+  }
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'published');
+  const s=g.sheets[1],p=s.protectedRanges[0];
+  p.editors.users.push('unexpected@example.test');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'write_unconfirmed_editors');
+  p.editors.users.pop();
+  p.range.endRowIndex=100;
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'write_unconfirmed_protection');
+  delete p.range.endRowIndex;
+  const meta=s.developerMetadata.pop();
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'write_unconfirmed_metadata');
+  s.developerMetadata.push(meta);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true),'published');
+  assert.equal(g.writes,1);
 });

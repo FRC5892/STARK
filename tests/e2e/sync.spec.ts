@@ -32,8 +32,8 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await page.route('**/api/v1/admin/sync/sample-sync',r=>{
     expect(r.request().method()).toBe('POST');expect(r.request().postDataJSON()).toEqual({expectedRevision:1,confirmSample:true,checkOnly:sampleRuns===1});
     sampleRuns++;
-    sample={...sample,state:sampleRuns===1?'unconfirmed':'succeeded',lastSuccessfulAt:sampleRuns===1?null:'2026-12-27T18:00:00Z',error:sampleRuns===1?'write_unconfirmed':null};
-    return r.fulfill({json:{result:sampleRuns===1?'write_unconfirmed':'published',revision:1,sample}});
+    sample={...sample,state:sampleRuns===1?'unconfirmed':'succeeded',lastSuccessfulAt:sampleRuns===1?null:'2026-12-27T18:00:00Z',error:sampleRuns===1?'write_unconfirmed_editors':null};
+    return r.fulfill({json:{result:sampleRuns===1?'write_unconfirmed_editors':'published',revision:1,sample}});
   });
   await page.route('**/api/v1/admin/sync/history?*',r=>r.fulfill({json:{logs:saved?[{id:'entry',actor:'Synthetic Admin',action:'SHEETS_DRAFT_SAVED',rowCount:null,from:saved.from,to:saved.to,occurredAt:'2026-12-27T18:00:00Z'}]:[],hasMore:false}}));
   await page.goto('/admin/?view=sync');
@@ -96,7 +96,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync sample confirmation phone.png',animations:'disabled'});
   await publish.getByRole('button',{name:'Cancel'}).click();expect(sampleRuns).toBe(0);
   await sync.click();await publish.getByRole('button',{name:'Sync',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:'Could not confirm the previous sample'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText:'The sample tabs’ permitted editors could not be confirmed'})).toBeVisible();
   await expect(configure).toBeDisabled();
   await sync.click();
   const recheck=page.getByRole('dialog',{name:'Check sample sync'});

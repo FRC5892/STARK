@@ -13,8 +13,11 @@ export type PublishTarget={
   mode:'create'|'refresh'; previousMarker?:string; marker:string;
   publishedAt:string;
 };
-export type PublishResult='published'|'invalid_target'|'invalid_snapshot'|'credentials_missing'|
-  'credentials_invalid'|'google_unavailable'|'access_denied'|'target_conflict'|'write_unconfirmed'|'snapshot_too_large';
+export type UnconfirmedResult='write_unconfirmed'|
+  'write_unconfirmed_response'|'write_unconfirmed_tabs'|'write_unconfirmed_metadata'|
+  'write_unconfirmed_marker'|'write_unconfirmed_protection'|'write_unconfirmed_editors';
+export type PublishResult=UnconfirmedResult|'published'|'invalid_target'|'invalid_snapshot'|'credentials_missing'|
+  'credentials_invalid'|'google_unavailable'|'access_denied'|'target_conflict'|'snapshot_too_large';
 
 const metadataKey='stark.season.dataset';
 const markerKey='stark.snapshot';
@@ -76,7 +79,7 @@ const protection=z.object({
   editors:z.object({users:z.array(z.string()).optional(),groups:z.array(z.string()).optional(),domainUsersCanEdit:z.boolean().optional()}).optional(),
 });
 const sheetSchema=z.object({
-  properties:z.object({sheetId:z.number().int().nonnegative(),title:z.string(),sheetType:z.string(),gridProperties:grid.optional()}),
+  properties:z.object({sheetId:z.number().int().nonnegative().default(0),title:z.string(),sheetType:z.string().default('GRID'),gridProperties:grid.optional()}),
   developerMetadata:z.array(developerMetadata).optional(),protectedRanges:z.array(protection).optional(),
 });
 type Sheet=z.infer<typeof sheetSchema>;
@@ -88,22 +91,32 @@ const detailFields='spreadsheetId,sheets('+propertyFields+',developerMetadata(me
 function appMetadata(s:Sheet,key:string){
   return (s.developerMetadata??[]).filter(m=>m.metadataKey===key&&m.visibility==='PROJECT'&&m.location.sheetId===s.properties.sheetId);
 }
-function owned(s:Sheet|undefined,d:Dataset,email:string){
-  if(!s||s.properties.sheetId!==d.id||s.properties.title!==d.title||s.properties.sheetType!=='GRID'||
-    s.properties.gridProperties?.columnCount!==d.columns)return false;
-  const owner=appMetadata(s,metadataKey),markers=appMetadata(s,markerKey);
-  // Fail closed if protection was removed or broadened. Workbook owners may
-  // always edit; protection is not a confidentiality boundary.
-  const p=(s.protectedRanges??[]).filter(p=>p.range?.sheetId===d.id&&
-    p.range.startRowIndex===undefined&&p.range.endRowIndex===undefined&&p.range.startColumnIndex===undefined&&p.range.endColumnIndex===undefined&&
-    p.warningOnly!==true&&p.requestingUserCanEdit===true&&!p.unprotectedRanges?.length&&
-    p.editors?.users?.includes(email)&&p.editors.users.every(u=>u===email)&&!p.editors.groups?.length&&p.editors.domainUsersCanEdit!==true);
-  return owner.length===1&&owner[0]!.metadataValue===d.ownership&&markers.length===1&&p.length===1;
-}
 const find=(sheets:Sheet[],d:Dataset)=>sheets.find(s=>s.properties.sheetId===d.id);
-const hasMarker=(sheets:Sheet[],ds:Dataset[],email:string,value:string)=>ds.every(d=>{
-  const s=find(sheets,d);return owned(s,d,email)&&appMetadata(s!,markerKey)[0]!.metadataValue===value;
-});
+// Only portable reason codes leave this transport. Never reveal provider
+// bodies, tab IDs, metadata values or editor addresses.
+function markerResult(sheets:Sheet[],ds:Dataset[],email:string,value:string):'published'|UnconfirmedResult {
+  for(const d of ds){
+    const s=find(sheets,d);
+    if(!s||s.properties.title!==d.title||s.properties.sheetType!=='GRID'||
+      s.properties.gridProperties?.columnCount!==d.columns)return 'write_unconfirmed_tabs';
+    const owner=appMetadata(s,metadataKey),markers=appMetadata(s,markerKey);
+    if(owner.length!==1||owner[0]!.metadataValue!==d.ownership||markers.length!==1)return 'write_unconfirmed_metadata';
+    if(markers[0]!.metadataValue!==value)return 'write_unconfirmed_marker';
+    // Explicit zero start indexes and omitted start indexes both mean the
+    // beginning of a sheet. End indexes must stay absent (unbounded).
+    const p=(s.protectedRanges??[]).filter(p=>p.range?.sheetId===d.id&&
+      (p.range.startRowIndex??0)===0&&p.range.endRowIndex===undefined&&
+      (p.range.startColumnIndex??0)===0&&p.range.endColumnIndex===undefined&&
+      p.warningOnly!==true&&p.requestingUserCanEdit===true&&!p.unprotectedRanges?.length);
+    if(p.length!==1)return 'write_unconfirmed_protection';
+    const editors=p[0]!.editors;
+    // Do not infer the workbook owner from an extra email or relax protection.
+    if(!editors?.users?.includes(email)||!editors.users.every(u=>u===email)||
+      editors.groups?.length||editors.domainUsersCanEdit===true)return 'write_unconfirmed_editors';
+  }
+  return 'published';
+}
+const hasMarker=(sheets:Sheet[],ds:Dataset[],email:string,value:string)=>markerResult(sheets,ds,email,value)==='published';
 const sameTitle=(a:string,b:string)=>a.toLowerCase()===b.toLowerCase();
 const addMetadata=(sheetId:number,key:string,value:string)=>({createDeveloperMetadata:{developerMetadata:{
   metadataKey:key,metadataValue:value,visibility:'PROJECT',location:{sheetId}
@@ -190,9 +203,9 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     return listed.map(s=>detail.find(v=>v.properties.sheetId===s.properties.sheetId&&ds.some(d=>d.id===v.properties.sheetId))??s);
   };
   const before=await read();
-  if(typeof before==='string')return before;
-  if(hasMarker(before,ds,email,target.marker))return 'published';
-  if(verifyOnly)return 'write_unconfirmed';
+  if(typeof before==='string')return verifyOnly?'write_unconfirmed_response':before;
+  const verification=markerResult(before,ds,email,target.marker);
+  if(verification==='published'||verifyOnly)return verification;
   if(target.mode==='create'){
     if(ds.some(d=>before.some(s=>s.properties.sheetId===d.id||sameTitle(s.properties.title,d.title))))return 'target_conflict';
   }else if(!hasMarker(before,ds,email,target.previousMarker!))return 'target_conflict';
@@ -210,5 +223,5 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
       return [401,403,404].includes(status)?'access_denied':status===409||status===400?'target_conflict':'google_unavailable';
   }catch{/* Read back both markers; no retry of the batch. */}
   const after=await read();
-  return typeof after!=='string'&&hasMarker(after,ds,email,target.marker)?'published':'write_unconfirmed';
+  return typeof after==='string'?'write_unconfirmed_response':markerResult(after,ds,email,target.marker);
 }

@@ -16,7 +16,8 @@ const leaseMs=90_000;
 export async function syncLock(tx:Transaction){
   await tx.query(tx.raw.sql`SELECT pg_advisory_xact_lock(5892, 6246)::text AS locked`.returnsRow({locked:'pg/text@1'}).build());
 }
-const runningOrUncertain=(run:Run|null|undefined)=>!!run&&(run.state==='running'||run.errorCode==='write_unconfirmed');
+const unconfirmed=(code:string|null|undefined)=>code==='write_unconfirmed'||code?.startsWith('write_unconfirmed_')===true;
+const runningOrUncertain=(run:Run|null|undefined)=>!!run&&(run.state==='running'||unconfirmed(run.errorCode));
 export async function draftHasUnresolvedSample(tx:Transaction,draft:Draft){
   const latest=await tx.orm.public.SheetSyncRun.where({mode:'sample',seasonId:draft.id,seasonRevision:draft.revision})
     .orderBy(r=>r.queuedAt.desc()).first();
@@ -56,7 +57,7 @@ export async function sampleStatus(db:Database,draft:Draft,connection:Connection
   const recovering=runningOrUncertain(last)&&!(last?.state==='running'&&last.leaseUntil&&last.leaseUntil>clock());
   return {rosterTitle:seasonLabel+' Roster',dailyTitle:seasonLabel+' Daily hours',
     state:recovering?'unconfirmed':last?.state==='running'?'running':last?.state==='succeeded'?'succeeded':last?.state==='failed'?'failed':'idle',
-    lastSuccessfulAt:success?.startedAt?.toISOString()??null,error:recovering?'write_unconfirmed':last?.errorCode??null};
+    lastSuccessfulAt:success?.startedAt?.toISOString()??null,error:recovering?(unconfirmed(last?.errorCode)?last!.errorCode:'write_unconfirmed'):last?.errorCode??null};
 }
 type JobResult={status:number;error?:string;result?:PublishResult};
 
@@ -80,7 +81,7 @@ export async function runSampleSync(db:Database,actorId:string,expectedRevision:
     if(last?.state==='running'&&last.leaseUntil&&last.leaseUntil>now)return {error:'sync_in_progress',status:409} as const;
     const other=await tx.query(tx.raw.sql`
       SELECT count(*)::text AS count FROM sheet_sync_runs
-      WHERE connection_id=${connection.id}::uuid AND (state='running' OR error_code='write_unconfirmed')
+      WHERE connection_id=${connection.id}::uuid AND (state='running' OR error_code='write_unconfirmed' OR starts_with(error_code,'write_unconfirmed_'))
         AND id::text <> ${last?.id??''}
     `.returnsRow({count:'pg/text@1'}).build());
     if(Number(other[0]?.count??0)>0)return {error:'sync_in_progress',status:409} as const;
@@ -115,7 +116,7 @@ export async function runSampleSync(db:Database,actorId:string,expectedRevision:
   catch{result='write_unconfirmed';}
   // A recovery check is read-only, and never turns uncertainty into permission
   // for a new write unless the exact marker is verified.
-  if(claim.recovering&&result!=='published')result='write_unconfirmed';
+  if(claim.recovering&&result!=='published'&&!unconfirmed(result))result='write_unconfirmed';
   const finalized=await db.transaction(async tx=>{
     await syncLock(tx);
     const current=await tx.orm.public.SheetSyncRun.where({id:claim.run.id}).first();
