@@ -103,7 +103,8 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,viewOnly=f
       // Keep at least the standard gap, then advance to the next shared row.
       const height=card.getBoundingClientRect().height+gap;
       const adjustment=row>0&&Number.isFinite(height)?Math.max(0,Math.ceil((height-.01)/row)*row-height):0;
-      card.style.setProperty('--kiosk-roster-row-adjustment',adjustment+'px');
+      // A stable observation must not invalidate layout again on an idle kiosk.
+      if(Math.abs(adjustment-previous)>.01)card.style.setProperty('--kiosk-roster-row-adjustment',adjustment+'px');
     }
     align();
     const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(align);

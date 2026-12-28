@@ -74,3 +74,40 @@ test('release verifier rejects an old frontend with a current backend', () => {
   assert.notEqual(result.status,0);
   assert.match(result.stderr,/Frontend bundle does not contain current release/);
 });
+
+test('failed kiosk shell installations remove only a newly created cache',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {runInNewContext}=await import('node:vm');
+  const template=await readFile('scripts/kiosk-service-worker.js','utf8');
+  const existing=new Set(['stark-kiosk-shell-prior']);
+  let cacheInstall,skipWaiting=0;
+  class FixtureRequest {constructor(url){this.url=url;}}
+  function install(release,fail){
+    const cache='stark-kiosk-shell-'+release;
+    runInNewContext(template.replace('/* SHELL_MANIFEST */ null',JSON.stringify({release,urls:['/kiosk/fixture.html']})),{
+      Request:FixtureRequest,
+      caches:{
+        has:async name=>existing.has(name),
+        open:async name=>{
+          existing.add(name);
+          return {addAll:async()=>{if(fail)throw new Error('Synthetic fetch failure');}};
+        },
+        delete:async name=>existing.delete(name),
+      },
+      self:{addEventListener:(name,handler)=>{if(name==='install')cacheInstall=handler;},skipWaiting:async()=>{skipWaiting++;}},
+    });
+    let result;
+    cacheInstall({waitUntil:promise=>{result=promise;}});
+    return {cache,result};
+  }
+  const failed=install('new',true);
+  await assert.rejects(failed.result,/Synthetic fetch failure/);
+  assert.deepEqual([...existing],['stark-kiosk-shell-prior']);
+  const previous=install('prior',true);
+  await assert.rejects(previous.result,/Synthetic fetch failure/);
+  assert.deepEqual([...existing],['stark-kiosk-shell-prior']);
+  const success=install('good',false);
+  await success.result;
+  assert.ok(existing.has(success.cache));
+  assert.equal(skipWaiting,1);
+});

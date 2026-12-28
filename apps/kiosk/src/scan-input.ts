@@ -39,7 +39,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     resetLookup();setManual(true);setDigits(digit);setResult(null);setMessage('');
   }
 
-  useEffect(()=>()=>lookup.current?.abort(),[]);
+  useEffect(()=>()=>{lookup.current?.abort();lookup.current=null;},[]);
   useEffect(()=>{
     lookup.current?.abort();lookup.current=null;
     setManual(false);setDigits('');setLooking(false);setReview(null);

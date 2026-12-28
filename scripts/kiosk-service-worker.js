@@ -9,8 +9,16 @@ const assetPaths=new Set(urls.slice(1));
 self.addEventListener('install',event=>{
   // addAll is atomic; do not replace the working worker on a failed update.
   event.waitUntil((async()=>{
+    const existed=await caches.has(cacheName);
     const cache=await caches.open(cacheName);
-    await cache.addAll(urls.map(url=>new Request(url,{cache:'reload',credentials:'omit',redirect:'error'})));
+    try{
+      await cache.addAll(urls.map(url=>new Request(url,{cache:'reload',credentials:'omit',redirect:'error'})));
+    }catch(error){
+      // A failed install must not accumulate empty release caches over a
+      // long-lived kiosk's deployments or delete a previously working cache.
+      if(!existed)await caches.delete(cacheName).catch(()=>{});
+      throw error;
+    }
     await self.skipWaiting();
   })());
 });
