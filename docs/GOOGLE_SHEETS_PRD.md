@@ -1,6 +1,6 @@
 # STARK Google Sheets sync — product requirements
 
-Status: **Foundation implemented; Google publishing not implemented**
+Status: **Foundation and publisher core implemented; live publishing not enabled**
 Date: 2026-12-27  
 Parent: [STARK product requirements](PRD.md) · [Architecture](ARCHITECTURE.md)
 
@@ -12,7 +12,7 @@ School administrators need attendance totals and the student roster in a Google 
 
 Data exposure is a primary concern. Bulk data transfers are reserved for technical System Admins; ordinary mentors continue their day-to-day attendance and roster responsibilities. Publish only the school-approved fields and only to a school-approved audience.
 
-This is a separate follow-on project, not a dependency of official attendance launch. The foundation implements the Sync sub-tab, restricted CSV transfers, transfer history and a saved but unverified workbook/season draft. The connection test authenticates with a server-side service account credential and verifies read and write access using a unique temporary hidden tab containing only a synthetic sample cell. After reading back the unique marker it removes only that test tab. A failed or ambiguous test can leave a temporary test tab; notify the System Admin to inspect the workbook. The probe does not access student data or turn on publishing. Data publishing and scheduling are not implemented or enabled.
+This is a separate follow-on project, not a dependency of official attendance launch. The foundation implements the Sync sub-tab, restricted CSV transfers, transfer history and a saved but unverified workbook/season draft. The connection test authenticates with a server-side service account credential and verifies read and write access using a unique temporary hidden tab containing only a synthetic sample cell. After reading back the unique marker it removes only that test tab. A failed or ambiguous test can leave a temporary test tab; notify the System Admin to inspect the workbook. The probe does not access student data or turn on publishing. The publisher core builds a single consistent seasonal snapshot and prepares/executes an atomic protected-tab update. It is tested against disposable PostgreSQL data and a simulated Sheets transport; it is not connected to Admin, an active season, or any real workbook. Live publication, durable job orchestration, starter report and scheduling are not yet enabled.
 
 ## 2. Scope and users
 
@@ -94,6 +94,15 @@ Preferred discovery approach: a dedicated server-side Google service account wit
 5. System Admin can pause, resume, reconnect, test or disconnect and replace the workbook without a redeploy. On a new destination or season require another preview and confirmation. Stop writes to the old workbook or frozen seasonal tabs and leave their contents intact unless separately authorized by the school owner.
 
 Initial secure credential provisioning may require one-time operator setup, but changing destination and coverage should not require code deployment. Store credentials server-side using approved secret storage; use short-lived credentials where supported, rotate/revoke when necessary, and never put credentials in browser code, sheets, logs or URLs. Only the authorized publishing identity may write the managed ranges. Provide disconnect and credential revocation instructions.
+
+### Publisher implementation boundary
+
+The shared official-session credit query in `attendance-credit.ts` is used by Admin Hours and `sheets-snapshot.ts`. A single database statement produces both the roster and exact daily credited milliseconds, with no event timestamps or internal IDs. The transport in `sheets-publisher.ts` is server-only and is not yet called by an HTTP route or a scheduled job.
+
+- A future serialized job must provide the approved workbook ID, immutable season ID, durable distinct sheet IDs, exact season label, publication time and content-bound snapshot marker. Create mode rejects any existing title (including case variants) or ID unless both previously created tabs prove the same snapshot. Refresh requires both matching app-owned project metadata and the previous durable marker, correct geometry and protective permissions; a missing, renamed, mismatched or unprotected tab fails closed. No tab is deleted or adopted by title.
+- The batch writes the entire two-tab snapshot, removes stale cell values within the owned ranges, uses literal strings (not formulas) and formats dates and hours numerically. Both tabs share the season dates, Central publication time and marker. Unrelated or earlier-season tabs are not modified. The implementation caps a batch at 2 MB and each managed grid at 50,000 rows; oversized snapshots fail before mutation rather than committing partial updates.
+- A failed or lost batch response is reconciled against the exact marker on both tabs, not blindly repeated. Google applies requests in a [batch atomically](https://developers.google.com/workspace/sheets/api/guides/batch). Google does not offer a compare-and-swap on sheet metadata; **the job coordinator must serialize all publishers per workbook and fence stale revisions**, persist the intended marker and IDs before writing, and prevent a second run while an ambiguous write is unresolved. Restrict editors and reserve managed tabs for STARK; owners remain able to modify the workbook. Metadata checks are not a substitute for school access approval.
+- Before enabling real exports, exercise a representative synthetic protected pair in the actual approved test workbook, verify editor behavior/readback and the staff report, then implement authenticated preview/confirmation, durable job history and explicit activation. The existing connection test remains the only live Sheets write path for now.
 
 ### Persisted connection and job schema
 

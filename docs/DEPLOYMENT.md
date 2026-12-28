@@ -45,7 +45,7 @@ A previous project rename demonstrated that Composer state depends on the origin
 
 ## Google Sheets connection test
 
-The [Google Sheets PRD](GOOGLE_SHEETS_PRD.md) describes the planned one-way publisher. The current release supports configuration and synthetic read/write testing only; it does not publish student data or run scheduled syncs. The Google sign-in OAuth client authenticates human users; the service account below is a separate identity used only by the server for Sheets.
+The [Google Sheets PRD](GOOGLE_SHEETS_PRD.md) describes the planned one-way publisher. The current release supports configuration and synthetic read/write testing only; the seasonal publisher core is implemented but not connected to live execution. It does not publish student data or run scheduled syncs. The Google sign-in OAuth client authenticates human users; the service account below is a separate identity used only by the server for Sheets.
 
 ### 1. Create the Google identity
 
@@ -74,7 +74,7 @@ See [Google key management](https://docs.cloud.google.com/iam/docs/keys-create-d
 1. Sign in as a System Admin and open **Settings → Sync → Edit**. Verify the displayed service account email matches the intended Google identity; the email can be copied for sharing. If it is absent, check the server credential rather than entering keys in the browser.
 2. Paste the approved test spreadsheet URL, enter the season name and inclusive start/end dates, and save. These are stored in STARK and can change without redeploying.
 3. Select **Test connection** and confirm the synthetic write test. STARK creates a uniquely named temporary hidden tab, writes and reads back a single sample cell, then deletes only that verified test tab. **Read and write access verified** means these steps completed. No roster or hours data is accessed. The result is transient; test again after credential or workbook changes.
-4. Leave publishing off. **Sync** remains unavailable until the publisher is implemented and separately approved.
+4. Leave publishing off. **Sync** remains unavailable until the publisher is connected to an authorized job and separately approved.
 
 ### Troubleshooting
 

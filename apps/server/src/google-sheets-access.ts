@@ -9,7 +9,7 @@ const accountSchema = z.object({
 const tokenSchema = z.object({ access_token: z.string().min(1).max(8192) });
 const tokenEndpoint = 'https://oauth2.googleapis.com/token';
 const readScope = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const writeScope = 'https://www.googleapis.com/auth/spreadsheets';
+export const writeScope = 'https://www.googleapis.com/auth/spreadsheets';
 export type SheetsAccess = 'read_access_verified' | 'write_access_verified' | 'credentials_missing' | 'credentials_invalid' | 'access_denied' | 'write_access_denied' | 'google_unavailable' | 'write_test_incomplete';
 type TokenFailure = 'credentials_missing' | 'credentials_invalid' | 'google_unavailable';
 
@@ -24,7 +24,7 @@ export function sheetsServiceAccountEmail(credentials:string|undefined):string|n
 
 // Fixed Google endpoints and short-lived scoped tokens minimize exposure.
 // Never expose provider response bodies, assertions, tokens or credentials to logs or clients.
-async function getSheetsToken(credentials: string | undefined, scope: string, signal: AbortSignal, fetcher: typeof fetch): Promise<{token:string}|{error:TokenFailure}> {
+export async function getSheetsToken(credentials: string | undefined, scope: string, signal: AbortSignal, fetcher: typeof fetch): Promise<{token:string}|{error:TokenFailure}> {
   if (!credentials || credentials === 'disabled') return {error:'credentials_missing'};
   let assertion: string;
   try {

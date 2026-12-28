@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import {generateKeyPairSync} from 'node:crypto';
+import test from 'node:test';
+import {publishSeasonalSnapshot,snapshotMarker} from '../apps/server/dist/sheets-publisher.js';
+
+const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
+const email='sample@fixture.iam.gserviceaccount.com';
+const credentials=JSON.stringify({type:'service_account',client_email:email,private_key:privateKey});
+const workbookId='fixture_workbook';
+const snapshot={from:'2027-01-01',to:'2027-06-01',roster:[
+  {studentId:'00001234',firstName:'=Casey',lastName:'Sample',preferredName:'',graduationYear:2027,active:true},
+  {studentId:'00001235',firstName:'Jordan',lastName:'Sample',preferredName:'Jay',graduationYear:null,active:false},
+],daily:[{studentId:'00001234',day:'2027-01-02',totalMs:12345},{studentId:'00001235',day:'2027-01-03',totalMs:0}]};
+const base={workbookId,seasonId:'bb3bde76-63f3-45c2-b01e-01eb0901cb22',seasonLabel:'2027',rosterTabId:10,dailyHoursTabId:20,
+  mode:'create',publishedAt:'2027-01-04T07:00:00.000Z'};
+const target=(changes={},data=snapshot)=>{const t={...base,...changes};return {...t,marker:snapshotMarker(t,data)};};
+const other={properties:{sheetId:1,title:'Staff report',sheetType:'GRID',gridProperties:{rowCount:100,columnCount:15}}};
+const never=()=>assert.fail('unexpected network request');
+
+// A small Sheets transport fixture models atomic requests and returned metadata.
+// It intentionally exposes no existing grid data in GET responses.
+function google({sheets=[structuredClone(other)],failure}={}){
+  let metaId=1,writes=0,reads=0,lastBatch;
+  const cellWrites=new Map();
+  const fetcher=async(url,opts)=>{
+    assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');assert.ok(opts.signal);
+    if(String(url)==='https://oauth2.googleapis.com/token'){
+      assert.equal(JSON.parse(Buffer.from(opts.body.get('assertion').split('.')[1],'base64url')).scope,'https://www.googleapis.com/auth/spreadsheets');
+      return Response.json({access_token:'fixture'});
+    }
+    assert.equal(opts.headers.Authorization,'Bearer fixture');
+    if(opts.method==='GET'){
+      reads++;
+      const parsed=new URL(url);
+      assert.equal(parsed.origin,'https://sheets.googleapis.com');
+      assert.equal(parsed.pathname,'/v4/spreadsheets/'+workbookId);
+      assert.equal(parsed.searchParams.get('includeGridData'),'false');
+      assert.ok(!parsed.searchParams.get('fields').includes('rowData'));
+      if(failure==='read-denied')return new Response('private provider error',{status:403});
+      const ranges=parsed.searchParams.getAll('ranges');
+      if(ranges.length){
+        assert.equal(ranges.length,2);
+        assert.ok(parsed.searchParams.get('fields').includes('developerMetadata'));
+        return Response.json({spreadsheetId:workbookId,sheets:sheets.filter(s=>ranges.includes("'"+s.properties.title.replaceAll("'","''")+"'"))});
+      }
+      assert.ok(!parsed.searchParams.get('fields').includes('developerMetadata'));
+      return Response.json({spreadsheetId:workbookId,sheets:sheets.map(({properties})=>({properties}))});
+    }
+    writes++;
+    assert.equal(url,'https://sheets.googleapis.com/v4/spreadsheets/'+workbookId+':batchUpdate');
+    const body=JSON.parse(opts.body);assert.equal(body.includeSpreadsheetInResponse,false);
+    const {requests}=body;lastBatch=requests;
+    if(failure==='write-denied')return new Response('private provider error',{status:403});
+    if(failure==='lost-before')throw new Error('ambiguous');
+    const byId=id=>sheets.find(s=>s.properties.sheetId===id);
+    for(const request of requests){
+      if(request.addSheet){
+        const p=request.addSheet.properties;
+        assert.ok(!byId(p.sheetId));assert.ok(!sheets.some(s=>s.properties.title===p.title));
+        sheets.push({properties:{...p,sheetType:'GRID'},developerMetadata:[],protectedRanges:[]});
+      }else if(request.createDeveloperMetadata){
+        const m=request.createDeveloperMetadata.developerMetadata;
+        byId(m.location.sheetId).developerMetadata.push({...m,metadataId:metaId++});
+      }else if(request.addProtectedRange){
+        const p=request.addProtectedRange.protectedRange;
+        byId(p.range.sheetId).protectedRanges.push({...p,requestingUserCanEdit:true});
+      }else if(request.updateDeveloperMetadata){
+        const u=request.updateDeveloperMetadata;
+        const m=sheets.flatMap(s=>s.developerMetadata??[]).find(m=>m.metadataId===u.dataFilters[0].developerMetadataLookup.metadataId);
+        assert.ok(m);m.metadataValue=u.developerMetadata.metadataValue;
+      }else if(request.updateSheetProperties){
+        const p=request.updateSheetProperties.properties;byId(p.sheetId).properties.gridProperties.rowCount=p.gridProperties.rowCount;
+      }else if(request.updateCells){
+        const u=request.updateCells;
+        assert.equal(u.fields,'userEnteredValue');assert.equal(u.range.startRowIndex,0);
+        assert.equal(u.range.endRowIndex,byId(u.range.sheetId).properties.gridProperties.rowCount);
+        cellWrites.set(u.range.sheetId,u.rows);
+      }else if(request.repeatCell){assert.ok(byId(request.repeatCell.range.sheetId));}
+      else if(request.autoResizeDimensions){assert.ok(byId(request.autoResizeDimensions.dimensions.sheetId));}
+      else assert.fail('unexpected mutation');
+    }
+    if(failure==='lost-after')throw new Error('ambiguous');
+    return Response.json({spreadsheetId:workbookId});
+  };
+  return {fetcher,sheets,cellWrites,get writes(){return writes;},get reads(){return reads;},get lastBatch(){return lastBatch;}};
+}
+
+test('publisher creates only a protected pair using literal student IDs, numeric dates and exact hours; replay creates no duplicates',async()=>{
+  const g=google(),t=target();
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+  assert.equal(g.writes,1);assert.equal(g.reads,3);
+  assert.deepEqual(g.sheets[0],other);
+  assert.deepEqual(g.sheets.slice(1).map(s=>s.properties.title),['2027 Roster','2027 Daily hours']);
+  for(const s of g.sheets.slice(1)){
+    assert.equal(s.protectedRanges[0].warningOnly,false);
+    assert.deepEqual(s.protectedRanges[0].editors.users,[email]);
+    assert.deepEqual(s.protectedRanges[0].range,{sheetId:s.properties.sheetId});
+    assert.equal(s.developerMetadata.find(m=>m.metadataKey==='stark.snapshot').metadataValue,t.marker);
+  }
+  const roster=g.cellWrites.get(10),daily=g.cellWrites.get(20);
+  assert.deepEqual(roster[4].values[0],{userEnteredValue:{stringValue:'00001234'}});
+  assert.deepEqual(roster[4].values[1],{userEnteredValue:{stringValue:'=Casey'}});
+  assert.deepEqual(daily[4].values[1],{userEnteredValue:{numberValue:46389}}); // Jan 2, 2027
+  assert.deepEqual(daily[4].values[2],{userEnteredValue:{numberValue:12345/3_600_000}});
+  assert.equal(daily[5].values[2].userEnteredValue.numberValue,0);
+  assert.ok(g.lastBatch.some(r=>r.repeatCell?.cell.userEnteredFormat.numberFormat?.pattern==='0.00'));
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+  assert.equal(g.writes,1);
+  const changed=structuredClone(snapshot);changed.daily[0].totalMs=100;
+  assert.equal(await publishSeasonalSnapshot(credentials,t,changed,g.fetcher),'invalid_snapshot');
+  assert.equal(g.writes,1);
+});
+
+test('refresh uses owned IDs and last marker, replaces both datasets atomically and clears old rows; new season leaves old tabs alone',async()=>{
+  const g=google(),t=target();
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+  const next=structuredClone(snapshot);next.daily[0].totalMs=3600000;next.daily.pop();next.roster.pop();
+  const refresh=target({mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'},next);
+  assert.equal(await publishSeasonalSnapshot(credentials,refresh,next,g.fetcher),'published');
+  assert.equal(g.writes,2);
+  assert.equal(g.lastBatch.filter(r=>r.addSheet).length,0);
+  const update=g.lastBatch.find(r=>r.updateCells?.range.sheetId===20).updateCells;
+  assert.equal(update.range.endRowIndex,6);assert.equal(update.rows.length,5);
+  assert.equal(update.rows[4].values[2].userEnteredValue.numberValue,1);
+  const archived=structuredClone(g.sheets.slice(1));
+  const rollover=target({seasonId:'3b3d1c2a-9f75-4f67-aeaa-dbe8dc7b9c27',seasonLabel:'2028',rosterTabId:30,dailyHoursTabId:40});
+  assert.equal(await publishSeasonalSnapshot(credentials,rollover,snapshot,g.fetcher),'published');
+  assert.deepEqual(g.sheets.slice(1,3),archived);
+  assert.deepEqual(g.sheets[0],other);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'target_conflict');
+  assert.equal(g.writes,3);
+});
+
+test('publisher refuses collisions, missing/renamed tabs, removed protection and stale markers before writing',async()=>{
+  const collision=google({sheets:[{...other,properties:{...other.properties,title:'2027 roster'}}]});
+  assert.equal(await publishSeasonalSnapshot(credentials,target(),snapshot,collision.fetcher),'target_conflict');assert.equal(collision.writes,0);
+  for(const change of ['missing','renamed','unprotected','broadened','wrong-owner','stale']){
+    const g=google(),t=target();
+    assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+    const s=g.sheets[1];
+    if(change==='missing')g.sheets.splice(1,1);
+    if(change==='renamed')s.properties.title='Renamed';
+    if(change==='unprotected')s.protectedRanges=[];
+    if(change==='broadened')s.protectedRanges[0].editors.users.push('other@example.test');
+    if(change==='wrong-owner')s.developerMetadata[0].metadataValue='another-season';
+    const refresh=target({mode:'refresh',previousMarker:change==='stale'?'0'.repeat(64):t.marker,publishedAt:'2027-01-05T07:00:00.000Z'});
+    assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher),'target_conflict',change);
+    assert.equal(g.writes,1,change);
+  }
+});
+
+test('ambiguous batch result reconciles exact pair without retry; invalid snapshots fail before network',async()=>{
+  for(const [failure,expected,writes] of [['lost-before','write_unconfirmed',1],['lost-after','published',1],['read-denied','access_denied',0],['write-denied','access_denied',1]]){
+    const g=google({failure});assert.equal(await publishSeasonalSnapshot(credentials,target(),snapshot,g.fetcher),expected,failure);assert.equal(g.writes,writes);
+  }
+  assert.equal(await publishSeasonalSnapshot('disabled',target(),snapshot,never),'credentials_missing');
+  for(const daily of [[...snapshot.daily,snapshot.daily[0]], [{...snapshot.daily[0],studentId:'999'}],[{...snapshot.daily[0],day:'2026-12-31'}]]){
+    const invalid={...snapshot,daily};
+    assert.equal(await publishSeasonalSnapshot(credentials,target({},invalid),invalid,never),'invalid_snapshot');
+  }
+  assert.equal(await publishSeasonalSnapshot(credentials,{...target(),workbookId:'../wrong'},snapshot,never),'invalid_target');
+});
+
+test('empty snapshots keep headers and protection; excessive batches stop before any write',async()=>{
+  const empty={...snapshot,roster:[],daily:[]};
+  const g=google();
+  assert.equal(await publishSeasonalSnapshot(credentials,target({},empty),empty,g.fetcher),'published');
+  assert.equal(g.cellWrites.get(10).length,4);
+  assert.equal(g.cellWrites.get(20).length,4);
+  assert.equal(g.sheets[1].properties.gridProperties.rowCount,5);
+  const huge={...snapshot,roster:[{...snapshot.roster[0],firstName:'x'.repeat(2_000_000)},snapshot.roster[1]]};
+  const big=google();
+  assert.equal(await publishSeasonalSnapshot(credentials,target({},huge),huge,big.fetcher),'snapshot_too_large');
+  assert.equal(big.writes,0);
+});

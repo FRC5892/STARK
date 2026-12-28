@@ -1,0 +1,21 @@
+import type {createDatabase} from './database.js';
+
+type Database=ReturnType<typeof createDatabase>;
+
+// One definition of official credit, shared by Admin Hours and the Sheets
+// snapshot. A reviewed session replaces raw credit; dismissed scans disappear.
+export function creditedSessions(db:Database,from:string,to:string){
+  return db.raw.sql`
+    SELECT s.student_id,s.meeting_day,
+      CASE WHEN r.session_id IS NULL AND s.check_out_at IS NOT NULL
+        THEN s.credited_ms ELSE 0 END AS completed_ms,
+      CASE WHEN r.session_id IS NOT NULL
+        THEN r.hours::bigint * 3600000 ELSE 0 END AS approved_ms,
+      (r.session_id IS NULL AND s.open_slot = 'open') AS pending
+    FROM attendance_sessions s
+    LEFT JOIN attendance_reviews r ON r.session_id=s.id
+    WHERE s.meeting_day BETWEEN ${from} AND ${to}
+      AND r.kind IS DISTINCT FROM 'stray_scan'
+  `.returnsRow({student_id:'pg/uuid@1',meeting_day:'pg/text@1',completed_ms:'pg/int8@1',
+    approved_ms:'pg/int8@1',pending:{codecId:'pg/bool@1',nullable:true}});
+}
