@@ -9,6 +9,7 @@ import { createDatabase } from '../apps/server/dist/database.js';
 import { createKioskAdmin,createKioskAuth } from '../apps/server/dist/kiosk-auth.js';
 import { startTestReceiptRetention, testReceiptRetentionMs } from '../apps/server/dist/kiosk-test-retention.js';
 import { recordKioskTest } from '../apps/server/dist/kiosk-test.js';
+import { readKioskRoster } from '../apps/server/dist/kiosk-roster.js';
 import { previewKioskManual, recordKioskManual } from '../apps/server/dist/kiosk-manual.js';
 
 test('a test session is device-scoped, time-limited, replay-safe, and never records attendance',async t=>{
@@ -272,6 +273,23 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
     assert.deepEqual(testRoster.find(row=>row.name===null),
       {name:null,maskedId:'••••4321',state:'in',changedAt:later.toISOString()});
     assert.ok(!JSON.stringify(testRoster).includes('00987654321'));
+    // The index-friendly timestamp bounds must still match Central calendar
+    // days on both 23-hour and 25-hour days.
+    for(const [start,end] of [
+      ['2026-03-08T06:00:00.000Z','2026-03-09T05:00:00.000Z'],
+      ['2026-11-01T05:00:00.000Z','2026-11-02T06:00:00.000Z'],
+    ]){
+      const id=randomUUID(), first=Date.parse(start), next=Date.parse(end);
+      await KioskDevice.where({id:devices[1].id}).updateFirst({testId:id,testExpiresAt:new Date(next+60_000)});
+      const bounds=[first-1,first,next-1,next];
+      for(const [i,ms] of bounds.entries()){
+        await KioskTestScan.create({id:randomUUID(),deviceId:devices[1].id,testId:id,badge:'9999990'+i,
+          capturedAt:new Date(ms),processedAt:new Date(ms),outcome:'checked_in'});
+      }
+      const data=await readKioskRoster(db,hashes[1],false,()=>new Date(next-1));
+      assert.deepEqual(data.entries.map(entry=>entry.changedAt).sort(),[start,new Date(next-1).toISOString()]);
+    }
+
     await KioskDevice.where({id:devices[1].id}).updateFirst({testExpiresAt:new Date(now.getTime()-1000)});
     assert.equal((await roster('on',1)).status,403);
     await KioskDevice.where({id:devices[2].id}).updateFirst({revokedAt:now,revokedById:actor.id});

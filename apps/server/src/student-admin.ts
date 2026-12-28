@@ -29,8 +29,7 @@ function snapshot(student: Omit<Fields,'firstName'|'lastName'> & {firstName:stri
 }
 
 type ImportAction = 'add'|'complete'|'unchanged'|'conflict'|'invalid';
-function rosterPlan(csv:string, students:RosterStudent[]) {
-  const inputs=parseRosterCsv(csv);
+function rosterPlan(csv:string, inputs:ReturnType<typeof parseRosterCsv>, students:RosterStudent[]) {
   const byId=new Map(students.map(s=>[s.externalId,s]));
   const counts=new Map<string,number>();
   for(const {data:{externalId}} of inputs)counts.set(externalId,(counts.get(externalId)??0)+1);
@@ -79,18 +78,20 @@ export function createStudentAdmin(db: Database, origin: string) {
   router.post('/import/preview',requireTransfer,express.json({limit:'256kb'}),async(req,res)=>{
     const input=csvBody.safeParse(req.body);
     if(!input.success){res.status(400).json({error:'invalid_input'});return;}
-    try{parseRosterCsv(input.data.csv);}catch(error){
+    let parsedRows:ReturnType<typeof parseRosterCsv>;
+    try{parsedRows=parseRosterCsv(input.data.csv);}catch(error){
       if (!(error instanceof RosterCsvValidationError)) throw error;
       res.status(400).json({error:'invalid_csv',message:error.message}); return;
     }
-    const {entries,revision}=rosterPlan(input.data.csv,await db.orm.public.Student.all());
+    const {entries,revision}=rosterPlan(input.data.csv,parsedRows,await db.orm.public.Student.all());
     await db.orm.public.DataTransferAudit.create({actorId:(req.user as HumanPrincipal).id,action:'ROSTER_CSV_PREVIEW',rowCount:entries.length});
     res.json({rows:entries.map(e=>e.view),revision});
   });
   router.post('/import/confirm',requireTransfer,express.json({limit:'256kb'}),async(req,res)=>{
     const input=csvCommit.safeParse(req.body);
     if(!input.success){res.status(400).json({error:'invalid_input'});return;}
-    try{parseRosterCsv(input.data.csv);}catch(error){
+    let parsedRows:ReturnType<typeof parseRosterCsv>;
+    try{parsedRows=parseRosterCsv(input.data.csv);}catch(error){
       if (!(error instanceof RosterCsvValidationError)) throw error;
       res.status(400).json({error:'invalid_csv'});return;
     }
@@ -100,7 +101,7 @@ export function createStudentAdmin(db: Database, origin: string) {
       const actor=await tx.orm.public.User.where({id:actorId}).first();
       if(!actor?.active||!actor.googleSubject||actor.role!=='SYSTEM_ADMIN')return {status:403,error:'forbidden'};
       const students=tx.orm.public.Student;
-      const {entries,revision}=rosterPlan(input.data.csv,await students.all());
+      const {entries,revision}=rosterPlan(input.data.csv,parsedRows,await students.all());
       if(revision!==input.data.revision)return {status:409,error:'stale_preview'};
       if(entries.some(e=>e.view.action==='invalid'))return {status:400,error:'invalid_csv_rows'};
       let added=0,completed=0,skipped=0;

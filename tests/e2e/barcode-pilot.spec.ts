@@ -128,8 +128,20 @@ test('a failed response keeps its original payload across reload; standby reconc
   for(const post of posts)expect(post).toEqual(posts[0]);
 });
 
-test('distinct barcodes can be captured back to back while the first scan is sending',async({page})=>{
-  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
+test('distinct barcodes are buffered and roster refreshes coalesce while a read is pending',async({page})=>{
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:{...status,rosterAvailable:true}}));
+  let releaseRoster!:()=>void;
+  const holdRoster=new Promise<void>(resolve=>{releaseRoster=resolve;});
+  let reads=0;
+  await page.route('**/api/v1/kiosk/attendance/roster',async route=>{
+    reads++;
+    const initial=reads===1;
+    if(initial)await holdRoster;
+    await route.fulfill({json:{scope:'live',scopeId:activationId,entries:initial?[]:[
+      {name:'Casey Sample',state:'in',changedAt:'2026-12-18T21:00:00.000Z'},
+      {name:'Jordan Sample',state:'in',changedAt:'2026-12-18T21:01:00.000Z'},
+    ]}});
+  });
   let release!:()=>void;
   const hold=new Promise<void>(resolve=>{release=resolve;});
   const ids:string[]=[];
@@ -141,6 +153,7 @@ test('distinct barcodes can be captured back to back while the first scan is sen
   await page.goto('/kiosk/');
   await expect(page.getByText('Scan a badge',{exact:true})).toBeVisible();
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  await expect.poll(()=>reads).toBe(1);
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
   try {
@@ -152,7 +165,14 @@ test('distinct barcodes can be captured back to back while the first scan is sen
   } finally { release(); }
   await expect.poll(()=>ids).toEqual([firstId,secondId]);
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
-  await expect.poll(()=>pending(page)).toBe(0);
+  try {
+    await expect.poll(()=>pending(page)).toBe(0);
+    // Both confirmed scans invalidated a held roster request but neither
+    // should start another read until it completes.
+    expect(reads).toBe(1);
+  } finally {releaseRoster();}
+  await expect(page.getByLabel('2 checked in now')).toBeVisible();
+  expect(reads).toBe(2);
 });
 
 test('a saved scan survives unavailable status but is cleared when registration ends',async({page})=>{

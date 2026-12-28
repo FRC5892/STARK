@@ -96,16 +96,27 @@ export function createAttendanceReviews(db: Database, origin: string, clock = ()
       if (!hasPermission(actor, 'attendance.manage')) return 403;
       const reviewedAt = clock();
       const today = meetingDay(reviewedAt);
-      const {AttendanceSession, AttendanceReview} = tx.orm.public;
-      for (const sessionId of sessionIds) {
-        const session = await AttendanceSession.where({id:sessionId}).first();
-        if (!session || session.meetingDay >= today || session.openSlot !== 'open' ||
-          await AttendanceReview.where({sessionId}).first()) return 409;
-      }
       const batchId = kind === 'bulk' ? randomUUID() : null;
-      for (const sessionId of sessionIds) {
-        await AttendanceReview.create({sessionId, actorId, reviewedAt, hours, kind, batchId});
-      }
+      // A single set-based statement checks the entire selection and inserts
+      // only if all rows remain eligible. The roster lock still serializes
+      // with attendance and other reviewers; no partially approved batch.
+      const [row] = await tx.query(tx.raw.sql`
+        WITH selected AS (
+          SELECT value::uuid AS id FROM jsonb_array_elements_text(${JSON.stringify(sessionIds)}::jsonb)
+        ), eligible AS (
+          SELECT s.id FROM selected JOIN attendance_sessions s USING (id)
+          WHERE s.meeting_day < ${today} AND s.open_slot = 'open'
+            AND NOT EXISTS (SELECT 1 FROM attendance_reviews r WHERE r.session_id = s.id)
+        ), inserted AS (
+          INSERT INTO attendance_reviews(session_id, actor_id, reviewed_at, hours, kind, batch_id)
+          SELECT id, ${actorId}::uuid, ${reviewedAt.toISOString()}::timestamptz,
+            ${hours}::int, ${kind}::text, NULLIF(${batchId??''},'')::uuid
+          FROM eligible WHERE (SELECT count(*) FROM eligible) = ${sessionIds.length}
+          RETURNING session_id
+        )
+        SELECT count(*)::text AS count FROM inserted
+      `.returnsRow({count:'pg/text@1'}).build());
+      if (Number(row?.count) !== sessionIds.length) return 409;
       return 200;
     });
     if (result !== 200) {
