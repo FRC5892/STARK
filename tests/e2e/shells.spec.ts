@@ -106,7 +106,7 @@ test('Users screen is restricted to system administrators and supports approvals
   await expect(mentorAccount.getByText('Pending',{exact:true})).toBeVisible();
   await expect(mentorAccount.getByText('synthetic-mentor@gmail.com',{exact:true})).toBeVisible();
   currentRole='MENTOR';
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Users'})).toHaveCount(0);

@@ -12,7 +12,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await page.clock.setFixedTime(new Date('2027-01-01T03:30:00.000Z'));
     await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'report-user',email:'staff@example.test',displayName:'Sample Staff',role}}}));
     await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:0}}));
-    await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+    await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
     await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[]}}));
     const requests:{from:string|null;to:string|null;page:string|null}[]=[];
     await page.route('**/api/v1/admin/attendance/reports?*',route=>{
@@ -160,7 +160,7 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   let user={id:'hours-filters-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'};
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:0}}));
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/auth/logout',route=>route.fulfill({status:204}));
   await page.route('**/api/v1/admin/attendance/reports?*',route=>{
     const p=new URL(route.request().url()).searchParams;
@@ -239,7 +239,7 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   user={...user,id:'other-mentor'};
   await page.reload();
   await expect(badges).toHaveText('Sort: Last name');
-  expect(await page.evaluate(key=>localStorage.getItem(key+'hours.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>sessionStorage.getItem(key+'hours.search'),prefix)).toBeNull();
   expect(await page.evaluate(key=>localStorage.getItem(key+'hours.sort'),prefix)).toBe('"total-asc"');
   expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key+'hours.bounds')!),prefix)).toEqual({min:'',max:'3'});
 });

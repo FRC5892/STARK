@@ -5,7 +5,7 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   const user={id:'empty-state-owner',email:'owner@example.test',displayName:'Sample System',role:'SYSTEM_ADMIN'};
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user}}));
-  await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',r=>r.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
   await page.route('**/api/v1/admin/attendance/reviews?*',r=>r.fulfill({json:{reviews:[],hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[],hasMore:false}}));
@@ -57,7 +57,7 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
 test('failed loads never claim a roster is empty',async({page})=>{
   const user={id:'empty-state-owner',email:'owner@example.test',displayName:'Sample System',role:'SYSTEM_ADMIN'};
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user}}));
-  await page.route('**/api/v1/admin/students',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
+  await page.route('**/api/v1/admin/students/search',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
   await page.route('**/api/v1/admin/users',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
   await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({status:503,json:{error:'unavailable'}}));
   for(const [view,error,empty,duplicate] of [

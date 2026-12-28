@@ -181,7 +181,7 @@ test('a saved scan survives unavailable status but is cleared when registration 
   connection='unpaired';
   await page.getByRole('button',{name:'Retry connection'}).click();
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Needs setup');
-  const warning=page.getByText('Saved scans from an earlier kiosk setup were cleared. Their attendance could not be confirmed');
+  const warning=page.getByText('Older saved scans were cleared. Ask a mentor to check their attendance');
   await expect(warning).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(0);
   expect(await page.getByText(firstId,{exact:false}).count()).toBe(0);
@@ -211,10 +211,28 @@ for(const nextStatus of ['different','unpaired'] as const){
   const prior=posts.length;
   registration=replacementId;
   await page.reload();
-  await expect(page.getByText('Saved scans from an earlier kiosk setup were cleared. Their attendance could not be confirmed')).toBeVisible();
+  await expect(page.getByText('Older saved scans were cleared. Ask a mentor to check their attendance')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(0);
   expect(posts.length).toBe(prior);
   if(nextStatus==='different')await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   else await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Needs setup');
   });
 }
+
+test('an unconfirmed scan expires from browser storage without being sent again',async({page})=>{
+  await page.clock.install();
+  let posts=0;
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
+  await page.route('**/api/v1/kiosk/attendance/barcode',route=>{posts++;return route.abort();});
+  await page.goto('/kiosk/');
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect.poll(()=>pending(page)).toBe(1);
+  const before=posts;
+  await page.clock.fastForward(24*60*60*1000+60_000);
+  await expect.poll(()=>pending(page)).toBe(0);
+  await expect(page.getByText('Older saved scans were cleared. Ask a mentor to check their attendance')).toBeVisible();
+  expect(posts).toBe(before);
+});

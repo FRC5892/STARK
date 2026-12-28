@@ -6,6 +6,8 @@ import type { Pending,Receipt,Feedback,ManualReview,ScanPanelProps } from './sca
 
 // Buffer a line of students without waiting for individual network round trips.
 const maximumPending=32;
+const pendingRetentionMs=24*60*60_000;
+const expiredScan=(item:Pending)=>{const at=Date.parse(item.payload.capturedAt);return !Number.isFinite(at)||Date.now()-at>=pendingRetentionMs;};
 const storeName='pending-barcode';
 // A non-identifying reminder survives reload after irrecoverable requests
 // have been removed. No device ID, student ID, request or receipt is retained.
@@ -67,6 +69,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   const [sending,setSending]=useState(false);
   const [storageError,setStorageError]=useState(false);
   const [clearing,setClearing]=useState(false);
+  const [retentionTick,setRetentionTick]=useState(0);
   const [cleared,setCleared]=useState(()=>{try{return localStorage.getItem(clearedMarker)==='true';}catch{return false;}});
   const clearingRef=useRef(false);
   const [unconfirmed,setUnconfirmed]=useState<string|null>(null);
@@ -83,22 +86,28 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   const foreign=items!==null&&items.length>local.length;
   const obsolete=confirmedDeviceId!==undefined&&items?.some(x=>x.deviceId!==confirmedDeviceId);
   const modeId=destination?.id;
-  const ready=online&&!!deviceId&&!!destination&&items!==null&&!obsolete&&!clearing&&!storageError&&!unconfirmed;
+  const ready=online&&!!deviceId&&!!destination&&items!==null&&!items.some(expiredScan)&&!obsolete&&!clearing&&!storageError&&!unconfirmed;
   const retry=()=>{setUnconfirmed(null);setMessage('');};
+  useEffect(()=>{
+    const timer=window.setInterval(()=>setRetentionTick(n=>n+1),15*60_000);
+    const stop=onResume(()=>setRetentionTick(n=>n+1));
+    return ()=>{clearInterval(timer);stop();};
+  },[]);
   useEffect(()=>{
     alive.current=true;
     void stored().then(value=>{if(alive.current)setItems(value);},()=>{if(alive.current)setStorageError(true);});
     return()=>{alive.current=false;clearTimeout(timer.current);clearTimeout(exitTimer.current);};
   },[]);
   useEffect(()=>{
-    if(confirmedDeviceId===undefined||!items||writes||sending||inFlight.current||clearingRef.current||storageError)return;
-    const old=items.filter(item=>item.deviceId!==confirmedDeviceId);
+    if(!items||writes||sending||inFlight.current||clearingRef.current||storageError)return;
+    const old=items.filter(item=>expiredScan(item)||(confirmedDeviceId!==undefined&&item.deviceId!==confirmedDeviceId));
     if(!old.length)return;
     const ids=new Set(old.map(item=>item.payload.requestId));
     clearingRef.current=true;setClearing(true);
     // Only a successful status response establishes that the old binding
-    // is gone. A temporary outage or a different activation/test on the
-    // same registration must never discard recoverable idempotent requests.
+    // is gone. Independently remove queued records over 24 hours old to
+    // avoid retaining student IDs indefinitely; retain a non-identifying
+    // warning so a mentor can reconcile any unconfirmed attendance.
     void persist(store=>{for(const id of ids)store.delete(id);}).then(()=>{
       try{localStorage.setItem(clearedMarker,'true');}catch{/* Marker is optional. */}
       if(alive.current){
@@ -109,7 +118,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       clearingRef.current=false;
       if(alive.current)setClearing(false);
     });
-  },[confirmedDeviceId,items,writes,sending,storageError,clearing]);
+  },[confirmedDeviceId,items,writes,sending,storageError,clearing,retentionTick]);
   function dismissCleared(){
     try{localStorage.removeItem(clearedMarker);}catch{/* Storage unavailable. */}
     setCleared(false);
@@ -121,7 +130,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     setResult(null);setMessage('');setUnconfirmed(null);
   },[deviceId,modeId]);
   useEffect(()=>{
-    if(!online||!navigator.onLine||!items||obsolete||clearing||storageError||unconfirmed||inFlight.current)return;
+    if(!online||!navigator.onLine||!items||items.some(expiredScan)||obsolete||clearing||storageError||unconfirmed||inFlight.current)return;
     const next=items.filter(x=>x.deviceId===deviceId)
       .sort((a,b)=>a.payload.capturedAt.localeCompare(b.payload.capturedAt))[0];
     if(!next)return;

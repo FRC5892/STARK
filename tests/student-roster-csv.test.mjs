@@ -79,6 +79,25 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.ok(exported.value.includes('"'+ids[0]+'","Casey, Junior","Sample","\'=Synthetic","2030","true"'));
     const roundTrip=await admin('/import/preview',{csv:exported.value});
     assert.deepEqual(roundTrip.value.rows.filter(row=>ids.includes(row.externalId)).map(row=>row.action),['unchanged','unchanged','unchanged']);
+    // The normal mentor roster is a bounded view, not a bulk transfer.
+    const rosterIds=Array.from({length:30},(_,i)=>'00000009'+String(i).padStart(4,'0'));
+    ids.push(...rosterIds);
+    for(let i=0;i<rosterIds.length;i++)await db.orm.public.Student.create({externalId:rosterIds[i],firstName:'Paged',lastName:'Fixture '+String(i).padStart(2,'0'),active:true});
+    const search=body=>call(root+'/search',{role:'mentor',body});
+    const page1=await search({search:'Paged Fixture',status:'active',page:1,sort:'name'});
+    assert.equal(page1.status,200,JSON.stringify(page1.value));
+    assert.equal(page1.value.matched,30);assert.equal(page1.value.students.length,25);assert.equal(page1.value.hasMore,true);
+    assert.equal(page1.value.students[0].lastName,'Fixture 00');
+    assert.equal(page1.value.students[0].externalId,'••••0000');
+    assert.ok(!JSON.stringify(page1.value).includes(rosterIds[0]));
+    const page2=await search({search:'Paged Fixture',status:'active',page:2,sort:'name'});
+    assert.equal(page2.value.students.length,5);assert.equal(page2.value.hasMore,false);
+    const exact=await search({search:rosterIds[29],status:'all',page:1,sort:'id'});
+    assert.equal(exact.value.matched,1);assert.equal(exact.value.students[0].externalId,'••••0029');
+    const detail=await call(root+'/'+exact.value.students[0].id,{role:'mentor'});
+    assert.equal(detail.value.student.externalId,rosterIds[29]);
+    assert.equal((await search({page:0})).status,400);
+
   }finally{
     await new Promise(resolve=>server.close(resolve));
     try{

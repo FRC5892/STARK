@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import type {createDatabase} from './database.js';
 import {rosterLock,type Transaction} from './transaction-locks.js';
-import {publishSeasonalSnapshot,snapshotMarker,type PublishTarget,type PublishResult} from './sheets-publisher.js';
+import {publishSampleSnapshot,makeSampleSnapshot,snapshotMarker,type PublishTarget,type PublishResult} from './sheets-publisher.js';
 import {sampleTabTitles} from './sheets-report.js';
 import type {SeasonalSnapshot} from './sheets-snapshot.js';
 
@@ -11,7 +11,7 @@ type Connection={id:string;revision:number;workbookId:string};
 type Run={id:string;attempt:number;state:string;startedAt:Date|null;finishedAt:Date|null;leaseUntil:Date|null;snapshotMarker:string|null;
   rosterTabId:number|null;dailyHoursTabId:number|null;errorCode:string|null};
 export type SampleTransport=(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,verifyOnly:boolean)=>Promise<PublishResult>;
-export const sampleTransport:SampleTransport=(credentials,target,snapshot,verifyOnly)=>publishSeasonalSnapshot(credentials,target,snapshot,fetch,verifyOnly,true);
+export const sampleTransport:SampleTransport=(credentials,target,snapshot,verifyOnly)=>publishSampleSnapshot(credentials,target,snapshot,verifyOnly);
 // Allow two bounded owner-metadata lookups plus Sheets requests.
 const leaseMs=120_000;
 
@@ -35,19 +35,6 @@ function plan(draft:Draft,connection:Connection,legacy=false){
   const seasonId=hex.slice(0,8)+'-'+hex.slice(8,12)+'-4'+hex.slice(13,16)+'-a'+hex.slice(17,20)+'-'+hex.slice(20,32);
   const seasonLabel=legacy?'STARK Sample '+draft.label.slice(0,24).trim()+' '+draft.id.slice(0,8)+'-r'+draft.revision:'STARK Sample';
   return {seasonId,seasonLabel,rosterTabId,dailyHoursTabId,...(legacy?{}:{layout:'stable-sample' as const})};
-}
-function sampleSnapshot(draft:Draft):SeasonalSnapshot{
-  const next=new Date(draft.fromDay+'T00:00:00Z');next.setUTCDate(next.getUTCDate()+1);
-  const nextDay=next.toISOString().slice(0,10);
-  const day=next.getUTCFullYear()<=9999&&nextDay<=draft.toDay?nextDay:draft.fromDay;
-  return {from:draft.fromDay,to:draft.toDay,roster:[
-    {studentId:'00000000001234',firstName:'Casey',lastName:'Sample',preferredName:'',graduationYear:null,active:true},
-    {studentId:'00000000001235',firstName:'Jordan',lastName:'Sample',preferredName:'Jay',graduationYear:null,active:false},
-    {studentId:'00000000001236',firstName:'Avery',lastName:'Sample',preferredName:'',graduationYear:null,active:true},
-  ],daily:[
-    {studentId:'00000000001234',day:draft.fromDay,totalMs:9_012_345},
-    {studentId:'00000000001235',day,totalMs:0},
-  ]};
 }
 const scope=(draft:Draft,connection:Connection)=>({mode:'sample',connectionId:connection.id,seasonId:draft.id,
   seasonRevision:draft.revision,connectionRevision:connection.revision});
@@ -105,7 +92,7 @@ export async function runSampleSync(db:Database,actorId:string,expectedRevision:
     if(!startedAt)throw new Error('Missing sample start time');
     const targetBase:Omit<PublishTarget,'marker'>={...proposed,workbookId:connection.workbookId,
       mode:prior?'refresh':'create',...(prior?.snapshotMarker?{previousMarker:prior.snapshotMarker}:{}),publishedAt:startedAt.toISOString()};
-    const snapshot=sampleSnapshot(draft);
+    const snapshot=makeSampleSnapshot(draft.fromDay,draft.toDay);
     const target:PublishTarget={...targetBase,marker:snapshotMarker(targetBase,snapshot)};
     const leaseUntil=new Date(now.getTime()+leaseMs);
     let run;

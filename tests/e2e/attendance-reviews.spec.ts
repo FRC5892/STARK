@@ -17,7 +17,7 @@ for(const width of [320,1100]){
     const auditPages:string[]=[];
     const endpoint='**/api/v1/admin/attendance/reviews';
     await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'m',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
-    await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+    await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
     await page.route(endpoint+'/count',route=>route.fulfill({json:{count:pending.length}}));
     await page.route(endpoint+'?*',route=>{
       const params=new URL(route.request().url()).searchParams;

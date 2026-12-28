@@ -449,7 +449,7 @@ test('Settings summaries flow beside and below the right-aligned menu on narrow 
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin]}}));
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   for(const width of [305,320,951]){
     await page.setViewportSize({width,height:720});
     await page.goto('/admin/');
@@ -510,7 +510,7 @@ test('Admin header shows both role badges and uses email if the name is missing'
   let actor:{id:string;email:string;displayName:string|null;role:string;active:boolean;bound:boolean}={...admin,displayName:'Casey Sample'};
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:actor}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[]}}));
-  await page.route('**/api/v1/admin/students**',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students**',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.goto('/admin/?view=admins');
   const header=page.locator('.admin-heading');
   await expect(header.getByText('Casey Sample',{exact:true})).toBeVisible();

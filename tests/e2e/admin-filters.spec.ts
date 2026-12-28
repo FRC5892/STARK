@@ -1,3 +1,4 @@
+import {rosterPage} from './roster-fixture';
 import { expect, test, type Page } from '@playwright/test';
 
 const account = {id:'filters-owner',email:'filters@example.test',displayName:'Filters owner',role:'SYSTEM_ADMIN'};
@@ -5,7 +6,7 @@ const prefix = 'stark:admin-filters:v1:'+account.id+':';
 async function mockAdmin(page:Page, getAccount=()=>account) {
   await page.clock.setFixedTime(new Date('2026-12-20T18:00:00Z'));
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:getAccount()}}));
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reviews**',route=>route.fulfill({json:{count:0,reviews:[],hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reports?*',route=>route.fulfill({json:{students:[],hasMore:false}}));
 }
@@ -54,7 +55,7 @@ test('Admin restores the last applied filters per screen and per account',async(
   await expect(to).toHaveValue('2026-12-20');
   await nav.getByRole('link',{name:'Students',exact:true}).click();
   await expect(search).toHaveValue('');
-  expect(await page.evaluate(key=>localStorage.getItem(key+'students.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>sessionStorage.getItem(key+'students.search'),prefix)).toBeNull();
   await expect(status).toHaveText('Active');
   await expect(sort).toHaveText('Last name');
 });
@@ -132,7 +133,7 @@ for(const width of [320,390,951]) {
 test('Students distinguishes an empty roster from an empty search or status filter',async({page})=>{
   await mockAdmin(page);
   let records:unknown[]=[];
-  await page.route('**/api/v1/admin/students',route=>route.fulfill({json:{students:records}}));
+  await page.route('**/api/v1/admin/students/search',route=>rosterPage(route,records));
   await page.goto('/admin/?view=students');
   await expect(page.getByText('No students yet',{exact:true})).toBeVisible();
   records=[{id:'sample',externalId:'001',firstName:'Sample',lastName:'Student',preferredName:null,
@@ -158,13 +159,13 @@ test('logout removes saved student searches but preserves non-sensitive preferen
   await page.getByRole('option',{name:'Inactive',exact:true}).click();
   await page.evaluate(key=>{
     localStorage.setItem(key+'hours.range',JSON.stringify({from:'2026-11-01',to:'2026-11-30'}));
-    localStorage.setItem(key+'hours.search',JSON.stringify('Synthetic name'));
+    sessionStorage.setItem(key+'hours.search',JSON.stringify('Synthetic name'));
     localStorage.setItem(key+'hours.sort',JSON.stringify('total-asc'));
   },prefix);
   await page.getByRole('button',{name:'Sign out',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
-  expect(await page.evaluate(key=>localStorage.getItem(key+'students.search'),prefix)).toBeNull();
-  expect(await page.evaluate(key=>localStorage.getItem(key+'hours.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>sessionStorage.getItem(key+'students.search'),prefix)).toBeNull();
+  expect(await page.evaluate(key=>sessionStorage.getItem(key+'hours.search'),prefix)).toBeNull();
   expect(await page.evaluate(key=>localStorage.getItem(key+'hours.sort'),prefix)).toBe('"total-asc"');
   expect(await page.evaluate(key=>localStorage.getItem(key+'students.status'),prefix)).toBe('"inactive"');
   expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key+'hours.range')!),prefix)).toEqual({from:'2026-11-01',to:'2026-11-30'});

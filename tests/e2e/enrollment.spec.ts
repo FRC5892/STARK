@@ -1,3 +1,4 @@
+import {rosterPage} from './roster-fixture';
 import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 import {expect,test} from '@playwright/test';
 
@@ -12,7 +13,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:mentor}}));
-  await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',r=>r.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>{
     if(r.request().method()==='POST'){
       expect(r.request().postDataJSON()).toEqual({name:session.name,expiresInHours:24});
@@ -134,11 +135,11 @@ test('closed enrollment with pending review stays visible and history opens in a
   let reviewed=false,anotherSessionOpen=true;
   const another={id:'other-session',name:'Another roster',createdAt:now.toISOString(),expiresAt:'2026-12-23T18:00:00Z',closedAt:null,enrolledCount:4};
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
-  await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[
+  await page.route('**/api/v1/admin/students/search',r=>rosterPage(r,[
     {...item.current, lastName:reviewed?item.lastName:item.current.lastName, graduationYear:reviewed?item.graduationYear:item.current.graduationYear},
     {id:'fixture-avery',externalId:'00001000',firstName:'Avery',lastName:'Sample',preferredName:null,graduationYear:2028,active:true,updatedAt:now.toISOString()},
     {id:'fixture-taylor',externalId:'00001001',firstName:'Taylor',lastName:'Sample',preferredName:null,graduationYear:2029,active:true,updatedAt:now.toISOString()},
-  ]}}));
+  ]));
   await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:anotherSessionOpen?[{id:'other-session',name:'Another roster',expiresAt:'2026-12-23T18:00:00Z',enrolledCount:4}]:[],pendingReviewCount:reviewed?0:1}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[...(anotherSessionOpen?[another]:[]),{...session,enrolledCount:reviewed?1:0}],pending:reviewed?[]:[item],
     activity:[{id:item.id,sessionId:item.sessionId,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}]}}));
@@ -150,7 +151,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   const nav=page.getByRole('radiogroup',{name:'Students section'});
   const enrollment=nav.getByRole('radio',{name:/Enrollment/});
   await expect(enrollment).toHaveAccessibleName('Enrollment, 1 pending review');
-  await expect(page.getByRole('button',{name:'Edit Casey Previous (00007401)'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit Casey Previous (••••7401)'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Roster with enrollment badge.png',animations:'disabled'});
   await enrollment.click();
   const management=page.getByRole('region',{name:'Enrollment management'});
@@ -309,7 +310,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(history).toHaveCount(0);
   await nav.getByRole('radio',{name:'Roster'}).click();
   await expect(page.getByRole('button',{name:'Student roster operations'})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Edit Casey Fixture (00007401)'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit Casey Fixture (••••7401)'})).toBeVisible();
 });
 
 test('Enrollment deep link replaces and closes a session through guarded confirmations',async({page})=>{
@@ -320,7 +321,7 @@ test('Enrollment deep link replaces and closes a session through guarded confirm
   let replacements=0,closes=0;
   const token='B'.repeat(43);
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user}}));
-  await page.route('**/api/v1/admin/students',r=>r.fulfill({json:{students:[]}}));
+  await page.route('**/api/v1/admin/students/search',r=>r.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
   await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[],hasMore:false}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:session.closedAt?[]:[session],pendingReviewCount:0}}));
