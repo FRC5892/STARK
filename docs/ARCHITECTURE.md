@@ -179,7 +179,7 @@ A browser's online status is only a hint. Trust validated same-origin API respon
 
 ## Scheduling and recovery
 
-The kiosk checks status every five visible minutes, or every five seconds while pairing and during the first two minutes waiting for activation. It refreshes on resume or reconnection, serializes status requests and retries failures with bounded backoff. The available attendance roster refreshes every 30 visible seconds and after committed attendance changes. There is no WebSocket, artificial keep-alive or overlapping poll requirement.
+The kiosk checks status every five visible minutes, or every five seconds while pairing and during the first two minutes waiting for activation. It refreshes on resume or reconnection, serializes status requests and retries failures with bounded backoff. The available attendance roster refreshes every 30 visible seconds and after committed attendance changes. Coalesce overlapping roster refreshes into one in-flight read and at most one trailing read; discard or abort on scope changes and when hidden or offline. Never delay a scan receipt to wait for a roster refresh. There is no WebSocket, artificial keep-alive or overlapping poll requirement.
 
 The Admin Hours and student roster views refresh through their data-fetching logic. Safe list reads retry once on transient failure; never retry writes automatically. Cancel obsolete reads and retain no private data in persistent cache.
 
@@ -200,6 +200,18 @@ Deploy main only after CI; use short-lived authentication where the provider sup
 # 16. Efficient requests and database access
 
 Prefer ORM projections, batching and PostgreSQL aggregation over many individual reads. Use parameterized SQL for correctness or measured performance. No cached totals, unnecessary workers or generalized global synchronization. Security and data integrity take priority.
+
+Attendance lookups index the meeting day and open-slot/day so current-day rosters, date ranges and missed checkout counts do not require scanning historical sessions. Test roster reads use inclusive Central midnight and exclusive next Central midnight bounds on the indexed processed timestamp, including daylight-saving transitions. Review approvals validate and insert the entire selection in one parameterized statement inside the existing authorization/roster transaction; a stale or missing row rejects the entire batch. CSV preview and confirmation parse the submitted file once each, before taking the write lock.
+
+A local PostgreSQL 17 comparison (December 28, 2026) used 90,800 synthetic sessions across 100 students and ~5 years, with seven warm measurements of each lookup (median EXPLAIN ANALYZE runtime). On that fixture:
+
+| Query kernel | Before indexing | After indexing |
+| --- | ---: | ---: |
+| Current-day latest sessions | 9.59 ms | 0.08 ms |
+| Pending review count | 11.36 ms | 2.83 ms |
+| Month-range session aggregation | 8.69 ms | 0.30 ms |
+
+The last measurement isolates the date-range scan and aggregation, not the full Hours endpoint. These are database-only timings on synthetic data, not production latency or hardware benchmarks. The additional indexes have a small storage/write cost. A 100-session approval replaces 300 per-session read/write statements with one set-based statement (authorization and transaction overhead unchanged).
 
 The release ID is compiled into the Admin and Kiosk builds and returned in `X-STARK-Version`. Admin checks on resume and every five visible minutes; Kiosk learns about updates from its existing API traffic. Verify the target version before reload. Defer automatic reload while hidden, offline, editing, pairing or handling unresolved input or requests. Guard editable fields and pending actions using the shared browser-update helpers. Preserve the selected Admin route and existing kiosk credential across reloads. Avoid repeated reload loops when old HTML is served.
 

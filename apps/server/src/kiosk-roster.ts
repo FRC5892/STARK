@@ -23,7 +23,8 @@ export async function readKioskRoster(db:DB,credentialHash:string,liveEnabled:bo
         FROM kiosk_test_scans
         WHERE device_id=${device.id}::uuid AND test_id=${test.id}::uuid
           AND outcome IN ('checked_in','checked_out')
-          AND (processed_at AT TIME ZONE 'America/Chicago')::date=${day}::date
+          AND processed_at >= (${day}::date::timestamp AT TIME ZONE 'America/Chicago')
+          AND processed_at < ((${day}::date+1)::timestamp AT TIME ZONE 'America/Chicago')
         ORDER BY badge,processed_at DESC,id DESC
       `.returnsRow({sample_id:'pg/text@1',masked_id:'pg/text@1',outcome:'pg/text@1',ms:'pg/text@1'}).build());
       const entries:Entry[]=rows.map(row=>{

@@ -21,50 +21,68 @@ function entriesFrom(value:unknown,scope:RosterScope):Entry[]{
 export function CheckedInRoster({scope,revision,onAuthorizationChange,viewOnly=false,scanner=false,children}:{scope:RosterScope|null;revision:number;onAuthorizationChange:()=>void;viewOnly?:boolean;scanner?:boolean;children:ReactNode}){
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null);
   const kind=scope?.kind,id=scope?.id;
-  useEffect(()=>{setSnapshot(null);},[kind,id]);
+  const refresh=useRef<(()=>void)|null>(null);
+  const lastRevision=useRef(revision);
   useEffect(()=>{
+    setSnapshot(null);
     if(!kind||!id)return;
     let controller:AbortController|null=null;
+    let queued=false;
+
     const current={kind,id};
     function clear(){
-      controller?.abort();controller=null;
+      controller?.abort();controller=null;queued=false;
       setSnapshot(null);
     }
     async function read(){
       if(document.hidden||!navigator.onLine){clear();return;}
-      controller?.abort();
+      // A rapid line of scans must not repeatedly abort and restart the
+      // roster query. Allow one active read plus a single trailing refresh.
+      if(controller){queued=true;return;}
       const request=new AbortController();
       controller=request;
+      let accessEnded=false;
       const timer=window.setTimeout(()=>request.abort(),8000);
       try{
         const response=await appFetch('/api/v1/kiosk/attendance/roster',{
           cache:'no-store',credentials:'same-origin',redirect:'error',signal:request.signal,
         });
         if(controller!==request)return;
-        if(response.status===401||response.status===403){onAuthorizationChange();throw new Error('Roster access ended');}
+        if(response.status===401||response.status===403){accessEnded=true;onAuthorizationChange();throw new Error('Roster access ended');}
         if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw new Error('Roster unavailable');
         const value:unknown=await response.json();
         if(controller!==request)return;
-        if(value&&typeof value==='object'&&'scopeId' in value&&value.scopeId!==id)onAuthorizationChange();
+        if(value&&typeof value==='object'&&'scopeId' in value&&value.scopeId!==id){accessEnded=true;onAuthorizationChange();}
         const entries=entriesFrom(value,current);
         if(controller===request)setSnapshot({scope:current,entries,problem:false});
       }catch{
         if(controller===request)setSnapshot({scope:current,entries:null,problem:true});
       }finally{
         clearTimeout(timer);
-        if(controller===request)controller=null;
+        if(controller===request){
+          controller=null;
+          const again=queued&&!accessEnded;queued=false;
+          if(again)void read();
+        }
       }
     }
     function visibility(){if(document.hidden)clear();else void read();}
     const poll=window.setInterval(()=>{if(!document.hidden)void read();},pollMs);
     document.addEventListener('visibilitychange',visibility);
+    refresh.current=()=>void read();
     void read();
     return()=>{
-      controller?.abort();controller=null;
+      refresh.current=null;
+      controller?.abort();controller=null;queued=false;
       clearInterval(poll);
       document.removeEventListener('visibilitychange',visibility);
     };
-  },[kind,id,revision,onAuthorizationChange]);
+  },[kind,id,onAuthorizationChange]);
+  useEffect(()=>{
+    if(lastRevision.current===revision)return;
+    lastRevision.current=revision;
+    refresh.current?.();
+  },[revision]);
   const current=snapshot&&snapshot.scope.id===id&&snapshot.scope.kind===kind?snapshot:null;
   const entries=current?.entries??[];
   const checkedIn=entries.filter(entry=>entry.state==='in').length;

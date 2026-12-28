@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'95310daf5446615aeb46158bed47653a3fe3bf0074be313f7c45478cfb7dc945'>;
+  StorageHashBase<'3898dc4ab6fb60d2972791cee2150e41f4371a14ed59e0c8fd1b97f38e3f824d'>;
 export type ExecutionHash =
   ExecutionHashBase<'612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef'>;
 export type ProfileHash =
@@ -1013,6 +1013,18 @@ type ContractBase = Omit<
                 { readonly columns: readonly ['student_id', 'meeting_day', 'open_slot'] },
               ];
               indexes: readonly [
+                {
+                  readonly name: 'attendance_sessions_meeting_day_idx_8f90a263';
+                  readonly prefix: 'attendance_sessions_meeting_day_idx';
+                  readonly columns: readonly ['meeting_day'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'attendance_sessions_open_slot_meeting_day_idx_2a12173d';
+                  readonly prefix: 'attendance_sessions_open_slot_meeting_day_idx';
+                  readonly columns: readonly ['open_slot', 'meeting_day'];
+                  readonly unique: false;
+                },
                 {
                   readonly name: 'attendance_sessions_student_id_idx_dcf4f5c9';
                   readonly prefix: 'attendance_sessions_student_id_idx';

@@ -71,6 +71,21 @@ test('reviews show earlier checkout, audit decisions and reject racing or partia
     assert.equal(original.checkOutAt,null);
     assert.equal(original.checkInAt.toISOString(),timestamp('23:44').toISOString());
     assert.equal(original.creditedMs,0n);
+    // The maximum supported batch must remain atomic, including a stale
+    // selection mixed with otherwise eligible rows.
+    const largeBatch=Array.from({length:100},()=>randomUUID());
+    await cleanup.query(`INSERT INTO attendance_sessions(id,student_id,meeting_day,check_in_at,open_slot)
+      SELECT id,$1::uuid,day::date::text,day,'open'
+      FROM unnest($2::uuid[]) WITH ORDINALITY AS ids(id,n)
+      CROSS JOIN LATERAL (SELECT '2026-12-18'::date - n::int AS day) d`,[sage.id,largeBatch]);
+    assert.equal((await post([...largeBatch.slice(0,99),randomUUID()],1,'bulk')).status,409);
+    assert.equal((await cleanup.query('SELECT count(*)::int AS n FROM attendance_reviews WHERE session_id=ANY($1::uuid[])',[largeBatch])).rows[0].n,0);
+    assert.equal((await post(largeBatch,2,'bulk')).status,200);
+    const {rows:[batch]}=await cleanup.query(`SELECT count(*)::int AS n,count(DISTINCT batch_id)::int AS batches,
+      bool_and(hours=2 AND kind='bulk' AND actor_id=$2::uuid AND reviewed_at=$3::timestamptz) AS valid
+      FROM attendance_reviews WHERE session_id=ANY($1::uuid[])`,[largeBatch,actor.id,now]);
+    assert.deepEqual(batch,{n:100,batches:1,valid:true});
+    assert.equal((await post(largeBatch,2,'bulk')).status,409);
     await User.where({id:actor.id}).updateFirst({active:false});
     assert.equal((await post([individual.id],1,'individual')).status,403);
   } finally {

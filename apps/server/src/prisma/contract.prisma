@@ -184,6 +184,8 @@ model AttendanceSession {
   review        AttendanceReview?
 
   @@unique([studentId, meetingDay, openSlot])
+  @@index([meetingDay])
+  @@index([openSlot, meetingDay])
   @@check(expression: sql`meeting_day ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND meeting_day::date::text = meeting_day`, name: "attendance_meeting_day_iso")
   @@check(expression: sql`(check_out_at IS NULL AND open_slot IS NOT DISTINCT FROM 'open' AND credited_ms = 0) OR (check_out_at IS NOT NULL AND open_slot IS NULL AND check_out_at >= check_in_at AND credited_ms >= 0)`, name: "attendance_session_state")
   @@map("attendance_sessions")

@@ -3622,6 +3622,23 @@
               "indexes": [
                 {
                   "columns": [
+                    "meeting_day"
+                  ],
+                  "name": "attendance_sessions_meeting_day_idx_8f90a263",
+                  "prefix": "attendance_sessions_meeting_day_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "open_slot",
+                    "meeting_day"
+                  ],
+                  "name": "attendance_sessions_open_slot_meeting_day_idx_2a12173d",
+                  "prefix": "attendance_sessions_open_slot_meeting_day_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "student_id"
                   ],
                   "name": "attendance_sessions_student_id_idx_dcf4f5c9",
@@ -5748,7 +5765,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "95310daf5446615aeb46158bed47653a3fe3bf0074be313f7c45478cfb7dc945"
+    "storageHash": "3898dc4ab6fb60d2972791cee2150e41f4371a14ed59e0c8fd1b97f38e3f824d"
   },
   "execution": {
     "executionHash": "612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef",
