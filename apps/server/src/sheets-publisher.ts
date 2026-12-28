@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import {createHash} from 'node:crypto';
 import {getSheetsToken,sheetsServiceAccountEmail,writeScope} from './google-sheets-access.js';
+import {reportIndex,sampleReportPlan,starterReportRequests} from './sheets-report.js';
 import type {SeasonalSnapshot} from './sheets-snapshot.js';
 
 // Only an authorized, serialized job may call this transport. The current
@@ -15,7 +16,7 @@ export type PublishTarget={
 };
 export type UnconfirmedResult='write_unconfirmed'|
   'write_unconfirmed_response'|'write_unconfirmed_tabs'|'write_unconfirmed_metadata'|
-  'write_unconfirmed_marker'|'write_unconfirmed_protection'|'write_unconfirmed_editors'|'write_unconfirmed_owner';
+  'write_unconfirmed_marker'|'write_unconfirmed_protection'|'write_unconfirmed_editors'|'write_unconfirmed_owner'|'write_unconfirmed_report';
 export type PublishResult=UnconfirmedResult|'published'|'invalid_target'|'invalid_snapshot'|'credentials_missing'|
   'credentials_invalid'|'google_unavailable'|'access_denied'|'target_conflict'|'snapshot_too_large'|'owner_verification_unavailable';
 
@@ -191,7 +192,7 @@ function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:str
 // a single atomic batch. Never adopt a user tab based on its title, delete a
 // sheet or try to repair someone else's protection. Known IDs and metadata are
 // both required. A lost response is reconciled by the exact marker on both tabs.
-export async function publishSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,fetcher:typeof fetch=fetch,verifyOnly=false):Promise<PublishResult>{
+export async function publishSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,fetcher:typeof fetch=fetch,verifyOnly=false,includeSampleReport=false):Promise<PublishResult>{
   if(!targetSchema.safeParse(target).success||target.seasonLabel!==target.seasonLabel.trim())return 'invalid_target';
   if(snapshot.roster.length+4>maxGridRows||snapshot.daily.length+4>maxGridRows)return 'snapshot_too_large';
   if(!snapshotSchema.safeParse(snapshot).success)return 'invalid_snapshot';
@@ -204,6 +205,9 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
   }
   if(target.marker!==snapshotMarker(target,snapshot))return 'invalid_snapshot';
   const ds=datasets(target,snapshot);
+  const report=includeSampleReport?sampleReportPlan(target,snapshot):null;
+  const index=report?reportIndex(report):null;
+  const expected=report&&index?[...ds,index,{id:report.reportId,title:report.reportTitle}]:ds;
   if(ds.some(d=>d.rows.length>maxGridRows))return 'snapshot_too_large';
   const email=sheetsServiceAccountEmail(credentials);
   const token=await getSheetsToken(credentials,writeScope,AbortSignal.timeout(6000),fetcher);
@@ -226,33 +230,65 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     // tab metadata/editor identities or any cell values.
     const listed=await get(new URLSearchParams({fields:listFields,includeGridData:'false'}));
     if(typeof listed==='string')return listed;
-    if(!ds.every(d=>listed.some(s=>s.properties.sheetId===d.id&&s.properties.title===d.title)))return listed;
+    const present=expected.flatMap(d=>{
+      const match=listed.find(s=>s.properties.sheetId===d.id&&(s.properties.title===d.title||d.id===report?.reportId));
+      return match?[{id:d.id,title:match.properties.title}]:[];
+    });
+    if(!present.length)return listed;
     const query=new URLSearchParams({fields:detailFields,includeGridData:'false'});
-    for(const d of ds)query.append('ranges',"'"+d.title.replaceAll("'","''")+"'");
+    for(const d of present)query.append('ranges',"'"+d.title.replaceAll("'","''")+"'");
+
     const detail=await get(query);
     if(typeof detail==='string')return detail;
-    return listed.map(s=>detail.find(v=>v.properties.sheetId===s.properties.sheetId&&ds.some(d=>d.id===v.properties.sheetId))??s);
+    return listed.map(s=>detail.find(v=>v.properties.sheetId===s.properties.sheetId&&present.some(d=>d.id===v.properties.sheetId))??s);
   };
-  const verify=async(sheets:Sheet[],value:string):Promise<'published'|UnconfirmedResult>=>{
-    const result=markerResult(sheets,ds,email,value);
+  let ownerLookup:Promise<ReadonlySet<string>|null>|undefined;
+  const verify=async(sheets:Sheet[],value:string,targets:Dataset[]=ds):Promise<'published'|UnconfirmedResult>=>{
+    const result=markerResult(sheets,targets,email,value);
     if(result!=='verify_owner')return result;
-    const owners=await workbookOwners(credentials,target.workbookId,fetcher);
+    const owners=await (ownerLookup??=workbookOwners(credentials,target.workbookId,fetcher));
     if(!owners)return 'write_unconfirmed_owner';
-    const checked=markerResult(sheets,ds,email,value,owners);
+    const checked=markerResult(sheets,targets,email,value,owners);
     return checked==='verify_owner'?'write_unconfirmed_owner':checked;
+  };
+  const reportState=async(sheets:Sheet[]):Promise<'missing'|'ready'|UnconfirmedResult>=>{
+    if(!report||!index)return 'ready';
+    const reportSheet=sheets.find(s=>s.properties.sheetId===report.reportId);
+    const indexSheet=find(sheets,index);
+    if(!reportSheet&&!indexSheet&&!sheets.some(s=>sameTitle(s.properties.title,report.reportTitle)||sameTitle(s.properties.title,index.title)))return 'missing';
+    // The staff report is deliberately editable. Do not read/write its cells,
+    // but require its original project ownership tag before considering it ours.
+    if(reportSheet&&(reportSheet.properties.sheetType!=='GRID'||
+      appMetadata(reportSheet,metadataKey).length!==1||
+      appMetadata(reportSheet,metadataKey)[0]!.metadataValue!==report.ownership+':report'))return 'write_unconfirmed_report';
+    // A staff-deleted report must not be silently recreated. Its protected
+    // index proves the starter pair was installed atomically. A renamed
+    // report is also left alone, including all its staff-authored content.
+    const result=await verify(sheets,index.marker,[index]);
+    return result==='published'?'ready':result;
   };
   const before=await read();
   if(typeof before==='string')return verifyOnly?'write_unconfirmed_response':before;
   const verification=await verify(before,target.marker);
-  if(verification==='published'||verifyOnly)return verification;
+  if(verifyOnly){
+    if(verification!=='published')return verification;
+    const state=await reportState(before);
+    // An interrupted job created on a prior release could have no report.
+    // No write is permitted during recovery. A later refresh installs it.
+    return state==='ready'||state==='missing'?'published':state;
+  }
+  const state=await reportState(before);
+  if(state!=='ready'&&state!=='missing')return state==='write_unconfirmed_owner'?'owner_verification_unavailable':'target_conflict';
+  if(verification==='published'&&state==='ready')return 'published';
   if(target.mode==='create'){
-    if(ds.some(d=>before.some(s=>s.properties.sheetId===d.id||sameTitle(s.properties.title,d.title))))return 'target_conflict';
+    if(verification!=='published'&&ds.some(d=>before.some(s=>s.properties.sheetId===d.id||sameTitle(s.properties.title,d.title))))return 'target_conflict';
   }else {
-    const previous=await verify(before,target.previousMarker!);
+    const previous=verification==='published'?verification:await verify(before,target.previousMarker!);
     if(previous!=='published')return previous==='write_unconfirmed_owner'?'owner_verification_unavailable':'target_conflict';
   }
   if(ds.some(d=>(find(before,d)?.properties.gridProperties?.rowCount??0)>maxGridRows))return 'snapshot_too_large';
   const requests=ds.flatMap(d=>requestsFor(d,find(before,d),target,email));
+  if(report&&state==='missing')requests.push(...starterReportRequests(report,email));
   const body=JSON.stringify({requests,includeSpreadsheetInResponse:false});
   if(Buffer.byteLength(body)>maxRequestBytes)return 'snapshot_too_large';
   try{
@@ -264,6 +300,10 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     if(!response.ok&&status>=400&&status<500&&status!==408&&status!==429)
       return [401,403,404].includes(status)?'access_denied':status===409||status===400?'target_conflict':'google_unavailable';
   }catch{/* Read back both markers; no retry of the batch. */}
-  const after=await read();
-  return typeof after==='string'?'write_unconfirmed_response':verify(after,target.marker);
+  const after=await read();ownerLookup=undefined;
+  if(typeof after==='string')return 'write_unconfirmed_response';
+  const verified=await verify(after,target.marker);
+  if(verified!=='published')return verified;
+  const finalReport=await reportState(after);
+  return finalReport==='ready'?'published':finalReport==='missing'?'write_unconfirmed_report':finalReport;
 }

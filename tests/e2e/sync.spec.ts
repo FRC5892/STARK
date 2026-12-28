@@ -102,7 +102,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   const recheck=page.getByRole('dialog',{name:'Check sample sync'});
   await expect(recheck.getByText(/No cells will be written/)).toBeVisible();
   await recheck.getByRole('button',{name:'Sync',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:'Sample roster and daily hours synced'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText:'Sample data synced'})).toBeVisible();
   expect(sampleRuns).toBe(2);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync sample success phone.png',fullPage:true,animations:'disabled'});
   expect(checks).toBe(2);
@@ -110,7 +110,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(page.getByRole('radio',{name:'Sync',exact:true})).toBeChecked();
   await expect(page.getByText('2027',{exact:true})).toBeVisible();
   await expect(sync).toBeEnabled();
-  await expect(page.getByText('Sample roster and daily hours synced')).toBeVisible();
+  await expect(page.getByText('Sample data synced')).toBeVisible();
   for(const width of [320,951]){
     await page.setViewportSize({width,height:844});
     if(width===951)await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
