@@ -127,9 +127,10 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     assert.equal(stored.rosterTabId,publications[0].target.rosterTabId);
     // Failure with an ambiguous batch result retains the previous success and
     // blocks config changes; the next click only reconciles the same marker.
-    clockTime=new Date('2027-01-01T07:02:00Z');result='write_unconfirmed';
+    clockTime=new Date('2027-01-01T07:02:00Z');result='write_unconfirmed_editors';
     const uncertain=await run();assert.equal(uncertain.status,200);
     const unknown=await uncertain.json();assert.equal(unknown.sample.state,'unconfirmed');
+    assert.equal(unknown.sample.error,'write_unconfirmed_editors');
     assert.equal(unknown.sample.lastSuccessfulAt,firstSample.sample.lastSuccessfulAt);
     assert.equal(publications[1].target.mode,'refresh');assert.equal(publications[1].target.previousMarker,stored.snapshotMarker);
     assert.equal((await call('/configuration',{body:{...fixture,expectedRevision:2}})).status,409);

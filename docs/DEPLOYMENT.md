@@ -85,7 +85,7 @@ See [Google key management](https://docs.cloud.google.com/iam/docs/keys-create-d
 | Deploy stops before release | All five production variable names exist; the Sheets secret is saved, even if set to `disabled`. |
 | Service account missing or credential invalid | The correct production group contains the full, unmodified service account JSON; the key/account is active; main was redeployed. |
 | Access denied or write access denied | The Sheets API is enabled in the key's project; the URL is correct; the exact displayed email is an Editor on the workbook; approved sharing rules permit access. |
-| Sample sync cannot be confirmed | Wait for the job to finish, then select Sync to check its outcome without writing. If it remains unconfirmed, preserve the sample tabs for diagnosis; do not start overlapping writes. |
+| Sample sync cannot be confirmed | Wait for the job to finish, then select Sync to check its outcome without writing. If it remains unconfirmed, note the displayed verification reason and preserve the sample tabs for diagnosis; do not start overlapping writes. The reason never includes workbook contents, editor identities or Google credentials. |
 | Google unavailable | Check API availability, quota and connectivity. Retry later rather than widening permissions. |
 | Test or cleanup could not be confirmed | Inspect the test workbook's hidden tabs for the uniquely named STARK connection test tab and verify it contains only a STARK synthetic test marker before removing it. Never remove unrelated content. Then retry. |
 
