@@ -15,9 +15,9 @@ export type PublishTarget={
 };
 export type UnconfirmedResult='write_unconfirmed'|
   'write_unconfirmed_response'|'write_unconfirmed_tabs'|'write_unconfirmed_metadata'|
-  'write_unconfirmed_marker'|'write_unconfirmed_protection'|'write_unconfirmed_editors';
+  'write_unconfirmed_marker'|'write_unconfirmed_protection'|'write_unconfirmed_editors'|'write_unconfirmed_owner';
 export type PublishResult=UnconfirmedResult|'published'|'invalid_target'|'invalid_snapshot'|'credentials_missing'|
-  'credentials_invalid'|'google_unavailable'|'access_denied'|'target_conflict'|'snapshot_too_large';
+  'credentials_invalid'|'google_unavailable'|'access_denied'|'target_conflict'|'snapshot_too_large'|'owner_verification_unavailable';
 
 const metadataKey='stark.season.dataset';
 const markerKey='stark.snapshot';
@@ -94,7 +94,8 @@ function appMetadata(s:Sheet,key:string){
 const find=(sheets:Sheet[],d:Dataset)=>sheets.find(s=>s.properties.sheetId===d.id);
 // Only portable reason codes leave this transport. Never reveal provider
 // bodies, tab IDs, metadata values or editor addresses.
-function markerResult(sheets:Sheet[],ds:Dataset[],email:string,value:string):'published'|UnconfirmedResult {
+function markerResult(sheets:Sheet[],ds:Dataset[],email:string,value:string,verifiedOwners?:ReadonlySet<string>):'published'|UnconfirmedResult|'verify_owner' {
+  let needsOwner=false;
   for(const d of ds){
     const s=find(sheets,d);
     if(!s||s.properties.title!==d.title||s.properties.sheetType!=='GRID'||
@@ -110,13 +111,43 @@ function markerResult(sheets:Sheet[],ds:Dataset[],email:string,value:string):'pu
       p.warningOnly!==true&&p.requestingUserCanEdit===true&&!p.unprotectedRanges?.length);
     if(p.length!==1)return 'write_unconfirmed_protection';
     const editors=p[0]!.editors;
-    // Do not infer the workbook owner from an extra email or relax protection.
-    if(!editors?.users?.includes(email)||!editors.users.every(u=>u===email)||
-      editors.groups?.length||editors.domainUsersCanEdit===true)return 'write_unconfirmed_editors';
+    if(!editors?.users?.length||editors.groups?.length||editors.domainUsersCanEdit===true)
+      return 'write_unconfirmed_editors';
+    const users=editors.users.map(u=>u.toLowerCase());
+    // Google always permits the actual workbook owner to edit; the API can
+    // list that owner alongside the service account. Never infer ownership
+    // from an extra editor or the signed-in STARK administrator.
+    if(users.every(u=>u===email.toLowerCase()))continue;
+    if(!verifiedOwners){needsOwner=true;continue;}
+    if(!users.every(u=>u===email.toLowerCase()||verifiedOwners.has(u)))return 'write_unconfirmed_editors';
+    // The enclosing protection also explicitly confirms the requesting
+    // service account can edit, even if Google omits it from users.
   }
-  return 'published';
+  return needsOwner?'verify_owner':'published';
 }
-const hasMarker=(sheets:Sheet[],ds:Dataset[],email:string,value:string)=>markerResult(sheets,ds,email,value)==='published';
+
+// Only resolve owner metadata for the already configured workbook, only
+// when an otherwise valid protection lists extra individual editors.
+const ownerScope='https://www.googleapis.com/auth/drive.metadata.readonly';
+const ownerSchema=z.object({id:z.string(),mimeType:z.literal('application/vnd.google-apps.spreadsheet'),
+  driveId:z.string().optional(),owners:z.array(z.object({emailAddress:z.email()})).min(1).max(4)});
+async function workbookOwners(credentials:string|undefined,workbookId:string,fetcher:typeof fetch):Promise<ReadonlySet<string>|null>{
+  const token=await getSheetsToken(credentials,ownerScope,AbortSignal.timeout(6000),fetcher);
+  if('error' in token)return null;
+  try{
+    const url=new URL('https://www.googleapis.com/drive/v3/files/'+workbookId);
+    url.searchParams.set('fields','id,mimeType,driveId,owners(emailAddress)');
+    url.searchParams.set('supportsAllDrives','true');
+    const response=await fetcher(url,{method:'GET',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(6000),
+      headers:{Authorization:'Bearer '+token.token}});
+    if(!response.ok){await response.body?.cancel();return null;}
+    const result=ownerSchema.safeParse(await response.json());
+    // Shared-drive files have no individual owner. Never treat drive
+    // members or organizers as owners or grant them extra edit authority.
+    if(!result.success||result.data.id!==workbookId||result.data.driveId)return null;
+    return new Set(result.data.owners.map(o=>o.emailAddress.toLowerCase()));
+  }catch{return null;}
+}
 const sameTitle=(a:string,b:string)=>a.toLowerCase()===b.toLowerCase();
 const addMetadata=(sheetId:number,key:string,value:string)=>({createDeveloperMetadata:{developerMetadata:{
   metadataKey:key,metadataValue:value,visibility:'PROJECT',location:{sheetId}
@@ -202,13 +233,24 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     if(typeof detail==='string')return detail;
     return listed.map(s=>detail.find(v=>v.properties.sheetId===s.properties.sheetId&&ds.some(d=>d.id===v.properties.sheetId))??s);
   };
+  const verify=async(sheets:Sheet[],value:string):Promise<'published'|UnconfirmedResult>=>{
+    const result=markerResult(sheets,ds,email,value);
+    if(result!=='verify_owner')return result;
+    const owners=await workbookOwners(credentials,target.workbookId,fetcher);
+    if(!owners)return 'write_unconfirmed_owner';
+    const checked=markerResult(sheets,ds,email,value,owners);
+    return checked==='verify_owner'?'write_unconfirmed_owner':checked;
+  };
   const before=await read();
   if(typeof before==='string')return verifyOnly?'write_unconfirmed_response':before;
-  const verification=markerResult(before,ds,email,target.marker);
+  const verification=await verify(before,target.marker);
   if(verification==='published'||verifyOnly)return verification;
   if(target.mode==='create'){
     if(ds.some(d=>before.some(s=>s.properties.sheetId===d.id||sameTitle(s.properties.title,d.title))))return 'target_conflict';
-  }else if(!hasMarker(before,ds,email,target.previousMarker!))return 'target_conflict';
+  }else {
+    const previous=await verify(before,target.previousMarker!);
+    if(previous!=='published')return previous==='write_unconfirmed_owner'?'owner_verification_unavailable':'target_conflict';
+  }
   if(ds.some(d=>(find(before,d)?.properties.gridProperties?.rowCount??0)>maxGridRows))return 'snapshot_too_large';
   const requests=ds.flatMap(d=>requestsFor(d,find(before,d),target,email));
   const body=JSON.stringify({requests,includeSpreadsheetInResponse:false});
@@ -223,5 +265,5 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
       return [401,403,404].includes(status)?'access_denied':status===409||status===400?'target_conflict':'google_unavailable';
   }catch{/* Read back both markers; no retry of the batch. */}
   const after=await read();
-  return typeof after==='string'?'write_unconfirmed_response':markerResult(after,ds,email,target.marker);
+  return typeof after==='string'?'write_unconfirmed_response':verify(after,target.marker);
 }
