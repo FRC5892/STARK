@@ -58,10 +58,15 @@ async function applyUpdate() {
     if (previous > 0 && Date.now() - previous < reloadCooldownMs) return;
   } catch { return; }
   verifying = true;
+  const controller = new AbortController();
+  const deadline = window.setTimeout(() => controller.abort(), 8000);
   try {
     // One last no-DB probe only when about to reload. Do not discard the
     // loaded app if the network has failed since the update was discovered.
-    const response = await fetch('/api/v1/version',{cache:'no-store',redirect:'error'});
+    const response = await fetch('/api/v1/version',{cache:'no-store',redirect:'error',signal:controller.signal});
+    // Only the headers are needed. Release the response body even if a proxy
+    // stalls while streaming it.
+    void response.body?.cancel().catch(() => {});
     if (!response.ok || response.headers.get('x-stark-version') !== target) return;
     if (target !== available || document.hidden || busy() || dirty() || editing()) {
       verifying = false;
@@ -71,7 +76,7 @@ async function applyUpdate() {
     sessionStorage.setItem(key,String(Date.now()));
     reloadDocument();
   } catch { /* Retry only after normal API activity reports the update again. */ }
-  finally { verifying = false; }
+  finally { clearTimeout(deadline); verifying = false; }
 }
 
 export async function appFetch(input: string, init?: RequestInit) {

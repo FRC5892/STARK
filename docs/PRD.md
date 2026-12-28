@@ -78,7 +78,7 @@ A meeting is one calendar day in the team timezone (`America/Chicago`). A studen
 
 - Use USB HID keyboard scanners with an Enter suffix. Keep IDs as strings so leading zeros survive. No camera, webcam, special driver or custom keypad.
 - After entering the setup URL, a local numeric keypad should be enough. In manual entry, Enter reviews then confirms, minus erases a digit, multiply or decimal cancels; plus reloads. Touch and regular keyboards also work. Do not let held Enter or an ambiguous scanner frame accidentally confirm an entry.
-- A successful scan needs no acknowledgement button. Keep accepting the next student's scan while previous requests are processed.
+- A successful scan needs no acknowledgement button. With durable recovery storage, keep accepting the next student's scan while previous requests are processed. Without it, wait for the current server receipt before accepting another scan.
 - Show large, obvious success feedback: green Checked In from the top, red Checked Out from the bottom. Include the student's displayed name or masked ID, not a full unknown ID. A newer scan can replace the feedback; it clears after three seconds. Respect reduced motion.
 - A valid unknown ID can create a provisional student record with no name in official attendance. The same ID can check out. Mentors can reconcile the record later. Do not silently reactivate inactive students.
 - Use the same keypad identity review and confirmation in Test mode and official attendance. Show a known name or masked ID; do not ask the student to choose or predict check-in versus checkout. The server determines the action exactly as a barcode scan does at commit, with the same duplicate and freshness checks. A cancelled or unconfirmed entry must never record attendance.
@@ -108,7 +108,7 @@ Use the same kiosk URL, bundle, pairing, permissions and recovery flow on the Pi
 
 Attendance is online-only. A previously loaded kiosk can recover its cached shell offline. Check the actual API response, not just the browser's network indicator. Captive-portal HTML and unexpected redirects are not success.
 
-- Reject new scans while offline. If a submitted request is unconfirmed, preserve its UUID and immutable payload in IndexedDB before retrying. Show uncertainty until the server confirms or rejects it.
+- Reject new scans while offline. If a submitted request is unconfirmed, preserve its UUID and immutable payload in IndexedDB or localStorage when available. Show uncertainty until the server confirms or rejects it. **Browser storage is a resilience layer, not a requirement for online attendance.** If both durable stores are unavailable or fail, keep the current request in memory and accept only one scan at a time, waiting for a server receipt before accepting the next. Retry the same UUID while the page is open; a reload or crash can lose an unconfirmed memory-only request, so warn the operator and defer automatic reloads. Never accept new scans offline or indicate success without a server-confirmed receipt. Warn a mentor if earlier saved requests are inaccessible, without blocking unrelated online attendance.
 - Recover pending requests across supported reloads and reconnects; preserve original device/activation identifiers and timestamps. Never silently retry a request under a new credential or activation.
 - Serialize unresolved requests for a student, allow independent students to proceed and never let a late response replace newer feedback.
 - Label stale presence as stale and clear sensitive display after confirmed revocation.

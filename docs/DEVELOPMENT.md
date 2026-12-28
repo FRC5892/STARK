@@ -62,7 +62,7 @@ npm run build
 npm run check:bundle
 ```
 
-With `DATABASE_URL` set to a fresh, migrated disposable database, run `npm run test:integration`. Install Playwright Chromium and run `npm run test:e2e` with port 3000 free.
+With `DATABASE_URL` set to a fresh, migrated disposable database, run `npm run test:integration`. Install Playwright Chromium and run `npm run test:e2e` with port 3000 free. For a kiosk-only memory diagnostic, run `npm run build` followed by `npm run test:kiosk-soak`. The soak creates a synthetic localhost-only server and uses Chromium developer tooling to measure post-GC JS heap, DOM nodes and listeners across 1,200 scans, manual entry, reconnection and accelerated idle polling. Set `STARK_SOAK_NO_INDEXEDDB=1` to exercise the durable localStorage fallback with the same workload, or `STARK_SOAK_NO_STORAGE=1` to exercise one-at-a-time online confirmation without storage. It does not contact production, and is intentionally not a normal CI timing benchmark.
 
 For schema changes, edit `apps/server/src/prisma/contract.prisma`, run `npm run db:generate`, then `npx prisma migration plan --from <latest committed migration target hash> --name descriptive_name` using the actual target hash. Review generated operations and SQL before applying. Commit generated contract JSON/types, migration and snapshot. Verify the full chain on a fresh database. Never use automatic schema synchronization on production.
 

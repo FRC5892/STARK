@@ -233,3 +233,44 @@ test('a continuously running kiosk picks up deployments and retries stale HTML w
   expect(navigations).toBe(3);
   expect(probes).toBe(2);
 });
+
+test('a stalled automatic update probe releases its resources and retries after normal status traffic',async({page})=>{
+  test.skip(build==='local','Requires the versioned CI build');
+  await page.clock.install();
+  let checks=0,navigations=0;
+  page.on('request',request=>{if(isDocumentNavigation(page,request))navigations++;});
+  await page.addInitScript(()=>{
+    const real=window.fetch;
+    let first=true;
+    window.fetch=(input,init)=>{
+      if(first&&typeof input==='string'&&input==='/api/v1/version'){
+        first=false;
+        document.documentElement.dataset.updateProbe='pending';
+        return new Promise((_resolve,reject)=>{
+          init?.signal?.addEventListener('abort',()=>{
+            document.documentElement.dataset.updateProbe='aborted';
+            reject(new DOMException('Aborted','AbortError'));
+          },{once:true});
+        });
+      }
+      return real(input,init);
+    };
+  });
+  await page.route('**/api/v1/kiosk/status',route=>{
+    checks++;
+    return route.fulfill({headers,json:{status:'active',device:{id:'synthetic',label:'Synthetic Pi',activation:{id:'activation'}}}});
+  });
+  await page.route('**/api/v1/version',route=>route.fulfill({headers,json:{version:nextVersion}}));
+  await page.goto('/kiosk/');
+  await expect(page.getByRole('button',{name:'Update',exact:true})).toBeVisible();
+  await page.clock.fastForward(2000);
+  await expect(page.locator('html')).toHaveAttribute('data-update-probe','pending');
+  await page.clock.fastForward(9000);
+  await expect(page.locator('html')).toHaveAttribute('data-update-probe','aborted');
+  expect(navigations).toBe(1);
+  const before=checks;
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect.poll(()=>checks).toBeGreaterThan(before);
+  await page.clock.fastForward(2000);
+  await expect.poll(()=>navigations).toBe(2);
+});

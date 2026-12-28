@@ -10,7 +10,7 @@ const copy:Record<Outcome,string>={
 };
 
 export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelProps,'destination'|'online'|'retryRef'>&{queue:ReturnType<typeof useScanQueue>}){
-  const {result,setResult,leaving,message,storageError,unconfirmed,writes,local,items,foreign,obsolete,cleared,sending,retry,dismissCleared}=queue;
+  const {result,setResult,leaving,message,memoryOnly,recoveryWarning,volatilePending,unconfirmed,writes,local,items,foreign,obsolete,cleared,sending,retry,dismissCleared}=queue;
   const confirmed=!!result&&['checked_in','checked_out'].includes(result.outcome);
   return <>
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
@@ -23,10 +23,12 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
           <strong>{copy[result.outcome]}</strong>
           {result.studentLabel&&<small>{result.studentLabel}</small>}
           {result.detailsPending&&<small>Details pending</small>}</span>
-      </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!storageError&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
+      </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
         <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p className="stark-warning">{message}</p>}
-      {storageError&&<p className="stark-error">Cannot save scans on this device. No new scans accepted</p>}
+      {memoryOnly&&destination&&<p className="stark-warning">Scan recovery is unavailable. Wait for confirmation before scanning again</p>}
+      {volatilePending&&<p className="stark-warning">Keep this screen open until the scan is confirmed</p>}
+      {recoveryWarning&&<p className="stark-warning">Some saved scans may not be recoverable. Ask a mentor to check attendance</p>}
       {unconfirmed&&<p className="stark-warning">{unconfirmed}</p>}
       {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning">Saved scans are waiting for this kiosk to reconnect</p>}
       {foreign&&!obsolete&&<p className="stark-warning">Saved scans belong to a different kiosk setup</p>}
