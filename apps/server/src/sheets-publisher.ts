@@ -1,0 +1,213 @@
+import {z} from 'zod';
+import {createHash} from 'node:crypto';
+import {getSheetsToken,sheetsServiceAccountEmail,writeScope} from './google-sheets-access.js';
+import type {SeasonalSnapshot} from './sheets-snapshot.js';
+
+// Only a future authorized, serialized job may call this transport. It is
+// deliberately not wired to an HTTP endpoint or a live database in this slice.
+export type PublishTarget={
+  workbookId:string; seasonId:string; seasonLabel:string;
+  rosterTabId:number; dailyHoursTabId:number;
+  // The durable job owns these IDs and coordinates first publish/refresh.
+  // A retry of a first publish may reconcile its own exact snapshot only.
+  mode:'create'|'refresh'; previousMarker?:string; marker:string;
+  publishedAt:string;
+};
+export type PublishResult='published'|'invalid_target'|'invalid_snapshot'|'credentials_missing'|
+  'credentials_invalid'|'google_unavailable'|'access_denied'|'target_conflict'|'write_unconfirmed'|'snapshot_too_large';
+
+const metadataKey='stark.season.dataset';
+const markerKey='stark.snapshot';
+const maxRequestBytes=2_000_000;
+const maxGridRows=50_000;
+const id=z.number().int().min(1).max(2147483647);
+const marker=z.string().regex(/^[0-9a-f]{64}$/);
+const day=z.iso.date().refine(v=>!v.startsWith('0000-'));
+const targetSchema=z.strictObject({
+  workbookId:z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),seasonId:z.uuid(),
+  seasonLabel:z.string().trim().min(1).max(60).refine(v=>!/[\x00-\x1f:\\\/?*\[\]]/.test(v)),
+  rosterTabId:id,dailyHoursTabId:id,mode:z.enum(['create','refresh']),
+  previousMarker:marker.optional(),marker,publishedAt:z.iso.datetime(),
+}).refine(v=>v.rosterTabId!==v.dailyHoursTabId&&
+  (v.mode==='refresh' ? v.previousMarker!==undefined : v.previousMarker===undefined));
+const snapshotSchema=z.strictObject({
+  from:day,to:day,
+  roster:z.array(z.strictObject({studentId:z.string().regex(/^\d+$/),firstName:z.string(),lastName:z.string(),
+    preferredName:z.string(),graduationYear:z.number().int().nullable(),active:z.boolean()})),
+  daily:z.array(z.strictObject({studentId:z.string().regex(/^\d+$/),day,totalMs:z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)})),
+}).refine(v=>v.from<=v.to);
+
+type Cell=string|number|null;
+type Dataset={
+  id:number; title:string; ownership:string; columns:number; rows:Cell[][];
+};
+function datasets(t:Omit<PublishTarget,'marker'>,s:SeasonalSnapshot):Dataset[]{
+  const prefix=(headers:Cell[]):Cell[][]=>[
+    ['Season',t.seasonLabel],['Season dates (from / to)',s.from,s.to],
+    ['Last synced (Central)',new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeStyle:'long',timeZone:'America/Chicago'}).format(new Date(t.publishedAt))],
+    headers,
+  ];
+  // Daily dates are real serial-number dates and hours retain raw numeric precision.
+  const dateSerial=(date:string)=>Date.parse(date+'T00:00:00Z')/86_400_000+25569;
+  return [
+    {id:t.rosterTabId,title:t.seasonLabel+' Roster',ownership:t.seasonId+':roster',columns:6,
+      rows:[...prefix(['Student ID','First name','Last name','Preferred name','Graduation year','Status']),
+        ...s.roster.map(r=>[r.studentId,r.firstName,r.lastName,r.preferredName,r.graduationYear,r.active?'Active':'Inactive'])]},
+    {id:t.dailyHoursTabId,title:t.seasonLabel+' Daily hours',ownership:t.seasonId+':daily',columns:3,
+      rows:[...prefix(['Student ID','Date','Total hours']),
+        ...s.daily.map(r=>[r.studentId,dateSerial(r.day),r.totalMs/3_600_000])]},
+  ];
+}
+// Bind the marker to the data, destination and timestamp. A retry cannot
+// accidentally acknowledge a different snapshot under an earlier job marker.
+export function snapshotMarker(target:Omit<PublishTarget,'marker'>,snapshot:SeasonalSnapshot):string{
+  return createHash('sha256').update(JSON.stringify([target.workbookId,target.publishedAt,datasets(target,snapshot)])).digest('hex');
+}
+const developerMetadata=z.object({
+  metadataId:z.number().int().nonnegative(),metadataKey:z.string(),metadataValue:z.string().optional(),
+  visibility:z.string(),location:z.object({sheetId:z.number().int().optional()}),
+});
+const grid=z.object({rowCount:z.number().int().positive(),columnCount:z.number().int().positive()});
+const protection=z.object({
+  range:z.object({sheetId:z.number().int(),startRowIndex:z.number().optional(),endRowIndex:z.number().optional(),
+    startColumnIndex:z.number().optional(),endColumnIndex:z.number().optional()}).optional(),
+  warningOnly:z.boolean().optional(),requestingUserCanEdit:z.boolean().optional(),
+  unprotectedRanges:z.array(z.unknown()).optional(),
+  editors:z.object({users:z.array(z.string()).optional(),groups:z.array(z.string()).optional(),domainUsersCanEdit:z.boolean().optional()}).optional(),
+});
+const sheetSchema=z.object({
+  properties:z.object({sheetId:z.number().int().nonnegative(),title:z.string(),sheetType:z.string(),gridProperties:grid.optional()}),
+  developerMetadata:z.array(developerMetadata).optional(),protectedRanges:z.array(protection).optional(),
+});
+type Sheet=z.infer<typeof sheetSchema>;
+const workbookSchema=z.object({spreadsheetId:z.string(),sheets:z.array(sheetSchema).optional()});
+const propertyFields='properties(sheetId,title,sheetType,gridProperties(rowCount,columnCount))';
+const listFields='spreadsheetId,sheets('+propertyFields+')';
+const detailFields='spreadsheetId,sheets('+propertyFields+',developerMetadata(metadataId,metadataKey,metadataValue,visibility,location(sheetId)),protectedRanges(range,warningOnly,requestingUserCanEdit,unprotectedRanges,editors))';
+
+function appMetadata(s:Sheet,key:string){
+  return (s.developerMetadata??[]).filter(m=>m.metadataKey===key&&m.visibility==='PROJECT'&&m.location.sheetId===s.properties.sheetId);
+}
+function owned(s:Sheet|undefined,d:Dataset,email:string){
+  if(!s||s.properties.sheetId!==d.id||s.properties.title!==d.title||s.properties.sheetType!=='GRID'||
+    s.properties.gridProperties?.columnCount!==d.columns)return false;
+  const owner=appMetadata(s,metadataKey),markers=appMetadata(s,markerKey);
+  // Fail closed if protection was removed or broadened. Workbook owners may
+  // always edit; protection is not a confidentiality boundary.
+  const p=(s.protectedRanges??[]).filter(p=>p.range?.sheetId===d.id&&
+    p.range.startRowIndex===undefined&&p.range.endRowIndex===undefined&&p.range.startColumnIndex===undefined&&p.range.endColumnIndex===undefined&&
+    p.warningOnly!==true&&p.requestingUserCanEdit===true&&!p.unprotectedRanges?.length&&
+    p.editors?.users?.includes(email)&&p.editors.users.every(u=>u===email)&&!p.editors.groups?.length&&p.editors.domainUsersCanEdit!==true);
+  return owner.length===1&&owner[0]!.metadataValue===d.ownership&&markers.length===1&&p.length===1;
+}
+const find=(sheets:Sheet[],d:Dataset)=>sheets.find(s=>s.properties.sheetId===d.id);
+const hasMarker=(sheets:Sheet[],ds:Dataset[],email:string,value:string)=>ds.every(d=>{
+  const s=find(sheets,d);return owned(s,d,email)&&appMetadata(s!,markerKey)[0]!.metadataValue===value;
+});
+const sameTitle=(a:string,b:string)=>a.toLowerCase()===b.toLowerCase();
+const addMetadata=(sheetId:number,key:string,value:string)=>({createDeveloperMetadata:{developerMetadata:{
+  metadataKey:key,metadataValue:value,visibility:'PROJECT',location:{sheetId}
+}}});
+function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:string){
+  const rowCount=Math.max(d.rows.length,current?.properties.gridProperties?.rowCount??0,5);
+  const requests:unknown[]=[];
+  if(!current){
+    requests.push({addSheet:{properties:{sheetId:d.id,title:d.title,gridProperties:{rowCount,columnCount:d.columns,frozenRowCount:4}}}});
+    requests.push(addMetadata(d.id,metadataKey,d.ownership),addMetadata(d.id,markerKey,t.marker));
+    requests.push({addProtectedRange:{protectedRange:{range:{sheetId:d.id},description:'STARK managed data',warningOnly:false,editors:{users:[email]}}}});
+  }else{
+    if(rowCount!==current.properties.gridProperties?.rowCount)
+      requests.push({updateSheetProperties:{properties:{sheetId:d.id,gridProperties:{rowCount}},fields:'gridProperties.rowCount'}});
+    requests.push({updateDeveloperMetadata:{
+      dataFilters:[{developerMetadataLookup:{metadataId:appMetadata(current,markerKey)[0]!.metadataId}}],
+      developerMetadata:{metadataValue:t.marker},fields:'metadataValue'
+    }});
+  }
+  const range={sheetId:d.id,startRowIndex:0,endRowIndex:rowCount,startColumnIndex:0,endColumnIndex:d.columns};
+  // An explicit range clears obsolete values after the new data ends. All
+  // strings are literal stringValue, never user-entered formulas.
+  requests.push({updateCells:{range,rows:d.rows.map(row=>({values:row.map(value=>
+    value===null?{}:{userEnteredValue:typeof value==='number'?{numberValue:value}:{stringValue:value}}
+  )})),fields:'userEnteredValue'}});
+  const format=(startRowIndex:number,startColumnIndex:number,endColumnIndex:number,userEnteredFormat:unknown)=>({
+    repeatCell:{range:{sheetId:d.id,startRowIndex,endRowIndex:rowCount,startColumnIndex,endColumnIndex},
+      cell:{userEnteredFormat},fields:'userEnteredFormat.numberFormat'}});
+  requests.push(format(4,0,1,{numberFormat:{type:'TEXT',pattern:'@'}}));
+  if(d.id===t.dailyHoursTabId){
+    requests.push(format(4,1,2,{numberFormat:{type:'DATE',pattern:'yyyy-mm-dd'}}));
+    requests.push(format(4,2,3,{numberFormat:{type:'NUMBER',pattern:'0.00'}}));
+  }
+  requests.push({repeatCell:{range:{sheetId:d.id,startRowIndex:3,endRowIndex:4,startColumnIndex:0,endColumnIndex:d.columns},
+    cell:{userEnteredFormat:{textFormat:{bold:true}}},fields:'userEnteredFormat.textFormat.bold'}});
+  if(!current)requests.push({autoResizeDimensions:{dimensions:{sheetId:d.id,dimension:'COLUMNS',startIndex:0,endIndex:d.columns}}});
+  return requests;
+}
+
+// Validate the entire snapshot before fetching any token; all writing occurs in
+// a single atomic batch. Never adopt a user tab based on its title, delete a
+// sheet or try to repair someone else's protection. Known IDs and metadata are
+// both required. A lost response is reconciled by the exact marker on both tabs.
+export async function publishSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,fetcher:typeof fetch=fetch):Promise<PublishResult>{
+  if(!targetSchema.safeParse(target).success||target.seasonLabel!==target.seasonLabel.trim())return 'invalid_target';
+  if(snapshot.roster.length+4>maxGridRows||snapshot.daily.length+4>maxGridRows)return 'snapshot_too_large';
+  if(!snapshotSchema.safeParse(snapshot).success)return 'invalid_snapshot';
+  const roster=new Set(snapshot.roster.map(r=>r.studentId)),seen=new Set<string>();
+  if(roster.size!==snapshot.roster.length)return 'invalid_snapshot';
+  for(const r of snapshot.daily){
+    const key=r.studentId+':'+r.day;
+    if(!roster.has(r.studentId)||r.day<snapshot.from||r.day>snapshot.to||seen.has(key))return 'invalid_snapshot';
+    seen.add(key);
+  }
+  if(target.marker!==snapshotMarker(target,snapshot))return 'invalid_snapshot';
+  const ds=datasets(target,snapshot);
+  if(ds.some(d=>d.rows.length>maxGridRows))return 'snapshot_too_large';
+  const email=sheetsServiceAccountEmail(credentials);
+  const token=await getSheetsToken(credentials,writeScope,AbortSignal.timeout(6000),fetcher);
+  if('error' in token)return token.error;
+  if(!email)return 'credentials_invalid';
+  const base='https://sheets.googleapis.com/v4/spreadsheets/'+target.workbookId;
+  const call=(path:string,body?:string)=>fetcher(base+path,{method:body?'POST':'GET',redirect:'error',cache:'no-store',
+    signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token.token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body}:{})});
+  const get=async(query:URLSearchParams):Promise<Sheet[]|'access_denied'|'google_unavailable'>=>{
+    try{
+      const res=await call('?'+query.toString());
+      if(!res.ok){await res.body?.cancel();return [401,403,404].includes(res.status)?'access_denied':'google_unavailable';}
+      const parsed=workbookSchema.safeParse(await res.json());
+      return parsed.success&&parsed.data.spreadsheetId===target.workbookId?parsed.data.sheets??[]:'google_unavailable';
+    }catch{return 'google_unavailable';}
+  };
+  const read=async()=>{
+    // Discover collisions using only sheet properties. Fetch metadata and
+    // protection only for the two known IDs/titles, never unrelated staff
+    // tab metadata/editor identities or any cell values.
+    const listed=await get(new URLSearchParams({fields:listFields,includeGridData:'false'}));
+    if(typeof listed==='string')return listed;
+    if(!ds.every(d=>listed.some(s=>s.properties.sheetId===d.id&&s.properties.title===d.title)))return listed;
+    const query=new URLSearchParams({fields:detailFields,includeGridData:'false'});
+    for(const d of ds)query.append('ranges',"'"+d.title.replaceAll("'","''")+"'");
+    const detail=await get(query);
+    if(typeof detail==='string')return detail;
+    return listed.map(s=>detail.find(v=>v.properties.sheetId===s.properties.sheetId&&ds.some(d=>d.id===v.properties.sheetId))??s);
+  };
+  const before=await read();
+  if(typeof before==='string')return before;
+  if(hasMarker(before,ds,email,target.marker))return 'published';
+  if(target.mode==='create'){
+    if(ds.some(d=>before.some(s=>s.properties.sheetId===d.id||sameTitle(s.properties.title,d.title))))return 'target_conflict';
+  }else if(!hasMarker(before,ds,email,target.previousMarker!))return 'target_conflict';
+  if(ds.some(d=>(find(before,d)?.properties.gridProperties?.rowCount??0)>maxGridRows))return 'snapshot_too_large';
+  const requests=ds.flatMap(d=>requestsFor(d,find(before,d),target,email));
+  const body=JSON.stringify({requests,includeSpreadsheetInResponse:false});
+  if(Buffer.byteLength(body)>maxRequestBytes)return 'snapshot_too_large';
+  try{
+    const response=await call(':batchUpdate',body);
+    const status=response.status;
+    await response.body?.cancel();
+    // Definite rejections are atomic; an ambiguous network response requires
+    // verification and must not blindly repeat the mutation.
+    if(!response.ok&&status>=400&&status<500&&status!==408&&status!==429)
+      return [401,403,404].includes(status)?'access_denied':status===409||status===400?'target_conflict':'google_unavailable';
+  }catch{/* Read back both markers; no retry of the batch. */}
+  const after=await read();
+  return typeof after!=='string'&&hasMarker(after,ds,email,target.marker)?'published':'write_unconfirmed';
+}

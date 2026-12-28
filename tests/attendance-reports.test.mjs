@@ -6,6 +6,7 @@ import express from 'express';
 import { Pool } from 'pg';
 import { createAttendanceReports } from '../apps/server/dist/attendance-reports.js';
 import { createIntegrationReports } from '../apps/server/dist/integration-reports.js';
+import {loadSeasonalSnapshot} from '../apps/server/dist/sheets-snapshot.js';
 import { createDatabase } from '../apps/server/dist/database.js';
 
 test('attendance totals use inclusive Central meeting days and exact credit without counting pending or dismissed sessions',async()=>{
@@ -19,7 +20,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
   const student=async(firstName,active=true,preferredName=null)=>{
     const row=await Student.create({
       firstName,lastName:firstName?'Report Fixture':null,active,preferredName,
-      externalId:BigInt('0x'+randomUUID().replaceAll('-','')).toString(),
+      externalId:'00'+BigInt('0x'+randomUUID().replaceAll('-','')).toString(),
     });
     students.push(row);
     return row;
@@ -40,8 +41,8 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     await closed(sage.id,'2026-12-16','2026-12-17T05:59:30.000Z',23_456);
     const approved=await open(sage.id,'2026-12-17','2026-12-17T21:00:00.000Z');
     await AttendanceReview.create({sessionId:approved.id,actorId:actor.id,kind:'individual',hours:2});
-    await open(sage.id,'2026-12-18','2026-12-18T21:00:00.000Z'); // missed
-    await open(sage.id,'2026-12-19','2026-12-19T21:00:00.000Z'); // active today, not missed
+    const missed=await open(sage.id,'2026-12-18','2026-12-18T21:00:00.000Z'); // missed
+    const todayOpen=await open(sage.id,'2026-12-19','2026-12-19T21:00:00.000Z'); // active today, not missed
     await closed(robin.id,'2026-12-18','2026-12-18T21:00:00.000Z',46_789);
     const stray=await open(robin.id,'2026-12-19','2026-12-19T22:00:00.000Z');
     await AttendanceReview.create({sessionId:stray.id,actorId:actor.id,kind:'stray_scan',hours:0});
@@ -79,6 +80,27 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0,lastAttendedDay:null});
     assert.equal(forStudent(provisional.id).studentName,'ID '+provisional.externalId);
     assert.equal(forStudent(provisional.id).lastAttendedDay,null);
+    // The publisher reads the same official credit in one seasonal snapshot,
+    // without returning internal student/session IDs or detailed event data.
+    const snapshot=await loadSeasonalSnapshot(db,'2026-12-16','2026-12-19');
+    assert.deepEqual(snapshot.roster.find(r=>r.studentId===sage.externalId),{
+      studentId:sage.externalId,firstName:'Sage',lastName:'Report Fixture',preferredName:'',graduationYear:null,active:true});
+    assert.deepEqual(snapshot.daily.filter(r=>r.studentId===sage.externalId),[
+      {studentId:sage.externalId,day:'2026-12-16',totalMs:35801},
+      {studentId:sage.externalId,day:'2026-12-17',totalMs:7200000},
+      {studentId:sage.externalId,day:'2026-12-18',totalMs:0},
+      {studentId:sage.externalId,day:'2026-12-19',totalMs:0},
+    ]);
+    assert.deepEqual(snapshot.daily.filter(r=>r.studentId===robin.externalId),[
+      {studentId:robin.externalId,day:'2026-12-18',totalMs:46789},
+    ]);
+    for(const row of rows){
+      const student=students.find(s=>s.id===row.id);
+      assert.equal(snapshot.daily.filter(r=>r.studentId===student.externalId).reduce((sum,r)=>sum+r.totalMs,0),row.totalMs);
+    }
+    assert.ok(snapshot.roster.some(r=>r.studentId===newStudent.externalId&&r.preferredName==='Ari'));
+    assert.ok(snapshot.roster.some(r=>r.studentId===provisional.externalId&&r.firstName===''));
+    assert.ok(!JSON.stringify(snapshot).includes(sage.id));
     const integration=base.replace(/\/reports$/,'/integration/hours');
     assert.equal((await fetch(integration+query)).status,401);
     const feed=await fetch(integration+query,{headers:{'x-test-reader':'allowed'}});
@@ -180,6 +202,23 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     const beyondPage=await filtered('&search=ZZZ&minHours=3&maxHours=3&sort=total-desc');
     assert.deepEqual(beyondPage.students.map(row=>row.id),[zed.id]);
     assert.equal(beyondPage.hasMore,false);
+    // Approval changes an existing zero-hour row rather than adding a duplicate.
+    // A wholly dismissed day disappears; an inactive student with only a
+    // dismissed scan or no season attendance is absent from the roster.
+    const inactive=await student('Inactive',false);
+    const dismissed=await open(inactive.id,'2026-12-18','2026-12-18T22:00:00.000Z');
+    await AttendanceReview.create({sessionId:dismissed.id,actorId:actor.id,kind:'stray_scan',hours:0});
+    await AttendanceReview.create({sessionId:missed.id,actorId:actor.id,kind:'individual',hours:1});
+    await AttendanceReview.create({sessionId:todayOpen.id,actorId:actor.id,kind:'stray_scan',hours:0});
+    const updated=await loadSeasonalSnapshot(db,'2026-12-16','2026-12-19');
+    assert.deepEqual(updated.daily.filter(r=>r.studentId===sage.externalId),[
+      {studentId:sage.externalId,day:'2026-12-16',totalMs:35801},
+      {studentId:sage.externalId,day:'2026-12-17',totalMs:7200000},
+      {studentId:sage.externalId,day:'2026-12-18',totalMs:3600000},
+    ]);
+    assert.ok(!updated.roster.some(r=>r.studentId===inactive.externalId));
+    assert.ok(!updated.daily.some(r=>r.studentId===inactive.externalId));
+
   } finally {
     if(server)await new Promise(resolve=>server.close(resolve));
     if(actor)await cleanup.query('DELETE FROM attendance_reviews WHERE actor_id=$1',[actor.id]);

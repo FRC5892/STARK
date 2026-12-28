@@ -5,6 +5,7 @@ import { meetingDay } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
 import { csvTextCell } from './csv.js';
+import {creditedSessions} from './attendance-credit.js';
 
 type Database = ReturnType<typeof createDatabase>;
 const pageSize = 25;
@@ -27,21 +28,12 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
   const {search='',sort='name',minHours=0,maxHours}=filters;
   const today=meetingDay(clock());
   const rows=await db.query(db.raw.sql`
-    WITH totals AS (
-      SELECT s.student_id,
-        sum(CASE WHEN r.session_id IS NULL AND s.check_out_at IS NOT NULL
-          THEN s.credited_ms ELSE 0 END) AS completed_ms,
-        sum(CASE WHEN r.session_id IS NOT NULL
-          THEN r.hours::bigint * 3600000 ELSE 0 END) AS approved_ms,
-        count(*) FILTER(WHERE r.session_id IS NULL AND s.open_slot = 'open' AND s.meeting_day < ${today}) AS pending_count,
-        count(DISTINCT s.meeting_day) AS meeting_count,
-        count(*) AS session_count,
-        max(s.meeting_day) AS last_attended_day
-      FROM attendance_sessions s
-      LEFT JOIN attendance_reviews r ON r.session_id = s.id
-      WHERE s.meeting_day BETWEEN ${from} AND ${to}
-        AND r.kind IS DISTINCT FROM 'stray_scan'
-      GROUP BY s.student_id
+    WITH credited AS (${creditedSessions(db,from,to)}), totals AS (
+      SELECT student_id,sum(completed_ms) AS completed_ms,sum(approved_ms) AS approved_ms,
+        count(*) FILTER(WHERE pending AND meeting_day < ${today}) AS pending_count,
+        count(DISTINCT meeting_day) AS meeting_count,
+        count(*) AS session_count,max(meeting_day) AS last_attended_day
+      FROM credited GROUP BY student_id
     )
     SELECT u.id::text AS id,
       CASE WHEN u.first_name IS NULL THEN u.external_id ELSE '' END AS "externalId",
