@@ -1,0 +1,85 @@
+import {createHash} from 'node:crypto';
+import type {PublishTarget} from './sheets-publisher.js';
+import type {SeasonalSnapshot} from './sheets-snapshot.js';
+
+type Value=string|number|{formula:string};
+export type ReportSeason={label:string;from:string;to:string;rosterTitle:string;dailyTitle:string;state:'Sample'|'Active'|'Archived'};
+export type ReportPlan={reportId:number;reportTitle:string;indexId:number;indexTitle:string;ownership:string;seasons:ReportSeason[];defaultSeason:string};
+const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
+const serial=(day:string)=>Date.parse(day+'T00:00:00Z')/86_400_000+25569;
+const quote=(s:string)=>"'"+s.replaceAll("'","''")+"'";
+const formula=(s:string)=>({formula:s});
+const cell=(v:Value)=>({userEnteredValue:typeof v==='object'?{formulaValue:v.formula}:typeof v==='number'?{numberValue:v}:{stringValue:v}});
+
+// Stable and separate from both live tabs and the previous synthetic pair.
+// A sample revision gets its own report/index, so older rehearsals are intact.
+export function sampleReportPlan(t:PublishTarget,s:SeasonalSnapshot):ReportPlan{
+  const used=new Set([t.rosterTabId,t.dailyHoursTabId]);
+  const next=(kind:string)=>{
+    let id=(parseInt(digest('stark-sample-report-v1:'+t.seasonId+':'+kind).slice(0,8),16)&0x7fffffff)||1;
+    while(used.has(id))id=id===2147483647?1:id+1;
+    used.add(id);return id;
+  };
+  return {reportId:next('report'),reportTitle:t.seasonLabel+' Hours report',indexId:next('index'),indexTitle:t.seasonLabel+' Seasons',
+    ownership:t.seasonId+':report-v1',defaultSeason:t.seasonLabel,
+    seasons:[{label:t.seasonLabel,from:s.from,to:s.to,rosterTitle:t.seasonLabel+' Roster',dailyTitle:t.seasonLabel+' Daily hours',state:'Sample'}]};
+}
+export function reportIndex(plan:ReportPlan){
+  const rows: (string|number)[][]=[['Season','From','To','Roster tab','Daily hours tab','State'],
+    ...plan.seasons.map(s=>[s.label,serial(s.from),serial(s.to),s.rosterTitle,s.dailyTitle,s.state])];
+  return {id:plan.indexId,title:plan.indexTitle,ownership:plan.ownership+':index',columns:6,rows,
+    marker:digest(JSON.stringify([plan.ownership,plan.indexId,plan.indexTitle,rows]))};
+}
+const dateFormat={numberFormat:{type:'DATE',pattern:'yyyy-mm-dd'}};
+const numberFormat={numberFormat:{type:'NUMBER',pattern:'0.00'}};
+const textFormat={numberFormat:{type:'TEXT',pattern:'@'}};
+const range=(sheetId:number,startRowIndex:number,endRowIndex:number,startColumnIndex:number,endColumnIndex:number)=>
+  ({sheetId,startRowIndex,endRowIndex,startColumnIndex,endColumnIndex});
+const format=(r:ReturnType<typeof range>,userEnteredFormat:unknown,fields:string)=>({repeatCell:{range:r,cell:{userEnteredFormat},fields}});
+const rowsRequest=(sheetId:number,rows:Value[][])=>({updateCells:{start:{sheetId,rowIndex:0,columnIndex:0},
+  rows:rows.map(row=>({values:row.map(cell)})),fields:'userEnteredValue'}});
+const addSheet=(sheetId:number,title:string,rowCount:number,columnCount:number,frozenRowCount:number)=>({addSheet:{properties:{sheetId,title,gridProperties:{rowCount,columnCount,frozenRowCount}}}});
+const metadata=(sheetId:number,key:string,value:string)=>({createDeveloperMetadata:{developerMetadata:{metadataKey:key,metadataValue:value,visibility:'PROJECT',location:{sheetId}}}});
+const dateValidation=(id:number)=>({setDataValidation:{range:range(id,2,4,1,2),rule:{condition:{type:'DATE_IS_VALID'},strict:true}}});
+
+// The report is initially populated once. All student IDs and tab aliases
+// come from literal cells; only application-owned formula strings can execute.
+export function starterReportRequests(plan:ReportPlan,email:string){
+  const index=reportIndex(plan),ir=quote(index.title),id=plan.reportId;
+  const lookup=(column:number)=>`VLOOKUP($B$2,${ir}!$A$2:$F,${column},FALSE)`;
+  const indirect=(column:number,ref:string)=>`INDIRECT("'"&SUBSTITUTE(${lookup(column)},"'","''")&"'!${ref}")`;
+  const roster=indirect(4,'A5:F'),daily=indirect(5,'A5:C'),dailyDates=indirect(5,'B5:B');
+  const status=`=IF(OR($B$2="",IFERROR(ISNA(${lookup(2)}),TRUE)),"Choose a listed season",IFERROR(IF(AND(ISNUMBER($B$3),ISNUMBER($B$4),$B$3=INT($B$3),$B$4=INT($B$4),$B$3<=$B$4,$B$3>=${lookup(2)},$B$4<=${lookup(3)}),"Ready","Choose valid dates within the season"),"Choose valid dates within the season"))`;
+  const out=`=IF($B$6<>"Ready","",IFERROR(LET(rosterRows,${roster},dailyRows,${daily},IF(COUNTA(INDEX(rosterRows,0,1))=0,"No students for these dates",LET(selectedRoster,FILTER(rosterRows,INDEX(rosterRows,0,1)<>""),studentIDs,INDEX(selectedRoster,0,1),dailyIDs,INDEX(dailyRows,0,1),meetingDates,INDEX(dailyRows,0,2),creditedHours,INDEX(dailyRows,0,3),matches,MAP(studentIDs,LAMBDA(studentID,IFNA(ROWS(FILTER(dailyIDs,ARRAYFORMULA(EXACT(dailyIDs,studentID)),meetingDates>=$B$3,meetingDates<=$B$4)),0))),totals,MAP(studentIDs,LAMBDA(studentID,IFNA(SUM(FILTER(creditedHours,ARRAYFORMULA(EXACT(dailyIDs,studentID)),meetingDates>=$B$3,meetingDates<=$B$4)),0))),IFNA(FILTER(HSTACK(selectedRoster,totals),(INDEX(selectedRoster,0,6)="Active")+(matches>0)),"No students for these dates")))),"Report unavailable; check the selected season tabs"))`;
+  const reportRows:Value[][]=[
+    ['Hours report'],['Season',plan.defaultSeason],['From',formula(`=IFERROR(${lookup(2)},"")`)],
+    ['To',formula(`=IFERROR(MAX(${lookup(2)},MIN(${lookup(3)},MAX(${dailyDates}))),"")`)],
+    ['Last synced (Central)',formula(`=IFERROR(${lookup(6)}&" • "&${indirect(4,'B3')},"Not available")`)],
+    ['Range',formula(status)],['Change Season, From and To to calculate totals'],
+    ['Student ID','First name','Last name','Preferred name','Graduation year','Status','Total hours'],
+    [formula(out)]
+  ];
+  const indexRows=Math.max(100,index.rows.length);
+  return [
+    addSheet(index.id,index.title,indexRows,index.columns,1),
+    metadata(index.id,'stark.season.dataset',index.ownership),
+    metadata(index.id,'stark.snapshot',index.marker),
+    {addProtectedRange:{protectedRange:{range:{sheetId:index.id},description:'STARK managed season lookup',warningOnly:false,editors:{users:[email]}}}},
+    rowsRequest(index.id,index.rows),
+    format(range(index.id,1,indexRows,1,3),dateFormat,'userEnteredFormat.numberFormat'),
+    format(range(index.id,0,1,0,6),{textFormat:{bold:true}},'userEnteredFormat.textFormat.bold'),
+    addSheet(id,plan.reportTitle,1000,7,8),
+    metadata(id,'stark.season.dataset',plan.ownership+':report'),
+    rowsRequest(id,reportRows),
+    {setDataValidation:{range:range(id,1,2,1,2),rule:{condition:{type:'ONE_OF_RANGE',values:[{userEnteredValue:`=${ir}!$A$2:$A`}]},strict:true,showCustomUi:true}}},
+    dateValidation(id),
+    format(range(id,2,4,1,2),dateFormat,'userEnteredFormat.numberFormat'),
+    format(range(id,8,1000,0,1),textFormat,'userEnteredFormat.numberFormat'),
+    format(range(id,8,1000,6,7),numberFormat,'userEnteredFormat.numberFormat'),
+    format(range(id,7,8,0,7),{textFormat:{bold:true}},'userEnteredFormat.textFormat.bold'),
+    format(range(id,0,1,0,2),{textFormat:{bold:true,fontSize:14}},'userEnteredFormat.textFormat'),
+    {updateDimensionProperties:{range:{sheetId:id,dimension:'COLUMNS',startIndex:0,endIndex:1},properties:{pixelSize:190},fields:'pixelSize'}},
+    {updateDimensionProperties:{range:{sheetId:id,dimension:'COLUMNS',startIndex:1,endIndex:2},properties:{pixelSize:250},fields:'pixelSize'}},
+    {updateDimensionProperties:{range:{sheetId:id,dimension:'COLUMNS',startIndex:2,endIndex:7},properties:{pixelSize:135},fields:'pixelSize'}},
+  ];
+}

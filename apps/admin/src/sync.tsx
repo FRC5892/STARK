@@ -29,6 +29,7 @@ const verificationDetails:Record<string,string>={
   write_unconfirmed_marker:'The sample sync record could not be matched',
   write_unconfirmed_protection:'The sample tabs’ protection could not be confirmed',
   write_unconfirmed_editors:'The sample tabs have unexpected permitted editors',
+  write_unconfirmed_report:'The sample report or season lookup could not be confirmed',
   write_unconfirmed_owner:'Could not verify the workbook owner. Check that Google Drive API is enabled',
 };
 const formatDay=(day:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(day+'T00:00:00Z'));
@@ -116,7 +117,7 @@ function GoogleConfiguration(){
         <DataList.Item><DataList.Label>Last sample sync</DataList.Label><DataList.Value>{sample?.lastSuccessfulAt?<AdminTimestamp value={sample.lastSuccessfulAt}/>: 'Never'}</DataList.Value></DataList.Item>
       </DataList.Root>:<Text size="2" color="gray">No configuration saved. Select Edit for setup instructions</Text>}
     <Text size="2" color="gray">Sample data only. Real student sync is off</Text>
-    {sample?.state==='succeeded'&&<Text size="2" color="green" role="status">Sample roster and daily hours synced</Text>}
+    {sample?.state==='succeeded'&&<Text size="2" color="green" role="status">Sample data synced</Text>}
     {sampleBusy&&<Text size="2" color="gray" role="status">Sample sync in progress…</Text>}
     {sample?.error&&!sampleBusy&&<Text size="2" color="red" role="status">{sampleErrors[sample.error]??(verificationDetails[sample.error]?verificationDetails[sample.error]+'. Select Sync to check again without writing':'Sample sync failed. Try again')}</Text>}
     {syncError&&<AdminError>{syncError}</AdminError>}
@@ -127,7 +128,7 @@ function GoogleConfiguration(){
       <AdminPrimaryButton size="3" disabled={!current||!sample||!serviceAccountEmail||config.isError||checking||sampleBusy}
         onClick={()=>requestConfirmation({title:sampleUnconfirmed?'Check sample sync':'Sync sample data',
           description:sampleUnconfirmed?'Check whether the previous sample completed. No cells will be written':
-            `Write 3 sample students and 2 daily totals to two protected tabs in the saved disposable spreadsheet: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
+            `Write 3 sample students and 2 daily totals to protected tabs in the saved disposable spreadsheet, and create an editable Hours report and protected season lookup once: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
           action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':'Sync'}</AdminPrimaryButton>
     </Flex>
     {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}

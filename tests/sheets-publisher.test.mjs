@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {generateKeyPairSync} from 'node:crypto';
 import test from 'node:test';
 import {publishSeasonalSnapshot,snapshotMarker} from '../apps/server/dist/sheets-publisher.js';
+import {sampleReportPlan,starterReportRequests} from '../apps/server/dist/sheets-report.js';
 
 const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
 const email='sample@fixture.iam.gserviceaccount.com';
@@ -50,7 +51,7 @@ function google({sheets=[structuredClone(other)],failure,ownerResponse={id:workb
       if(failure==='read-denied')return new Response('private provider error',{status:403});
       const ranges=parsed.searchParams.getAll('ranges');
       if(ranges.length){
-        assert.equal(ranges.length,2);
+        assert.ok(ranges.length>=1&&ranges.length<=4);
         assert.ok(parsed.searchParams.get('fields').includes('developerMetadata'));
         return Response.json({spreadsheetId:workbookId,sheets:sheets.filter(s=>ranges.includes("'"+s.properties.title.replaceAll("'","''")+"'"))});
       }
@@ -83,11 +84,18 @@ function google({sheets=[structuredClone(other)],failure,ownerResponse={id:workb
         const p=request.updateSheetProperties.properties;byId(p.sheetId).properties.gridProperties.rowCount=p.gridProperties.rowCount;
       }else if(request.updateCells){
         const u=request.updateCells;
-        assert.equal(u.fields,'userEnteredValue');assert.equal(u.range.startRowIndex,0);
-        assert.equal(u.range.endRowIndex,byId(u.range.sheetId).properties.gridProperties.rowCount);
-        cellWrites.set(u.range.sheetId,u.rows);
+        assert.equal(u.fields,'userEnteredValue');
+        if(u.range){
+          assert.equal(u.range.startRowIndex,0);
+          assert.equal(u.range.endRowIndex,byId(u.range.sheetId).properties.gridProperties.rowCount);
+          cellWrites.set(u.range.sheetId,u.rows);
+        }else{
+          assert.equal(u.start.rowIndex,0);assert.equal(u.start.columnIndex,0);
+          assert.ok(byId(u.start.sheetId));cellWrites.set(u.start.sheetId,u.rows);
+        }
       }else if(request.repeatCell){assert.ok(byId(request.repeatCell.range.sheetId));}
       else if(request.autoResizeDimensions){assert.ok(byId(request.autoResizeDimensions.dimensions.sheetId));}
+      else if(request.setDataValidation||request.updateDimensionProperties){assert.ok(byId((request.setDataValidation??request.updateDimensionProperties).range.sheetId));}
       else assert.fail('unexpected mutation');
     }
     if(failure==='lost-after')throw new Error('ambiguous');
@@ -275,4 +283,78 @@ test('owner metadata denied, missing, unrelated or shared-drive ownership never 
     assert.equal(await publishSeasonalSnapshot(credentials,refresh,snapshot,g.fetcher),'owner_verification_unavailable');
     assert.equal(g.writes,1);
   }
+});
+
+
+test('sample report and protected season lookup are created atomically once, then never rewritten',async()=>{
+  const g=google(),t=target(),plan=sampleReportPlan(t,snapshot);
+  // Rehearse upgrade from the already published two-tab snapshot.
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher),'published');
+  const refreshed=target({mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'});
+  assert.equal(await publishSeasonalSnapshot(credentials,refreshed,snapshot,g.fetcher,false,true),'published');
+  assert.equal(g.writes,2);assert.equal(g.sheets.length,5);
+  const report=g.sheets.find(s=>s.properties.sheetId===plan.reportId);
+  const index=g.sheets.find(s=>s.properties.sheetId===plan.indexId);
+  assert.equal(report.protectedRanges.length,0);
+  assert.equal(index.protectedRanges.length,1);
+  const reportRows=g.cellWrites.get(plan.reportId),indexRows=g.cellWrites.get(plan.indexId);
+  assert.equal(indexRows[1].values[0].userEnteredValue.stringValue,t.seasonLabel);
+  assert.equal(indexRows[1].values[1].userEnteredValue.numberValue,46388);
+  assert.match(reportRows[8].values[0].userEnteredValue.formulaValue,/ARRAYFORMULA\(EXACT\(dailyIDs,studentID\)\)/);
+  assert.match(reportRows[8].values[0].userEnteredValue.formulaValue,/meetingDates>=\$B\$3,meetingDates<=\$B\$4/);
+  assert.match(reportRows[8].values[0].userEnteredValue.formulaValue,/INDEX\(selectedRoster,0,6\)="Active"/);
+  assert.ok(!reportRows[8].values[0].userEnteredValue.formulaValue.includes('ROUND('));
+  assert.ok(g.lastBatch.some(r=>r.setDataValidation?.rule.condition.type==='ONE_OF_RANGE'));
+  assert.ok(g.lastBatch.some(r=>r.setDataValidation?.rule.condition.type==='DATE_IS_VALID'));
+  // Simulate staff's changed dates and notes. No readback of or writes to them.
+  reportRows[2].values[1].userEnteredValue={numberValue:46389};
+  reportRows[10]={values:[{userEnteredValue:{stringValue:'Staff notes'}}]};
+  const saved=structuredClone(reportRows);
+  report.properties.title='Staff renamed report';
+  const next=target({mode:'refresh',previousMarker:refreshed.marker,publishedAt:'2027-01-06T07:00:00.000Z'});
+  assert.equal(await publishSeasonalSnapshot(credentials,next,snapshot,g.fetcher,false,true),'published');
+  assert.equal(g.writes,3);assert.equal(g.sheets.length,5);
+  assert.deepEqual(g.cellWrites.get(plan.reportId),saved);
+  assert.equal(report.properties.title,'Staff renamed report');
+  assert.deepEqual(g.cellWrites.get(plan.indexId),indexRows);
+  assert.equal(g.lastBatch.filter(r=>r.addSheet).length,0);
+  assert.equal(await publishSeasonalSnapshot(credentials,next,snapshot,g.fetcher,true,true),'published');
+  assert.equal(g.writes,3);
+  g.sheets.splice(g.sheets.indexOf(report),1);
+  const later=target({mode:'refresh',previousMarker:next.marker,publishedAt:'2027-01-07T07:00:00.000Z'});
+  assert.equal(await publishSeasonalSnapshot(credentials,later,snapshot,g.fetcher,false,true),'published');
+  assert.equal(g.sheets.some(s=>s.properties.sheetId===plan.reportId),false);
+  assert.equal(g.writes,4);
+});
+
+test('report creation is collision-safe and handles a lost response without repeating the batch',async()=>{
+  const t=target(),plan=sampleReportPlan(t,snapshot);
+  for(const title of [plan.reportTitle,plan.indexTitle]){
+    const conflict=google({sheets:[{...other,properties:{...other.properties,title}}]});
+    assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,conflict.fetcher,false,true),'target_conflict');
+    assert.equal(conflict.writes,0);
+  }
+  const g=google({failure:'lost-after'});
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,true),'published');
+  assert.equal(g.writes,1);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true,true),'published');
+  g.sheets.find(s=>s.properties.sheetId===plan.indexId).protectedRanges=[];
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,true,true),'write_unconfirmed_protection');
+  assert.equal(g.writes,1);
+});
+
+test('starter formulas are reusable for several seasons and never interpolate user text into formulas',()=>{
+  const t=target({seasonLabel:"2027 School's = example"}),plan=sampleReportPlan(t,snapshot);
+  const otherSeason={...plan.seasons[0],label:'2026',from:'2026-01-01',to:'2026-06-01',rosterTitle:'2026 Roster',dailyTitle:'2026 Daily hours',state:'Archived'};
+  plan.seasons.unshift(otherSeason);
+  const requests=starterReportRequests(plan,email);
+  const report=requests.find(r=>r.updateCells?.start.sheetId===plan.reportId).updateCells.rows;
+  const index=requests.find(r=>r.updateCells?.start.sheetId===plan.indexId).updateCells.rows;
+  assert.equal(index.length,3);
+  assert.equal(index[2].values[0].userEnteredValue.stringValue,t.seasonLabel);
+  assert.equal(report[1].values[1].userEnteredValue.stringValue,t.seasonLabel);
+  const f=report[8].values[0].userEnteredValue.formulaValue;
+  assert.ok(f.includes("School''s"));
+  assert.ok(f.includes("VLOOKUP($B$2"));
+  assert.ok(!f.includes('2026 Roster'));
 });

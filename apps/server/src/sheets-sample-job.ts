@@ -10,7 +10,7 @@ type Connection={id:string;revision:number;workbookId:string};
 type Run={id:string;attempt:number;state:string;startedAt:Date|null;finishedAt:Date|null;leaseUntil:Date|null;snapshotMarker:string|null;
   rosterTabId:number|null;dailyHoursTabId:number|null;errorCode:string|null};
 export type SampleTransport=(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,verifyOnly:boolean)=>Promise<PublishResult>;
-export const sampleTransport:SampleTransport=(credentials,target,snapshot,verifyOnly)=>publishSeasonalSnapshot(credentials,target,snapshot,fetch,verifyOnly);
+export const sampleTransport:SampleTransport=(credentials,target,snapshot,verifyOnly)=>publishSeasonalSnapshot(credentials,target,snapshot,fetch,verifyOnly,true);
 // Allow two bounded owner-metadata lookups plus Sheets requests.
 const leaseMs=120_000;
 
