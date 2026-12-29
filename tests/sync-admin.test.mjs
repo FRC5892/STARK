@@ -192,3 +192,62 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     await db.close();
   }
 });
+
+test('Live Admin routes require explicit school approval, exact audience, fresh scope and System Admin access',async()=>{
+  const db=createDatabase(process.env.DATABASE_URL);
+  const {Student,User,SheetSyncConnection,SheetSyncSeason,SheetSyncRun,DataTransferAudit}=db.orm.public;
+  const origin='http://localhost:3000';
+  const actor=await User.create({email:'live-admin@example.test',googleSubject:'synthetic-live-admin',role:'SYSTEM_ADMIN',displayName:'Sample Admin'});
+  const student=await Student.create({externalId:'07777777777777',firstName:'Synthetic',lastName:'Student'});
+  const workbookId='synthetic_live_admin';
+  const approval={workbookId,ownerEmail:'owner@example.test',members:[{email:'reader@example.test',role:'reader'}]};
+  let reads=0,writes=0,verification='audience_verified';
+  const app=express();
+  app.use((req,_res,next)=>{const role=req.get('x-test-role');if(role)req.user={id:actor.id,role,email:actor.email,displayName:actor.displayName};next();});
+  app.use('/sync',createSyncAdmin(db,origin,undefined,undefined,undefined,undefined,()=>new Date('2027-01-02T08:00:00Z'),{
+    discover:async(_credentials,id)=>{reads++;assert.equal(id,workbookId);return {approval};},
+    verify:async(_credentials,id,value)=>{assert.equal(id,workbookId);assert.deepEqual(value,approval);return verification;},
+    publish:async(_credentials,target,snapshot,approved,verifyOnly)=>{writes++;assert.deepEqual(approved,approval);assert.equal(target.workbookId,workbookId);assert.ok(snapshot.roster.some(s=>s.studentId===student.externalId));assert.equal(verifyOnly,false);return 'published';}
+  }));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  const base='http://127.0.0.1:'+server.address().port+'/sync';
+  const call=(path,{role='SYSTEM_ADMIN',body,method=body?'POST':'GET',requestOrigin=origin}={})=>fetch(base+path,{method,headers:{...(role?{'x-test-role':role}:{}),...(body?{'Content-Type':'application/json',Origin:requestOrigin}:{})},body:body?JSON.stringify(body):undefined});
+  try{
+    const created=await call('/configuration',{method:'PUT',body:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+workbookId+'/edit',seasonLabel:'2027',from:'2027-01-01',to:'2027-06-30',expectedRevision:null}});
+    assert.equal(created.status,200,await created.clone().text());
+    const configuration=await created.json();assert.equal(configuration.publicationAvailable,true);assert.equal(configuration.live,null);
+    const draft=configuration.draft;
+    const scope={kind:'draft',seasonId:draft.seasonId,expectedRevision:draft.revision};
+    assert.equal((await call('/live/audience',{role:null,body:scope})).status,401);
+    assert.equal((await call('/live/audience',{role:'MENTOR',body:scope})).status,403);
+    assert.equal((await call('/live/audience',{body:scope,requestOrigin:'https://evil.test'})).status,403);
+    assert.equal((await call('/live/audience',{body:{...scope,expectedRevision:99}})).status,409);
+    assert.equal(reads,0);
+    const discovered=await call('/live/audience',{body:scope});
+    assert.equal(discovered.status,200);assert.deepEqual(await discovered.json(),{approval});assert.equal(discovered.headers.get('cache-control'),'no-store');
+    const confirmation={seasonId:draft.seasonId,expectedRevision:draft.revision,approval,confirmFinal:false,confirmSchoolApproval:true};
+    assert.equal((await call('/live/activate',{body:{...confirmation,confirmSchoolApproval:false}})).status,400);
+    assert.equal((await call('/live/activate',{body:{...confirmation,seasonId:'266cd78b-12de-4cbb-9b84-6ca04052e494'}})).status,409);
+    verification='audience_mismatch';assert.equal((await call('/live/activate',{body:confirmation})).status,409);
+    verification='audience_verified';
+    const activated=await call('/live/activate',{body:confirmation});assert.equal(activated.status,200,await activated.clone().text());
+    const live=(await activated.json()).live;assert.equal(live.enabled,true);assert.equal(writes,0);assert.equal(live.lastSuccessfulAt,null);
+    const config=await (await call('/configuration')).json();assert.equal(config.draft,null);assert.deepEqual(config.live,live);
+    assert.ok(!JSON.stringify(config).includes(approval.ownerEmail));
+    assert.equal((await call('/live/sync',{role:'MENTOR',body:{expectedRevision:live.revision}})).status,403);
+    const sync=await call('/live/sync',{body:{expectedRevision:live.revision}});assert.equal(sync.status,200,await sync.clone().text());
+    const synced=(await sync.json()).live;assert.equal(synced.state,'succeeded');assert.equal(writes,1);assert.ok(synced.lastSuccessfulAt);
+    const paused=await call('/live/pause',{body:{expectedRevision:live.revision}});assert.equal(paused.status,200);
+    const halted=(await paused.json()).live;assert.equal(halted.enabled,false);
+    assert.equal((await call('/live/sync',{body:{expectedRevision:halted.revision}})).status,200);assert.equal(writes,1);
+    const resumed=await call('/live/resume',{body:{expectedRevision:halted.revision,approval,confirmSchoolApproval:true}});assert.equal(resumed.status,200);
+    assert.equal((await resumed.json()).live.enabled,true);
+    const history=await (await call('/history')).json();
+    assert.ok(history.logs.some(r=>r.action==='SHEETS_LIVE_SUCCEEDED'));assert.ok(!JSON.stringify(history).includes(student.externalId));
+  }finally{
+    await new Promise(resolve=>server.close(resolve));
+    const connection=await SheetSyncConnection.where({workbookId}).first();
+    if(connection){await SheetSyncRun.where({connectionId:connection.id}).deleteAll();await SheetSyncSeason.where({connectionId:connection.id}).deleteAll();await SheetSyncConnection.where({id:connection.id}).deleteFirst();}
+    await DataTransferAudit.where({actorId:actor.id}).deleteAll();await User.where({id:actor.id}).deleteFirst();await Student.where({id:student.id}).deleteFirst();await db.close();
+  }
+});
