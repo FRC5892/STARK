@@ -573,7 +573,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   });
   await page.goto('/admin/?view=reports');
   const nav=page.getByRole('navigation',{name:'Attendance navigation'});
-  await expect(nav.getByRole('radio',{name:'Student totals'})).toBeChecked();
+  await expect(nav.getByRole('radio',{name:'Totals'})).toBeChecked();
   await expect(page.getByText('Sage Example',{exact:true})).toBeVisible();
   expect(requests).toHaveLength(0);
   const dayTab=nav.getByRole('radio',{name:'By day'});
@@ -586,7 +586,14 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await expect(latest.getByText('Complete',{exact:true})).toHaveCount(2);
   await expect(report.getByText('Sage Example')).toHaveCount(0);
   await expect(report.getByRole('button',{name:'Hours filters'})).toHaveCount(0);
-  await expect(report.getByRole('button',{name:'Today',exact:true})).toBeDisabled();
+  const todayButton=report.getByRole('button',{name:'Today',exact:true});
+  const datePicker=report.getByRole('button',{name:/Choose date/});
+  await expect(todayButton).toBeDisabled();
+  const dateBounds=(await datePicker.boundingBox())!,todayBounds=(await todayButton.boundingBox())!;
+  expect(Math.abs(dateBounds.y-todayBounds.y)).toBeLessThanOrEqual(1);
+  expect(todayBounds.x-(dateBounds.x+dateBounds.width)).toBeGreaterThan(0);
+  expect(todayBounds.x-(dateBounds.x+dateBounds.width)).toBeLessThanOrEqual(16);
+  expect(todayBounds.height).toBe(dateBounds.height);
   expect(requests).toEqual([['2026-12-21','2026-12-21','1']]);
   expect(totalsReads).toBe(1);
   expect(months).toHaveLength(0);
@@ -637,7 +644,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await expect(report.getByRole('region',{name:'Dec 18, 2026'})).toBeVisible();
   await report.getByRole('button',{name:'Today',exact:true}).click();
   await expect(latest.getByText('3 attendees',{exact:true})).toBeVisible();
-  await nav.getByRole('radio',{name:'Student totals'}).click();
+  await nav.getByRole('radio',{name:'Totals'}).click();
   await expect(page.getByRole('region',{name:'Attendance hours'}).getByLabel('From',{exact:true})).toHaveValue('2026-12-01');
   await expect(page.getByRole('button',{name:'Hours filters'})).toBeVisible();
 });

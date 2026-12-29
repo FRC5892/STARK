@@ -126,11 +126,11 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     <AdminSectionNavigation label="Attendance" value={view} onValueChange={next=>{
       if(next==='students'||next==='days'){setView(next);setPage(1);}
     }}>
-      <SegmentedControl.Item value="students">Student totals</SegmentedControl.Item>
+      <SegmentedControl.Item value="students">Totals</SegmentedControl.Item>
       <SegmentedControl.Item value="days">By day</SegmentedControl.Item>
     </AdminSectionNavigation>
     <Flex asChild direction="column" gap="4"><section aria-label={byDay?'Attendance by day':'Attendance hours'}>
-    {byDay?<Flex justify="between" align="center" gap="2" wrap="wrap">
+    {byDay?<Flex align="center" gap="2" wrap="wrap">
       <AttendanceCalendarPicker day={day} onChange={selectDay}/>
       <AdminButton size="3" disabled={day===defaultRange().to} onClick={()=>selectDay(defaultRange().to)}>Today</AdminButton>
     </Flex>:<Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
