@@ -125,8 +125,8 @@ for(const width of [320,1100]){
   });
 }
 
-test('all four tabs fit or scroll within the phone shell with a pending count',async({page})=>{
-  await page.setViewportSize({width:320,height:844});
+for(const width of [305,320])test('all four tabs fit or scroll within the phone shell at '+width+'px with a pending count',async({page})=>{
+  await page.setViewportSize({width,height:844});
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'a',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN'}}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:25}}));
   await page.route('**/api/v1/admin/attendance/reviews?*',route=>route.fulfill({json:{reviews:[],hasMore:false}}));
@@ -138,8 +138,21 @@ test('all four tabs fit or scroll within the phone shell with a pending count',a
     await expect(link).toBeVisible();
     await expect(link).toHaveAccessibleName(name);
   }
-  await expect(nav.getByRole('link',{name:'Settings',exact:true})).toBeInViewport({ratio:0.9});
   await expect(page.getByRole('navigation',{name:'Settings navigation'})).toHaveCount(0);
   await expect(nav.getByRole('link',{name:/Pending/})).toContainText('25');
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  // Font metrics vary by browser/OS. The stock tab bar may scroll
+  // horizontally, but every link must be reachable in the viewport.
+  const tabList=nav.getByRole('list');
+  await expect(tabList).toHaveCSS('overflow-x','auto');
+  for(const link of await nav.getByRole('link').all()){
+    await link.scrollIntoViewIfNeeded();
+    await link.focus();
+    await expect(link).toBeInViewport({ratio:0.99});
+    await expect(link).toBeFocused();
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[]}}));
+  await nav.getByRole('link',{name:'Settings',exact:true}).press('Enter');
+  await expect(page).toHaveURL(/view=admins/);
+  await expect(page.getByRole('radio',{name:'Users',exact:true})).toBeVisible();
 });
