@@ -126,7 +126,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     <AdminSectionNavigation label="Attendance" value={view} onValueChange={next=>{
       if(next==='students'||next==='days'){setView(next);setPage(1);}
     }}>
-      <SegmentedControl.Item value="students">Totals</SegmentedControl.Item>
+      <SegmentedControl.Item value="students">Total hours</SegmentedControl.Item>
       <SegmentedControl.Item value="days">By day</SegmentedControl.Item>
     </AdminSectionNavigation>
     <Flex asChild direction="column" gap="4"><section aria-label={byDay?'Attendance by day':'Attendance hours'}>
