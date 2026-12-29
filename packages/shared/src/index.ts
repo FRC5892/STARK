@@ -12,3 +12,4 @@ export * from './student-identity.js';
 export * from './report-filters.js';
 
 export { isPilotId, isTestStudentId, pilotIds, pilotStudentNames, pilotStudentName } from './barcode-pilot.js';
+export * from './calendar.js';

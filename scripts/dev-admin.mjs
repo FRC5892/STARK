@@ -72,6 +72,30 @@ async function installFixtures(context, origin, role) {
         return reply({resolved:selected.length});
       }
     }
+    if(path==='admin/attendance/reports/days/calendar'&&method==='GET'){
+      const month=url.searchParams.get('month');
+      const days=[...new Set(reviews.filter(row=>row.meetingDay.startsWith(month)&&row.decision?.kind!=='stray_scan').map(row=>row.meetingDay))].sort();
+      return reply({days:days.map(day=>({id:day,day}))});
+    }
+    if(path==='admin/attendance/reports/days'&&method==='GET'){
+      const from=url.searchParams.get('from'),to=url.searchParams.get('to');
+      const grouped=new Map();
+      for(const session of reviews){
+        if(session.meetingDay<from||session.meetingDay>to||session.decision?.kind==='stray_scan')continue;
+        const id=session.meetingDay+':'+session.studentId;
+        const student=students.find(row=>row.id===session.studentId);
+        const row=grouped.get(id)??{id,studentId:session.studentId,studentName:[student.preferredName||student.firstName,student.lastName].filter(Boolean).join(' '),
+          meetingDay:session.meetingDay,totalMs:0,sessionCount:0,status:'recorded'};
+        row.totalMs+=(session.decision?.hours??0)*3600000;
+        row.sessionCount++;
+        if(!session.decision)row.status='missed_checkout';
+        grouped.set(id,row);
+      }
+      const rows=[...grouped.values()].sort((a,b)=>b.meetingDay.localeCompare(a.meetingDay)||a.studentName.localeCompare(b.studentName));
+      const page=Number(url.searchParams.get('page')??1);
+      const entries=rows.slice((page-1)*25,page*25).map(row=>({...row,attendeeCount:rows.filter(other=>other.meetingDay===row.meetingDay).length,checkedInCount:0}));
+      return reply({entries,hasMore:rows.length>page*25});
+    }
     if(path==='admin/attendance/reports'&&method==='GET'){
       const from=url.searchParams.get('from'),to=url.searchParams.get('to');
       const rows=students.filter(student=>student.active).map(student=>{

@@ -9,6 +9,8 @@ export const kiosksResource='kiosks';
 export const pendingReviewsResource='pendingReviews';
 export const resolvedReviewsResource='resolvedReviews';
 export const attendanceReportsResource='attendanceReports';
+export const attendanceDaysResource='attendanceDays';
+export const attendanceCalendarResource='attendanceCalendar';
 // This client belongs to the current document. Never persist private lists.
 export const adminQueryClient=new QueryClient();
 const retryableStatuses=new Set([408,502,503,504]);
@@ -77,8 +79,15 @@ export function useReviewPage<RecordType extends RaRecord>(resolved:boolean,page
     {pagination:{page,perPage:25}},adminListOptions);
 }
 
-export function useAttendanceReportPage<RecordType extends RaRecord>(range:{from:string;to:string;search?:string;sort?:ReportSort;minHours?:string;maxHours?:string},page:number) {
-  return useGetList<RecordType>(attendanceReportsResource,{filter:range,pagination:{page,perPage:25}},adminListOptions);
+export function useAttendanceReportPage<RecordType extends RaRecord>(range:{from:string;to:string;search?:string;sort?:ReportSort;minHours?:string;maxHours?:string},page:number,enabled=true) {
+  return useGetList<RecordType>(attendanceReportsResource,{filter:range,pagination:{page,perPage:25}},{...adminListOptions,enabled});
+}
+export function useAttendanceDayPage<RecordType extends RaRecord>(range:{from:string;to:string},page:number,enabled=true){
+  return useGetList<RecordType>(attendanceDaysResource,{filter:range,pagination:{page,perPage:25}},{...adminListOptions,enabled});
+}
+
+export function useAttendanceCalendar(month:string){
+  return useGetList<{id:string;day:string}>(attendanceCalendarResource,{filter:{month},pagination:{page:1,perPage:31}},adminListOptions);
 }
 
 async function unsupported():Promise<never>{
@@ -107,6 +116,20 @@ export const adminDataProvider:DataProvider={
       const page=pagination?.page??1;
       const {reviews,hasMore}=await readList<{reviews:RecordType[];hasMore:boolean}>(reviewsPath+'?state='+state+'&page='+page,signal);
       return {data:reviews,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now()}};
+    }
+    if(resource===attendanceCalendarResource){
+      const month=filter?.month;
+      if(typeof month!=='string')throw new HttpError('invalid_month',400);
+      const {days}=await readList<{days:RecordType[]}>(reportsPath+'/days/calendar?'+new URLSearchParams({month}),signal);
+      return {data:days,total:days.length,meta:{loadedAt:Date.now()}};
+    }
+    if(resource===attendanceDaysResource){
+      const page=pagination?.page??1;
+      const {from,to}=filter??{};
+      if(typeof from!=='string'||typeof to!=='string')throw new HttpError('invalid_range',400);
+      const query=new URLSearchParams({from,to,page:String(page)});
+      const {entries,hasMore}=await readList<{entries:RecordType[];hasMore:boolean}>(reportsPath+'/days?'+query,signal);
+      return {data:entries,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now()}};
     }
     if(resource===attendanceReportsResource){
       const page=pagination?.page??1;
