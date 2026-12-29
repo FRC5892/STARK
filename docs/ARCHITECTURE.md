@@ -179,6 +179,10 @@ One kiosk route serves the Pi, laptop, tablet and phone. Adapt controls and the 
 
 A browser's online status is only a hint. Trust validated same-origin API responses. Reject redirects, captive-portal HTML and malformed responses. Use bounded requests and show explicit connection or authorization state rather than claiming attendance is available.
 
+## Kiosk clock
+
+Do not depend on the kiosk's own clock. A Pi 3B+ has no hardware clock and a school network may block NTP. Every `/api/v1` response carries `X-STARK-Time`, the server's epoch milliseconds on receipt. The kiosk records device time before each request and after its response, and estimates the offset from the midpoint, ignoring responses with no header or a round trip over three seconds (worst-case error 1.5 seconds, inside the server's 5-second future tolerance). Scan `capturedAt`, the 24-hour pending-request retention check, keypad confirmation expiry, Test mode expiry and pairing expiry all use the corrected time. Status loads before scanning is enabled, so the first scan already has an estimate; until any sample arrives the kiosk uses device time. The server still checks freshness and ordering against its own clock and never trusts the corrected value for authority.
+
 ## Scheduling and recovery
 
 The kiosk checks status every five visible minutes, or every five seconds while pairing and during the first two minutes waiting for activation. It refreshes on resume or reconnection, serializes status requests and retries failures with bounded backoff. The available attendance roster refreshes every 30 visible seconds and after committed attendance changes. Coalesce overlapping roster refreshes into one in-flight read and at most one trailing read; discard or abort on scope changes and when hidden or offline. Never delay a scan receipt to wait for a roster refresh. There is no WebSocket, artificial keep-alive or overlapping poll requirement.

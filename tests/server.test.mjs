@@ -63,6 +63,10 @@ test('release probe advertises the build without database work or caching', asyn
     assert.deepEqual(await response.json(), {version:'test'});
     const status = await fetch(url + '/api/v1/kiosk/status');
     assert.equal(status.headers.get('x-stark-version'), 'test');
+    // Kiosks derive their clock offset from this header on every API response.
+    const before=Date.now();
+    const serverTime=Number(status.headers.get('x-stark-time'));
+    assert.ok(Number.isSafeInteger(serverTime)&&serverTime<=Date.now()&&serverTime>=before-60_000);
     assert.equal(calls, 0);
   });
 });

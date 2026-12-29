@@ -3,7 +3,7 @@ import test from 'node:test';
 import { decideAttendanceToggle } from '../apps/server/dist/attendance.js';
 import { scanTimeIssue } from '../apps/server/dist/attendance-scan.js';
 import { studentIdSchema, studentIdFormSchema } from '../apps/server/dist/student-id-schema.js';
-import { isStudentId,maskStudentId,kioskStudentLabel,displayStudentName,officialStudentName,adminStudentLabel } from '../packages/shared/dist/index.js';
+import { isStudentId,maskStudentId,kioskStudentLabel,displayStudentName,officialStudentName,adminStudentLabel,createServerClock } from '../packages/shared/dist/index.js';
 import { makeManualProof, verifyManualProof, studentIdentityRef } from '../apps/server/dist/kiosk-manual-proof.js';
 
 const base=new Date('2026-12-22T18:00:00Z'), at=n=>new Date(base.getTime()+n*1000);
@@ -74,4 +74,30 @@ test('scan freshness shares exact day and age boundaries without imposing live r
   const yesterday=new Date(tomorrow.getTime()-1);
   assert.equal(scanTimeIssue(yesterday,yesterday,tomorrow),'meeting_day_changed');
   assert.equal(scanTimeIssue(tomorrow,yesterday,tomorrow),'meeting_day_changed');
+});
+
+test('kiosk scan time follows the server clock, not a drifted device clock',()=>{
+  let device=Date.parse('2026-12-22T17:58:00.000Z'); // Two minutes slow, as on a Pi with no clock sync.
+  const clock=createServerClock(()=>device);
+  assert.equal(clock.now(),device,'device time is used until the first server sample');
+  assert.equal(clock.synced(),false);
+  // Request sent at device t, answered 400 ms later; the server read 18:00:00.200 on receipt.
+  assert.equal(clock.observe(device,device+400,String(Date.parse('2026-12-22T18:00:00.200Z'))),true);
+  device+=400;
+  assert.equal(clock.synced(),true);
+  assert.equal(clock.offset(),120_000);
+  assert.equal(new Date(clock.now()).toISOString(),'2026-12-22T18:00:00.400Z');
+  // A corrected capture is fresh by the server's own rule; the raw device time is not.
+  const received=new Date(clock.now()+300);
+  assert.equal(scanTimeIssue(new Date(clock.now()),received,received),null);
+  assert.equal(scanTimeIssue(new Date(device),received,received),'scan_time');
+  // Slow, missing, malformed or backwards samples keep the previous estimate.
+  assert.equal(clock.observe(device,device+3_001,String(Date.parse('2026-12-22T19:00:00Z'))),false);
+  assert.equal(clock.observe(device,device+10,null),false);
+  assert.equal(clock.observe(device,device+10,'2026-12-22T19:00:00Z'),false);
+  assert.equal(clock.observe(device,device-1,String(device)),false);
+  assert.equal(clock.offset(),120_000);
+  // A fast device clock is corrected the same way.
+  assert.equal(clock.observe(device,device,String(device-90_000)),true);
+  assert.equal(clock.now(),device-90_000);
 });

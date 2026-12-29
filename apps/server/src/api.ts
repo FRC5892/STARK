@@ -14,7 +14,8 @@ export function createApiRouter({checkDatabase,version,humanAuth}:ApiOptions) {
   const v1=express.Router();
   const checkReadiness=createReadinessCheck(checkDatabase);
   api.use((_req,res,next)=>{res.set('Cache-Control','no-store');next();});
-  v1.use((_req,res,next)=>{res.set('X-STARK-Version',version);next();});
+  // Kiosks estimate their clock offset from X-STARK-Time (epoch ms at receipt).
+  v1.use((_req,res,next)=>{res.set({'X-STARK-Version':version,'X-STARK-Time':String(Date.now())});next();});
 
   // Explicit public operational probes. These don't create sessions or return user data.
   v1.get('/version',(_req,res)=>res.json({version}));

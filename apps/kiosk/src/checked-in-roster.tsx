@@ -1,6 +1,6 @@
 import { kioskStudentLabel } from './student-label.js';
 import { useEffect,useLayoutEffect,useRef,useState,type ReactNode } from 'react';
-import { appFetch } from '../../../packages/shared/src/browser-update.js';
+import { kioskFetch } from './server-time.js';
 
 export type RosterScope={kind:'test'|'live';id:string};
 type Entry={name:string|null;maskedId?:string;state:'in'|'out';changedAt:string};
@@ -44,7 +44,7 @@ export function CheckedInRoster({scope,revision,onAuthorizationChange,viewOnly=f
       let accessEnded=false;
       const timer=window.setTimeout(()=>request.abort(),8000);
       try{
-        const response=await appFetch('/api/v1/kiosk/attendance/roster',{
+        const response=await kioskFetch('/api/v1/kiosk/attendance/roster',{
           cache:'no-store',credentials:'same-origin',redirect:'error',signal:request.signal,
         });
         if(controller!==request)return;

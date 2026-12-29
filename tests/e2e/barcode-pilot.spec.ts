@@ -88,6 +88,25 @@ test('attendance confirmation clears within three seconds of showing',async({pag
   await expect(toast).toHaveCount(0,{timeout:500});
 });
 
+test('a kiosk with a wrong clock stamps scans with server time',async({page})=>{
+  // A Pi 3B+ has no hardware clock. Ten minutes of drift must not make every scan stale.
+  const serverTime=Date.parse('2026-12-22T18:00:00.000Z');
+  await page.clock.setFixedTime(serverTime-10*60_000);
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status,headers:{'x-stark-time':String(serverTime)}}));
+  const posts:{capturedAt:string}[]=[];
+  await page.route('**/api/v1/kiosk/attendance/barcode',route=>{
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
+  });
+  await page.goto('/kiosk/');
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button',{name:/Checked in/})).toBeVisible();
+  expect(posts).toHaveLength(1);
+  expect(posts[0]!.capturedAt).toBe(new Date(serverTime).toISOString());
+});
+
 test('a failed response keeps its original payload across reload; standby reconciles the saved scan',async({page})=>{
   let documents=0,reloadedIntoStandby=false;
   // Count committed documents, not network requests. An installed kiosk

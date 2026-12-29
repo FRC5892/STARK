@@ -1,5 +1,6 @@
 import { useEffect,useEffectEvent,useLayoutEffect,useRef,useState, type FormEvent } from 'react';
-import { appFetch,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { kioskFetch,serverNow } from './server-time.js';
 import { isPilotId,isTestStudentId,pilotPrefix } from '../../../packages/shared/src/barcode-pilot.js';
 import type { ManualReview,ScanPanelProps } from './scan-types.js';
 import type { useScanQueue } from './scan-queue.js';
@@ -54,7 +55,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   },[ready,modeId,manualAvailable]);
   useEffect(()=>{
     if(!manual)return;
-    const delay=review?Math.max(0,Date.parse(review.expiresAt)-Date.now()):45_000;
+    const delay=review?Math.max(0,Date.parse(review.expiresAt)-serverNow()):45_000;
     const expiry=window.setTimeout(()=>{
       lookup.current?.abort();lookup.current=null;
       setManual(false);setDigits('');setLooking(false);setReview(null);
@@ -75,7 +76,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       return;
     }
     if(review){
-      if(Date.parse(review.expiresAt)<=Date.now()){
+      if(Date.parse(review.expiresAt)<=serverNow()){
         resetLookup();setMessage('Confirmation expired · Review the ID again');return;
       }
       cancelManual();
@@ -90,7 +91,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     const timeout=window.setTimeout(()=>controller.abort(),8000);
     try{
       const scope=destination.kind==='test'?{testId:destination.id}:{activationId:destination.id};
-      const response=await appFetch('/api/v1/kiosk/attendance/manual/preview',{
+      const response=await kioskFetch('/api/v1/kiosk/attendance/manual/preview',{
         method:'POST',cache:'no-store',redirect:'error',credentials:'same-origin',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({...scope,externalId:id}),signal:controller.signal,
       });
@@ -99,7 +100,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       if(!response.ok)throw new Error('Unable to review ID');
       const data:unknown=await response.json();
       if(lookup.current!==controller)return;
-      if(!isManualReview(data)||Date.parse(data.expiresAt)<=Date.now())throw new Error('Invalid or expired review');
+      if(!isManualReview(data)||Date.parse(data.expiresAt)<=serverNow())throw new Error('Invalid or expired review');
       setReview(data);
     }catch{
       if(lookup.current===controller)setMessage('Could not review the ID · Press Enter to retry');

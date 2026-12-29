@@ -1,7 +1,8 @@
 import { StarkPageTitle, RefreshIcon } from '../../../packages/shared/ui/brand-components.js';
 import { useCallback,useEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { appFetch,currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { kioskFetch,serverNow } from './server-time.js';
 import { CheckedInRoster,type RosterScope } from './checked-in-roster.js';
 import { BarcodePilot } from './barcode-pilot.js';
 import './style.css';
@@ -33,7 +34,7 @@ function isClaim(value:unknown):value is {pending:boolean} {
 }
 async function api<T>(path:string,signal:AbortSignal,validate:(value:unknown)=>value is T,method='GET'):Promise<T>{
   let res:Response;
-  try{res=await appFetch('/api/v1/kiosk/'+path,{method,cache:'no-store',credentials:'same-origin',redirect:'error',signal});}
+  try{res=await kioskFetch('/api/v1/kiosk/'+path,{method,cache:'no-store',credentials:'same-origin',redirect:'error',signal});}
   catch{throw offlineError();}
   // A captive portal or proxy may return HTML with 200. Only a valid JSON
   // response from the expected API can establish that STARK is reachable.
@@ -102,7 +103,7 @@ function Kiosk(){
     const pairing=pairRef.current;
     let expired=false;
     if(pairing){
-      if(Date.parse(pairing.expiresAt)<=Date.now()){rememberPair(null);expired=true;}
+      if(Date.parse(pairing.expiresAt)<=serverNow()){rememberPair(null);expired=true;}
       else {
         try{
           const result=await api('pair/claim',signal,isClaim,'POST');
@@ -192,7 +193,7 @@ function Kiosk(){
     const timer=window.setTimeout(()=>{
       setExpiredTestId(test.id);
       void refresh();
-    },Math.max(0,Date.parse(test.expiresAt)-Date.now()));
+    },Math.max(0,Date.parse(test.expiresAt)-serverNow()));
     return()=>clearTimeout(timer);
   },[test,refresh]);
   const destination=test?{id:test.id,kind:'test' as const}:

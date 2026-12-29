@@ -1,5 +1,6 @@
 import { useEffect,useRef,useState } from 'react';
-import { appFetch,onResume } from '../../../packages/shared/src/browser-update.js';
+import { onResume } from '../../../packages/shared/src/browser-update.js';
+import { kioskFetch,serverNow } from './server-time.js';
 import { kioskStudentLabel,maskKioskStudentId } from './student-label.js';
 import { pilotStudentName } from '../../../packages/shared/src/barcode-pilot.js';
 import type { Pending,Receipt,Feedback,ManualReview,ScanPanelProps } from './scan-types.js';
@@ -8,7 +9,7 @@ import {memoryQueue,openPendingQueue,type PendingQueueStorage} from './pending-s
 // Buffer a line of students without waiting for individual network round trips.
 const maximumPending=32;
 const pendingRetentionMs=24*60*60_000;
-const expiredScan=(item:Pending)=>{const at=Date.parse(item.payload.capturedAt);return !Number.isFinite(at)||Date.now()-at>=pendingRetentionMs;};
+const expiredScan=(item:Pending)=>{const at=Date.parse(item.payload.capturedAt);return !Number.isFinite(at)||serverNow()-at>=pendingRetentionMs;};
 // A non-identifying reminder survives reload after irrecoverable requests
 // have been removed. No device ID, student ID, request or receipt is retained.
 const clearedMarker='stark:kiosk:previous-scans-cleared';
@@ -132,7 +133,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       try {
         const path='testId' in next!.payload?'test':'barcode';
         const endpoint=next!.payload.confirmation?'manual/confirm':path;
-        const response=await appFetch('/api/v1/kiosk/attendance/'+endpoint,{
+        const response=await kioskFetch('/api/v1/kiosk/attendance/'+endpoint,{
           method:'POST',cache:'no-store',redirect:'error',credentials:'same-origin',
           headers:{'Content-Type':'application/json'},body:JSON.stringify(next!.payload),signal:controller.signal,
         });
@@ -192,7 +193,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     setWrites(n=>n+1);setMessage('');nextScan.current++;
     try {
       const scope=destination.kind==='test'?{testId:destination.id}:{activationId:destination.id};
-      const next={deviceId,payload:{requestId:confirmation?.requestId??requestId(),...scope,externalId:id,capturedAt:new Date().toISOString(),
+      const next={deviceId,payload:{requestId:confirmation?.requestId??requestId(),...scope,externalId:id,capturedAt:new Date(serverNow()).toISOString(),
         ...(confirmation?{confirmation:confirmation.confirmation}:{})}};
       if(memoryOnlyRef.current)volatileIds.current.add(next.payload.requestId);
       else{
