@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { clientRateKey, clientRateValidation } from './client-rate-key.js';
 import { z } from 'zod';
-import { isPilotId } from '@stark/shared';
+import { isPilotId, isStudentId } from '@stark/shared';
 import { readKioskRoster } from './kiosk-roster.js';
 import { recordBarcode } from './attendance.js';
 import { pruneTestReceipts } from './kiosk-test-retention.js';
@@ -267,7 +267,11 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
     limiter('barcode-pilot',300,'device'),
     express.json({limit:'1kb'}),
     async(req,res)=>{
-      if(!liveAttendance&&!isPilotId(req.body?.externalId)){res.status(400).json({error:'not_pilot_id'});return;}
+      // Official attendance takes seven-digit student IDs only; the legacy pilot
+      // takes only the sample badges.
+      if(liveAttendance?!isStudentId(req.body?.externalId):!isPilotId(req.body?.externalId)){
+        res.status(400).json({error:liveAttendance?'invalid_input':'not_pilot_id'});return;
+      }
       const result=await recordBarcode(db,credentialHash(cookieValue(req,deviceName)!),req.body);
       switch(result.outcome){
         case 'not_authenticated': res.status(401).json({error:result.outcome});return;

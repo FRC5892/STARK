@@ -17,7 +17,7 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
   const db = createDatabase(process.env.DATABASE_URL);
   const cleanup = new Pool({connectionString:process.env.DATABASE_URL});
   const {User,KioskDevice,KioskActivation,Student,StudentAudit,AttendanceSession,AttendanceEvent,AttendanceRequest}=db.orm.public;
-  const ids=Array.from({length:5},(_,i)=>'00'+randomInt(100000,999999)+i);
+  const ids=Array.from({length:5},(_,i)=>'0'+randomInt(10000,99999)+i);
   const [newId,overnightId,inactiveId,renamedId,replacementId]=ids;
   const hashes=[randomUUID(),randomUUID()];
   const base=new Date('2026-12-18T05:58:00.000Z');
@@ -149,7 +149,7 @@ test('official manual confirmation is identity-only, scope-bound and follows the
   const {previewKioskManual,recordKioskManual}=await import('../apps/server/dist/kiosk-manual.js');
   const db=createDatabase(process.env.DATABASE_URL), cleanup=new Pool({connectionString:process.env.DATABASE_URL});
   const {User,KioskDevice,KioskActivation,Student,AttendanceRequest,AttendanceSession,AttendanceEvent}=db.orm.public;
-  const hashes=[randomUUID(),randomUUID()], ids=['00'+randomInt(100000,999999)+'91','00'+randomInt(100000,999999)+'92'];
+  const hashes=[randomUUID(),randomUUID()], ids=['0'+randomInt(1000,9999)+'91','0'+randomInt(1000,9999)+'92'];
   const base=new Date('2026-12-22T18:00:00Z'), at=n=>()=>new Date(base.getTime()+n*1000);
   let actor, device, activation;
   try{

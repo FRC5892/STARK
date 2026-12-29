@@ -14,7 +14,7 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
   const db=createDatabase(process.env.DATABASE_URL);
   const who=await db.orm.public.User.create({email:'roster-import-admin@example.test',role:'SYSTEM_ADMIN',
     googleSubject:'synthetic-roster-import-admin',displayName:'Sample Admin',active:true});
-  const ids=['000000074101','000000074102','000000074103'];
+  const ids=['0074101','0074102','0074103'];
   const principal={id:who.id,email:who.email,displayName:who.displayName,role:who.role};
   const router=express.Router();
   router.use('/admin',(req,_res,next)=>{if(req.get('x-test-role')==='admin')req.user=principal;else if(req.get('x-test-role')==='mentor')req.user={...principal,role:'MENTOR'};next();});
@@ -62,6 +62,9 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.deepEqual(duplicates.value.rows.map(r=>r.action),['invalid','invalid']);
     assert.equal((await admin('/import/confirm',{csv:header+fresh+fresh,revision:duplicates.value.revision,completeProvisional:false})).status,400);
     assert.equal((await admin('/import/preview',{csv:header+ids[0]+',"unterminated'})).status,400);
+    // Student IDs are exactly seven digits, so an Excel-stripped leading zero or an extra digit is invalid.
+    const wrongLength=await admin('/import/preview',{csv:header+ids[0].slice(1)+',Short,Fixture,,2030,true\r\n'+ids[0]+'9,Long,Fixture,,2030,true\r\n'});
+    assert.deepEqual(wrongLength.value.rows.map(r=>r.action),['invalid','invalid']);
     const payload={csv,revision:preview.revision,completeProvisional:true};
     assert.equal((await admin('/import/confirm',{...payload,csv:csv.replace('Fixture','Changed')})).status,409);
     const concurrent=await Promise.all([admin('/import/confirm',payload),admin('/import/confirm',payload)]);
@@ -85,7 +88,7 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     const roundTrip=await admin('/import/preview',{csv:exported.value});
     assert.deepEqual(roundTrip.value.rows.filter(row=>ids.includes(row.externalId)).map(row=>row.action),['unchanged','unchanged','unchanged']);
     // The normal mentor roster is a bounded view, not a bulk transfer.
-    const rosterIds=Array.from({length:30},(_,i)=>'00000009'+String(i).padStart(4,'0'));
+    const rosterIds=Array.from({length:30},(_,i)=>'009'+String(i).padStart(4,'0'));
     ids.push(...rosterIds);
     for(let i=0;i<rosterIds.length;i++)await db.orm.public.Student.create({externalId:rosterIds[i],firstName:'Paged',lastName:'Fixture '+String(i).padStart(2,'0'),active:true});
     const search=body=>call(root+'/search',{role:'mentor',body});

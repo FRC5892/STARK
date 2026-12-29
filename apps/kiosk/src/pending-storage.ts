@@ -1,4 +1,4 @@
-import {isStudentId} from '../../../packages/shared/src/student-identity.js';
+import {isTestStudentId} from '../../../packages/shared/src/barcode-pilot.js';
 import type {Pending} from './scan-types.js';
 
 const storeName='pending-barcode';
@@ -75,7 +75,7 @@ function validate(value:unknown):Pending{
   const item=value as Partial<Pending>;
   const p=item.payload;
   if(typeof item.deviceId!=='string'||!item.deviceId||!p||
-    typeof p.requestId!=='string'||!p.requestId||!isStudentId(p.externalId)||typeof p.capturedAt!=='string'||
+    typeof p.requestId!=='string'||!p.requestId||!isTestStudentId(p.externalId)||typeof p.capturedAt!=='string'||
     ('testId' in p?typeof p.testId!=='string':typeof p.activationId!=='string')||
     (p.confirmation!==undefined&&typeof p.confirmation!=='string'))throw new Error('Invalid saved scan');
   return item as Pending;

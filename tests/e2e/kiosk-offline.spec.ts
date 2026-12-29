@@ -126,15 +126,15 @@ test('localStorage fallback saves and replays the exact scan, then migrates it w
     await page.keyboard.press('Enter');
   }
   await page.goto('/kiosk/');
-  await scan('00000000001234');
+  await scan('0001234');
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   await expect.poll(()=>saved(page)).toEqual([]);
   expect(posts).toHaveLength(1);
   fail=true;
-  await scan('00000000001235');
+  await scan('0001235');
   await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
   const [pending]=await saved(page);
-  expect(pending.payload).toMatchObject({externalId:'00000000001235',requestId:expect.any(String)});
+  expect(pending.payload).toMatchObject({externalId:'0001235',requestId:expect.any(String)});
   expect(pending.payload).toEqual(posts[1]);
   const beforeReload=posts.length;
   await page.reload();
@@ -194,12 +194,12 @@ test('a kiosk without durable storage waits for each receipt and retries the sam
   await expect(page.getByText('Scan recovery is unavailable. Wait for confirmation before scanning again')).toBeVisible();
   await expect(panel).toHaveAttribute('data-scan-ready','true');
   async function scan(id:string){await page.keyboard.type(id);await page.keyboard.press('Enter');}
-  await scan('00000000001234');
+  await scan('0001234');
   try{
     await expect.poll(()=>posts.length).toBe(1);
     await expect(panel).toHaveAttribute('data-scan-ready','false');
     await expect(page.getByText('Keep this screen open until the scan is confirmed')).toBeVisible();
-    await scan('00000000001235');
+    await scan('0001235');
     expect(posts.length).toBe(1);
     await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   }finally{release();}
@@ -207,12 +207,12 @@ test('a kiosk without durable storage waits for each receipt and retries the sam
   await expect(panel).toHaveAttribute('data-scan-ready','true');
   expect(posts.length).toBe(1); // The ignored scan was not buffered.
   fail=true;
-  await scan('00000000001235');
+  await scan('0001235');
   await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
   // Focus/resume can automatically retry a failed request. Count distinct
   // UUIDs, not repeat attempts of the same immutable request.
   const failed=posts[1];
-  expect(failed).toMatchObject({externalId:'00000000001235',requestId:expect.any(String)});
+  expect(failed).toMatchObject({externalId:'0001235',requestId:expect.any(String)});
   expect(posts.slice(1).every(post=>JSON.stringify(post)===JSON.stringify(failed))).toBe(true);
   await expect(panel).toHaveAttribute('data-reload-dirty','true');
   await expect(panel).toHaveAttribute('data-scan-ready','false');
@@ -243,7 +243,7 @@ test('fallback expires saved IDs and warns about an inaccessible IndexedDB queue
     if(!sessionStorage.getItem('seeded')){
       sessionStorage.setItem('seeded','true');
       localStorage.setItem(prefix+'expired',JSON.stringify({deviceId:'synthetic-kiosk',payload:{
-        requestId:'expired',activationId:'synthetic-activation',externalId:'00000000009999',capturedAt:new Date(Date.now()-25*60*60_000).toISOString()
+        requestId:'expired',activationId:'synthetic-activation',externalId:'0009999',capturedAt:new Date(Date.now()-25*60*60_000).toISOString()
       }}));
     }
   },{prefix:fallbackPrefix});
@@ -258,7 +258,7 @@ test('fallback expires saved IDs and warns about an inaccessible IndexedDB queue
   await page.reload();
   await expect(page.getByText('Some saved scans may not be recoverable. Ask a mentor to check attendance')).toBeVisible();
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
-  await page.keyboard.type('00000000001234');
+  await page.keyboard.type('0001234');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   expect(posts).toBe(1);
@@ -273,7 +273,7 @@ test('IndexedDB remains usable when localStorage is denied',async({page})=>{
   await page.route('**/api/v1/kiosk/attendance/barcode',route=>{posts++;return route.fulfill({json:{outcome:'checked_in',detailsPending:true}});});
   await page.goto('/kiosk/');
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
-  await page.keyboard.type('00000000001234');
+  await page.keyboard.type('0001234');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   expect(posts).toBe(1);
@@ -293,7 +293,7 @@ test('a fallback write that does not survive readback degrades to online-only mo
   await page.route('**/api/v1/kiosk/attendance/barcode',route=>{posts++;return route.fulfill({json:{outcome:'checked_in',detailsPending:true}});});
   await page.goto('/kiosk/');
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
-  await page.keyboard.type('00000000001234');
+  await page.keyboard.type('0001234');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Scan recovery is unavailable. Wait for confirmation before scanning again')).toBeVisible();
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
@@ -316,7 +316,7 @@ test('failure to remove a recovery copy cannot undo a confirmed server receipt',
   await page.goto('/kiosk/');
   const panel=page.locator('.barcode-pilot');
   await expect(panel).toHaveAttribute('data-scan-ready','true');
-  await page.keyboard.type('00000000001234');
+  await page.keyboard.type('0001234');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   await expect(page.getByText('Some saved scans may not be recoverable. Ask a mentor to check attendance')).toBeVisible();

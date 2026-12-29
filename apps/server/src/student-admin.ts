@@ -42,7 +42,7 @@ function rosterPlan(csv:string, inputs:ReturnType<typeof parseRosterCsv>, studen
     if(malformed){action='invalid';detail='Check the number of columns and remove unsupported characters';}
     else if((counts.get(data.externalId)??0)>1){action='invalid';detail='Duplicate student ID in this file';}
     else if(blankProvisional){action='unchanged';detail='Student details are missing';}
-    else if(!parsed.success){action='invalid';detail='Check Student ID (numbers only), names, Graduation year (1900–2200) and Active (true or false)';}
+    else if(!parsed.success){action='invalid';detail='Check Student ID (7 digits), names, Graduation year (1900–2200) and Active (true or false)';}
     else if(!previous){action='add';detail='Add new student';}
     else if(JSON.stringify(snapshot(previous))===JSON.stringify(snapshot(parsed.data))){action='unchanged';detail='Matches existing student';}
     else if(previous.active&&parsed.data.active&&previous.firstName===null&&previous.lastName===null&&previous.preferredName===null&&previous.graduationYear===null){action='complete';detail='Fill in missing student details and keep existing attendance';}

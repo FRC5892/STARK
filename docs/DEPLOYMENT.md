@@ -144,7 +144,9 @@ Only in a disposable **local Node** test with auth configured:
 | `STARK_BARCODE_PILOT=true` | Enable only the reserved synthetic barcode fixtures. |
 | `STARK_KIOSK_ATTENDANCE=true` | Enable regular check-in/checkout and today's roster. |
 
-The full-stack sandbox enables the regular path using its isolated database. It accepts valid numeric IDs, preserves leading zeros and shows a name or masked ID with In/Out status and time. The standard Compute entry point enables none of these features. Review and approve a real-data launch before changing it.
+The full-stack sandbox enables the regular path using its isolated database. It accepts seven-digit IDs, preserves leading zeros and shows a name or masked ID with In/Out status and time. The standard Compute entry point enables none of these features. Review and approve a real-data launch before changing it.
+
+The seven-digit rule has no database migration. A student record saved earlier with another length (such as the legacy pilot's sample students in the hosted synthetic database) still appears in reports, but it can't be scanned, and Admin can save it only after changing its ID to seven digits; a provisional record's ID can't be changed. Check for such rows before loading real data.
 
 ## Keypad fallback trial
 

@@ -15,7 +15,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
   const db=createDatabase(process.env.DATABASE_URL);
   const who=await db.orm.public.User.create({email:'enrollment-mentor@example.test',role:'MENTOR',
     googleSubject:'synthetic-enrollment-mentor',displayName:'Sample Mentor',active:true});
-  const ids=['000000074001','000000074002','000000074003'];
+  const ids=['0074001','0074002','0074003'];
   const principal={id:who.id,email:who.email,displayName:who.displayName,role:who.role};
   const router=express.Router();
   router.use('/admin',(req,_res,next)=>{if(req.get('x-test-mentor')==='yes')req.user=principal;next();});

@@ -114,7 +114,7 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.deepEqual(await (await scan(checkout)).json(),{outcome:'checked_out',creditedTodayMs:5000});
     assert.equal(await Student.where({externalId:good}).first(),null);
     assert.equal(await AttendanceRequest.where({id:request.requestId}).first(),null);
-    const raw='00987654321';
+    const raw='0984321';
     const realScan={...request,externalId:raw,requestId:randomUUID(),capturedAt:new Date().toISOString()};
     assert.deepEqual(await (await scan(realScan)).json(),{outcome:'checked_in'});
     assert.deepEqual(await (await scan(realScan)).json(),{outcome:'checked_in'});
@@ -128,13 +128,13 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.equal(await AttendanceRequest.where({id:realScan.requestId}).first(),null);
     assert.equal(await AttendanceRequest.where({id:manualRaw.requestId}).first(),null);
     // Cached old bundles can finish and reconcile a previously reviewed Test entry.
-    const legacyBadge='000000098765';
+    const legacyBadge='0098765';
     const legacyReview=await (await post('/kiosk/attendance/test/manual/preview',{testId:current.id,externalId:legacyBadge},{cookie:cookies[1]})).json();
     assert.equal(legacyReview.action,'checked_in');
     const legacyConfirm={testId:current.id,externalId:legacyBadge,requestId:legacyReview.requestId,confirmation:legacyReview.confirmation,capturedAt:new Date().toISOString()};
     assert.deepEqual(await (await post('/kiosk/attendance/test/manual/confirm',legacyConfirm,{cookie:cookies[1]})).json(),{outcome:'checked_in'});
     assert.deepEqual(await (await post(confirmPath,legacyConfirm,{cookie:cookies[1]})).json(),{outcome:'checked_in'});
-    assert.equal((await post(previewPath,{activationId:activation.id,externalId:good},{cookie:cookies[0]})).status,403);
+    assert.equal((await post(previewPath,{activationId:activation.id,externalId:'0098766'},{cookie:cookies[0]})).status,403);
     // After expiration the old UUID may replay, but an unseen UUID never writes.
     await KioskDevice.where({id:phone.id}).updateFirst({testExpiresAt:new Date(Date.now()-1000)});
     assert.equal((await status(1)).device.test,null);
@@ -268,12 +268,12 @@ test('the classroom roster is opt-in, active-only, current-day, and isolated fro
       {name:'Casey Sample',state:'out',changedAt:later.toISOString()},
     ]});
 
-    await KioskTestScan.create({id:randomUUID(),deviceId:devices[1].id,testId,badge:'00987654321',
+    await KioskTestScan.create({id:randomUUID(),deviceId:devices[1].id,testId,badge:'0984321',
       capturedAt:later,processedAt:later,outcome:'checked_in'});
     const testRoster=(await (await roster('on',1)).json()).entries;
     assert.deepEqual(testRoster.find(row=>row.name===null),
       {name:null,maskedId:'••••4321',state:'in',changedAt:later.toISOString()});
-    assert.ok(!JSON.stringify(testRoster).includes('00987654321'));
+    assert.ok(!JSON.stringify(testRoster).includes('0984321'));
     // The index-friendly timestamp bounds must still match Central calendar
     // days on both 23-hour and 25-hour days.
     for(const [start,end] of [
