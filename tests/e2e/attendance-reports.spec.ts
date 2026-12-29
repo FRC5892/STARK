@@ -619,9 +619,13 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await expect(monday).toHaveAttribute('aria-pressed','true');
   await expect(calendar.getByRole('button',{name:'Thursday, December 17, 2026',exact:true})).toHaveClass(/rt-variant-soft/);
   await expect(calendar.getByText('Orange dates have recorded attendance')).toBeVisible();
-  const heights=await calendar.getByRole('group',{name:'Calendar dates'}).getByRole('button').evaluateAll(buttons=>buttons.map(button=>Math.round(button.getBoundingClientRect().height)));
-  expect(new Set(heights).size).toBe(1);
-  expect(heights[0]).toBeGreaterThanOrEqual(32);
+  const dateButtons=calendar.getByRole('group',{name:'Calendar dates'}).getByRole('button');
+  // Radix scales the dialog during its opening animation. Measure rendered
+  // targets after that transient transform has settled, not on an arbitrary frame.
+  await expect.poll(async()=>{
+    const heights=await dateButtons.evaluateAll(buttons=>buttons.map(button=>Math.round(button.getBoundingClientRect().height)));
+    return {count:heights.length,uniform:new Set(heights).size===1,minimum:Math.min(...heights)>=32};
+  }).toEqual({count:31,uniform:true,minimum:true});
   const box=await calendar.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-attendance-calendar-'+width+'.png',animations:'disabled'});
   await calendar.getByRole('button',{name:'Next month'}).click();
