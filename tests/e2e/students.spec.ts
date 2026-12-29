@@ -8,14 +8,14 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const updatedAt='2026-12-17T16:00:00.000Z';
   await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
   const nextYear=2027;
-  const student={id:'synthetic-student',externalId:'000123',firstName:'Synthetic',lastName:'Student',preferredName:'Test',graduationYear:2017,active:true,updatedAt};
+  const student={id:'synthetic-student',externalId:'0000123',firstName:'Synthetic',lastName:'Student',preferredName:'Test',graduationYear:2017,active:true,updatedAt};
   let students=[student];
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'mentor',email:'mentor@example.test',displayName:'Synthetic Mentor',role:'MENTOR'}}}));
   await page.route('**/api/v1/admin/students',async route=>{
     if(route.request().method()==='POST'){
       const data=route.request().postDataJSON();
       if(students.some(s=>s.externalId===data.externalId)){await route.fulfill({status:409,json:{error:'duplicate_id'}});return;}
-      expect(data.externalId).toBe('000456');
+      expect(data.externalId).toBe('0000456');
       const created={...data,id:'new-student',updatedAt};
       students.push(created);await route.fulfill({status:201,json:{student:created}});
     }else await route.fulfill({json:{students}});
@@ -49,7 +49,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
       Math.abs(query.height-status.height)<=1&&Math.abs(status.height-sort.height)<=1;
   }).toBe(true);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students phone.png',animations:'disabled'});
-  await search.fill('000123');
+  await search.fill('0000123');
   await page.getByRole('button',{name:'Edit Test Student (••••0123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
   const yearField=page.getByRole('combobox',{name:'Graduation year (optional)',exact:true});
@@ -145,7 +145,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expectEvenControlRows(addStudent,6);
   const studentId=addStudent.getByRole('textbox',{name:'Student ID',exact:true});
   await expectStudentIdentityFields(addStudent,'off');
-  await studentId.fill('000123');
+  await studentId.fill('0000123');
   await page.getByLabel('First name',{exact:true}).fill('Another');
   await page.getByLabel('Last name',{exact:true}).fill('Synthetic');
   const preferredName=page.getByLabel('Preferred first name (optional)',{exact:true});
@@ -156,7 +156,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(addStudent.getByRole('alert')).toHaveAttribute('data-accent-color','red');
   if(process.env.STARK_PREVIEW_DIR)await addStudent.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students Radix form and alert.png',animations:'disabled'});
   await expect(preferredName).toHaveValue('Nickname');
-  await studentId.fill('000456');
+  await studentId.fill('0000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
   await expect(studentActionsButtons).toBeFocused();
@@ -192,8 +192,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
 test('System Admin Sync offers roster CSV preview, explicit confirmation and export on phone',async({page})=>{
   await page.setViewportSize({width:390,height:800});
   await page.emulateMedia({colorScheme:'dark'});
-  const student={id:'synthetic-csv',externalId:'000456',firstName:'Casey',lastName:'Sample',preferredName:null,graduationYear:2030,active:true};
-  const csv='Student ID,First name,Last name,Graduation year\r\n000456,Casey,Sample,2030\r\n';
+  const student={id:'synthetic-csv',externalId:'0000456',firstName:'Casey',lastName:'Sample',preferredName:null,graduationYear:2030,active:true};
+  const csv='Student ID,First name,Last name,Graduation year\r\n0000456,Casey,Sample,2030\r\n';
   let imported=false;
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'csv-admin',email:'admin@example.test',displayName:'Synthetic System Admin',role:'SYSTEM_ADMIN'}}}));
   await page.route('**/api/v1/admin/students/search',route=>rosterPage(route,imported?[student]:[]));
@@ -206,7 +206,10 @@ test('System Admin Sync offers roster CSV preview, explicit confirmation and exp
     imported=true;
     return route.fulfill({json:{added:1,completed:0,skipped:0}});
   });
-  await page.route('**/api/v1/admin/students/export.csv',route=>route.fulfill({body:csv,contentType:'text/csv'}));
+  await page.route('**/api/v1/admin/students/export.csv',route=>{
+    expect(route.request().method()).toBe('POST');
+    return route.fulfill({body:csv,contentType:'text/csv'});
+  });
   await page.route('**/api/v1/admin/sync/configuration',route=>route.fulfill({json:{draft:null,publicationAvailable:false,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com'}}));
   await page.goto('/admin/?view=students');
   const menu=page.getByRole('button',{name:'Student roster operations'});
@@ -233,7 +236,7 @@ test('System Admin Sync offers roster CSV preview, explicit confirmation and exp
   await choose.click();
   await (await fileChooser).setFiles({name:'synthetic-roster.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
   await expect(dialog.getByText('synthetic-roster.csv',{exact:true})).toBeVisible();
-  await expect(dialog.getByText('Casey Sample · ID 000456')).toBeVisible();
+  await expect(dialog.getByText('Casey Sample · ID 0000456')).toBeVisible();
   expect(imported).toBe(false);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Student CSV preview.png',animations:'disabled'});
   await dialog.getByRole('button',{name:'Import 1 student'}).click();
@@ -247,7 +250,7 @@ test('System Admin Sync offers roster CSV preview, explicit confirmation and exp
 });
 
 test('the roster paginates masked results and searches across all pages',async({page})=>{
-  const students=Array.from({length:30},(_,i)=>({id:'p'+i,externalId:'000000'+String(i).padStart(4,'0'),firstName:'Sample',lastName:'Student '+String(i).padStart(2,'0'),preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-20T00:00:00Z'}));
+  const students=Array.from({length:30},(_,i)=>({id:'p'+i,externalId:'000'+String(i).padStart(4,'0'),firstName:'Sample',lastName:'Student '+String(i).padStart(2,'0'),preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-20T00:00:00Z'}));
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'mentor',email:'mentor@example.test',displayName:'Synthetic Mentor',role:'MENTOR'}}}));
   await page.route('**/api/v1/admin/students/search',route=>rosterPage(route,students));
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));

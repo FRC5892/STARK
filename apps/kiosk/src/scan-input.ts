@@ -1,6 +1,7 @@
 import { useEffect,useEffectEvent,useLayoutEffect,useRef,useState, type FormEvent } from 'react';
 import { appFetch,reloadApp } from '../../../packages/shared/src/browser-update.js';
 import { isPilotId,isTestStudentId,pilotPrefix } from '../../../packages/shared/src/barcode-pilot.js';
+import { isStudentId } from '../../../packages/shared/src/student-identity.js';
 import type { ManualReview,ScanPanelProps } from './scan-types.js';
 import type { useScanQueue } from './scan-queue.js';
 
@@ -70,8 +71,9 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     if(!ready||!destination||!manualAvailable||!navigator.onLine||lookup.current)return;
     const id=input.current?.value??'';
     if(!id)return;
-    if(!isTestStudentId(id)){
-      setMessage('Enter a student ID using numbers only');
+    // Official entry takes seven-digit IDs; Test also accepts the sample badges.
+    if(!(destination.kind==='live'?isStudentId(id):isTestStudentId(id))){
+      setMessage('ID must be 7 digits · Try again');
       return;
     }
     if(review){
@@ -111,11 +113,12 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   function submitScan(value:string){
     const prefixed=value.slice(0,pilotPrefix.length).toUpperCase()===pilotPrefix;
     const id=prefixed?value.slice(pilotPrefix.length):value;
-    if((prefixed&&destination?.kind!=='live'&&isPilotId(id))||(!prefixed&&manualAvailable&&isTestStudentId(id))){
+    const validId=destination?.kind==='live'?isStudentId(id):isTestStudentId(id);
+    if((prefixed&&destination?.kind!=='live'&&isPilotId(id))||(!prefixed&&manualAvailable&&validId)){
       if(manual)cancelManual();
       void enqueue(id);
     }else{
-      setResult(null);setMessage(destination?.kind==='test'?'Scan a student badge with a numeric ID or a STARK test barcode':destination?.kind==='live'?'Scan a student badge with a numeric ID':'Use a STARK test barcode · Real student IDs are off');
+      setResult(null);setMessage(manualAvailable?'Badge not recognized · Try again':'Use a STARK test barcode · Real student IDs are off');
     }
   }
   function capture(event:FormEvent<HTMLFormElement>){

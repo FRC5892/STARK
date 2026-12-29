@@ -136,7 +136,7 @@ test('Students distinguishes an empty roster from an empty search or status filt
   await page.route('**/api/v1/admin/students/search',route=>rosterPage(route,records));
   await page.goto('/admin/?view=students');
   await expect(page.getByText('No students yet',{exact:true})).toBeVisible();
-  records=[{id:'sample',externalId:'001',firstName:'Sample',lastName:'Student',preferredName:null,
+  records=[{id:'sample',externalId:'0000001',firstName:'Sample',lastName:'Student',preferredName:null,
     graduationYear:2028,active:true,updatedAt:'2026-12-20T18:00:00Z'}];
   await page.reload();
   await expect(page.getByText('Sample Student',{exact:true})).toBeVisible();

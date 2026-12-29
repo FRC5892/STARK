@@ -105,7 +105,7 @@ test('rapid scans keep showing confirmed students and drain the buffer in order'
   const toast=page.locator('.kiosk-attendance-toast');
   await scan(badgeId);
   await expect(toast).toContainText('Casey Sample');
-  const ids=Array.from({length:16},(_,i)=>'00987654'+String(320+i));
+  const ids=Array.from({length:16},(_,i)=>'0984'+String(320+i));
   try{
     for(const id of ids)await scan(id);
     await expect.poll(()=>sent).toEqual([badgeId,ids[0]]);
@@ -137,7 +137,7 @@ test('a stalled badge scan is discarded, never submitted as a shorter ID',async(
 });
 
 test('active kiosk receipts prefer the roster name to the masked ID',async({page})=>{
-  const id='00987654321';
+  const id='0984321';
   await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{
     status:'active',attendanceAvailable:true,device:{id:deviceId,label:'Classroom demo',activation:{id:testId}},
   }}));
@@ -348,12 +348,17 @@ test('full keyboard Backspace erases a digit and invalidates the review',async({
   await expect(page.getByText('Confirm student',{exact:true})).toHaveCount(0);
   expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
   expect(confirmations).toEqual([]);
+  // A wrong-length ID is rejected on the kiosk, without a server request.
   await input.fill(badgeId+'9');
   await expect(input).toHaveValue(badgeId+'9');
   await expect(page.getByText(/too many digits|enter the full id/i)).toHaveCount(0);
   await input.press('Enter');
+  await expect(page.getByText('ID must be 7 digits · Try again',{exact:true})).toBeVisible();
+  expect(previewBodies).toEqual([{testId,externalId:badgeId}]);
+  await input.fill('0012349');
+  await input.press('Enter');
   await expect(page.getByText('ID ••••2349',{exact:true})).toBeVisible();
-  expect(previewBodies).toEqual([{testId,externalId:badgeId},{testId,externalId:badgeId+'9'}]);
+  expect(previewBodies).toEqual([{testId,externalId:badgeId},{testId,externalId:'0012349'}]);
   expect(confirmations).toEqual([]);
   if(previewDir)await page.screenshot({path:previewDir+'/STARK real badge manual review.png'});
 });
@@ -415,7 +420,7 @@ test.describe('non-touch keypad kiosk',()=>{
 
 test('an unprefixed student barcode is captured in Test mode without a focused field',async({page})=>{
   const {scans,previewBodies}=await setup(page);
-  const externalId='00987654321';
+  const externalId='0984321';
   await page.getByRole('button',{name:'Reset screen'}).focus();
   await page.keyboard.type(externalId);
   await page.keyboard.press('Enter');
@@ -431,13 +436,15 @@ test('official and Test keypad review the same identity and confirm without choo
   await page.setViewportSize({width:390,height:844});
   const scopeId=testId;
   let mode:'test'|'live'='test';
+  // Test mode reviews a sample badge; official attendance takes seven-digit IDs only.
+  const knownId={test:badgeId,live:'0012345'};
   const previews:unknown[]=[], confirms:unknown[]=[];
   await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:mode==='test'?{
     status:'standby',device:{id:deviceId,label:'Classroom demo',activation:null,test:{id:scopeId,expiresAt:new Date(Date.now()+30*60_000).toISOString()}},
   }:{status:'active',attendanceAvailable:true,device:{id:deviceId,label:'Classroom demo',activation:{id:scopeId}}}}));
   await page.route('**/api/v1/kiosk/attendance/manual/preview',r=>{
     const input=r.request().postDataJSON();previews.push(input);
-    return r.fulfill({json:{requestId,studentName:input.externalId===badgeId?'Casey Sample':null,
+    return r.fulfill({json:{requestId,studentName:input.externalId===knownId[mode]?'Casey Sample':null,
       confirmation:'fixture-proof',expiresAt:new Date(Date.now()+15_000).toISOString()}});
   });
   await page.route('**/api/v1/kiosk/attendance/manual/confirm',r=>{
@@ -451,7 +458,13 @@ test('official and Test keypad review the same identity and confirm without choo
     await expect(scanButton).toBeEnabled();
     await scanButton.click();
     const input=page.getByRole('textbox',{name:'Student ID'});
-    await input.fill(badgeId);
+    if(nextMode==='live'){
+      // A sample badge is not a student ID in official attendance.
+      await input.fill(badgeId);
+      await input.press('Enter');
+      await expect(page.getByText('ID must be 7 digits · Try again',{exact:true})).toBeVisible();
+    }
+    await input.fill(knownId[nextMode]);
     await input.press('Enter');
     await expect(page.getByText('Confirm student',{exact:true})).toBeVisible();
     await expect(page.locator('.barcode-manual-review').getByText('Casey Sample',{exact:true})).toBeVisible();
@@ -469,14 +482,14 @@ test('official and Test keypad review the same identity and confirm without choo
     await expect(input).toHaveCount(0);
     // An unknown ID uses the same masked identity and never records on cancel.
     await scanButton.click();
-    await input.fill('00987654321');
+    await input.fill('0984321');
     await input.press('Enter');
     await expect(page.locator('.barcode-manual-review').getByText('ID ••••4321',{exact:true})).toBeVisible();
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     await expect(input).toHaveCount(0);
   }
-  expect(previews).toEqual([{testId:scopeId,externalId:badgeId},{testId:scopeId,externalId:'00987654321'},
-    {activationId:scopeId,externalId:badgeId},{activationId:scopeId,externalId:'00987654321'}]);
+  expect(previews).toEqual([{testId:scopeId,externalId:badgeId},{testId:scopeId,externalId:'0984321'},
+    {activationId:scopeId,externalId:knownId.live},{activationId:scopeId,externalId:'0984321'}]);
   expect(confirms).toEqual([{testId:scopeId,requestId,externalId:badgeId,confirmation:'fixture-proof',capturedAt:expect.any(String)},
-    {activationId:scopeId,requestId,externalId:badgeId,confirmation:'fixture-proof',capturedAt:expect.any(String)}]);
+    {activationId:scopeId,requestId,externalId:knownId.live,confirmation:'fixture-proof',capturedAt:expect.any(String)}]);
 });

@@ -8,6 +8,8 @@ import { createAttendanceReports } from '../apps/server/dist/attendance-reports.
 import {loadSeasonalSnapshot} from '../apps/server/dist/sheets-snapshot.js';
 import { createDatabase } from '../apps/server/dist/database.js';
 
+const origin='http://localhost:3000';
+
 test('attendance totals use inclusive Central meeting days and exact credit without counting pending or dismissed sessions',async()=>{
   assert.ok(process.env.DATABASE_URL,'Set DATABASE_URL to a disposable test database');
   const db=createDatabase(process.env.DATABASE_URL);
@@ -51,12 +53,13 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       if(req.headers['x-test-role'])req.user={id:actor.id,role:req.headers['x-test-role']};
       next();
     });
-    app.use('/reports',createAttendanceReports(db,clock));
+    app.use('/reports',createAttendanceReports(db,origin,clock));
     server=app.listen(0,'127.0.0.1');
     await once(server,'listening');
     const base='http://127.0.0.1:'+server.address().port+'/reports';
     const query='?from=2026-12-16&to=2026-12-19';
     const get=(suffix,role='MENTOR')=>fetch(base+suffix,{headers:{'x-test-role':role}});
+    const exportCsv=(suffix,role,requestOrigin=origin)=>fetch(base+'/export'+suffix,{method:'POST',headers:{'x-test-role':role,origin:requestOrigin}});
     assert.equal((await fetch(base+query)).status,401);
     assert.equal((await get(query,'OTHER')).status,403);
     for(const bad of ['', '?from=2026-02-30&to=2026-03-02', '?from=2026-12-20&to=2026-12-19',query+'&page=-1',query+'&page=1&page=1',query+'&sort=bad',query+'&minHours=-1',query+'&maxHours=1e3',query+'&minHours=2&maxHours=1',query+'&minHours=0.001',query+'&search='+('x'.repeat(202)),query+'&maxHours=2&maxHours=3']){
@@ -173,16 +176,21 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.equal(lastRows.find(row=>row.id===sage.id).lastAttendedDay,'2026-12-19');
 
     // Export is authorized, requires a range, and includes more than a single page.
-    assert.equal((await fetch(base+'/export'+query)).status,401);
-    assert.equal((await get('/export'+query,'OTHER')).status,403);
-    assert.equal((await get('/export'+query,'MENTOR')).status,403);
+    assert.equal((await fetch(base+'/export'+query,{method:'POST',headers:{origin}})).status,401);
+    assert.equal((await exportCsv(query,'OTHER')).status,403);
+    assert.equal((await exportCsv(query,'MENTOR')).status,403);
+    // A cross-site link (GET) or another origin cannot export or write an audit row.
+    assert.equal((await get('/export'+query,'SYSTEM_ADMIN')).status,404);
+    assert.deepEqual(await (await exportCsv(query,'SYSTEM_ADMIN','https://wrong.example')).json(),{error:'invalid_origin'});
+    assert.equal((await fetch(base+'/export'+query,{method:'POST',headers:{'x-test-role':'SYSTEM_ADMIN'}})).status,403);
+    assert.equal(await db.orm.public.DataTransferAudit.where({actorId:actor.id,action:'HOURS_CSV_EXPORT'}).first(),null);
     for(const bad of ['', '?from=2026-02-30&to=2026-03-02', '?from=2026-12-20&to=2026-12-19',query+'&page=1',query+'&search=Ari',query+'&sort=total-desc',query+'&minHours=2']){
-      assert.equal((await get('/export'+bad,'SYSTEM_ADMIN')).status,400,bad);
+      assert.equal((await exportCsv(bad,'SYSTEM_ADMIN')).status,400,bad);
     }
     for(let i=0;i<27;i++)await student('Export '+String(i).padStart(2,'0'));
     for(const name of ['=1+1','＝Sample','＋Sample','－Sample','＠Sample',"'Sample"])await student(name);
     await student('Comma, "Quote"');
-    const csv=await get('/export'+query,'SYSTEM_ADMIN');
+    const csv=await exportCsv(query,'SYSTEM_ADMIN');
     assert.equal(csv.status,200,await csv.clone().text());
     assert.equal(csv.headers.get('cache-control'),'no-store');
     assert.match(csv.headers.get('content-type'),/^text\/csv/);

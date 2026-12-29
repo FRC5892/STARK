@@ -2,6 +2,7 @@ import { createDatabase } from './database.js';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { createApp } from './app.js';
+import { trustedProxyHops } from './client-rate-key.js';
 import { startTestReceiptRetention } from './kiosk-test-retention.js';
 import { logServerError } from './server-log.js';
 import { authConfigFromEnv, createHumanAuth, type HumanAuthConfig } from './human-auth.js';
@@ -9,6 +10,7 @@ import { authConfigFromEnv, createHumanAuth, type HumanAuthConfig } from './huma
 export function startServer(connectionString: string, port: number, authConfig: HumanAuthConfig | undefined = authConfigFromEnv(process.env)) {
   if (!connectionString) throw new Error('DATABASE_URL is required');
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
+  const proxyHops = trustedProxyHops(process.env.STARK_TRUSTED_PROXY_HOPS);
 
   const db = createDatabase(connectionString);
   const humanAuth = authConfig ? createHumanAuth(db, connectionString, authConfig) : undefined;
@@ -19,6 +21,7 @@ export function startServer(connectionString: string, port: number, authConfig: 
     version,
     humanAuth: humanAuth?.router,
     assetsRoot: fileURLToPath(new URL('./web/', import.meta.url)),
+    trustedProxyHops: proxyHops,
   });
   const retention=startTestReceiptRetention(db);
   // Resume an overdue sweep on incoming traffic even if the platform paused

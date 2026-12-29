@@ -87,7 +87,7 @@ export async function expectHistoryHeader(scope:Locator,title:string){
 // public enrollment can use autofill and staff review can lock a matched ID.
 export async function expectStudentIdentityFields(scope:Locator,autofill:'public'|'off'|'default'){
   const fields=[
-    ['Student ID',64,true,'off'],
+    ['Student ID',7,true,'off'],
     ['First name',100,true,'given-name'],
     ['Last name',100,true,'family-name'],
     ['Preferred first name (optional)',100,false,'nickname'],
@@ -101,5 +101,6 @@ export async function expectStudentIdentityFields(scope:Locator,autofill:'public
   }
   const id=scope.getByRole('textbox',{name:'Student ID',exact:true});
   await expect(id).toHaveAttribute('inputmode','numeric');
-  await expect(id).toHaveAttribute('pattern','[0-9]+');
+  await expect(id).toHaveAttribute('pattern','[0-9]{7}');
+  await expect(id).toHaveAttribute('minlength','7');
 }

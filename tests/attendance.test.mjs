@@ -17,7 +17,7 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
   const db = createDatabase(process.env.DATABASE_URL);
   const cleanup = new Pool({connectionString:process.env.DATABASE_URL});
   const {User,KioskDevice,KioskActivation,Student,StudentAudit,AttendanceSession,AttendanceEvent,AttendanceRequest}=db.orm.public;
-  const ids=Array.from({length:5},(_,i)=>'00'+randomInt(100000,999999)+i);
+  const ids=Array.from({length:5},(_,i)=>'0'+randomInt(10000,99999)+i);
   const [newId,overnightId,inactiveId,renamedId,replacementId]=ids;
   const hashes=[randomUUID(),randomUUID()];
   const base=new Date('2026-12-18T05:58:00.000Z');
@@ -149,7 +149,7 @@ test('official manual confirmation is identity-only, scope-bound and follows the
   const {previewKioskManual,recordKioskManual}=await import('../apps/server/dist/kiosk-manual.js');
   const db=createDatabase(process.env.DATABASE_URL), cleanup=new Pool({connectionString:process.env.DATABASE_URL});
   const {User,KioskDevice,KioskActivation,Student,AttendanceRequest,AttendanceSession,AttendanceEvent}=db.orm.public;
-  const hashes=[randomUUID(),randomUUID()], ids=['00'+randomInt(100000,999999)+'91','00'+randomInt(100000,999999)+'92'];
+  const hashes=[randomUUID(),randomUUID()], ids=['0'+randomInt(1000,9999)+'91','0'+randomInt(1000,9999)+'92'];
   const base=new Date('2026-12-22T18:00:00Z'), at=n=>()=>new Date(base.getTime()+n*1000);
   let actor, device, activation;
   try{
@@ -192,11 +192,22 @@ test('official manual confirmation is identity-only, scope-bound and follows the
     const provisional=await Student.where({externalId:ids[1]}).first();
     assert.equal(provisional.firstName,null);
     const duplicateReview=await preview(unknown,hashes[0],true,12);
+    // The review payload has the same fields for a named, a nonexistent and an
+    // unnamed (provisional) ID; only a display name is ever added.
+    const fields=['confirmation','expiresAt','requestId','studentName'];
+    for(const review of [reviewed,reviewedUnknown,duplicateReview])assert.deepEqual(Object.keys(review).sort(),fields);
+    assert.equal(duplicateReview.studentName,null);
     assert.equal((await confirm({...unknown,requestId:duplicateReview.requestId,confirmation:duplicateReview.confirmation,capturedAt:at(13)().toISOString()},13)).outcome,'duplicate_scan');
     const expiredReview=await preview(input,hashes[0],true,20);
     assert.deepEqual(await confirm({...input,requestId:expiredReview.requestId,confirmation:expiredReview.confirmation,capturedAt:at(36)().toISOString()},36),{outcome:'manual_expired'});
     await KioskDevice.where({id:device.id}).updateFirst({testId:randomUUID(),testExpiresAt:at(100)()});
     assert.deepEqual(await preview(input,hashes[0],true,40),{error:'test_mode_active'});
+    await KioskDevice.where({id:device.id}).updateFirst({testId:null,testExpiresAt:null});
+    // An inactive record reviews exactly like a nonexistent ID.
+    await Student.where({id:provisional.id}).updateFirst({active:false});
+    const inactiveReview=await preview(unknown,hashes[0],true,50);
+    assert.deepEqual(Object.keys(inactiveReview).sort(),fields);
+    assert.equal(inactiveReview.studentName,null);
   }finally{
     try{
       await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT id FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[])))',[hashes]);

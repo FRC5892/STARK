@@ -80,6 +80,7 @@ A meeting is one calendar day in the team timezone (`America/Chicago`). A studen
 - After entering the setup URL, a local numeric keypad should be enough. In manual entry, Enter reviews then confirms, minus erases a digit, multiply or decimal cancels; plus reloads. Touch and regular keyboards also work. Do not let held Enter or an ambiguous scanner frame accidentally confirm an entry.
 - A successful scan needs no acknowledgement button. With durable recovery storage, keep accepting the next student's scan while previous requests are processed. Without it, wait for the current server receipt before accepting another scan.
 - Show large, obvious success feedback: green Checked In from the top, red Checked Out from the bottom. Include the student's displayed name or masked ID, not a full unknown ID. A newer scan can replace the feedback; it clears after three seconds. Respect reduced motion.
+- **Decision, December 29, 2026:** Student IDs are always exactly seven digits. Reject any other length, including an ID that lost a leading zero in a spreadsheet, at the kiosk (before any server request), on the server, in roster CSV import, in enrollment and in Admin edits. Keypad review shows only the name or masked ID; it does not say whether an ID is on the roster, because that would disclose roster membership. The two printed sample badges stay longer than seven digits so they can never match a student; they work only in Test mode and the legacy synthetic pilot.
 - A valid unknown ID can create a provisional student record with no name in official attendance. The same ID can check out. Mentors can reconcile the record later. Do not silently reactivate inactive students.
 - Use the same keypad identity review and confirmation in Test mode and official attendance. Show a known name or masked ID; do not ask the student to choose or predict check-in versus checkout. The server determines the action exactly as a barcode scan does at commit, with the same duplicate and freshness checks. A cancelled or unconfirmed entry must never record attendance.
 - Show current checked-in count and today's participation. Fill roster columns down before wrapping into a new column; keep the scan control and counts together. Never show rankings, comparative hours or student records beyond the current-day roster.
@@ -154,7 +155,7 @@ If real operational exceptions justify corrections later, make them separate, ap
 
 ## Student roster
 
-Each student has a permanent internal identity and a unique numeric ID. Store first and last names, optional preferred first name, optional graduation year and active status. Preferred first name replaces only the official first name in display. Preserve attendance when details or IDs change. Never delete students as part of normal roster maintenance.
+Each student has a permanent internal identity and a unique seven-digit ID. Store first and last names, optional preferred first name, optional graduation year and active status. Preferred first name replaces only the official first name in display. Preserve attendance when details or IDs change. Never delete students as part of normal roster maintenance.
 
 - Search, filter, sort, add, edit, deactivate or reactivate students; audit changes per student.
 - Keep provisional attendance under the exact original numeric ID, including leading zeros. Authorized mentors can fill in missing details later without adding another identity, approving hours or rewriting history.
@@ -165,7 +166,7 @@ Each student has a permanent internal identity and a unique numeric ID. Store fi
 
 Mentors open named sessions (1–24 hours, default 24), share a QR or URL, replace a lost link, or close a session early. Students enroll on their own phones without a Google account. Each submission belongs to its session; replacing a link invalidates the old one, not the submissions.
 
-- Collect numeric student ID, first and last name, optional preferred name and graduation year. Students choose from this year's graduating class through five years ahead. Staff may also retain historical years.
+- Collect the seven-digit student ID, first and last name, optional preferred name and graduation year. Students choose from this year's graduating class through five years ahead. Staff may also retain historical years.
 - Send all new identities, edits, reactivations, provisional identities and potential conflicts to mentor review; leave identical existing active records unchanged. Cap each session at 250 submissions and collapse repeat pending submissions. On approval, preserve existing attendance and the same permanent identity.
 - Never disclose existing data or attendance to the public submitter. Use a uniform receipt, rate-limit and validate requests, and prevent duplicate creation atomically.
 - Students contains Roster (default) and Enrollment sub-tabs. Enrollment has session counts and closing dates, Add session first and History last in the operations menu, and shared creation, sharing and review dialogs. The Enrollment badge shows pending reviews even after a session closes; reviews remain independent of open sessions. Hide the Needs review section when no reviews are pending.
@@ -211,7 +212,7 @@ Run the production app from CI-tested revisions and use an isolated local Docker
 
 The server determines a toggle from authoritative attendance state. Persist request UUID, payload, device/activation identifiers and timestamps; commit the outcome with attendance changes in one transaction. Identical retries return the original outcome even after state changes; mismatched UUID reuse is rejected.
 
-The development synthetic barcode pilot uses reserved IDs. Paired kiosk Test mode accepts sample and numeric IDs, with separate records. Neither Test mode nor the synthetic pilot contributes official hours in the standard hosted configuration.
+The development synthetic barcode pilot uses reserved IDs. Paired kiosk Test mode accepts the sample badges and seven-digit IDs, with separate records. Neither Test mode nor the synthetic pilot contributes official hours in the standard hosted configuration.
 
 If an unseen request is stale, has crossed a meeting boundary, or comes from an old activation, record a review-required outcome without blindly changing attendance. Server time is authoritative. Full stale-request review and authorized recovery remain deferred; this is not permission to backfill a forgotten check-in.
 
@@ -283,7 +284,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 Use synthetic records and an isolated database unless the school explicitly approves live testing. Record results in the [pilot checklist](PILOT_CHECKLIST.md).
 
 - Scan a known or valid new ID and check out the same ID. Show a masked ID until identified; inactive IDs cannot start new sessions. Add roster details without losing attendance.
-- Enter a numeric ID with keypad only, review then confirm; cancellation or expiry cannot create attendance. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
+- Enter a seven-digit ID with keypad only, review then confirm; cancellation or expiry cannot create attendance. A wrong-length ID shows "ID must be 7 digits · Try again" and sends nothing; a wrong-length scan shows "Badge not recognized · Try again". Roster CSV rows, enrollment submissions and Admin edits with another length are rejected. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
 - Verify alternating sessions, duplicate rejection, prior-day warning and new-day check-in.
 - Confirm the keypad review reveals no roster status beyond the name it shows: unknown, unnamed and inactive IDs return the same response and the same size confirmation.
 - Review one or many prior-day open sessions; dismiss a stray scan; preserve the original event and decision audit. Confirm no check-in earns no hours and there is no general amendment path.

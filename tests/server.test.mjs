@@ -8,6 +8,7 @@ import express from 'express';
 import { requestErrors } from '../apps/server/dist/server-log.js';
 import { createApp } from '../apps/server/dist/app.js';
 import { createReadinessCheck } from '../apps/server/dist/readiness.js';
+import { trustedProxyHops, clientRateKey, normalizeClientAddress, invalidAddressKey } from '../apps/server/dist/client-rate-key.js';
 
 async function withServer(checkDatabase, run, assetsRoot = '/nonexistent', humanAuth) {
   const server = createApp({ checkDatabase, version: 'test', assetsRoot, humanAuth }).listen(0, '127.0.0.1');
@@ -219,4 +220,31 @@ test('outer application catches and sanitizes unhandled router errors', async t 
   assert.deepEqual(JSON.parse(log.mock.calls[0].arguments[0]),{
     level:'error',event:'request_failed',area:'kiosk',method:'GET',status:500,errorType:'Error',
   });
+});
+
+test('trusted proxy hops default to none and reject unbounded or malformed values',()=>{
+  assert.equal(trustedProxyHops(undefined),0);
+  assert.equal(trustedProxyHops(''),0);
+  assert.equal(trustedProxyHops('1'),1);
+  for(const value of ['true','-1','1.5','6','all','loopback'])assert.throws(()=>trustedProxyHops(value),/STARK_TRUSTED_PROXY_HOPS/);
+  // Synthetic documentation addresses; IPv6 shares one /56 bucket.
+  assert.equal(clientRateKey({ip:'203.0.113.10'}),'203.0.113.10');
+  assert.equal(clientRateKey({ip:'2001:db8:0:1::1'}),clientRateKey({ip:'2001:db8:0:2::9'}));
+});
+
+test('client addresses are normalized for rate limits and malformed ones share one bucket',()=>{
+  // Synthetic documentation addresses only.
+  for(const [input,expected] of [
+    ['203.0.113.10','203.0.113.10'],['203.0.113.10:5678','203.0.113.10'],['::ffff:203.0.113.10','203.0.113.10'],
+    ['[2001:db8::1]:443','2001:db8::1'],['2001:DB8::1','2001:db8::1'],['fe80::1%eth0','fe80::1'],[' 198.51.100.20 ','198.51.100.20'],
+  ])assert.equal(normalizeClientAddress(input),expected,input);
+  for(const input of ['','not-an-ip','999.1.1.1','203.0.113.10:99999','1.2.3','203.0.113.10, 198.51.100.20','[2001:db8::1',undefined,null])
+    assert.equal(normalizeClientAddress(input),null,String(input));
+  const key=ip=>clientRateKey({ip,socket:{}});
+  assert.equal(key('203.0.113.10:1111'),key('203.0.113.10:2222'));
+  assert.equal(key('::ffff:203.0.113.10'),key('203.0.113.10'));
+  assert.notEqual(key('203.0.113.10'),key('198.51.100.20'));
+  assert.equal(key('garbage-one'),invalidAddressKey);
+  assert.equal(key('garbage-two'),invalidAddressKey);
+  assert.equal(key(undefined),invalidAddressKey);
 });

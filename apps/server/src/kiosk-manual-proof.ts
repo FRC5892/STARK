@@ -1,18 +1,18 @@
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { studentIdSchema } from './student-id-schema.js';
+import { studentIdSchema, testStudentIdSchema } from './student-id-schema.js';
 
 const uuid=z.uuid().transform(s=>s.toLowerCase());
-const externalId=studentIdSchema;
-const testScope=z.strictObject({testId:uuid,externalId});
-const liveScope=z.strictObject({activationId:uuid,externalId});
+// Official entry takes only student IDs; Test also accepts the sample badges.
+const testScope=z.strictObject({testId:uuid,externalId:testStudentIdSchema});
+const liveScope=z.strictObject({activationId:uuid,externalId:studentIdSchema});
 export const manualInput=z.union([testScope,liveScope]);
 const fields={requestId:uuid,capturedAt:z.iso.datetime({precision:3}),confirmation:z.string().max(768)};
 export const manualConfirmationInput=z.union([testScope.extend(fields),liveScope.extend(fields)]);
 export type ManualScope=z.infer<typeof manualInput>;
 export type ManualProof={token:string;key:string|Buffer};
 export const manualFallbackKey=randomBytes(32);
-const proofFields={deviceId:z.uuid(),requestId:z.uuid(),externalId,day:z.string(),expiresAt:z.number().int()};
+const proofFields={deviceId:z.uuid(),requestId:z.uuid(),externalId:testStudentIdSchema,day:z.string(),expiresAt:z.number().int()};
 const proofSchema=z.union([
   z.strictObject({...proofFields,testId:z.uuid(),
     // Only a pre-upgrade Test review includes an anticipated action.
