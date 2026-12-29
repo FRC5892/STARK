@@ -31,7 +31,7 @@ export function ScanEntry({entry,ready}:{entry:ReturnType<typeof useScanInput>;r
           {review?<div className="stark-panel">
             <strong>Confirm student</strong>
             <span>{kioskStudentLabel(review.studentName,maskKioskStudentId(digits))}</span>
-            {review.newStudent?<span className="stark-warning">Not on roster, new student</span>:null}
+            {review.newStudent?<span className="stark-warning">New student</span>:null}
           </div>:looking?<span>Checking student ID…</span>:null}
         </div><div className="barcode-manual-actions">
           <button type="button" onClick={cancelManual}>Cancel</button>

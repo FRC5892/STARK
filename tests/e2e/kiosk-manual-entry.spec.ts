@@ -456,7 +456,7 @@ test('official and Test keypad review the same identity and confirm without choo
     await input.press('Enter');
     await expect(page.getByText('Confirm student',{exact:true})).toBeVisible();
     await expect(page.locator('.barcode-manual-review').getByText('Casey Sample',{exact:true})).toBeVisible();
-    await expect(page.getByText('Not on roster, new student',{exact:true})).toHaveCount(0);
+    await expect(page.getByText('New student',{exact:true})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Confirm',exact:true})).toBeVisible();
     await expect(page.getByText(/^Confirm check-/)).toHaveCount(0);
     await expect(page.getByRole('button',{name:/Check in|Check out/})).toHaveCount(0);
@@ -475,7 +475,7 @@ test('official and Test keypad review the same identity and confirm without choo
     await input.fill('00987654321');
     await input.press('Enter');
     await expect(page.locator('.barcode-manual-review').getByText('ID ••••4321',{exact:true})).toBeVisible();
-    await expect(page.locator('.barcode-manual-review').getByText('Not on roster, new student',{exact:true})).toBeVisible();
+    await expect(page.locator('.barcode-manual-review').getByText('New student',{exact:true})).toBeVisible();
     if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-review-new-student-'+nextMode+'.png',animations:'disabled'});
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     await expect(input).toHaveCount(0);
