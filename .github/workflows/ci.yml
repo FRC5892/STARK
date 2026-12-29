@@ -52,6 +52,16 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run dev:admin -- --check
       - run: npm run test:e2e
+      # Temporary for PR 203 review: save changed screens with synthetic fixtures.
+      - run: npx playwright test tests/e2e/pr-screenshots.spec.ts
+        env:
+          STARK_SCREENSHOTS_DIR: pr-screenshots
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr-screenshots
+          path: pr-screenshots/
+          if-no-files-found: error
+          retention-days: 7
       - run: npm run dev:full-stack -- --check
 
   deploy:
