@@ -48,12 +48,14 @@ test(`attendance receipts distinguish check-in and checkout at ${width}px`,async
   ] as const){
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.unroute('**/api/v1/kiosk/attendance/test');
-    await page.route('**/api/v1/kiosk/attendance/test',r=>r.fulfill({json:{outcome}}));
+    await page.route('**/api/v1/kiosk/attendance/test',r=>r.fulfill({json:{outcome,...(outcome==='checked_out'?{creditedTodayMs:8100000}:{})}}));
     await page.keyboard.type('STARK:'+badgeId);
     await page.keyboard.press('Enter');
     const toast=page.locator('.kiosk-attendance-toast').filter({hasText:label});
     await expect(toast).toHaveAttribute('data-outcome',outcome);
     await expect(toast.getByText('Casey Sample',{exact:true})).toBeVisible();
+    if(outcome==='checked_out')await expect(toast.getByText('Test hours today: 2.25',{exact:true})).toBeVisible();
+    else await expect(toast.getByText(/hours today/i)).toHaveCount(0);
     await expect(toast).toHaveCSS('background-color',color);
     await expect(toast).not.toHaveCSS('animation-name','none');
     // Measure the stable, user-visible receipt instead of mutating the DOM
@@ -423,7 +425,7 @@ test('official and Test keypad review the same identity and confirm without choo
   });
   await page.route('**/api/v1/kiosk/attendance/manual/confirm',r=>{
     confirms.push(r.request().postDataJSON());
-    return r.fulfill({json:mode==='test'?{outcome:'checked_in'}:{outcome:'checked_out',detailsPending:false,studentName:'Casey Sample'}});
+    return r.fulfill({json:mode==='test'?{outcome:'checked_in'}:{outcome:'checked_out',detailsPending:false,studentName:'Casey Sample',creditedTodayMs:9000000}});
   });
   for(const nextMode of ['test','live'] as const){
     mode=nextMode;
@@ -443,6 +445,10 @@ test('official and Test keypad review the same identity and confirm without choo
     if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-review-'+nextMode+'.png',animations:'disabled'});
     await input.press('Enter');
     await expect(page.getByText(nextMode==='test'?'Checked in':'Checked out',{exact:true})).toBeVisible();
+    if(nextMode==='live'){
+      await expect(page.getByText('Hours today: 2.50',{exact:true})).toBeVisible();
+      if(previewDir)await page.screenshot({path:previewDir+'/kiosk-checkout-hours.png',animations:'disabled'});
+    }else await expect(page.getByText(/Hours today:/)).toHaveCount(0);
     await expect(input).toHaveCount(0);
     // An unknown ID uses the same masked identity and never records on cancel.
     await scanButton.click();

@@ -16,7 +16,7 @@ const testBarcode=z.strictObject({
   ...scanInputFields,testId:z.uuid().transform(s=>s.toLowerCase()),
 });
 type RecordedOutcome='checked_in'|'checked_out'|'duplicate_scan';
-type Result={outcome:RecordedOutcome|'test_ended'|'test_scan_expired'|'manual_expired'|'manual_changed'}|
+type Result={outcome:RecordedOutcome|'test_ended'|'test_scan_expired'|'manual_expired'|'manual_changed';creditedTodayMs?:number}|
   {error:'invalid_input'|'not_authenticated'|'request_mismatch'};
 
 type Tx=Parameters<Parameters<DB['transaction']>[0]>[0];
@@ -31,6 +31,28 @@ export async function latestTestEvent(tx:Tx,deviceId:string,testId:string,badge:
 }
 export function testLastAttendance(last:Awaited<ReturnType<typeof latestTestEvent>>):LastAttendance|null{
   return last?{at:new Date(Number(last.ms)),open:last.outcome==='checked_in'}:null;
+}
+
+// Test receipts use only this device's isolated synthetic ledger. Do not read
+// official sessions or expose any total after the test scope ends.
+async function testCheckoutCredit(tx:Tx,deviceId:string,testId:string,badge:string,through:Date){
+  const records=await tx.query(tx.raw.sql`
+    SELECT outcome,(extract(epoch FROM processed_at)*1000)::text AS ms
+    FROM kiosk_test_scans
+    WHERE device_id=${deviceId}::uuid AND test_id=${testId}::uuid AND badge=${badge}
+      AND outcome IN ('checked_in','checked_out') AND processed_at<=${through.toISOString()}::timestamptz
+    ORDER BY processed_at,id
+  `.returnsRow({outcome:'pg/text@1',ms:'pg/text@1'}).build());
+  let total=0,started:number|null=null;
+  for(const record of records){
+    const at=new Date(Number(record.ms));
+    if(record.outcome==='checked_in')started=at.getTime();
+    else if(started!==null){
+      if(meetingDay(new Date(started))===meetingDay(at)&&meetingDay(at)===meetingDay(through))total+=at.getTime()-started;
+      started=null;
+    }
+  }
+  return total;
 }
 
 export async function recordKioskTest(db:DB,credentialHash:string,input:unknown,clock=()=>new Date(),manual?:ManualProof):Promise<Result>{
@@ -49,7 +71,11 @@ export async function recordKioskTest(db:DB,credentialHash:string,input:unknown,
     if(prior){
       if(prior.deviceId!==device.id||prior.testId!==testId||prior.badge!==badge||
         prior.capturedAt.getTime()!==capturedAt.getTime())return {error:'request_mismatch'};
-      return {outcome:prior.outcome as RecordedOutcome};
+      const replayAt=clock();
+      const creditedTodayMs=prior.outcome==='checked_out'&&currentKioskTest(device,replayAt)?.id===testId&&
+        meetingDay(prior.processedAt)===meetingDay(replayAt)?
+        await testCheckoutCredit(tx,device.id,testId,badge,prior.processedAt):undefined;
+      return {outcome:prior.outcome as RecordedOutcome,...(creditedTodayMs===undefined?{}:{creditedTodayMs})};
     }
 
     const now=clock(), current=currentKioskTest(device,now);
@@ -70,6 +96,7 @@ export async function recordKioskTest(db:DB,credentialHash:string,input:unknown,
     const outcome=decideAttendanceToggle(priorAttendance,capturedAt,now);
     if(outcome==='state_changed')return {outcome:'test_scan_expired'};
     await KioskTestScan.create({id:requestId,deviceId:device.id,testId,badge,capturedAt,processedAt:now,outcome});
-    return {outcome};
+    const creditedTodayMs=outcome==='checked_out'?await testCheckoutCredit(tx,device.id,testId,badge,now):undefined;
+    return {outcome,...(creditedTodayMs===undefined?{}:{creditedTodayMs})};
   });
 }

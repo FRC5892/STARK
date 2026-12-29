@@ -50,7 +50,7 @@ Admin and Enrollment are mobile-first with light/dark themes; Kiosk uses a high-
 
 ## Out of scope / later enhancements
 
-- [Direct Google Sheets integration](GOOGLE_SHEETS_PRD.md), personal checkout hours and more advanced reporting in Google Sheets.
+- [Direct Google Sheets integration](GOOGLE_SHEETS_PRD.md), more advanced reporting in Google Sheets.
 - Team-generated IDs, bulk roster changes and school information-system integration. Current students generally have school-issued IDs.
 - General attendance corrections, forgotten check-in entry and changes to completed attendance or previous review decisions (see §7).
 - Student accounts, public attendance reporting, public QR/mobile attendance, new offline scans and a full offline sync engine.
@@ -86,7 +86,7 @@ A meeting is one calendar day in the team timezone (`America/Chicago`). A studen
 
 ## Individual checkout progress
 
-Planned: after checkout, show only the student’s own credited attendance hours. Clearly label the time range. A new scan replaces the display. No public progress lookup, targets, eligibility status or ranking.
+After a server-confirmed checkout, show only that student's credited total for the current Central meeting day, including earlier completed sessions that day. Label it Hours today (Test hours today in isolated Test mode). A new scan replaces the transient display. Never show targets, eligibility status, rankings or a public progress lookup. Custom reporting periods and targets belong in Google Sheets.
 
 ## Physical installation
 
@@ -276,7 +276,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 | Enrollment | Temporary sessions, review, sharing and audit implemented. |
 | Attendance administration | Pending decisions, Hours and CSV implemented. |
 | Pilot and official launch | Hardware, school-network, restoration and local end-to-end acceptance remain. |
-| Later reporting and integration | [Google Sheets sync](GOOGLE_SHEETS_PRD.md), personal checkout hours planned; targets and custom reports stay in Sheets. |
+| Later reporting and integration | [Google Sheets sync](GOOGLE_SHEETS_PRD.md), personal checkout hours implemented; targets and custom reports stay in Sheets. |
 
 # 15. Acceptance criteria
 
@@ -291,7 +291,7 @@ Use synthetic records and an isolated database unless the school explicitly appr
 - Verify identical UUID retries after lost responses commit only once; reject mismatched reuse; recover requests after reload/reconnect and never report false success. Test late old-activation requests and midnight boundaries.
 - Verify role permissions, sign-in expiry, deactivation, last-admin protection, pairing expiry, persistent tokens, independent activation and revocation. Deny anonymous attendance, disabled devices and unauthenticated report access.
 - Confirm Pi and mobile layouts, real scanner response, full-meeting reliability, independent backup operation, offline shell recovery and no camera permissions. Restore a disposable database backup and check actual release readiness.
-- Before enabling future integrations, meet the acceptance criteria in the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md). Test personal checkout hours when implemented; target calculations remain in Sheets.
+- Before enabling future integrations, meet the acceptance criteria in the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md). Verify personal checkout hours, including same-day repeat scans; target calculations remain in Sheets.
 
 # Appendix A. Terminology
 
