@@ -51,7 +51,7 @@ export function KioskScanReviews() {
   if(!rows.length&&page===1)return null;
   return <Flex asChild direction="column" gap="3"><section aria-label="Kiosk scans not recorded">
     <Heading as="h3" size="3" className="admin-page-copy">Kiosk scans not recorded · {total}</Heading>
-    <AdminPageText color="gray" size="2">These scans reached STARK in the last {days} days but were not recorded, so they earn no hours. This list is read-only</AdminPageText>
+    <AdminPageText color="gray" size="2">These scans reached STARK in the last {days} days but were not recorded, so they earn no hours. Ask the student to scan again while they’re at the meeting. This list is read-only</AdminPageText>
     {wide?<AdminDataTable caption="Kiosk scans not recorded">
       <Table.Header><Table.Row>
         <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>

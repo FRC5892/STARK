@@ -137,6 +137,32 @@ The Pending tab shows prior-day sessions without a checkout, with the check-in t
 
 **Decision, December 29, 2026:** These scans stay read-only and earn no hours in v1. Revisit only with pilot evidence of how often they happen.
 
+### When a scan is not recorded
+
+The server records the first matching reason below and changes no attendance. Admin shows the reason in plain words; the code name is in brackets. See [Architecture](ARCHITECTURE.md#review-required-scans) for the exact checks and the [mentor guide](MENTOR_GUIDE.md#kiosk-scans-not-recorded) for the mentor-facing version.
+
+| Reason shown in Admin | When it happens | Example |
+| --- | --- | --- |
+| Kiosk was turned off before the scan arrived (`activation_closed`) | The kiosk's activation was closed before the server received the scan: a System Admin deactivated the kiosk, or deactivated and reactivated it (which starts a new activation). | A mentor disables the Pi while three scans from the line are still sending. |
+| Scan crossed midnight before it arrived (`meeting_day_changed`) | The scan was made on one Central calendar day and reached the server on the next. | A student scans at 11:59:50 PM and the scan arrives at 12:00:20 AM. |
+| Scan arrived too late or with a wrong kiosk clock (`scan_time`) | The server received the scan more than 60 seconds after it was made, the scan's time is more than 5 seconds ahead of the server, or it was made more than 5 seconds before the kiosk's activation opened. | School Wi-Fi drops mid-line; the kiosk keeps the scans and they get through two minutes later. Since the kiosk now uses server time, a drifting Pi clock should no longer cause this. |
+| Student record or attendance changed while the scan waited (`state_changed`) | Between the scan and its arrival, the student got a newer check-in or checkout, a mentor changed the student's roster record (edit, CSV completion or enrollment approval), or, for an ID not on the roster, a mentor changed a student away from that ID. | Wi-Fi is down at the Pi, so the student also scans on the backup phone kiosk; when the Pi's older scan arrives, the phone's newer one already counted. |
+
+These are not flagged and do not appear in the list: a scan within 5 seconds of the student's last check-in or checkout ("Already scanned"), an inactive student ("Inactive student"), and saved scans from a revoked kiosk, which cannot reach the server and stay on the device ("This saved scan can only be retried with the original kiosk setup").
+
+**What the student sees.** The kiosk shows "Scan needs review" for about 5 seconds, with no name or hours. If other students have scanned since, the kiosk shows nothing for the flagged scan, so the student may not know.
+
+**What mentors see.** Pending → **Kiosk scans not recorded**, hidden when there are none. Each row shows the student (name, or the full ID if the student has no name on the roster), scan time in Central time, kiosk, reason, and **Other attendance that day** or **No attendance that day**. "Other attendance" means any session that Central day, before or after the flagged scan. The list covers scans received in the last 14 days, is read-only, and does not count toward the Pending badge.
+
+**Hours.** None. A flagged scan creates no session and changes no existing one.
+
+**What to do.** Ask the student to scan again while they are at the meeting. The new scan follows the normal toggle at the time of the new scan:
+
+- A flagged **check-in** leaves the student not checked in. Scanning again checks them in at that time. If they never scan again that day, they have no attendance and earn no hours.
+- A flagged **checkout** leaves the earlier check-in open. Scanning again checks them out at that time. If they never scan again that day, the open check-in becomes a missed checkout in Pending after Central midnight, where a mentor approves 1–8 hours or dismisses it as usual.
+
+**How this differs from a missed checkout.** A missed checkout is a real check-in from an earlier day that never got a checkout; mentors can approve hours for it. A flagged scan is a scan the server refused to apply; nothing was recorded, and there is nothing to approve.
+
 ## Bulk approval
 
 Select multiple pending sessions and apply a shared 1–8 hour amount after confirmation. One hour is the default quick choice. Preserve an individual audit record for each decision with the reviewer, time, amount and bulk decision type.
