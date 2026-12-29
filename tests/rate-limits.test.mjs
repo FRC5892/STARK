@@ -5,7 +5,8 @@ import { request } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { createDatabase } from '../apps/server/dist/database.js';
 import { createApp } from '../apps/server/dist/app.js';
-import { createHumanAuth } from '../apps/server/dist/human-auth.js';
+import { createHumanAuth, signInStartAggregateLimit } from '../apps/server/dist/human-auth.js';
+import { pairStartAggregateLimit } from '../apps/server/dist/kiosk-auth.js';
 
 // Synthetic documentation-range addresses only (RFC 5737).
 const origin='http://localhost:3000';
@@ -22,10 +23,14 @@ function send(server,path,{method='GET',forwardedFor}={}){
     req.on('error',reject);req.end();
   });
 }
+// A started sign-in redirects to Google; a started pairing returns its code.
+const success={GET:302,POST:200};
 async function exhaust(server,path,method,limit,forwardedFor){
-  for(let i=0;i<limit;i++)assert.notEqual(await send(server,path,{method,forwardedFor}),429,'request '+(i+1));
+  for(let i=0;i<limit;i++)assert.equal(await send(server,path,{method,forwardedFor}),success[method],'request '+(i+1));
   assert.equal(await send(server,path,{method,forwardedFor}),429);
 }
+// Distinct synthetic documentation-range addresses (RFC 5737).
+const address=i=>['192.0.2.','198.51.100.','203.0.113.'][i%3]+(1+Math.floor(i/3));
 
 test('public sign-in and pairing starts are limited per client, not shared by everyone',async()=>{
   assert.ok(process.env.DATABASE_URL,'Use a disposable test database');
@@ -44,8 +49,23 @@ test('public sign-in and pairing starts are limited per client, not shared by ev
     const behindProxy=await start(1);
     for(const [path,method,limit] of [[signIn,'GET',80],[pair,'POST',30]]){
       await exhaust(behindProxy,path,method,limit,clientA);
-      assert.notEqual(await send(behindProxy,path,{method,forwardedFor:clientB}),429,'another client still gets through');
+      assert.equal(await send(behindProxy,path,{method,forwardedFor:clientB}),success[method],'another client still gets through');
       assert.equal(await send(behindProxy,path,{method,forwardedFor:'198.51.100.99, '+clientA}),429,'a spoofed prefix cannot escape');
+    }
+    // A port suffix does not make a new client, and every malformed address shares one bucket.
+    const portsAndJunk=await start(1);
+    await exhaust(portsAndJunk,pair,'POST',30,clientA+':1111');
+    assert.equal(await send(portsAndJunk,pair,{method:'POST',forwardedFor:clientA+':2222'}),429);
+    assert.equal(await send(portsAndJunk,pair,{method:'POST',forwardedFor:'::ffff:'+clientA}),429);
+    const junkStart=await start(1);
+    await exhaust(junkStart,pair,'POST',30,'not-an-address');
+    assert.equal(await send(junkStart,pair,{method:'POST',forwardedFor:'still-not-an-address'}),429);
+    // Many addresses together still hit a generous aggregate ceiling, so public
+    // traffic cannot keep taking the lock that check-ins use.
+    const aggregate=await start(1);
+    for(const [path,method,limit] of [[pair,'POST',pairStartAggregateLimit],[signIn,'GET',signInStartAggregateLimit]]){
+      for(let i=0;i<limit;i++)assert.equal(await send(aggregate,path,{method,forwardedFor:address(i)}),success[method],path+' '+(i+1));
+      assert.equal(await send(aggregate,path,{method,forwardedFor:address(limit)}),429,path+' aggregate');
     }
     // Default: forwarded headers are ignored, so rotating them cannot escape the limit.
     const direct=await start(0);
