@@ -133,7 +133,9 @@ The Pending tab shows prior-day sessions without a checkout, with the check-in t
 
 ## Kiosk scans not recorded
 
-**Change, December 29, 2026:** A scan the server records as review required (stale, crossed midnight, closed activation or changed state while queued) creates no session, so it never appears as a missed checkout. Pending now lists these scans from the last 14 days, read-only, with the student, scan time, kiosk, reason and whether the student has other attendance that day. Mentors can ask the student to scan again; there is no way to credit or create attendance from the list, consistent with the no administrative attendance creation decision below. They do not count toward the Pending badge. Whether any of these scans should become creditable remains an open decision (§13).
+**Change, December 29, 2026:** A scan the server records as review required (stale, crossed midnight, closed activation or changed state while queued) creates no session, so it never appears as a missed checkout. Pending now lists these scans from the last 14 days, read-only, with the student, scan time, kiosk, reason and whether the student has other attendance that day. Mentors can ask the student to scan again; there is no way to credit or create attendance from the list, consistent with the no administrative attendance creation decision below. They do not count toward the Pending badge.
+
+**Decision, December 29, 2026:** These scans stay read-only and earn no hours in v1. Revisit only with pilot evidence of how often they happen.
 
 ## Bulk approval
 
@@ -268,7 +270,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 - Complete local end-to-end rehearsal of enrollment, check-in/out, Pending and Hours before releasing official hosted attendance. Verify shared identity confirmation and barcode-equivalent action determination in both modes.
 - Validate network access at school, Google OAuth and handheld scanner/keypad on the actual Pi. The school network is not currently available for acceptance.
 - Confirm roster import source and retention/access policy; start fresh with no historical attendance migration. Old attendance import requires separate reconciliation if ever needed.
-- Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence; Pending shows these scans read-only (§7). Decide whether any should be creditable, and whether they belong in the Pending badge.
+- Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence; Pending shows these scans read-only and they earn no hours (decided December 29, 2026; see §7). Use pilot evidence to decide whether any should become creditable later.
 - Reporting periods and targets belong in Google Sheets. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the integration's open decisions and school approval gates.
 - General attendance corrections remain deferred pending a specific operational need.
 
