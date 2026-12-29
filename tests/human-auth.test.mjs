@@ -169,7 +169,7 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     const mentorCookie = await signIn(mentorEmail,'synthetic-mentor-subject');
     const mentorOptions = {cookie:mentorCookie,requestOrigin:origin};
     const roster='/api/v1/admin/students';
-    const synthetic={externalId:'000987654321',firstName:'Synthetic',lastName:'Student',preferredName:'Test',graduationYear:2028,active:true};
+    const synthetic={externalId:'0984321',firstName:'Synthetic',lastName:'Student',preferredName:'Test',graduationYear:2028,active:true};
     assert.equal((await send(server,roster)).status,401);
     assert.equal((await send(server,roster,{...mentorOptions,method:'POST',requestOrigin:'https://wrong.example',body:synthetic})).status,403);
     assert.equal((await send(server,roster,{...mentorOptions,method:'POST',body:{...synthetic,externalId:123}})).status,400);
@@ -193,7 +193,7 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
     assert.equal(JSON.parse(single.body).student.externalId,synthetic.externalId);
 
     assert.equal((await send(server,roster,{...requestOptions,method:'POST',body:synthetic})).status,409);
-    const corrected={...synthetic,externalId:'000987654322',lastName:'Corrected',active:false,expectedUpdatedAt:student.updatedAt};
+    const corrected={...synthetic,externalId:'0984322',lastName:'Corrected',active:false,expectedUpdatedAt:student.updatedAt};
     const changed=await send(server,roster+'/'+student.id,{...requestOptions,method:'PATCH',body:corrected});
     assert.equal(changed.status,200,changed.body);
     const after=JSON.parse(changed.body).student;
@@ -426,8 +426,8 @@ test('OAuth state, PKCE, verified profile, session persistence, revocation and C
         await db.orm.public.KioskPairing.where({}).deleteAll();
         await db.orm.public.KioskDevice.where({}).deleteAll();
         await db.orm.public.StudentAudit.where({}).deleteAll();
-        await db.orm.public.Student.where({externalId:'000987654321'}).deleteAll();
-        await db.orm.public.Student.where({externalId:'000987654322'}).deleteAll();
+        await db.orm.public.Student.where({externalId:'0984321'}).deleteAll();
+        await db.orm.public.Student.where({externalId:'0984322'}).deleteAll();
         await db.orm.public.SecurityAudit.where({}).deleteAll();
         for (const fixtureEmail of [email,'synthetic-stark-mentor@gmail.com','synthetic-stark-invited@gmail.com']) {
           await db.orm.public.User.where({email:fixtureEmail}).deleteFirst();

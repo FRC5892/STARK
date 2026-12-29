@@ -3,7 +3,7 @@ import test from 'node:test';
 import { decideAttendanceToggle } from '../apps/server/dist/attendance.js';
 import { scanTimeIssue } from '../apps/server/dist/attendance-scan.js';
 import { studentIdSchema, studentIdFormSchema } from '../apps/server/dist/student-id-schema.js';
-import { isStudentId,maskStudentId,kioskStudentLabel,displayStudentName,officialStudentName,adminStudentLabel,createServerClock } from '../packages/shared/dist/index.js';
+import { isStudentId,isTestStudentId,pilotIds,maskStudentId,kioskStudentLabel,displayStudentName,officialStudentName,adminStudentLabel,createServerClock } from '../packages/shared/dist/index.js';
 import { makeManualProof, verifyManualProof, studentIdentityRef } from '../apps/server/dist/kiosk-manual-proof.js';
 
 const base=new Date('2026-12-22T18:00:00Z'), at=n=>new Date(base.getTime()+n*1000);
@@ -41,26 +41,35 @@ test('one identity proof format binds the exact kiosk and mode without prescribi
 });
 
 
-test('student identity helpers preserve numeric strings and the display/privacy boundary',()=>{
-  const student={externalId:'00012345',firstName:'Casey',preferredName:'CJ',lastName:'Sample'};
+test('student identity helpers preserve seven-digit strings and the display/privacy boundary',()=>{
+  const student={externalId:'0012345',firstName:'Casey',preferredName:'CJ',lastName:'Sample'};
   assert.equal(displayStudentName(student),'CJ Sample');
   assert.equal(officialStudentName(student),'Casey Sample');
   assert.equal(displayStudentName({...student,preferredName:'   '}),'Casey Sample');
   const provisional={externalId:student.externalId,firstName:null,lastName:null,preferredName:null};
-  assert.equal(adminStudentLabel(provisional),'ID 00012345');
+  assert.equal(adminStudentLabel(provisional),'ID 0012345');
   assert.equal(kioskStudentLabel(null,maskStudentId(provisional.externalId)),'ID ••••2345');
   assert.equal(kioskStudentLabel(null,provisional.externalId),'Name pending');
-  for(const [id,mask] of [['0','••••'],['09','••••'],['012','••••2'],['0123','••••23'],['01234','••••234'],['012345','••••2345']]){
+  // Masking still hides at least two digits of any stored ID.
+  for(const [id,mask] of [['0','••••'],['09','••••'],['012','••••2'],['0123','••••23'],['01234','••••234'],['012345','••••2345'],['0012345','••••2345']])
     assert.equal(maskStudentId(id),mask);
+  for(const id of ['0000000','0012345','9999999']){
+    assert.equal(isStudentId(id),true);
     assert.equal(studentIdSchema.parse(id),id);
   }
-  for(const id of ['',123,'１２３','[123]','12 34','0'.repeat(65)]){
-    assert.equal(isStudentId(id),false);
+  // Exactly seven ASCII digits: shorter, longer (including an Excel-stripped
+  // leading zero) and non-digit values are rejected.
+  for(const id of ['',123,1234567,'012345','00123456','１２３４５６７','[123456]','123 456','0'.repeat(64)]){
+    assert.equal(isStudentId(id),false,String(id));
     assert.equal(studentIdSchema.safeParse(id).success,false);
   }
-  assert.equal(studentIdSchema.parse('0'.repeat(64)),'0'.repeat(64));
-  assert.equal(studentIdSchema.safeParse(' 001 ').success,false);
-  assert.equal(studentIdFormSchema.parse(' 001 '),'001');
+  // Sample badges are valid only in Test mode and the legacy pilot.
+  assert.equal(isStudentId(pilotIds[0]),false);
+  assert.equal(isTestStudentId(pilotIds[0]),true);
+  assert.equal(isTestStudentId('0012345'),true);
+  assert.equal(isTestStudentId('00000000009999'),false);
+  assert.equal(studentIdSchema.safeParse(' 0012345 ').success,false);
+  assert.equal(studentIdFormSchema.parse(' 0012345 '),'0012345');
 });
 
 test('scan freshness shares exact day and age boundaries without imposing live receipt time on Test',()=>{

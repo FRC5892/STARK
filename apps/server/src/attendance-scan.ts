@@ -1,9 +1,11 @@
 import {z} from 'zod';
-import {studentIdSchema} from './student-id-schema.js';
+import {testStudentIdSchema} from './student-id-schema.js';
 
+// Accepts a student ID or a sample badge; the official barcode route admits
+// only student IDs (or only sample badges in the legacy pilot).
 export const scanInputFields={
   requestId:z.uuid().transform(s=>s.toLowerCase()),
-  externalId:studentIdSchema,
+  externalId:testStudentIdSchema,
   capturedAt:z.iso.datetime({precision:3}),
 };
 

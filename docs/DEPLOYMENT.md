@@ -107,7 +107,11 @@ The current code and release verifier pin the expected origins rather than accep
 
 The version endpoint doesn't query PostgreSQL. The health endpoint shares one database check per process, caches its result for five seconds internally, and returns unavailable after a four-second timeout. A timed-out database operation must finish before another starts. The response itself is never HTTP-cached.
 
-Admin APIs require authentication and server-side permissions. OAuth and kiosk routes have per-instance rate limits. These are not global or edge-level protections. Don't trust client-supplied forwarded IP headers. Review available provider protections for both origins before an event.
+Admin APIs require authentication and server-side permissions. OAuth and kiosk routes have per-instance rate limits. These are not global or edge-level protections. Review available provider protections for both origins before an event.
+
+Starting Google sign-in (80 a minute) and starting kiosk pairing (30 a minute) are limited per client address, so one client cannot lock out mentors or kiosks elsewhere. Everyone behind one school network address shares that budget. A separate aggregate ceiling across all addresses (300 sign-in starts and 60 pairing starts a minute) still bounds public traffic, because pairing start takes the same database lock as check-ins; traffic from many addresses can use up that ceiling, but it cannot keep stalling attendance. Addresses are normalized first: a port suffix and the IPv4-mapped IPv6 form count as the same client, and any address that can't be parsed shares one bucket. Express reads the address from the TCP connection and ignores `X-Forwarded-For` unless `STARK_TRUSTED_PROXY_HOPS` names how many reverse proxies in front of it append the real client address. Leave it unset (0) until the platform's behavior is verified: with the wrong value, a client can choose its own address and escape its limit. Prisma's Compute documentation doesn't say how the edge sets forwarded headers, so production currently runs with 0, where every client may share the edge's address and behave like the earlier shared limit.
+
+To verify before setting it to 1 on Compute, set `STARK_TRUSTED_PROXY_HOPS=1` for one release, then request `GET /api/v1/auth/google` without following the redirect from two different networks (for example a phone on cellular and a home connection) and read the `RateLimit` response header. Each network should count down separately. Then repeat from one network with an added `X-Forwarded-For: 203.0.113.7` header: the remaining count must keep decreasing for that network rather than starting a fresh budget. If either check fails, remove the variable. Each request creates a short-lived OAuth state session, so keep the checks small.
 
 ## Runtime diagnostics
 
@@ -140,7 +144,9 @@ Only in a disposable **local Node** test with auth configured:
 | `STARK_BARCODE_PILOT=true` | Enable only the reserved synthetic barcode fixtures. |
 | `STARK_KIOSK_ATTENDANCE=true` | Enable regular check-in/checkout and today's roster. |
 
-The full-stack sandbox enables the regular path using its isolated database. It accepts valid numeric IDs, preserves leading zeros and shows a name or masked ID with In/Out status and time. The standard Compute entry point enables none of these features. Review and approve a real-data launch before changing it.
+The full-stack sandbox enables the regular path using its isolated database. It accepts seven-digit IDs, preserves leading zeros and shows a name or masked ID with In/Out status and time. The standard Compute entry point enables none of these features. Review and approve a real-data launch before changing it.
+
+The seven-digit rule has no database migration. A student record saved earlier with another length (such as the legacy pilot's sample students in the hosted synthetic database) still appears in reports, but it can't be scanned, and Admin can save it only after changing its ID to seven digits; a provisional record's ID can't be changed. Check for such rows before loading real data.
 
 ## Keypad fallback trial
 

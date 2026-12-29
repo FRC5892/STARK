@@ -8,6 +8,7 @@ Use a Raspberry Pi 3B+ with Chromium, laptop or iPhone backup, an approved test 
 
 - [ ] On school Wi-Fi, verify the kiosk URL loads on a school-managed device. A page-load check is not a scan test. Track domain reachability in [issue #112](https://github.com/FRC5892/STARK/issues/112).
 - [ ] Separately verify Admin Google sign-in using a district-approved account on school Wi-Fi ([issue #80](https://github.com/FRC5892/STARK/issues/80)). Test Safari and the installed Home Screen Admin app, session persistence and sign-out. CI checks the 24-hour and seven-day lifetimes; a short pilot doesn't verify elapsed expiry.
+- [ ] Verify per-client rate limits on the hosted release as described in [deployment traffic protection](DEPLOYMENT.md#traffic-protection) before deciding whether to set `STARK_TRUSTED_PROXY_HOPS`. Record the result.
 - [ ] Open the Pi kiosk. Pair it through Admin → Settings → Kiosks → ⋮ → Add kiosk. The paired kiosk should show **Disabled** until activated. Activating it on the hosted synthetic release shows **Check-in closed**, not Active. In the isolated regular-attendance sandbox, an activated and verified kiosk shows **Active**.
 - [ ] After opening the kiosk URL, disconnect the full keyboard and mouse. With the number pad, use Enter to generate/check pairing and retry connection; use + to reload when idle, not during pairing. Record keypad model and Num Lock behavior.
 - [ ] Pair and activate the backup kiosk without disrupting the Pi. Verify each device can run Test mode independently. In the local regular-attendance sandbox, both can be Active. Check device History in Admin → Settings → Kiosks → Kiosk actions menu.
@@ -21,12 +22,12 @@ The hosted synthetic release does not enable official attendance. Use the [local
 
 ## 2. Attendance policy (local disposable full-stack rehearsal)
 
-- [ ] Check a known student in and out, then confirm today's roster, status and hours. Try a new numeric ID and confirm a provisional record can be completed later.
+- [ ] Check a known student in and out, then confirm today's roster, status and hours. Try a new seven-digit ID and confirm a provisional record can be completed later. Confirm a six- or eight-digit ID is rejected at the kiosk without a server request.
 - [ ] Repeat the Test mode keypad flow in local official attendance: first Enter reviews the name or masked ID, second Enter confirms identity, cancel and erase write nothing, and the server determines check-in or checkout using the same rules as a barcode.
 - [ ] Confirm a student who forgot to check in earns zero hours; Admin cannot create or backdate attendance.
 - [ ] A prior-day open session earns zero until approval. Approve an individual and a bulk missed checkout, dismiss a stray check-in for zero, and verify the original scan and review audit remain intact. General corrections and reversals are out of v1 scope (see [requirements](PRD.md)).
 - [ ] Disable the kiosk while a scan is queued (or hold a scan offline for over a minute), scan two more synthetic badges while it is unconfirmed and confirm each shows **Scan not recorded · Try again** with the hands-free scanner alone, then reconnect without pressing Retry, and confirm the first scan retries by itself and appears under Pending → Scans not recorded with the right reason. Confirm it earns no hours and offers no way to create attendance.
-- [ ] As a System Admin, use Settings → Sync to export Hours for a date range and verify the CSV includes all matching students. Preview a synthetic roster CSV with new and conflicting records, commit only expected rows, then open the roster export in Excel, save it and preview it again to confirm IDs with lost leading zeros show as conflicts, not new students, and verify Transfer history and existing attendance. Confirm mentors cannot access Sync or direct bulk transfer endpoints.
+- [ ] As a System Admin, use Settings → Sync to export Hours for a date range and verify the CSV includes all matching students. Preview a synthetic roster CSV with new and conflicting records, commit only expected rows, then open the roster export in Excel, save it and preview it again to confirm IDs with lost leading zeros show as invalid, not new students, and verify Transfer history and existing attendance. Confirm mentors cannot access Sync or direct bulk transfer endpoints.
 
 ## 3. Backup and independent restore
 

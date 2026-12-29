@@ -27,8 +27,8 @@ async function installFixtures(context, origin, role) {
   ];
   const actor = accounts.find(account=>account.role===role);
   const students = [
-    {id:randomUUID(),externalId:'000123',firstName:'Taylor',lastName:'Sample',preferredName:null,graduationYear:2028,active:true,updatedAt:now()},
-    {id:randomUUID(),externalId:'000124',firstName:'Avery',lastName:'Sample',preferredName:null,graduationYear:2027,active:false,updatedAt:now()},
+    {id:randomUUID(),externalId:'0000123',firstName:'Taylor',lastName:'Sample',preferredName:null,graduationYear:2028,active:true,updatedAt:now()},
+    {id:randomUUID(),externalId:'0000124',firstName:'Avery',lastName:'Sample',preferredName:null,graduationYear:2027,active:false,updatedAt:now()},
   ];
   const reviews=[{
     id:randomUUID(),studentId:students[0].id,studentName:'Taylor Sample',meetingDay:'2026-12-18',
@@ -266,7 +266,7 @@ async function checkPreview(page, role) {
   await page.getByRole('button',{name:'Student roster operations',exact:true}).click();
   await page.getByRole('menuitem',{name:'Add student',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Add student'});
-  await dialog.getByLabel('Student ID',{exact:true}).fill('000777');
+  await dialog.getByLabel('Student ID',{exact:true}).fill('0000777');
   await dialog.getByLabel('First name',{exact:true}).fill('Morgan');
   await dialog.getByLabel('Last name',{exact:true}).fill('Fixture');
   await dialog.getByRole('button',{name:'Add',exact:true}).click();

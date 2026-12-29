@@ -1,6 +1,9 @@
-/** IDs are decimal strings, not numbers; leading zeroes are significant. */
-export const studentIdPattern='[0-9]+';
-export const studentIdMaxLength=64;
+/** IDs are exactly seven decimal digits, kept as strings; leading zeroes are significant. */
+export const studentIdLength=7;
+export const studentIdPattern='[0-9]{'+studentIdLength+'}';
+export const studentIdMaxLength=studentIdLength;
+/** Kiosk entry accepts longer scanner input so a long scan is rejected whole, never truncated. */
+export const kioskEntryMaxLength=64;
 export const studentIdMaskPrefix='••••';
 export const studentIdVisibleDigits=4;
 export const studentIdHiddenMinimum=2;

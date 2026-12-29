@@ -14,8 +14,8 @@ test('regular attendance and the legacy pilot are opt-in, paired, and separate',
   const {User,KioskDevice,KioskActivation,Student,AttendanceRequest}=db.orm.public;
   const secret=randomBytes(32).toString('base64url');
   const credentialHash=createHash('sha256').update('kiosk:'+secret).digest('hex');
-  const id='00000000001234', notReserved='00765432109876';
-  const namedId='00765432109877';
+  const id='00000000001234', notReserved='0769876';
+  const namedId='0769877';
   const cookie='stark-kiosk-local='+secret;
   const app=express();
   const server=app.listen(0,'127.0.0.1');
@@ -56,6 +56,9 @@ test('regular attendance and the legacy pilot are opt-in, paired, and separate',
     const normal={...payload,requestId:randomUUID(),externalId:notReserved,capturedAt:new Date().toISOString()};
     assert.equal((await scan(normal,{},'/regular')).status,401);
     assert.equal((await scan(normal,{cookie},'/off')).status,404);
+    // Official attendance takes only seven-digit IDs: not a sample badge or another length.
+    for(const externalId of [id,'076987','07698760'])
+      assert.deepEqual(await (await scan({...normal,requestId:randomUUID(),externalId},{cookie},'/regular')).json(),{error:'invalid_input'});
     assert.deepEqual(await (await scan(normal,{cookie},'/regular')).json(),{outcome:'checked_in',detailsPending:true});
     await Student.create({externalId:namedId,firstName:'Cassandra',preferredName:'Casey',lastName:'Sample'});
     const named={...payload,requestId:randomUUID(),externalId:namedId,capturedAt:new Date().toISOString()};
