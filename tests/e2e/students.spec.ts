@@ -206,7 +206,10 @@ test('System Admin Sync offers roster CSV preview, explicit confirmation and exp
     imported=true;
     return route.fulfill({json:{added:1,completed:0,skipped:0}});
   });
-  await page.route('**/api/v1/admin/students/export.csv',route=>route.fulfill({body:csv,contentType:'text/csv'}));
+  await page.route('**/api/v1/admin/students/export.csv',route=>{
+    expect(route.request().method()).toBe('POST');
+    return route.fulfill({body:csv,contentType:'text/csv'});
+  });
   await page.route('**/api/v1/admin/sync/configuration',route=>route.fulfill({json:{draft:null,publicationAvailable:false,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com'}}));
   await page.goto('/admin/?view=students');
   const menu=page.getByRole('button',{name:'Student roster operations'});

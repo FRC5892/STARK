@@ -21,12 +21,12 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
   router.use('/admin/students',createStudentAdmin(db,origin));
   const server=createApp({checkDatabase:async()=>{},version:'test',assetsRoot:'/not-used',humanAuth:router}).listen(0,'127.0.0.1');
   await once(server,'listening');
-  function call(path,{role,body,requestOrigin=origin}={}){
+  function call(path,{role,body,requestOrigin=origin,method=body===undefined?'GET':'POST'}={}){
     return new Promise((resolve,reject)=>{
       const headers={host:'localhost:3000',...(role?{'x-test-role':role}:{}),
-        ...(body===undefined?{}:{'Content-Type':'application/json',Origin:requestOrigin})};
+        ...(method==='GET'?{}:{Origin:requestOrigin}),...(body===undefined?{}:{'Content-Type':'application/json'})};
       const req=request({host:'127.0.0.1',port:server.address().port,path:'/api/v1'+path,
-        headers,method:body===undefined?'GET':'POST'},r=>{
+        headers,method},r=>{
         let received='';r.setEncoding('utf8');r.on('data',chunk=>{received+=chunk;});
         r.on('end',()=>{
           try{assert.equal(r.headers['cache-control'],'no-store');resolve({status:r.statusCode,value:r.headers['content-type']?.startsWith('text/csv')?received:JSON.parse(received)});}
@@ -42,8 +42,13 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
   const fresh=ids[0]+',"Casey, Junior",Sample,\'=Synthetic,2030,true\r\n';
   const csv=header+fresh+ids[1]+',Provisional,Fixture,,2031,true\r\n'+ids[2]+',Don’t,Overwrite,,2032,true\r\n';
   try{
-    assert.equal((await call(root+'/export.csv')).status,401);
-    assert.equal((await call(root+'/export.csv',{role:'mentor'})).status,403);
+    assert.equal((await call(root+'/export.csv',{method:'POST'})).status,401);
+    assert.equal((await call(root+'/export.csv',{role:'mentor',method:'POST'})).status,403);
+    // A cross-site link (GET) or another origin cannot export or write an audit row.
+    // GET now reaches the student-by-ID route, which rejects the path as an ID.
+    assert.equal((await call(root+'/export.csv',{role:'admin'})).status,400);
+    assert.equal((await call(root+'/export.csv',{role:'admin',method:'POST',requestOrigin:'https://wrong.test'})).status,403);
+    assert.equal((await db.orm.public.DataTransferAudit.where({actorId:who.id,action:'ROSTER_CSV_EXPORT'}).all()).length,0);
     assert.equal((await call(root+'/import/preview',{role:'mentor',body:{csv}})).status,403);
     assert.equal((await call(root+'/import/confirm',{role:'mentor',body:{csv,revision:'a'.repeat(64),completeProvisional:true}})).status,403);
     assert.equal((await call(root,{role:'mentor'})).status,200);
@@ -70,7 +75,7 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.equal(updated.firstName,'Provisional');
     assert.equal((await db.orm.public.Student.where({id:existing.id}).first()).firstName,'Existing');
     assert.equal((await db.orm.public.StudentAudit.where({actorId:who.id}).all()).length,2);
-    const exported=await admin('/export.csv');
+    const exported=await call(root+'/export.csv',{role:'admin',method:'POST'});
     assert.equal(exported.status,200);
     const audit=await db.orm.public.DataTransferAudit.where({actorId:who.id}).all();
     assert.ok(audit.some(a=>a.action==='ROSTER_CSV_EXPORT'));

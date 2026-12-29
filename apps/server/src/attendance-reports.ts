@@ -93,7 +93,7 @@ function attendanceHoursHandler(db:Database,clock=()=>new Date()):express.Reques
   };
 }
 
-export function createAttendanceReports(db:Database,clock=()=>new Date()) {
+export function createAttendanceReports(db:Database,origin:string,clock=()=>new Date()) {
   const router=express.Router();
   router.use((req,res,next)=>{
     res.set('Cache-Control','no-store');
@@ -176,8 +176,11 @@ export function createAttendanceReports(db:Database,clock=()=>new Date()) {
     `.returnsRow({entry:'pg/text@1'}).build());
     res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),historyPageSize));
   });
-  router.get('/export',async(req,res)=>{
+  // The export writes a transfer audit row, so it is a POST behind the exact
+  // Origin check: a cross-site link cannot trigger it with the Lax session cookie.
+  router.post('/export',async(req,res)=>{
     if(!hasPermission(req.user as HumanPrincipal,'reports.export')){res.status(403).json({error:'forbidden'});return;}
+    if(req.get('origin')!==origin){res.status(403).json({error:'invalid_origin'});return;}
     const query=reportQuery.safeParse(req.query);
     if(!query.success||query.data.page!==undefined){res.status(400).json({error:'invalid_input'});return;}
     const {from,to}=query.data;

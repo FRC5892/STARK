@@ -131,6 +131,7 @@ test('Hours CSV in Sync exports the entire selected date range',async({page})=>{
   let exports=0,fail=false;
   await page.route('**/api/v1/admin/attendance/reports/export?*',route=>{
     exports++;
+    expect(route.request().method()).toBe('POST');
     const p=new URL(route.request().url()).searchParams;
     expect([...p.entries()]).toEqual([['from','2026-12-01'],['to','2026-12-21']]);
     if(fail)return route.fulfill({status:500,json:{error:'unavailable'}});

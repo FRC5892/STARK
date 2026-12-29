@@ -70,7 +70,9 @@ export function createStudentAdmin(db: Database, origin: string) {
     if(!hasPermission(req.user as HumanPrincipal,'roster.transfer')){res.status(403).json({error:'forbidden'});return;}
     next();
   };
-  router.get('/export.csv',requireTransfer,async (req,res)=>{
+  // POST, not GET: the export writes a transfer audit row, and the router's
+  // Origin check on non-GET requests keeps cross-site links from triggering it.
+  router.post('/export.csv',requireTransfer,async (req,res)=>{
     const students=await db.orm.public.Student.select('externalId','firstName','lastName','preferredName','graduationYear','active').orderBy(s=>s.externalId.asc()).all();
     await db.orm.public.DataTransferAudit.create({actorId:(req.user as HumanPrincipal).id,action:'ROSTER_CSV_EXPORT',rowCount:students.length});
     res.set('Cache-Control','no-store').attachment('stark-student-roster.csv').type('text/csv; charset=utf-8').send(rosterCsv(students));

@@ -186,7 +186,7 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
     });
   });
   router.use('/admin/attendance/reviews', createAttendanceReviews(db, config.origin));
-  router.use('/admin/attendance/reports', createAttendanceReports(db));
+  router.use('/admin/attendance/reports', createAttendanceReports(db, config.origin));
   router.use('/admin/enrollment',createEnrollmentAdmin(db,config.origin));
   router.use('/enrollment',createPublicEnrollment(db,config.origin));
   if(config.origin===canonicalOrigin)router.use(createSheetsScheduler(db,config.sheetsServiceAccount));
