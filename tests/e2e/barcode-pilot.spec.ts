@@ -107,6 +107,18 @@ test('a kiosk with a wrong clock stamps scans with server time',async({page})=>{
   expect(posts[0]!.capturedAt).toBe(new Date(serverTime).toISOString());
 });
 
+test('a scan the server sends to review tells the student to scan again',async({page})=>{
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
+  await page.route('**/api/v1/kiosk/attendance/barcode',route=>route.fulfill({json:{outcome:'review_required'}}));
+  await page.goto('/kiosk/');
+  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Scan not recorded · Scan again',{exact:true})).toBeVisible();
+  await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+  await expect.poll(()=>pending(page)).toBe(0);
+});
+
 test('scans the kiosk cannot accept say they were not recorded and are never sent',async({page})=>{
   // Wi-Fi blips on the first scan. The next students must not walk away thinking they checked in.
   await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));

@@ -29,7 +29,7 @@ Not in this list: scans the kiosk refused before sending, because it was offline
 
 ### What the student sees
 
-The kiosk shows **Scan needs review** for about 5 seconds, with no name or hours. If other students scanned right after, the kiosk may show nothing for that scan, so the student may not know.
+The kiosk shows **Scan not recorded · Scan again** for about 5 seconds, with no name or hours, so the student can scan again on the spot. If other students scanned right after, the kiosk may show nothing for that scan, so the student may not know. The list in Pending is how you catch those.
 
 ### What to do
 

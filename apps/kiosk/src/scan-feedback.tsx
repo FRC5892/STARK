@@ -4,7 +4,7 @@ import type { useScanQueue } from './scan-queue.js';
 const hours=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const copy:Record<Outcome,string>={
   checked_in:'Checked in',checked_out:'Checked out',duplicate_scan:'Already scanned',
-  inactive_student:'Inactive student',review_required:'Scan needs review',
+  inactive_student:'Inactive student',review_required:'Scan not recorded · Scan again',
   test_ended:'Test ended · Nothing recorded',test_scan_expired:'Scan expired · Try again',
   manual_expired:'Confirmation expired · Enter the ID again',manual_changed:'Student details changed · Enter the ID again',
   test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Student details changed · Enter the ID again',

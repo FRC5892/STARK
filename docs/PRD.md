@@ -151,7 +151,7 @@ The server records the first matching reason below and changes no attendance. Ad
 
 These are not flagged and do not appear in the list: a scan the kiosk itself refused because it was offline or still waiting on an earlier scan (it shows "Scan not recorded · Scan again in a moment" and nothing reaches the server), a scan within 5 seconds of the student's last check-in or checkout ("Already scanned"), an inactive student ("Inactive student"), and saved scans from a revoked kiosk, which cannot reach the server and stay on the device ("This saved scan can only be retried with the original kiosk setup").
 
-**What the student sees.** The kiosk shows "Scan needs review" for about 5 seconds, with no name or hours. If other students have scanned since, the kiosk shows nothing for the flagged scan, so the student may not know.
+**What the student sees.** The kiosk shows "Scan not recorded · Scan again" for about 5 seconds, with no name or hours, so the student can scan again on the spot. If other students have scanned since, the kiosk shows nothing for the flagged scan, so the student may not know.
 
 **What mentors see.** Pending → **Kiosk scans not recorded**, hidden when there are none. Each row shows the student (name, or the full ID if the student has no name on the roster), scan time in Central time, kiosk, reason, and **Other attendance that day** or **No attendance that day**. "Other attendance" means any session that Central day, before or after the flagged scan. The list covers scans received in the last 14 days, is read-only, and does not count toward the Pending badge.
 
