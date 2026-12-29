@@ -21,7 +21,7 @@ test('revisiting admin tabs shows cached lists while reads are pending',async({p
   await page.route('**/api/v1/admin/students/search',async route=>{
     const refreshing=refetch;
     if(refreshing)await studentGate;
-    return route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'000123',firstName:refreshing?'Updated':'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:date}]}});
+    return route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'0000123',firstName:refreshing?'Updated':'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:date}]}});
   });
   await page.route('**/api/v1/admin/kiosks',async route=>{
     const refreshing=refetch;
@@ -85,7 +85,7 @@ test('an expired session removes previously loaded tab data',async({page})=>{
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[user]}}));
   await page.route('**/api/v1/admin/students/search',route=>expired
     ?route.fulfill({status:401,json:{error:'not_authenticated'}})
-    :route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'000123',firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-17T16:00:00.000Z'}]}}));
+    :route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'0000123',firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-17T16:00:00.000Z'}]}}));
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await page.goto('/admin/?view=students');
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
@@ -153,7 +153,7 @@ test('definite session expiry on resume hides private lists and removes saved se
   const prefix='stark:admin-filters:v1:'+user.id+':';
   let expired=false;
   await page.route('**/api/v1/auth/me',route=>expired?route.fulfill({status:401,json:{error:'not_authenticated'}}):route.fulfill({json:{user}}));
-  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'000123',
+  await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{total:1,matched:1,hasMore:false,students:[{id:'student',externalId:'0000123',
     firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true,updatedAt:'2026-12-17T16:00:00.000Z'}]}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.goto('/admin/?view=students');

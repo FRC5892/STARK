@@ -9,11 +9,16 @@ export interface AppOptions {
   version: string;
   assetsRoot: string;
   humanAuth?: express.Router;
+  /** Reverse proxies whose X-Forwarded-For entry sets req.ip; 0 trusts none. */
+  trustedProxyHops?: number;
 }
 
-export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: AppOptions) {
+export function createApp({ checkDatabase, version, assetsRoot, humanAuth, trustedProxyHops = 0 }: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
+  // Only rate-limit keys read req.ip. Trust a fixed number of proxy hops, never
+  // the whole header, so a client cannot choose its own address.
+  app.set('trust proxy', trustedProxyHops);
   app.use(helmet());
   app.use('/api', createApiRouter({ checkDatabase, version, humanAuth }));
   // A form submission to STARK can navigate to Google via its OAuth redirect.

@@ -12,7 +12,7 @@ const memoryOnly=process.env.STARK_SOAK_NO_STORAGE==='1';
 const fallbackOnly=memoryOnly||process.env.STARK_SOAK_NO_INDEXEDDB==='1';
 const activationId='984a50e2-d13f-47d8-a2e2-94de8197bc31';
 const deviceId='98c0a0bc-3bb3-4a4b-b7f8-af9c596ff060';
-const students=Array.from({length:100},(_,i)=>({id:String(9000000000+i),name:'Synthetic Student '+(i+1)}));
+const students=Array.from({length:100},(_,i)=>({id:String(9000000+i),name:'Synthetic Student '+(i+1)}));
 const roster=new Map();
 let scans=0,reads=0,statusReads=0,manualReads=0;
 const fixture=express.Router();

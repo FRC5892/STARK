@@ -32,16 +32,16 @@ Prefer maintained, open-source library functionality to handwritten generic help
 - Admin uses Google OAuth with state and PKCE. Require a verified Google identity and an approved email, then bind the stable Google subject. Do not store provider access or refresh tokens.
 - The privately configured bootstrap email can establish the first System Admin once. A durable marker prevents repeated bootstrap. Other accounts require explicit approval.
 - PostgreSQL stores human sessions. Sign-in rotates the session ID. The lifetime is 24 hours, or seven days with opt-in “Keep me signed in”; ordinary requests do not extend it. A same-origin POST sets that preference before OAuth. OAuth state has a separate lifetime.
-- Production cookies are HttpOnly and Secure; human cookies use SameSite=Lax and kiosk cookies use SameSite=Strict. Check the configured host and exact Origin for protected mutations; reject missing or foreign origins. The Admin entry uses a same-origin referrer policy and permits Google's OAuth form destination in CSP.
+- Production cookies are HttpOnly and Secure; human cookies use SameSite=Lax and kiosk cookies use SameSite=Strict. Check the configured host and exact Origin for protected mutations; reject missing or foreign origins. A request that writes an audit record is a mutation: CSV exports are POST requests behind the same Origin check, because a Lax cookie still goes with a cross-site link. The Admin entry uses a same-origin referrer policy and permits Google's OAuth form destination in CSP.
 - Reload the active user and permission on protected requests, not from client state or old role claims. Mentors manage students, enrollment, missed checkouts and reports; System Admins also manage users, kiosks and integrations. The [Google Sheets sync foundation](GOOGLE_SHEETS_PRD.md) centralizes bulk CSV transfers and Google draft configuration under Settings → Sync, System Admin only, with server-side permission enforcement.
 - Kiosks authenticate separately with opaque, hashed, revocable device credentials. Enrollment uses a temporary hashed-link token, not a human session.
-- Use bounded inputs, rate limits, no-store API responses and redacted server logs. Unexpected errors and database readiness failures are logged without request data or credentials.
+- Use bounded inputs, rate limits, no-store API responses and redacted server logs. Public entry points without a verified identity (OAuth start, kiosk pairing start) are limited per normalized client address, with malformed addresses in one shared bucket, plus a generous aggregate ceiling so public traffic cannot keep taking the lock that attendance uses. Forwarded headers count only for a configured number of trusted proxy hops, off by default ([deployment](DEPLOYMENT.md#traffic-protection)). Unexpected errors and database readiness failures are logged without request data or credentials.
 
 The UI is not an authorization boundary. Never add public roster, attendance or audit access or unaudited attendance mutations.
 
 # 5. Attendance and recovery
 
-Attendance uses exact UTC instants and elapsed milliseconds. A meeting is a calendar day in America/Chicago. An accepted scan opens today's session, or closes an existing session for the same student; previous-day open sessions never close automatically. An unknown valid numeric ID creates a provisional student on the first accepted check-in; an inactive ID is rejected.
+Attendance uses exact UTC instants and elapsed milliseconds. A meeting is a calendar day in America/Chicago. An accepted scan opens today's session, or closes an existing session for the same student; previous-day open sessions never close automatically. An unknown valid seven-digit ID creates a provisional student on the first accepted check-in; an inactive ID is rejected.
 
 A missed checkout earns no hours until an authorized reviewer credits it. A stray check-in can be dismissed and earns no hours or participation. No check-in means no credited hours; general attendance creation, correction and reversal tools are deferred. Reviews are separate from raw sessions and events.
 
@@ -67,7 +67,7 @@ The [Prisma contract](../apps/server/src/prisma/contract.prisma) and reviewed mi
 
 | Model | Purpose |
 | --- | --- |
-| Student | Permanent UUID, unique numeric ID string, optional roster details, active flag |
+| Student | Permanent UUID, unique seven-digit ID string, optional roster details, active flag |
 | StudentAudit | Append-only roster snapshots and actor, time and change |
 | AttendanceSession | Student, Central meeting day, check-in/out instants, credited milliseconds |
 | AttendanceRequest | Idempotency UUID, device and activation, captured ID and time, terminal outcome |
@@ -80,7 +80,7 @@ The [Prisma contract](../apps/server/src/prisma/contract.prisma) and reviewed mi
 
 Important constraints:
 
-- Share numeric-ID validation and student display names across the apps. The kiosk masks IDs in SQL before returning roster rows, using the same masking constants as the frontend. Preserve leading zeros in student IDs. A provisional student has the same permanent identity and numeric-ID namespace as named students. Completing roster details must not replace that identity or its attendance.
+- Share seven-digit ID validation (`isStudentId` in the shared package) and student display names across the apps. Official routes, roster, CSV import and enrollment accept only seven digits; Test mode and the legacy pilot (`isTestStudentId`) also accept the two longer sample badges, which can never collide with a student. The kiosk masks IDs in SQL before returning roster rows, using the same masking constants as the frontend. Preserve leading zeros in student IDs. A provisional student has the same permanent identity and numeric-ID namespace as named students. Completing roster details must not replace that identity or its attendance.
 - One open attendance session per student per meeting day; one open activation per kiosk. Multiple kiosks may be active at once.
 - Keep immutable attendance requests and events. Use restricted foreign keys, unique request UUIDs, consistent session timestamps and nonnegative duration.
 - Roster changes and audit inserts are one transaction. Recheck actor and expected record revision within the lock; reject duplicate IDs and stale edits.
@@ -114,7 +114,7 @@ Mentors and System Admins can open multiple named, expiring sessions and share a
 
 The student route is `/enrollment/#TOKEN` (`/enroll/` redirects). Keep the token in the fragment, not an HTTP path/query. The browser posts it to the session and submission endpoints. Only the token hash persists; Admin receives the link at creation or replacement. Use independent rate limits keyed to verified enrollment sessions, no-store responses and a no-referrer policy. Public enrollment neither reads roster data nor returns private student values, progress or attendance.
 
-Require a numeric ID, first and last name and graduation year. A new identity requires mentor review; the link alone cannot establish identity. An exact unchanged active record is a no-op. Each session accepts at most 250 distinct submissions; identical pending submissions collapse. Existing details, inactive records, provisional ID matches and possible duplicate names require review. Approval rechecks identity and revision, then updates or creates the roster entry with an audit record. If an existing identity was matched, approval preserves it and its attendance. Do not overwrite new details based on stale submissions. Team-issued ID requests are deferred.
+Require a seven-digit ID, first and last name and graduation year. A new identity requires mentor review; the link alone cannot establish identity. An exact unchanged active record is a no-op. Each session accepts at most 250 distinct submissions; identical pending submissions collapse. Existing details, inactive records, provisional ID matches and possible duplicate names require review. Approval rechecks identity and revision, then updates or creates the roster entry with an audit record. If an existing identity was matched, approval preserves it and its attendance. Do not overwrite new details based on stale submissions. Team-issued ID requests are deferred.
 
 Students has Roster and Enrollment sub-tabs. The Enrollment badge uses the lightweight pending-review count endpoint; the Enrollment page shows independent reviews and session lists. The QR token remains in memory within the authorized Students workspace. Session counts reflect distinct accepted students, including approved and unchanged records; they do not count retries or rejected submissions. Pending reviews remain available after sessions close or expire.
 
@@ -129,7 +129,7 @@ Paths below are relative to `/api/v1`; they are not a public access grant.
 | Operational probes | GET /health, GET /version |
 | Google sign-in | GET/POST /auth/google, GET /auth/google/callback, GET /auth/me, POST /auth/logout |
 | Students | GET/POST /admin/students, PATCH /admin/students/:id, GET /admin/students/:id/audit |
-| System Admin bulk transfers | GET /admin/students/export.csv, POST /admin/students/import/{preview,confirm}, GET /admin/attendance/reports/export |
+| System Admin bulk transfers | POST /admin/students/export.csv, POST /admin/students/import/{preview,confirm}, POST /admin/attendance/reports/export |
 | Sync foundation (System Admin) | GET/PUT /admin/sync/configuration, POST /admin/sync/test-connection, GET /admin/sync/history |
 | Attendance and Pending | GET /admin/attendance/reports, GET /admin/attendance/reports/days, GET /admin/attendance/reports/days/calendar, GET /admin/attendance/reports/students/:id/history, GET/POST /admin/attendance/reviews, GET /admin/attendance/reviews/count |
 | Enrollment management | GET /admin/enrollment/sessions, GET /admin/enrollment/sessions/open, POST /admin/enrollment/sessions, POST /admin/enrollment/sessions/:id/{replace-link,close}, POST /admin/enrollment/submissions/:id/review |

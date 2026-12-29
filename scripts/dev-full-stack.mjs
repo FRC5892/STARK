@@ -159,7 +159,7 @@ try {
     await expect(adminPage.getByText(label, { exact: true })).toBeVisible();
     await kioskPage.reload();
     assert.equal((await (await get(kiosk, '/kiosk/status')).json()).status, 'standby');
-    const knownId = '00765432101', unknownId = '00765432102';
+    const knownId = '0762101', unknownId = '0762102';
     const rosterStudent = await post(mentor, '/admin/students', {
       externalId: knownId, firstName: 'Synthetic', lastName: 'Student', preferredName: null, graduationYear: null, active: true,
     });

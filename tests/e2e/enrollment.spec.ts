@@ -65,7 +65,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   });
   await page.route('**/api/v1/enrollment/submit',r=>{
     expect(r.request().postDataJSON()).toEqual({
-      token,requestId:expect.any(String),externalId:'00007401',firstName:'Ada',lastName:'Sample',
+      token,requestId:expect.any(String),externalId:'0007401',firstName:'Ada',lastName:'Sample',
       preferredName:null,graduationYear:2030,
     });
     expect(r.request().url()).not.toContain(token);
@@ -96,7 +96,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   const studentId=page.getByLabel('Student ID');
   await expectStudentIdentityFields(page.locator('form'),'public');
   await expect(studentId.locator('..')).toHaveClass(/rt-TextFieldRoot/);
-  await studentId.fill('00007401');
+  await studentId.fill('0007401');
   await page.getByLabel('First name',{exact:true}).fill('Ada');
   await page.getByLabel('Last name').fill('Sample');
   const graduationYear=page.getByRole('combobox',{name:'Graduation year'});
@@ -130,22 +130,22 @@ test('closed enrollment with pending review stays visible and history opens in a
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   const session={id:'closed-demo',name:'Earlier roster',createdAt:now.toISOString(),expiresAt:now.toISOString(),closedAt:now.toISOString(),enrolledCount:0};
-  const item={id:'review-demo',sessionId:session.id,externalId:'00007401',firstName:'Casey',lastName:'Fixture',preferredName:null,graduationYear:2017,
-    reason:'existing',submittedAt:now.toISOString(),possibleMatches:[],current:{id:'existing-fixture',externalId:'00007401',firstName:'Casey',lastName:'Previous',preferredName:null,graduationYear:2016,updatedAt:now.toISOString(),active:true}};
+  const item={id:'review-demo',sessionId:session.id,externalId:'0007401',firstName:'Casey',lastName:'Fixture',preferredName:null,graduationYear:2017,
+    reason:'existing',submittedAt:now.toISOString(),possibleMatches:[],current:{id:'existing-fixture',externalId:'0007401',firstName:'Casey',lastName:'Previous',preferredName:null,graduationYear:2016,updatedAt:now.toISOString(),active:true}};
   let reviewed=false,anotherSessionOpen=true;
   const another={id:'other-session',name:'Another roster',createdAt:now.toISOString(),expiresAt:'2026-12-23T18:00:00Z',closedAt:null,enrolledCount:4};
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
   await page.route('**/api/v1/admin/students/search',r=>rosterPage(r,[
     {...item.current, lastName:reviewed?item.lastName:item.current.lastName, graduationYear:reviewed?item.graduationYear:item.current.graduationYear},
-    {id:'fixture-avery',externalId:'00001000',firstName:'Avery',lastName:'Sample',preferredName:null,graduationYear:2028,active:true,updatedAt:now.toISOString()},
-    {id:'fixture-taylor',externalId:'00001001',firstName:'Taylor',lastName:'Sample',preferredName:null,graduationYear:2029,active:true,updatedAt:now.toISOString()},
+    {id:'fixture-avery',externalId:'0001000',firstName:'Avery',lastName:'Sample',preferredName:null,graduationYear:2028,active:true,updatedAt:now.toISOString()},
+    {id:'fixture-taylor',externalId:'0001001',firstName:'Taylor',lastName:'Sample',preferredName:null,graduationYear:2029,active:true,updatedAt:now.toISOString()},
   ]));
   await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:anotherSessionOpen?[{id:'other-session',name:'Another roster',expiresAt:'2026-12-23T18:00:00Z',enrolledCount:4}]:[],pendingReviewCount:reviewed?0:1}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[...(anotherSessionOpen?[another]:[]),{...session,enrolledCount:reviewed?1:0}],pending:reviewed?[]:[item],
     activity:[{id:item.id,sessionId:item.sessionId,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}]}}));
   await page.route('**/api/v1/admin/enrollment/history?*',r=>r.fulfill({json:{logs:[{id:item.id,sessionId:item.sessionId,sessionName:session.name,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}],hasMore:false}}));
   await page.route('**/api/v1/admin/enrollment/submissions/review-demo/review',r=>{
-    expect(r.request().postDataJSON()).toMatchObject({decision:'approve',graduationYear:2017,externalId:'00007401',expectedStudentId:'existing-fixture',expectedUpdatedAt:now.toISOString()});reviewed=true;return r.fulfill({json:{reviewed:true}});
+    expect(r.request().postDataJSON()).toMatchObject({decision:'approve',graduationYear:2017,externalId:'0007401',expectedStudentId:'existing-fixture',expectedUpdatedAt:now.toISOString()});reviewed=true;return r.fulfill({json:{reviewed:true}});
   });
   await page.goto('/admin/?view=students');
   const nav=page.getByRole('radiogroup',{name:'Students section'});
@@ -230,7 +230,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   };
   await expectReviewRhythm();
   const comparisons=[
-    ['Student ID','00007401'],['First name','Casey'],['Last name','Previous'],
+    ['Student ID','0007401'],['First name','Casey'],['Last name','Previous'],
     ['Preferred first name (optional)','Not set'],['Graduation year','2016'],
   ] as const;
   for(const [label,current] of comparisons){
@@ -368,9 +368,9 @@ test('review labels wrap long current values and omit comparisons for unmatched 
   const now='2026-12-22T18:00:00Z';
   const session={id:'demo-session',name:'Roster registration',createdAt:now,expiresAt:now,closedAt:now,enrolledCount:0};
   const longName='Alexandria'.repeat(9);
-  const matched={id:'matched',sessionId:session.id,externalId:'001234',firstName:'Alex',lastName:'Sample',preferredName:null,graduationYear:2028,reason:'existing',submittedAt:now,possibleMatches:[],
-    current:{id:'existing',externalId:'001234',firstName:longName,lastName:'Previous',preferredName:'',graduationYear:null,updatedAt:now,active:true}};
-  const unmatched={...matched,id:'unmatched',externalId:'004321',firstName:'Casey',lastName:'Other',reason:'possible_duplicate',current:null,possibleMatches:[{externalId:'001234',firstName:'Alex',lastName:'Sample'}]};
+  const matched={id:'matched',sessionId:session.id,externalId:'0001234',firstName:'Alex',lastName:'Sample',preferredName:null,graduationYear:2028,reason:'existing',submittedAt:now,possibleMatches:[],
+    current:{id:'existing',externalId:'0001234',firstName:longName,lastName:'Previous',preferredName:'',graduationYear:null,updatedAt:now,active:true}};
+  const unmatched={...matched,id:'unmatched',externalId:'0004321',firstName:'Casey',lastName:'Other',reason:'possible_duplicate',current:null,possibleMatches:[{externalId:'0001234',firstName:'Alex',lastName:'Sample'}]};
   await page.setViewportSize({width:320,height:760});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));

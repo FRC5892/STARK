@@ -14,19 +14,19 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
   const db=createDatabase(process.env.DATABASE_URL);
   const who=await db.orm.public.User.create({email:'roster-import-admin@example.test',role:'SYSTEM_ADMIN',
     googleSubject:'synthetic-roster-import-admin',displayName:'Sample Admin',active:true});
-  const ids=['000000074101','000000074102','000000074103'];
+  const ids=['0074101','0074102','0074103'];
   const principal={id:who.id,email:who.email,displayName:who.displayName,role:who.role};
   const router=express.Router();
   router.use('/admin',(req,_res,next)=>{if(req.get('x-test-role')==='admin')req.user=principal;else if(req.get('x-test-role')==='mentor')req.user={...principal,role:'MENTOR'};next();});
   router.use('/admin/students',createStudentAdmin(db,origin));
   const server=createApp({checkDatabase:async()=>{},version:'test',assetsRoot:'/not-used',humanAuth:router}).listen(0,'127.0.0.1');
   await once(server,'listening');
-  function call(path,{role,body,requestOrigin=origin}={}){
+  function call(path,{role,body,requestOrigin=origin,method=body===undefined?'GET':'POST'}={}){
     return new Promise((resolve,reject)=>{
       const headers={host:'localhost:3000',...(role?{'x-test-role':role}:{}),
-        ...(body===undefined?{}:{'Content-Type':'application/json',Origin:requestOrigin})};
+        ...(method==='GET'?{}:{Origin:requestOrigin}),...(body===undefined?{}:{'Content-Type':'application/json'})};
       const req=request({host:'127.0.0.1',port:server.address().port,path:'/api/v1'+path,
-        headers,method:body===undefined?'GET':'POST'},r=>{
+        headers,method},r=>{
         let received='';r.setEncoding('utf8');r.on('data',chunk=>{received+=chunk;});
         r.on('end',()=>{
           try{assert.equal(r.headers['cache-control'],'no-store');resolve({status:r.statusCode,value:r.headers['content-type']?.startsWith('text/csv')?received:JSON.parse(received)});}
@@ -42,8 +42,13 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
   const fresh=ids[0]+',"Casey, Junior",Sample,\'=Synthetic,2030,true\r\n';
   const csv=header+fresh+ids[1]+',Provisional,Fixture,,2031,true\r\n'+ids[2]+',Don’t,Overwrite,,2032,true\r\n';
   try{
-    assert.equal((await call(root+'/export.csv')).status,401);
-    assert.equal((await call(root+'/export.csv',{role:'mentor'})).status,403);
+    assert.equal((await call(root+'/export.csv',{method:'POST'})).status,401);
+    assert.equal((await call(root+'/export.csv',{role:'mentor',method:'POST'})).status,403);
+    // A cross-site link (GET) or another origin cannot export or write an audit row.
+    // GET now reaches the student-by-ID route, which rejects the path as an ID.
+    assert.equal((await call(root+'/export.csv',{role:'admin'})).status,400);
+    assert.equal((await call(root+'/export.csv',{role:'admin',method:'POST',requestOrigin:'https://wrong.test'})).status,403);
+    assert.equal((await db.orm.public.DataTransferAudit.where({actorId:who.id,action:'ROSTER_CSV_EXPORT'}).all()).length,0);
     assert.equal((await call(root+'/import/preview',{role:'mentor',body:{csv}})).status,403);
     assert.equal((await call(root+'/import/confirm',{role:'mentor',body:{csv,revision:'a'.repeat(64),completeProvisional:true}})).status,403);
     assert.equal((await call(root,{role:'mentor'})).status,200);
@@ -57,6 +62,9 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.deepEqual(duplicates.value.rows.map(r=>r.action),['invalid','invalid']);
     assert.equal((await admin('/import/confirm',{csv:header+fresh+fresh,revision:duplicates.value.revision,completeProvisional:false})).status,400);
     assert.equal((await admin('/import/preview',{csv:header+ids[0]+',"unterminated'})).status,400);
+    // Student IDs are exactly seven digits, so an Excel-stripped leading zero or an extra digit is invalid.
+    const wrongLength=await admin('/import/preview',{csv:header+ids[0].slice(1)+',Short,Fixture,,2030,true\r\n'+ids[0]+'9,Long,Fixture,,2030,true\r\n'});
+    assert.deepEqual(wrongLength.value.rows.map(r=>r.action),['invalid','invalid']);
     const payload={csv,revision:preview.revision,completeProvisional:true};
     assert.equal((await admin('/import/confirm',{...payload,csv:csv.replace('Fixture','Changed')})).status,409);
     const concurrent=await Promise.all([admin('/import/confirm',payload),admin('/import/confirm',payload)]);
@@ -70,7 +78,7 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.equal(updated.firstName,'Provisional');
     assert.equal((await db.orm.public.Student.where({id:existing.id}).first()).firstName,'Existing');
     assert.equal((await db.orm.public.StudentAudit.where({actorId:who.id}).all()).length,2);
-    const exported=await admin('/export.csv');
+    const exported=await call(root+'/export.csv',{role:'admin',method:'POST'});
     assert.equal(exported.status,200);
     const audit=await db.orm.public.DataTransferAudit.where({actorId:who.id}).all();
     assert.ok(audit.some(a=>a.action==='ROSTER_CSV_EXPORT'));
@@ -80,7 +88,7 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     const roundTrip=await admin('/import/preview',{csv:exported.value});
     assert.deepEqual(roundTrip.value.rows.filter(row=>ids.includes(row.externalId)).map(row=>row.action),['unchanged','unchanged','unchanged']);
     // The normal mentor roster is a bounded view, not a bulk transfer.
-    const rosterIds=Array.from({length:30},(_,i)=>'00000009'+String(i).padStart(4,'0'));
+    const rosterIds=Array.from({length:30},(_,i)=>'009'+String(i).padStart(4,'0'));
     ids.push(...rosterIds);
     for(let i=0;i<rosterIds.length;i++)await db.orm.public.Student.create({externalId:rosterIds[i],firstName:'Paged',lastName:'Fixture '+String(i).padStart(2,'0'),active:true});
     const search=body=>call(root+'/search',{role:'mentor',body});

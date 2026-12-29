@@ -1,4 +1,4 @@
-import {studentIdMaxLength} from '../../../packages/shared/src/student-identity.js';
+import {kioskEntryMaxLength} from '../../../packages/shared/src/student-identity.js';
 import { kioskStudentLabel,maskKioskStudentId } from './student-label.js';
 import type { useScanInput } from './scan-input.js';
 
@@ -8,7 +8,7 @@ export function ScanEntry({entry,ready}:{entry:ReturnType<typeof useScanInput>;r
         <label className="barcode-student-id-label" htmlFor="barcode-pilot-input">Student ID</label>
         <input ref={input} className="barcode-pilot-input" id="barcode-pilot-input" type="text"
           inputMode={review?'none':'numeric'} defaultValue={digits} autoComplete="off" autoCapitalize="off" spellCheck={false}
-          maxLength={studentIdMaxLength}
+          maxLength={kioskEntryMaxLength}
           placeholder="Student ID" aria-label="Student ID" aria-describedby="barcode-pilot-hint"
           disabled={!ready} data-reload-value="" data-reload-idle-focus
           onChange={event=>manualInput(event.currentTarget.value)}/>

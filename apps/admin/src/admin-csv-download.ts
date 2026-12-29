@@ -1,9 +1,11 @@
 import { readAdminResponse } from './admin-api.js';
 import { currentAdminAccess } from './admin-access.js';
 
+// Exports write a transfer audit record, so the server accepts them only as
+// same-origin POST requests.
 export async function downloadAdminCsv(url:string,filename:string):Promise<void> {
   const access=currentAdminAccess();
-  const body=await readAdminResponse(url,undefined,async response=>{
+  const body=await readAdminResponse(url,{method:'POST'},async response=>{
     if(!response.ok||!response.headers.get('content-type')?.toLowerCase().startsWith('text/csv')) {
       throw new Error('CSV download failed');
     }
