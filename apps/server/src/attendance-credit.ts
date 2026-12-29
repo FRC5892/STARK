@@ -2,9 +2,9 @@ import type {createDatabase} from './database.js';
 
 type Database=Pick<ReturnType<typeof createDatabase>,'raw'|'query'>;
 
-// One definition of official credit, shared by Admin Hours and the Sheets
-// snapshot. A reviewed session replaces raw credit; dismissed scans disappear.
-export function creditedSessions(db:Database,from:string,to:string,studentId?:string){
+// One definition of official credit, shared by Admin Hours, Pending and the
+// Sheets snapshot. A reviewed session replaces raw credit; dismissed scans disappear.
+export function nonDismissedAttendance(db:Database){
   return db.raw.sql`
     SELECT s.id,s.student_id,s.meeting_day,
       CASE WHEN r.session_id IS NULL AND s.check_out_at IS NOT NULL
@@ -14,8 +14,14 @@ export function creditedSessions(db:Database,from:string,to:string,studentId?:st
       (r.session_id IS NULL AND s.open_slot = 'open') AS pending
     FROM attendance_sessions s
     LEFT JOIN attendance_reviews r ON r.session_id=s.id
+    WHERE r.kind IS DISTINCT FROM 'stray_scan'
+  `.returnsRow({id:'pg/uuid@1',student_id:'pg/uuid@1',meeting_day:'pg/text@1',completed_ms:'pg/int8@1',
+    approved_ms:'pg/int8@1',pending:{codecId:'pg/bool@1',nullable:true}});
+}
+export function creditedSessions(db:Database,from:string,to:string,studentId?:string){
+  return db.raw.sql`
+    SELECT s.* FROM (${nonDismissedAttendance(db)}) s
     WHERE s.meeting_day BETWEEN ${from} AND ${to}
-      AND r.kind IS DISTINCT FROM 'stray_scan'
       AND (${studentId===undefined}::boolean OR s.student_id=NULLIF(${studentId??''},'')::uuid)
   `.returnsRow({id:'pg/uuid@1',student_id:'pg/uuid@1',meeting_day:'pg/text@1',completed_ms:'pg/int8@1',
     approved_ms:'pg/int8@1',pending:{codecId:'pg/bool@1',nullable:true}});

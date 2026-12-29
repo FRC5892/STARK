@@ -1,7 +1,8 @@
 import { StarkPageTitle, RefreshIcon } from '../../../packages/shared/ui/brand-components.js';
 import { useCallback,useEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { appFetch,currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { ensureServerClock,invalidateServerClock,kioskFetch,serverClockSynced,serverNow } from './server-time.js';
 import { CheckedInRoster,type RosterScope } from './checked-in-roster.js';
 import { BarcodePilot } from './barcode-pilot.js';
 import './style.css';
@@ -33,7 +34,7 @@ function isClaim(value:unknown):value is {pending:boolean} {
 }
 async function api<T>(path:string,signal:AbortSignal,validate:(value:unknown)=>value is T,method='GET'):Promise<T>{
   let res:Response;
-  try{res=await appFetch('/api/v1/kiosk/'+path,{method,cache:'no-store',credentials:'same-origin',redirect:'error',signal});}
+  try{res=await kioskFetch('/api/v1/kiosk/'+path,{method,cache:'no-store',credentials:'same-origin',redirect:'error',signal});}
   catch{throw offlineError();}
   // A captive portal or proxy may return HTML with 200. Only a valid JSON
   // response from the expected API can establish that STARK is reachable.
@@ -47,6 +48,7 @@ async function api<T>(path:string,signal:AbortSignal,validate:(value:unknown)=>v
   if(res.status===429)throw new ApiError('Too many attempts. Wait a minute, then try again',res.status);
   if(!res.ok)throw new ApiError('STARK is unavailable. Check your connection and try again',res.status);
   if(!validate(data))throw new ApiError('Cannot load kiosk status. Try again',res.status,res.headers.has('x-stark-version')?'unavailable':'offline');
+  try{await ensureServerClock(signal);}catch{throw new ApiError('Clock not ready · Try again',res.status);}
   return data;
 }
 function Kiosk(){
@@ -102,7 +104,10 @@ function Kiosk(){
     const pairing=pairRef.current;
     let expired=false;
     if(pairing){
-      if(Date.parse(pairing.expiresAt)<=Date.now()){rememberPair(null);expired=true;}
+      if(!serverClockSynced()){
+        try{await ensureServerClock(signal);}catch{throw new ApiError('Clock not ready · Try again',0);}
+      }
+      if(Date.parse(pairing.expiresAt)<=serverNow()){rememberPair(null);expired=true;}
       else {
         try{
           const result=await api('pair/claim',signal,isClaim,'POST');
@@ -124,14 +129,14 @@ function Kiosk(){
   }),[run,rememberPair]);
   useEffect(()=>{
     const offline=()=>{
-      pendingReconnect.current=false;
+      invalidateServerClock();pendingReconnect.current=false;
       setConnection('offline');
       setError('Cannot reach STARK. Check your connection');
       inFlight.current?.abort();
     };
     const online=()=>{
       // Browser connectivity is only a hint. Stay non-green until STARK replies.
-      setConnection('checking');
+      invalidateServerClock();setConnection('checking');
       if(document.hidden)return;
       if(inFlight.current)pendingReconnect.current=true;
       else void refresh();
@@ -139,9 +144,18 @@ function Kiosk(){
     window.addEventListener('offline',offline);
     window.addEventListener('online',online);
     void refresh();
-    const unsubscribe=onResume(()=>void refresh());
+    const hidden=()=>{if(document.hidden)invalidateServerClock();};
+    document.addEventListener('visibilitychange',hidden);
+    const unsubscribe=onResume(event=>{
+      if(event.type==='online')return; // The dedicated reconnect handler already invalidated and started the check.
+      // A foregrounded page must obtain a fresh sample before the next
+      // scan, even if performance.now stopped during sleep.
+      invalidateServerClock();
+      if(inFlight.current)pendingReconnect.current=true;
+      else void refresh();
+    });
     return ()=>{
-      unsubscribe();
+      unsubscribe();document.removeEventListener('visibilitychange',hidden);
       window.removeEventListener('offline',offline);
       window.removeEventListener('online',online);
       inFlight.current?.abort();
@@ -188,11 +202,11 @@ function Kiosk(){
   const [expiredTestId,setExpiredTestId]=useState<string|null>(null);
   const test=paired?.device.test&&paired.device.test.id!==expiredTestId?paired.device.test:null;
   useEffect(()=>{
-    if(!test)return;
+    if(!test||!serverClockSynced())return;
     const timer=window.setTimeout(()=>{
       setExpiredTestId(test.id);
       void refresh();
-    },Math.max(0,Date.parse(test.expiresAt)-Date.now()));
+    },Math.max(0,Date.parse(test.expiresAt)-serverNow()));
     return()=>clearTimeout(timer);
   },[test,refresh]);
   const destination=test?{id:test.id,kind:'test' as const}:

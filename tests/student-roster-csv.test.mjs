@@ -87,6 +87,14 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.ok(exported.value.includes('"'+ids[0]+'","Casey, Junior","Sample","\'=Synthetic","2030","true"'));
     const roundTrip=await admin('/import/preview',{csv:exported.value});
     assert.deepEqual(roundTrip.value.rows.filter(row=>ids.includes(row.externalId)).map(row=>row.action),['unchanged','unchanged','unchanged']);
+    // Opening the export in Excel and saving it strips leading zeros. Those IDs
+    // are too short, so the rows are invalid and no student is added beside the originals.
+    const stripped=ids.map(id=>id.replace(/^0+/,''));
+    const excel=header+stripped[0]+',"Casey, Junior",Sample,,2030,true\r\n'+stripped[2]+',Existing,Student,,,false\r\n';
+    const excelPreview=(await admin('/import/preview',{csv:excel})).value;
+    assert.deepEqual(excelPreview.rows.map(r=>r.action),['invalid','invalid']);
+    assert.equal((await admin('/import/confirm',{csv:excel,revision:excelPreview.revision,completeProvisional:false})).status,400);
+    assert.equal(await db.orm.public.Student.where({externalId:stripped[0]}).first(),null);
     // The normal mentor roster is a bounded view, not a bulk transfer.
     const rosterIds=Array.from({length:30},(_,i)=>'009'+String(i).padStart(4,'0'));
     ids.push(...rosterIds);

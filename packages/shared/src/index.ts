@@ -13,3 +13,4 @@ export * from './report-filters.js';
 
 export { isPilotId, isTestStudentId, pilotIds, pilotStudentNames, pilotStudentName } from './barcode-pilot.js';
 export * from './calendar.js';
+export { createServerClock, maxServerTimeRoundTripMs, serverTimeHeader } from './server-clock.js';

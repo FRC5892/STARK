@@ -1,4 +1,4 @@
-import { expect,test } from '@playwright/test';
+import { expect,test } from './kiosk-clock-fixture';
 
 const kioskId='98c0a0bc-3bb3-4a4b-b7f8-af9c596ff060';
 const activationId='984a50e2-d13f-47d8-a2e2-94de8197bc31';

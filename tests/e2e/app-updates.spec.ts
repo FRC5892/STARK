@@ -1,4 +1,5 @@
-import { test,expect,type Page,type Request } from '@playwright/test';
+import { test,expect } from './kiosk-clock-fixture';
+import { type Page,type Request } from '@playwright/test';
 
 const actor={id:'owner',email:'synthetic-admin@gmail.com',role:'SYSTEM_ADMIN',displayName:'Synthetic Admin',active:true,bound:true};
 const build=process.env.STARK_VERSION ?? 'local';

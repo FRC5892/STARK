@@ -1,4 +1,4 @@
-import { expect,test } from '@playwright/test';
+import { expect,test } from './kiosk-clock-fixture';
 
 test('a previously opened kiosk relaunches offline and reconnects before accepting scans',async({context,page})=>{
   await page.setViewportSize({width:390,height:844});
@@ -201,8 +201,11 @@ test('a kiosk without durable storage waits for each receipt and retries the sam
     await expect(page.getByText('Keep this screen open until the scan is confirmed')).toBeVisible();
     await scan('0001235');
     expect(posts.length).toBe(1);
+    await expect(page.getByText('Scan not recorded · Try again',{exact:true})).toBeVisible();
     await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   }finally{release();}
+  // An earlier receipt may appear only after the refusal is gone.
+  await expect(page.getByText('Scan not recorded · Try again',{exact:true})).toHaveCount(0,{timeout:8000});
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   await expect(panel).toHaveAttribute('data-scan-ready','true');
   expect(posts.length).toBe(1); // The ignored scan was not buffered.

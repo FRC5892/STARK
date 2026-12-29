@@ -1,5 +1,6 @@
 import { useEffect,useEffectEvent,useLayoutEffect,useRef,useState, type FormEvent } from 'react';
-import { appFetch,reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { reloadApp } from '../../../packages/shared/src/browser-update.js';
+import { kioskFetch,serverClockSynced,serverNow } from './server-time.js';
 import { isPilotId,isTestStudentId,pilotPrefix } from '../../../packages/shared/src/barcode-pilot.js';
 import { isStudentId } from '../../../packages/shared/src/student-identity.js';
 import type { ManualReview,ScanPanelProps } from './scan-types.js';
@@ -14,7 +15,7 @@ function isManualReview(value:unknown):value is ManualReview{
 
 /** Shared keypad review and HID input. The queue is the only path to a committed scan. */
 export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps,queue:ReturnType<typeof useScanQueue>){
-  const {ready,enqueue,hasPendingId,setMessage,setResult}=queue;
+  const {ready,enqueue,hasPendingId,notePendingScan,setMessage,setResult,refuse}=queue;
   const modeId=destination?.id;
   const input=useRef<HTMLInputElement>(null);
   const scan=useRef({value:'',lastKey:0,terminatorUntil:0,discard:false});
@@ -55,7 +56,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   },[ready,modeId,manualAvailable]);
   useEffect(()=>{
     if(!manual)return;
-    const delay=review?Math.max(0,Date.parse(review.expiresAt)-Date.now()):45_000;
+    const delay=review?Math.max(0,Date.parse(review.expiresAt)-serverNow()):45_000;
     const expiry=window.setTimeout(()=>{
       lookup.current?.abort();lookup.current=null;
       setManual(false);setDigits('');setLooking(false);setReview(null);
@@ -68,6 +69,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     if(manual)input.current?.focus();
   },[manual]);
   async function submitManual(){
+    if(!serverClockSynced()){refreshStatus();refuse();return;}
     if(!ready||!destination||!manualAvailable||!navigator.onLine||lookup.current)return;
     const id=input.current?.value??'';
     if(!id)return;
@@ -77,7 +79,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       return;
     }
     if(review){
-      if(Date.parse(review.expiresAt)<=Date.now()){
+      if(Date.parse(review.expiresAt)<=serverNow()){
         resetLookup();setMessage('Confirmation expired · Review the ID again');return;
       }
       cancelManual();
@@ -85,14 +87,14 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       return;
     }
     if(hasPendingId(id)){
-      setMessage('Wait for this student’s saved scan to finish');return;
+      setMessage('Waiting for confirmation');return;
     }
     const controller=new AbortController();
     lookup.current=controller;setLooking(true);setMessage('');
     const timeout=window.setTimeout(()=>controller.abort(),8000);
     try{
       const scope=destination.kind==='test'?{testId:destination.id}:{activationId:destination.id};
-      const response=await appFetch('/api/v1/kiosk/attendance/manual/preview',{
+      const response=await kioskFetch('/api/v1/kiosk/attendance/manual/preview',{
         method:'POST',cache:'no-store',redirect:'error',credentials:'same-origin',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({...scope,externalId:id}),signal:controller.signal,
       });
@@ -101,7 +103,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       if(!response.ok)throw new Error('Unable to review ID');
       const data:unknown=await response.json();
       if(lookup.current!==controller)return;
-      if(!isManualReview(data)||Date.parse(data.expiresAt)<=Date.now())throw new Error('Invalid or expired review');
+      if(!isManualReview(data)||Date.parse(data.expiresAt)<=serverNow())throw new Error('Invalid or expired review');
       setReview(data);
     }catch{
       if(lookup.current===controller)setMessage('Could not review the ID · Press Enter to retry');
@@ -135,7 +137,11 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   // HID scanners send key events followed by Enter. Capture the short
   // sequence on the page, not in a field. Numeric badges are accepted in Test mode and regular attendance.
   const onKioskKey=useEffectEvent((event:KeyboardEvent)=>{
-    if(!ready||!navigator.onLine||document.hidden||event.defaultPrevented||event.isComposing||
+    // While attendance is showing but the kiosk can't accept a scan (offline,
+    // an earlier scan unconfirmed, or one-at-a-time mode waiting), still read
+    // scanner frames so each dropped scan gets feedback. Nothing is queued.
+    const accepting=ready&&navigator.onLine&&serverClockSynced();
+    if((!accepting&&!destination)||document.hidden||event.defaultPrevented||event.isComposing||
       event.metaKey||event.ctrlKey||event.altKey)return;
     const target=event.target instanceof Element?event.target:null;
     const editor=target?.closest('input, textarea, select, [contenteditable], [role="textbox"]');
@@ -158,6 +164,12 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
         if(!frame.value)return;
         const value=frame.value;
         frame.value='';frame.terminatorUntil=now+150;
+        if(!accepting){
+          const capturedId=value.slice(0,pilotPrefix.length).toUpperCase()===pilotPrefix?value.slice(pilotPrefix.length):value;
+          if(!serverClockSynced())refreshStatus();
+          if(!notePendingScan(capturedId))refuse();
+          return;
+        }
         submitScan(value);return;
       }
       if(manual&&(keypadEnter||event.repeat)){
@@ -193,6 +205,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     if(keypadDigit&&manualAvailable){
       event.preventDefault();
       if(event.repeat)return;
+      if(!accepting&&!manual){if(!serverClockSynced())refreshStatus();refuse();return;}
       // An intentional keypad entry starts a new interaction, not a scanner terminator.
       frame.terminatorUntil=0;
       if(!manual){beginManual(key);return;}

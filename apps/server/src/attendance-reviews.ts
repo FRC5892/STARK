@@ -3,6 +3,7 @@ import express from 'express';
 import { z } from 'zod';
 import {adminStudentLabel} from '@stark/shared';
 import { meetingDay } from './attendance.js';
+import { nonDismissedAttendance } from './attendance-credit.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, loadHumanPrincipal, type HumanPrincipal } from './human-identity.js';
 import { rosterLock } from './transaction-locks.js';
@@ -13,6 +14,10 @@ const listing = z.object({
   state: z.enum(['pending', 'resolved']).default('pending'),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
 });
+// Kiosk scans the server could not apply safely (attendance.ts review()).
+// Read-only visibility for mentors; v1 has no way to credit them from Admin.
+export const reviewScanWindowDays = 14;
+const scanListing = z.object({page: z.coerce.number().int().min(1).max(100_000).default(1)});
 const decision = z.strictObject({
   sessionIds: z.array(z.uuid().transform(id => id.toLowerCase())).min(1).max(100),
   hours: z.number().int().min(0).max(8),
@@ -40,6 +45,55 @@ export function createAttendanceReviews(db: Database, origin: string, clock = ()
         AND NOT EXISTS (SELECT 1 FROM attendance_reviews r WHERE r.session_id = s.id)
     `.returnsRow({count:'pg/text@1'}).build());
     res.json({count:Number(row?.count ?? 0)});
+  });
+
+  router.get('/scans', async (req, res) => {
+    const parsed = scanListing.safeParse(req.query);
+    if (!parsed.success) { res.status(400).json({error:'invalid_input'}); return; }
+    const {page} = parsed.data;
+    const since = new Date(clock().getTime() - reviewScanWindowDays * 86_400_000).toISOString();
+    // attendance_requests is small (one row per scan); measure before adding an index.
+    const rows = await db.query(db.raw.sql`
+      SELECT jsonb_build_object(
+        'id', r.id, 'reason', r.review_reason, 'kiosk', d.label,
+        'capturedAt', to_char(r.captured_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'receivedAt', to_char(r.received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'identity', jsonb_build_object('externalId',CASE WHEN uncertain.value OR student.first_name IS NULL THEN r.external_id ELSE '' END,
+          'firstName',CASE WHEN NOT uncertain.value THEN student.first_name END,
+          'lastName',CASE WHEN NOT uncertain.value THEN student.last_name END,
+          'preferredName',CASE WHEN NOT uncertain.value THEN student.preferred_name END),
+        'attendedThatDay', CASE WHEN uncertain.value THEN NULL ELSE EXISTS (
+          SELECT 1 FROM (${nonDismissedAttendance(db)}) s
+          WHERE s.student_id = student.id
+            AND s.meeting_day = to_char(r.captured_at AT TIME ZONE 'America/Chicago', 'YYYY-MM-DD')
+        ) END
+      )::text AS entry
+      FROM attendance_requests r
+      JOIN kiosk_devices d ON d.id = r.device_id
+      LEFT JOIN students student ON student.external_id = r.external_id
+      -- A request records the scanned ID, not a permanent student identity.
+      -- Do not guess a name or attendance if that ID changed hands since capture.
+      CROSS JOIN LATERAL (
+        SELECT EXISTS (
+          SELECT 1 FROM student_audit a
+          WHERE a.occurred_at > r.captured_at
+            AND (a."before"->>'externalId' = r.external_id OR a."after"->>'externalId' = r.external_id)
+            AND a."before"->>'externalId' IS NOT NULL
+            AND (a."before"->>'externalId') IS DISTINCT FROM (a."after"->>'externalId')
+        ) AS value
+      ) uncertain
+      WHERE r.outcome = 'review_required' AND r.received_at >= ${since}::timestamptz
+      ORDER BY r.received_at DESC, r.id
+      LIMIT ${pageSize + 1} OFFSET ${(page - 1) * pageSize}
+    `.returnsRow({entry:'pg/text@1'}).build());
+    const [total] = await db.query(db.raw.sql`
+      SELECT count(*)::text AS count FROM attendance_requests
+      WHERE outcome = 'review_required' AND received_at >= ${since}::timestamptz
+    `.returnsRow({count:'pg/text@1'}).build());
+    res.json({scans:rows.slice(0, pageSize).map(row => {
+      const {identity,...scan}=JSON.parse(row.entry);
+      return {...scan,studentName:adminStudentLabel(identity)};
+    }), hasMore:rows.length > pageSize, total:Number(total?.count ?? 0), windowDays:reviewScanWindowDays});
   });
 
   router.get('/', async (req, res) => {

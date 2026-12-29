@@ -3,7 +3,7 @@ import test from 'node:test';
 import { decideAttendanceToggle } from '../apps/server/dist/attendance.js';
 import { scanTimeIssue } from '../apps/server/dist/attendance-scan.js';
 import { studentIdSchema, studentIdFormSchema } from '../apps/server/dist/student-id-schema.js';
-import { isStudentId,isTestStudentId,pilotIds,maskStudentId,kioskStudentLabel,displayStudentName,officialStudentName,adminStudentLabel } from '../packages/shared/dist/index.js';
+import { isStudentId,isTestStudentId,pilotIds,maskStudentId,kioskStudentLabel,displayStudentName,officialStudentName,adminStudentLabel,createServerClock } from '../packages/shared/dist/index.js';
 import { makeManualProof, verifyManualProof, studentIdentityRef } from '../apps/server/dist/kiosk-manual-proof.js';
 import { manualProofPlaintextBytes } from '../apps/server/dist/kiosk-manual-proof.js';
 
@@ -122,4 +122,31 @@ test('scan freshness shares exact day and age boundaries without imposing live r
   const yesterday=new Date(tomorrow.getTime()-1);
   assert.equal(scanTimeIssue(yesterday,yesterday,tomorrow),'meeting_day_changed');
   assert.equal(scanTimeIssue(tomorrow,yesterday,tomorrow),'meeting_day_changed');
+});
+
+test('kiosk scan time follows monotonic server clock and rejects unreliable initial samples',()=>{
+  let elapsed=0;
+  const server=Date.parse('2026-12-22T18:00:00.000Z');
+  const clock=createServerClock(()=>elapsed);
+  assert.equal(clock.now(),null,'no unsynchronized wall-clock fallback');
+  assert.equal(clock.synced(),false);
+  assert.equal(clock.observe(0,3500,String(server)),false);
+  assert.equal(clock.now(),null);
+  assert.equal(clock.observe(4000,4400,String(server+200)),true);
+  elapsed=4400;
+  assert.equal(clock.synced(),true);
+  assert.equal(clock.now(),server+400);
+  elapsed+=1000;
+  assert.equal(clock.now(),server+1400);
+  const received=new Date(clock.now()+300);
+  assert.equal(scanTimeIssue(new Date(clock.now()),received,received),null);
+  // Later slow, malformed and out-of-order samples cannot replace the anchor.
+  assert.equal(clock.observe(elapsed,elapsed+3001,String(server+99999)),false);
+  assert.equal(clock.observe(elapsed,elapsed+10,null),false);
+  assert.equal(clock.observe(elapsed,elapsed+10,'not-time'),false);
+  assert.equal(clock.observe(elapsed,elapsed-1,String(server)),false);
+  assert.equal(clock.observe(3900,4200,String(server)),false);
+  assert.equal(clock.now(),server+1400);
+  assert.equal(clock.observe(elapsed,elapsed,String(server+1450)),true);
+  assert.equal(clock.now(),server+1450);
 });

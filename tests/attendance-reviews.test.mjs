@@ -100,3 +100,99 @@ test('reviews show earlier checkout, audit decisions and reject racing or partia
     await db.close();
   }
 });
+
+test('kiosk scans sent to review are listed read-only for 14 days with their reason and that day\'s attendance', async () => {
+  assert.ok(process.env.DATABASE_URL, 'Set DATABASE_URL to a disposable test database');
+  const db=createDatabase(process.env.DATABASE_URL);
+  const cleanup=new Pool({connectionString:process.env.DATABASE_URL});
+  const {User,Student,StudentAudit,AttendanceSession,AttendanceReview,AttendanceRequest,KioskDevice,KioskActivation}=db.orm.public;
+  // A future window keeps other tests' requests out of the count.
+  const now=new Date('2031-01-15T18:00:00.000Z');
+  const at=(day,time)=>new Date(`2031-01-${day}T${time}:00.000Z`);
+  const requestIds=[];
+  let actor,device,activation,named,dismissedStudent,replacement,recovered,server;
+  const unknownId=String(BigInt('0x'+randomUUID().replaceAll('-','')));
+  try {
+    actor=await User.create({email:randomUUID()+'@example.test',displayName:'Sample Mentor',googleSubject:randomUUID(),role:'MENTOR'});
+    device=await KioskDevice.create({label:'Synthetic main kiosk',credentialHash:randomUUID().replaceAll('-',''),registeredById:actor.id});
+    activation=await KioskActivation.create({deviceId:device.id,openSlot:null,openedAt:at('10','17:00'),openedById:actor.id,closedAt:at('14','23:00'),closedById:actor.id,closeReason:'maintenance'});
+    named=await Student.create({externalId:String(BigInt('0x'+randomUUID().replaceAll('-',''))),firstName:'Sage',lastName:'Example'});
+    await AttendanceSession.create({studentId:named.id,meetingDay:'2031-01-14',checkInAt:at('14','22:00'),checkOutAt:at('14','23:30'),creditedMs:5_400_000n});
+    const request=async(externalId,capturedAt,receivedAt,outcome,reviewReason=null)=>{
+      const id=randomUUID();requestIds.push(id);
+      await AttendanceRequest.create({id,deviceId:device.id,activationId:activation.id,externalId,capturedAt,receivedAt,outcome,reviewReason,
+        detailsPending:outcome==='checked_in'?false:null});
+      return id;
+    };
+    const stale=await request(named.externalId,at('14','23:50'),at('15','00:10'),'review_required','scan_time');
+    const closed=await request(unknownId,at('14','23:55'),at('15','01:00'),'review_required','activation_closed');
+    const dismissedId=String(BigInt('0x'+randomUUID().replaceAll('-','')));
+    dismissedStudent=await Student.create({externalId:dismissedId,firstName:'Dismissed',lastName:'Sample'});
+    const dismissed=await AttendanceSession.create({studentId:dismissedStudent.id,meetingDay:'2031-01-14',checkInAt:at('14','22:00'),openSlot:'open'});
+    await AttendanceReview.create({sessionId:dismissed.id,actorId:actor.id,kind:'stray_scan',hours:0});
+    const stray=await request(dismissedId,at('14','23:40'),at('15','00:20'),'review_required','scan_time');
+    const reassignedId=String(BigInt('0x'+randomUUID().replaceAll('-','')));
+    replacement=await Student.create({externalId:reassignedId,firstName:'Replacement',lastName:'Sample'});
+    await StudentAudit.create({studentId:replacement.id,actorId:actor.id,action:'UPDATED',occurredAt:at('15','00:00'),
+      before:{externalId:String(BigInt('0x'+randomUUID().replaceAll('-','')))},after:{externalId:reassignedId}});
+    await AttendanceSession.create({studentId:replacement.id,meetingDay:'2031-01-14',checkInAt:at('14','22:00'),openSlot:'open'});
+    const reassigned=await request(reassignedId,at('14','23:50'),at('15','00:30'),'review_required','state_changed');
+    // A later successful check-in creates the first provisional student for
+    // the same ID. A creation audit is not an ID reassignment.
+    const recoveredId=String(BigInt('0x'+randomUUID().replaceAll('-','')));
+    const recoveredScan=await request(recoveredId,at('14','23:40'),at('14','23:42'),'review_required','scan_time');
+    recovered=await Student.create({externalId:recoveredId,createdAt:at('14','23:43'),updatedAt:at('14','23:43')});
+    await AttendanceSession.create({studentId:recovered.id,meetingDay:'2031-01-14',checkInAt:at('14','23:43'),openSlot:'open'});
+    await StudentAudit.create({studentId:recovered.id,actorId:actor.id,action:'CREATED',occurredAt:at('14','23:45'),
+      before:null,after:{externalId:recoveredId}});
+
+
+    await request(named.externalId,at('14','22:01'),at('14','22:01'),'duplicate_scan');
+    await request(named.externalId,at('01','12:00'),at('01','12:00'),'review_required','scan_time'); // Older than 14 days.
+    const app=express();
+    let role='MENTOR';
+    app.use((req,_res,next)=>{req.user={id:actor.id,email:actor.email,displayName:actor.displayName,role};next();});
+    app.use('/reviews',createAttendanceReviews(db,'https://stark.example.test',()=>now));
+    server=app.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const base='http://127.0.0.1:'+server.address().port+'/reviews';
+    const response=await fetch(base+'/scans');
+    assert.equal(response.status,200);
+    const list=await response.json();
+    assert.equal(list.total,5);
+    assert.equal(list.windowDays,14);
+    assert.equal(list.hasMore,false);
+    assert.deepEqual(list.scans.map(scan=>scan.id),[closed,reassigned,stray,stale,recoveredScan]);
+    assert.deepEqual(list.scans[3],{id:stale,reason:'scan_time',kiosk:'Synthetic main kiosk',
+      capturedAt:at('14','23:50').toISOString(),receivedAt:at('15','00:10').toISOString(),
+      attendedThatDay:true,studentName:'Sage Example'});
+    // An ID with no roster record is shown to mentors in full, like other Pending rows.
+    assert.equal(list.scans[0].studentName,'ID '+unknownId);
+    assert.equal(list.scans[0].attendedThatDay,false);
+    assert.equal(list.scans[1].studentName,'ID '+reassignedId);
+    assert.equal(list.scans[1].attendedThatDay,null);
+    assert.equal(list.scans[2].studentName,'Dismissed Sample');
+    assert.equal(list.scans[2].attendedThatDay,false);
+    assert.equal(list.scans[4].studentName,'ID '+recoveredId);
+    assert.equal(list.scans[4].attendedThatDay,true);
+    assert.equal((await fetch(base+'/scans?page=0')).status,400);
+    // Read-only: no write route exists, and the permission check still applies.
+    assert.equal((await fetch(base+'/scans',{method:'POST',headers:{origin:'https://stark.example.test'}})).status,404);
+    role='NONE';
+    assert.equal((await fetch(base+'/scans')).status,403);
+  } finally {
+    if(server) await new Promise(resolve=>server.close(resolve));
+    if(requestIds.length) await cleanup.query('DELETE FROM attendance_requests WHERE id=ANY($1::uuid[])',[requestIds]);
+    for(const student of [named,dismissedStudent,replacement,recovered].filter(Boolean)){
+      await cleanup.query('DELETE FROM attendance_reviews WHERE session_id IN (SELECT id FROM attendance_sessions WHERE student_id=$1)',[student.id]);
+      await cleanup.query('DELETE FROM attendance_sessions WHERE student_id=$1',[student.id]);
+      await cleanup.query('DELETE FROM student_audit WHERE student_id=$1',[student.id]);
+      await cleanup.query('DELETE FROM students WHERE id=$1',[student.id]);
+    }
+    if(activation) await cleanup.query('DELETE FROM kiosk_activations WHERE id=$1',[activation.id]);
+    if(device) await cleanup.query('DELETE FROM kiosk_devices WHERE id=$1',[device.id]);
+    if(actor) await cleanup.query('DELETE FROM users WHERE id=$1',[actor.id]);
+    await cleanup.end();
+    await db.close();
+  }
+});

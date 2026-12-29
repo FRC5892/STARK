@@ -109,8 +109,10 @@ Use the same kiosk URL, bundle, pairing, permissions and recovery flow on the Pi
 
 Attendance is online-only. A previously loaded kiosk can recover its cached shell offline. Check the actual API response, not just the browser's network indicator. Captive-portal HTML and unexpected redirects are not success.
 
-- Reject new scans while offline. If a submitted request is unconfirmed, preserve its UUID and immutable payload in IndexedDB or localStorage when available. Show uncertainty until the server confirms or rejects it. **Browser storage is a resilience layer, not a requirement for online attendance.** If both durable stores are unavailable or fail, keep the current request in memory and accept only one scan at a time, waiting for a server receipt before accepting the next. Retry the same UUID while the page is open; a reload or crash can lose an unconfirmed memory-only request, so warn the operator and defer automatic reloads. Never accept new scans offline or indicate success without a server-confirmed receipt. Warn a mentor if earlier saved requests are inaccessible, without blocking unrelated online attendance.
+- Reject new scans while offline. If a submitted request is unconfirmed, preserve its UUID and immutable payload in IndexedDB or localStorage when available. Show uncertainty until the server confirms or rejects it. **Browser storage is a resilience layer, not a requirement for online attendance.** If both durable stores are unavailable or fail, keep the current request in memory and accept only one scan at a time, waiting for a server receipt before accepting the next. Retry the same UUID while the page is open, automatically with backoff as well as from the Retry button; a reload or crash can lose an unconfirmed memory-only request, so warn the operator and defer automatic reloads. Never accept new scans offline or indicate success without a server-confirmed receipt. Warn a mentor if earlier saved requests are inaccessible, without blocking unrelated online attendance.
+- Never drop a scan silently. While attendance is showing but the kiosk cannot accept a new scan (offline, an earlier scan still unconfirmed, or one-at-a-time mode waiting for a receipt), each scanner read or keypad digit shows "Scan not recorded · Try again" for 5 seconds, as the only message on screen (saved-scan warnings and Retry return afterward; the kiosk retries the saved scan by itself). The scan is not saved or sent. A repeat read of a badge whose scan is already queued is ignored, so a held badge doesn't toggle.
 - Recover pending requests across supported reloads and reconnects; preserve original device/activation identifiers and timestamps. Never silently retry a request under a new credential or activation.
+- Do not rely on the kiosk device clock. Stamp scan capture times and judge server-issued expiries with the server's time, estimated from ordinary kiosk API responses, so a Pi without clock sync does not send valid scans to review. See [Architecture](ARCHITECTURE.md#kiosk-clock).
 - Serialize unresolved requests for a student, allow independent students to proceed and never let a late response replace newer feedback.
 - Label stale presence as stale and clear sensitive display after confirmed revocation.
 
@@ -130,6 +132,38 @@ Confirm practical scanning speed, sound requirements, manual-entry experience an
 ## Individual approval
 
 The Pending tab shows prior-day sessions without a checkout, with the check-in time and earlier completed sessions that day. Mentors approve 1–8 whole hours or dismiss a stray check-in for zero hours. The same day is not pending until local midnight. A mentor can decide independently; do not invent a checkout timestamp.
+
+## Scans not recorded
+
+**Change, December 29, 2026:** A scan the server records as review required (stale, crossed midnight, closed activation or changed state while queued) creates no session, so it never appears as a missed checkout. Pending now lists these scans from the last 14 days, read-only, with the student, scan time, kiosk, reason and whether the student has other attendance that day. Mentors can ask the student to scan again; there is no way to credit or create attendance from the list, consistent with the no administrative attendance creation decision below. They do not count toward the Pending badge.
+
+**Decision, December 29, 2026:** These scans stay read-only and earn no hours in v1. Revisit only with pilot evidence of how often they happen.
+
+### When a scan is not recorded
+
+The server records the first matching reason below and changes no attendance. Admin shows the reason in plain words; the code name is in brackets. See [Architecture](ARCHITECTURE.md#review-required-scans) for the exact checks and the [mentor guide](MENTOR_GUIDE.md#scans-not-recorded) for the mentor-facing version.
+
+| Reason shown in Admin | When it happens | Example |
+| --- | --- | --- |
+| Kiosk turned off (`activation_closed`) | The kiosk's activation was closed before the server received the scan: a System Admin deactivated the kiosk, or deactivated and reactivated it (which starts a new activation). | A mentor disables the Pi while three scans from the line are still sending. |
+| Crossed midnight (`meeting_day_changed`) | The scan was made on one Central calendar day and reached the server on the next. | A student scans at 11:59:50 PM and the scan arrives at 12:00:20 AM. |
+| Arrived late or clock wrong (`scan_time`) | The server received the scan more than 60 seconds after it was made, the scan's time is more than 5 seconds ahead of the server, or it was made more than 5 seconds before the kiosk's activation opened. | School Wi-Fi drops mid-line; the kiosk keeps the scans and they get through two minutes later. Since the kiosk now uses server time, a drifting Pi clock should no longer cause this. |
+| Changed while sending (`state_changed`) | Between the scan and its arrival, the student got a newer check-in or checkout, a mentor changed the student's roster record (edit, CSV completion or enrollment approval), or, for an ID not on the roster, a mentor changed a student away from that ID. | Wi-Fi is down at the Pi, so the student also scans on the backup phone kiosk; when the Pi's older scan arrives, the phone's newer one already counted. |
+
+These are not flagged and do not appear in the list: a scan the kiosk itself refused because it was offline or still waiting on an earlier scan (it shows "Scan not recorded · Try again" and nothing reaches the server), a scan within 5 seconds of the student's last check-in or checkout ("Already scanned"), an inactive student ("Inactive student"), and saved scans from a revoked kiosk, which cannot reach the server and stay on the device ("This saved scan can only be retried with the original kiosk setup").
+
+**What the student sees.** The kiosk shows "Scan not recorded · Try again" for about 5 seconds, with no name or hours, so the student can scan again on the spot. If other students have scanned since, the kiosk shows nothing for the flagged scan, so the student may not know.
+
+**What mentors see.** Pending → **Scans not recorded**, hidden when there are none. Each row shows the student (name, or the full ID if the student has no name on the roster), scan time in Central time, kiosk, reason, and **Attended** or **No attendance**. "Attended" means any non-dismissed session that Central day, before or after the flagged scan. If an existing roster ID changed after the scan, show the scanned ID and Unknown attendance instead of guessing the student. The list covers scans received in the last 14 days, is read-only, and does not count toward the Pending badge.
+
+**Hours.** None. A flagged scan creates no session and changes no existing one.
+
+**What to do.** Ask the student to scan again while they are at the meeting. The new scan follows the normal toggle at the time of the new scan:
+
+- A flagged **check-in** leaves the student not checked in. Scanning again checks them in at that time. If they never scan again that day, they have no attendance and earn no hours.
+- A flagged **checkout** leaves the earlier check-in open. Scanning again checks them out at that time. If they never scan again that day, the open check-in becomes a missed checkout in Pending after Central midnight, where a mentor approves 1–8 hours or dismisses it as usual.
+
+**How this differs from a missed checkout.** A missed checkout is a real check-in from an earlier day that never got a checkout; mentors can approve hours for it. A flagged scan is a scan the server refused to apply; nothing was recorded, and there is nothing to approve.
 
 ## Bulk approval
 
@@ -159,7 +193,7 @@ Each student has a permanent internal identity and a unique seven-digit ID. Stor
 
 - Search, filter, sort, add, edit, deactivate or reactivate students; audit changes per student.
 - Keep provisional attendance under the exact original numeric ID, including leading zeros. Authorized mentors can fill in missing details later without adding another identity, approving hours or rewriting history.
-- CSV accepts UTF-8 headers Student ID, First name and Last name, plus optional Preferred name, Graduation year and Active. Preview new records, unchanged identities, conflicts, invalid rows and eligible provisional completions before committing. Do not overwrite established records or change students absent from the file. System Admin can opt into completing eligible ID-only rows; stale previews require review again.
+- CSV accepts UTF-8 headers Student ID, First name and Last name, plus optional Preferred name, Graduation year and Active. Preview new records, unchanged identities, conflicts, invalid rows and eligible provisional completions before committing. Do not overwrite established records or change students absent from the file. Spreadsheet apps such as Excel strip leading zeros when a roster export is opened and saved; such an ID is shorter than seven digits, so its row is invalid and nothing is added. (A follow-up will name the existing ID it matches in that message.) System Admin can opt into completing eligible ID-only rows; stale previews require review again.
 - Export the roster in the same format. No team-issued ID feature, school affiliation or arbitrary metadata field yet.
 
 ## Self-service enrollment
@@ -214,7 +248,7 @@ The server determines a toggle from authoritative attendance state. Persist requ
 
 The development synthetic barcode pilot uses reserved IDs. Paired kiosk Test mode accepts the sample badges and seven-digit IDs, with separate records. Neither Test mode nor the synthetic pilot contributes official hours in the standard hosted configuration.
 
-If an unseen request is stale, has crossed a meeting boundary, or comes from an old activation, record a review-required outcome without blindly changing attendance. Server time is authoritative. Full stale-request review and authorized recovery remain deferred; this is not permission to backfill a forgotten check-in.
+If an unseen request is stale, has crossed a meeting boundary, or comes from an old activation, record a review-required outcome without blindly changing attendance. Server time is authoritative. Mentors see these scans read-only on Pending (§7). Full stale-request review and authorized recovery remain deferred; this is not permission to backfill a forgotten check-in.
 
 ## Kiosk failover and transaction reconciliation
 
@@ -264,7 +298,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 - Complete local end-to-end rehearsal of enrollment, check-in/out, Pending and Hours before releasing official hosted attendance. Verify shared identity confirmation and barcode-equivalent action determination in both modes.
 - Validate network access at school, Google OAuth and handheld scanner/keypad on the actual Pi. The school network is not currently available for acceptance.
 - Confirm roster import source and retention/access policy; start fresh with no historical attendance migration. Old attendance import requires separate reconciliation if ever needed.
-- Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence.
+- Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence; Pending shows these scans read-only and they earn no hours (decided December 29, 2026; see §7). Use pilot evidence to decide whether any should become creditable later.
 - Reporting periods and targets belong in Google Sheets. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the integration's open decisions and school approval gates.
 - General attendance corrections remain deferred pending a specific operational need.
 
@@ -289,7 +323,7 @@ Use synthetic records and an isolated database unless the school explicitly appr
 - Confirm the keypad review reveals no roster status beyond the name it shows: unknown, unnamed and inactive IDs return the same response and the same size confirmation.
 - Review one or many prior-day open sessions; dismiss a stray scan; preserve the original event and decision audit. Confirm no check-in earns no hours and there is no general amendment path.
 - Verify elapsed and approved totals, current-day pending exclusion, dismissed participation exclusion, inclusive Central dates, zero-hour active students and all-page CSV export. Verify By day groups repeat sessions by student/date, marks actual attendance days only, reports current checked-in and prior missed status, shows zero-hour attendees, preserves per-day counts across pages, and returns the selected day to History.
-- Preview/import CSV with exact ID matching, duplicates, invalid rows, stale previews and conflicts; no existing data overwritten. Test enrollment expiry, closure, link replacement, duplicate submissions and mentor exception review without public roster disclosure.
+- Preview/import CSV with exact ID matching, duplicates, invalid rows, stale previews and conflicts; no existing data overwritten. A file whose IDs lost leading zeros shows those rows as invalid and adds no duplicate students. Test enrollment expiry, closure, link replacement, duplicate submissions and mentor exception review without public roster disclosure.
 - Verify identical UUID retries after lost responses commit only once; reject mismatched reuse; recover requests after reload/reconnect and never report false success. Test late old-activation requests and midnight boundaries.
 - Verify role permissions, sign-in expiry, deactivation, last-admin protection, pairing expiry, persistent tokens, independent activation and revocation. Deny anonymous attendance, disabled devices and unauthenticated report access.
 - Confirm Pi and mobile layouts, real scanner response, full-meeting reliability, independent backup operation, offline shell recovery and no camera permissions. Restore a disposable database backup and check actual release readiness.

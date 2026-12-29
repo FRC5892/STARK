@@ -1,5 +1,5 @@
 import {expectLargeActions} from './shared-form-checks';
-import { expect,test } from '@playwright/test';
+import { expect,test } from './kiosk-clock-fixture';
 
 const activeId='87cf00a6-f73f-4599-b484-598565ccadb1';
 const phoneId='98c0a0bc-3bb3-4a4b-b7f8-af9c596ff060';

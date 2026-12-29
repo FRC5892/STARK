@@ -59,6 +59,10 @@ async function installFixtures(context, origin, role) {
     if(path==='admin/attendance/reviews/count'&&method==='GET'){
       return reply({count:reviews.filter(review=>!review.decision).length});
     }
+    if(path==='admin/attendance/reviews/scans'&&method==='GET'){
+      return reply({scans:[{id:randomUUID(),studentName:'ID 000125',kiosk:'Main kiosk',reason:'scan_time',
+        capturedAt:'2026-12-18T23:50:00.000Z',receivedAt:'2026-12-18T23:52:00.000Z',attendedThatDay:false}],hasMore:false,total:1,windowDays:14});
+    }
     if(path==='admin/attendance/reviews'){
       if(method==='GET'){
         const resolved=url.searchParams.get('state')==='resolved';
@@ -256,6 +260,7 @@ async function checkPreview(page, role) {
   await page.getByRole('button',{name:'Dismiss',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true}).click();
   await expect(page.getByText('No missed checkouts to review')).toBeVisible();
+  await expect(page.getByRole('region',{name:'Scans not recorded'}).getByText('Arrived late or clock wrong')).toBeVisible();
   await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Student roster operations',exact:true}).click();
