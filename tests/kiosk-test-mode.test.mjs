@@ -70,7 +70,7 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.equal(preview.headers.get('cache-control'),'no-store');
     const review=await preview.json();
     assert.equal(review.action,undefined);
-    assert.equal(typeof review.studentName,'string');
+    assert.equal(typeof review.studentName,'string');assert.equal(review.newStudent,false);
     const confirm={...manual,requestId:review.requestId,confirmation:review.confirmation,capturedAt:new Date().toISOString()};
     assert.equal(await KioskTestScan.where({id:confirm.requestId}).first(),null);
     assert.equal((await post(confirmPath,confirm)).status,401);
@@ -122,6 +122,8 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     const realReview=await (await post(previewPath,{testId:current.id,externalId:raw},{cookie:cookies[1]})).json();
     assert.equal(realReview.action,undefined);
     assert.equal(realReview.studentName,null);
+    // Test reads no roster; non-sample IDs rehearse the new-student label.
+    assert.equal(realReview.newStudent,true);
     const manualRaw={...realScan,requestId:realReview.requestId,confirmation:realReview.confirmation,capturedAt:new Date().toISOString()};
     assert.deepEqual(await (await post(confirmPath,manualRaw,{cookie:cookies[1]})).json(),{outcome:'duplicate_scan'});
     assert.equal(await Student.where({externalId:raw}).first(),null);

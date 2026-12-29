@@ -8,7 +8,8 @@ function isManualReview(value:unknown):value is ManualReview{
   if(!value||typeof value!=='object')return false;
   const p=value as Partial<ManualReview>;
   return typeof p.requestId==='string'&&typeof p.confirmation==='string'&&
-    (p.studentName===null||typeof p.studentName==='string')&&typeof p.expiresAt==='string'&&Number.isFinite(Date.parse(p.expiresAt));
+    (p.studentName===null||typeof p.studentName==='string')&&(p.newStudent===undefined||typeof p.newStudent==='boolean')&&
+    typeof p.expiresAt==='string'&&Number.isFinite(Date.parse(p.expiresAt));
 }
 
 /** Shared keypad review and HID input. The queue is the only path to a committed scan. */

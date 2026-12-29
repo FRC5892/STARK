@@ -165,7 +165,7 @@ test('official manual confirmation is identity-only, scope-bound and follows the
     assert.deepEqual(await preview(input,hashes[1]),{error:'activation_mismatch'});
     assert.deepEqual(await preview(input,hashes[0],false),{error:'forbidden'});
     const reviewed=await preview();
-    assert.equal(reviewed.action,undefined);assert.equal(reviewed.studentName,'Casey Sample');
+    assert.equal(reviewed.action,undefined);assert.equal(reviewed.studentName,'Casey Sample');assert.equal(reviewed.newStudent,false);
     assert.equal(await AttendanceRequest.where({id:reviewed.requestId}).first(),null);
     assert.equal((await AttendanceSession.where({studentId:student.id}).all()).length,0);
     const commit={...input,requestId:reviewed.requestId,confirmation:reviewed.confirmation,capturedAt:at(8)().toISOString()};
@@ -183,7 +183,7 @@ test('official manual confirmation is identity-only, scope-bound and follows the
     assert.equal(sessions.length,1);assert.equal(sessions[0].creditedMs,7000n);
     assert.equal((await AttendanceEvent.where({sessionId:sessions[0].id}).all()).length,2);
     const unknown={activationId:activation.id,externalId:ids[1]}, reviewedUnknown=await preview(unknown,hashes[0],true,10);
-    assert.equal(reviewedUnknown.studentName,null);
+    assert.equal(reviewedUnknown.studentName,null);assert.equal(reviewedUnknown.newStudent,true);
     assert.equal(await Student.where({externalId:ids[1]}).first(),null);
     const unknownCommit={...unknown,requestId:reviewedUnknown.requestId,confirmation:reviewedUnknown.confirmation,capturedAt:at(11)().toISOString()};
     assert.deepEqual(await confirm(unknownCommit,11,hashes[0],false),{error:'forbidden'});
@@ -192,11 +192,18 @@ test('official manual confirmation is identity-only, scope-bound and follows the
     const provisional=await Student.where({externalId:ids[1]}).first();
     assert.equal(provisional.firstName,null);
     const duplicateReview=await preview(unknown,hashes[0],true,12);
+    // Once on the roster, even without a name, the ID is no longer new.
+    assert.equal(duplicateReview.studentName,null);assert.equal(duplicateReview.newStudent,false);
     assert.equal((await confirm({...unknown,requestId:duplicateReview.requestId,confirmation:duplicateReview.confirmation,capturedAt:at(13)().toISOString()},13)).outcome,'duplicate_scan');
     const expiredReview=await preview(input,hashes[0],true,20);
     assert.deepEqual(await confirm({...input,requestId:expiredReview.requestId,confirmation:expiredReview.confirmation,capturedAt:at(36)().toISOString()},36),{outcome:'manual_expired'});
     await KioskDevice.where({id:device.id}).updateFirst({testId:randomUUID(),testExpiresAt:at(100)()});
     assert.deepEqual(await preview(input,hashes[0],true,40),{error:'test_mode_active'});
+    await KioskDevice.where({id:device.id}).updateFirst({testId:null,testExpiresAt:null});
+    // An inactive record is neither named nor new; confirming it is still rejected.
+    await Student.where({id:provisional.id}).updateFirst({active:false});
+    const inactiveReview=await preview(unknown,hashes[0],true,50);
+    assert.equal(inactiveReview.studentName,null);assert.equal(inactiveReview.newStudent,false);
   }finally{
     try{
       await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT id FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[])))',[hashes]);

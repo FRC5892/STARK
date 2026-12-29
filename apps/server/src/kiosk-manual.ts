@@ -10,7 +10,9 @@ type DB=ReturnType<typeof createDatabase>;
 const reviewLifetime=15_000;
 
 // One identity-review contract; only the live scope may query the exact
-// entered ID in the active roster. Neither branch creates a record.
+// entered ID in the roster. Neither branch creates a record. newStudent says
+// only that no record of any kind uses this ID, so confirming would create a
+// provisional one; it reveals nothing a confirmation would not.
 export async function previewKioskManual(db:DB,credentialHash:string,input:unknown,liveEnabled:boolean,
   clock=()=>new Date(),key:string|Buffer=manualFallbackKey,legacyTest=false){
   const parsed=manualInput.safeParse(input);
@@ -29,23 +31,26 @@ export async function previewKioskManual(db:DB,credentialHash:string,input:unkno
     const identity={deviceId:device.id,externalId:scope.externalId,day:meetingDay(now)};
     if(test){
       if(current?.id!==scope.testId)return {error:'test_ended'} as const;
-      const studentName=pilotStudentName(scope.externalId);
+      // Test never reads the roster: non-sample IDs rehearse the new-student label.
+      const studentName=pilotStudentName(scope.externalId), newStudent=studentName===null;
       const proof={...identity,testId:scope.testId,expiresAt:Math.min(now.getTime()+reviewLifetime,current.expiresAt.getTime())};
       if(legacyTest){
         // Compatibility for cached bundles; the current UI never requests a predicted action.
         const last=await latestTestEvent(tx,device.id,scope.testId,scope.externalId);
         const action=nextAttendanceAction(testLastAttendance(last),now);
-        return {...makeManualProof({...proof,previousId:last?.id??null,action},key),studentName,action};
+        return {...makeManualProof({...proof,previousId:last?.id??null,action},key),studentName,newStudent,action};
       }
-      return {...makeManualProof(proof,key),studentName};
+      return {...makeManualProof(proof,key),studentName,newStudent};
     }
     if(current)return {error:'test_mode_active'} as const;
     const active=await KioskActivation.where({id:scope.activationId,deviceId:device.id,openSlot:'active'}).first();
     if(!active||active.closedAt)return {error:'activation_mismatch'} as const;
-    const student=await Student.where({externalId:scope.externalId,active:true}).first();
+    const record=await Student.where({externalId:scope.externalId}).select('id','active','firstName','lastName','preferredName').first();
+    const student=record?.active?record:null;
     const studentName=student?displayStudentName(student)||null:null;
+    // An inactive record is not new: confirming it is rejected, as for a barcode.
     return {...makeManualProof({...identity,activationId:scope.activationId,expiresAt:now.getTime()+reviewLifetime,
-      identityRef:student?studentIdentityRef(student.id,key):null},key),studentName};
+      identityRef:student?studentIdentityRef(student.id,key):null},key),studentName,newStudent:!record};
   });
 }
 

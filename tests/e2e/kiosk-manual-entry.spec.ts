@@ -16,7 +16,8 @@ async function setup(page:Page){
   const previewBodies:unknown[]=[], confirmations:unknown[]=[], scans:unknown[]=[];
   await page.route('**/api/v1/kiosk/attendance/manual/preview',async r=>{
     previewBodies.push(r.request().postDataJSON());
-    return r.fulfill({json:{requestId,studentName:r.request().postDataJSON().externalId===badgeId?'Casey Sample':null,confirmation:'fixture-confirmation',
+    const known=r.request().postDataJSON().externalId===badgeId;
+    return r.fulfill({json:{requestId,studentName:known?'Casey Sample':null,newStudent:!known,confirmation:'fixture-confirmation',
       expiresAt:new Date(await page.evaluate(()=>Date.now())+15_000).toISOString()}});
   });
   await page.route('**/api/v1/kiosk/attendance/manual/confirm',r=>{
@@ -437,7 +438,7 @@ test('official and Test keypad review the same identity and confirm without choo
   }:{status:'active',attendanceAvailable:true,device:{id:deviceId,label:'Classroom demo',activation:{id:scopeId}}}}));
   await page.route('**/api/v1/kiosk/attendance/manual/preview',r=>{
     const input=r.request().postDataJSON();previews.push(input);
-    return r.fulfill({json:{requestId,studentName:input.externalId===badgeId?'Casey Sample':null,
+    return r.fulfill({json:{requestId,studentName:input.externalId===badgeId?'Casey Sample':null,newStudent:input.externalId!==badgeId,
       confirmation:'fixture-proof',expiresAt:new Date(Date.now()+15_000).toISOString()}});
   });
   await page.route('**/api/v1/kiosk/attendance/manual/confirm',r=>{
@@ -455,6 +456,7 @@ test('official and Test keypad review the same identity and confirm without choo
     await input.press('Enter');
     await expect(page.getByText('Confirm student',{exact:true})).toBeVisible();
     await expect(page.locator('.barcode-manual-review').getByText('Casey Sample',{exact:true})).toBeVisible();
+    await expect(page.getByText('Not on roster, new student',{exact:true})).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Confirm',exact:true})).toBeVisible();
     await expect(page.getByText(/^Confirm check-/)).toHaveCount(0);
     await expect(page.getByRole('button',{name:/Check in|Check out/})).toHaveCount(0);
@@ -467,11 +469,14 @@ test('official and Test keypad review the same identity and confirm without choo
       if(previewDir)await page.screenshot({path:previewDir+'/kiosk-checkout-hours.png',animations:'disabled'});
     }else await expect(page.getByText(/Hours today:/)).toHaveCount(0);
     await expect(input).toHaveCount(0);
-    // An unknown ID uses the same masked identity and never records on cancel.
+    // An unknown ID uses the same masked identity, is flagged as not on the
+    // roster so a typo can be caught, and never records on cancel.
     await scanButton.click();
     await input.fill('00987654321');
     await input.press('Enter');
     await expect(page.locator('.barcode-manual-review').getByText('ID ••••4321',{exact:true})).toBeVisible();
+    await expect(page.locator('.barcode-manual-review').getByText('Not on roster, new student',{exact:true})).toBeVisible();
+    if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-review-new-student-'+nextMode+'.png',animations:'disabled'});
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     await expect(input).toHaveCount(0);
   }
