@@ -52,14 +52,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run dev:admin -- --check
       - run: npm run test:e2e
-        env:
-          STARK_PREVIEW_DIR: ${{ runner.temp }}/previews
-      # TEMPORARY for PR 204 screenshot approval; remove before merge.
-      # Prints the keypad review screenshots as base64 so they can be read from the job log.
-      - name: Print PR 204 review screenshots (temporary)
-        run: |
-          cd "$RUNNER_TEMP/previews"
-          for f in stark-manual-review-*.png; do echo "STARK-SHOT-BEGIN $f"; base64 -w0 "$f"; echo; echo "STARK-SHOT-END $f"; done
       - run: npm run dev:full-stack -- --check
 
   deploy:

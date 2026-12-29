@@ -476,12 +476,7 @@ test('official and Test keypad review the same identity and confirm without choo
     await input.press('Enter');
     await expect(page.locator('.barcode-manual-review').getByText('ID ••••4321',{exact:true})).toBeVisible();
     await expect(page.locator('.barcode-manual-review').getByText('New student',{exact:true})).toBeVisible();
-    if(previewDir){
-      await page.screenshot({path:previewDir+'/stark-manual-review-new-student-'+nextMode+'.png',animations:'disabled'});
-      await page.setViewportSize({width:1280,height:800});
-      await page.screenshot({path:previewDir+'/stark-manual-review-new-student-'+nextMode+'-wide.png',animations:'disabled'});
-      await page.setViewportSize({width:390,height:844});
-    }
+    if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-review-new-student-'+nextMode+'.png',animations:'disabled'});
     await page.getByRole('button',{name:'Cancel',exact:true}).click();
     await expect(input).toHaveCount(0);
   }
