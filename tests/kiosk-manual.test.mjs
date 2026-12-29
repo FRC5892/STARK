@@ -77,6 +77,7 @@ test('one identity proof format binds the exact kiosk and mode without prescribi
   }
 });
 
+
 test('student identity helpers preserve numeric strings and the display/privacy boundary',()=>{
   const student={externalId:'00012345',firstName:'Casey',preferredName:'CJ',lastName:'Sample'};
   assert.equal(displayStudentName(student),'CJ Sample');
