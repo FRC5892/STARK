@@ -119,6 +119,23 @@ test('rapid scans keep showing confirmed students and drain the buffer in order'
   await expect(toast).not.toContainText(ids.at(-1)!);
 });
 
+test('a stalled badge scan is discarded, never submitted as a shorter ID',async({page})=>{
+  const now=new Date();
+  await page.clock.install({time:now});
+  await page.clock.pauseAt(new Date(now.getTime()+1000));
+  const {scans}=await setup(page);
+  await page.keyboard.type('STARK:000');
+  await page.clock.runFor(1100);
+  await page.keyboard.type('00000001234');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Scan interrupted · Scan the badge again')).toBeVisible();
+  expect(scans).toHaveLength(0);
+  await page.keyboard.type('STARK:'+badgeId);
+  await page.keyboard.press('Enter');
+  await expect.poll(()=>scans).toHaveLength(1);
+  expect(scans[0]).toMatchObject({externalId:badgeId});
+});
+
 test('active kiosk receipts prefer the roster name to the masked ID',async({page})=>{
   const id='00987654321';
   await page.route('**/api/v1/kiosk/status',r=>r.fulfill({json:{

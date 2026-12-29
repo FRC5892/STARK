@@ -16,7 +16,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   const {ready,enqueue,hasPendingId,setMessage,setResult}=queue;
   const modeId=destination?.id;
   const input=useRef<HTMLInputElement>(null);
-  const scan=useRef({value:'',lastKey:0,terminatorUntil:0});
+  const scan=useRef({value:'',lastKey:0,terminatorUntil:0,discard:false});
   const [manual,setManual]=useState(false);
   const [digits,setDigits]=useState('');
   const [review,setReview]=useState<ManualReview|null>(null);
@@ -138,16 +138,21 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     const editor=target?.closest('input, textarea, select, [contenteditable], [role="textbox"]');
     const frame=scan.current;
     if(target?.closest('dialog, [role="dialog"]')||(editor&&editor!==input.current)){
-      frame.value='';return;
+      if(frame.value)frame.discard=true;frame.value='';return;
     }
     const now=performance.now();
-    if(now-frame.lastKey>1000)frame.value='';
+    // A stalled partial scan must not turn into a shorter, valid numeric ID.
+    // Consume its remainder through Enter and ask for a complete rescan.
+    if(frame.value&&now-frame.lastKey>1000){frame.value='';frame.discard=true;}
     const keypadDigit=/^Numpad[0-9]$/.test(event.code);
     const keypadEnter=event.key==='Enter'&&(event.code==='NumpadEnter'||event.location===3);
     if(event.key==='Enter'){
-      if(frame.value||now<frame.terminatorUntil){
+      if(frame.discard||frame.value||now<frame.terminatorUntil){
         event.preventDefault();
-        if(event.repeat||!frame.value)return;
+        if(event.repeat)return;
+        if(frame.discard){frame.value='';frame.discard=false;frame.terminatorUntil=now+150;
+          setResult(null);setMessage('Scan interrupted · Scan the badge again');return;}
+        if(!frame.value)return;
         const value=frame.value;
         frame.value='';frame.terminatorUntil=now+150;
         submitScan(value);return;
@@ -159,7 +164,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       return;
     }
     if(manual&&(event.key==='Escape'||['NumpadDecimal','NumpadMultiply','NumpadSubtract','NumpadAdd'].includes(event.code))){
-      event.preventDefault();frame.value='';
+      event.preventDefault();frame.value='';frame.discard=false;
       if(event.repeat)return;
       if(event.code==='NumpadAdd'){reloadApp();return;}
       if(event.code==='NumpadSubtract'&&input.current){
@@ -169,15 +174,15 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       cancelManual();return;
     }
     if(event.key.length!==1&&!keypadDigit){
-      if(event.key!=='Shift')frame.value='';
+      if(event.key!=='Shift'&&frame.value){frame.value='';frame.discard=true;}
       return;
     }
     const key=keypadDigit?event.code.slice(-1):event.key;
-    if(frame.value||key.toUpperCase()===pilotPrefix[0]||(!manual&&!keypadDigit&&/^[0-9]$/.test(key))){
+    if(frame.discard||frame.value||key.toUpperCase()===pilotPrefix[0]||(!manual&&!keypadDigit&&/^[0-9]$/.test(key))){
       event.preventDefault();
       if(!event.repeat){
         // Bound an incomplete or unrecognized scan. It never leaves memory.
-        if(frame.value.length<97)frame.value+=key;
+        if(!frame.discard){if(frame.value.length<97)frame.value+=key;else{frame.value='';frame.discard=true;}}
         frame.lastKey=now;frame.terminatorUntil=0;
       }
       return;
@@ -197,8 +202,10 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       field.focus();
     }
   });
-  useEffect(()=>{
-    function resetScan(){scan.current={value:'',lastKey:0,terminatorUntil:0};}
+  // The ready flag and keyboard capture become effective in the same
+  // render, rather than permitting events before a passive effect installs.
+  useLayoutEffect(()=>{
+    function resetScan(){const frame=scan.current;scan.current={value:'',lastKey:0,terminatorUntil:0,discard:frame.discard||!!frame.value};}
     function handleKey(event:KeyboardEvent){onKioskKey(event);}
     resetScan();
     window.addEventListener('keydown',handleKey,true);

@@ -211,8 +211,12 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Test mode');
   await expect(page.locator('.barcode-scanner-ready')).toBeVisible();
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
+  const scanTime=new Date();
+  await page.clock.install({time:scanTime});
+  await page.clock.pauseAt(new Date(scanTime.getTime()+100));
   await page.keyboard.type('STARK:00000000001234');
   await page.keyboard.press('Enter');
+  await page.clock.resume();
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   await expect(page.getByText('Details pending',{exact:true})).toHaveCount(0);
   await expect(page.getByText('00000000001234',{exact:false})).toHaveCount(0);
