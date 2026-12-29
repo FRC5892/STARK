@@ -283,8 +283,9 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 Use synthetic records and an isolated database unless the school explicitly approves live testing. Record results in the [pilot checklist](PILOT_CHECKLIST.md).
 
 - Scan a known or valid new ID and check out the same ID. Show a masked ID until identified; inactive IDs cannot start new sessions. Add roster details without losing attendance.
-- Enter a numeric ID with keypad only, review then confirm; cancellation or expiry cannot create attendance. The keypad review reveals no roster status beyond the name it shows: unknown, unnamed and inactive IDs return the same response and the same size confirmation. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
+- Enter a numeric ID with keypad only, review then confirm; cancellation or expiry cannot create attendance. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
 - Verify alternating sessions, duplicate rejection, prior-day warning and new-day check-in.
+- Confirm the keypad review reveals no roster status beyond the name it shows: unknown, unnamed and inactive IDs return the same response and the same size confirmation.
 - Review one or many prior-day open sessions; dismiss a stray scan; preserve the original event and decision audit. Confirm no check-in earns no hours and there is no general amendment path.
 - Verify elapsed and approved totals, current-day pending exclusion, dismissed participation exclusion, inclusive Central dates, zero-hour active students and all-page CSV export. Verify By day groups repeat sessions by student/date, marks actual attendance days only, reports current checked-in and prior missed status, shows zero-hour attendees, preserves per-day counts across pages, and returns the selected day to History.
 - Preview/import CSV with exact ID matching, duplicates, invalid rows, stale previews and conflicts; no existing data overwritten. Test enrollment expiry, closure, link replacement, duplicate submissions and mentor exception review without public roster disclosure.
