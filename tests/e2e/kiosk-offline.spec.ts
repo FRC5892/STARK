@@ -105,20 +105,20 @@ const fallbackPrefix='stark:kiosk:pending-scan:';
 const statusFixture={status:'active',attendanceAvailable:true,
   device:{id:'synthetic-kiosk',label:'Synthetic Pi',activation:{id:'synthetic-activation'}}};
 
-test('localStorage fallback saves and replays the exact scan, then migrates it when IndexedDB recovers',async({page})=>{
-  await page.addInitScript(()=>{
-    if(sessionStorage.getItem('fixture-idb-restored')!=='true')
-      Object.defineProperty(window,'indexedDB',{value:undefined});
-  });
-  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:statusFixture}));
+test('localStorage fallback saves and replays the exact scan, then migrates it when IndexedDB recovers',async({context,page})=>{
+  await page.addInitScript(()=>Object.defineProperty(window,'indexedDB',{value:undefined}));
+  await context.route('**/api/v1/kiosk/status',route=>route.fulfill({json:statusFixture}));
   const posts:unknown[]=[];
-  let fail=false;
-  await page.route('**/api/v1/kiosk/attendance/barcode',async route=>{
+  let fail=false,holdReceipt=false;
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  await context.route('**/api/v1/kiosk/attendance/barcode',async route=>{
     posts.push(route.request().postDataJSON());
     if(fail)return route.abort();
+    if(holdReceipt)await held;
     return route.fulfill({json:{outcome:'checked_in',detailsPending:true}});
   });
-  const saved=()=>page.evaluate(prefix=>Object.keys(localStorage).filter(k=>k.startsWith(prefix))
+  const saved=(p:typeof page)=>p.evaluate(prefix=>Object.keys(localStorage).filter(k=>k.startsWith(prefix))
     .map(k=>JSON.parse(localStorage.getItem(k)!)),fallbackPrefix);
   async function scan(id:string){
     await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
@@ -128,27 +128,49 @@ test('localStorage fallback saves and replays the exact scan, then migrates it w
   await page.goto('/kiosk/');
   await scan('00000000001234');
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
-  await expect.poll(saved).toEqual([]);
+  await expect.poll(()=>saved(page)).toEqual([]);
+  expect(posts).toHaveLength(1);
   fail=true;
   await scan('00000000001235');
   await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
-  const [pending]=await saved();
+  const [pending]=await saved(page);
   expect(pending.payload).toMatchObject({externalId:'00000000001235',requestId:expect.any(String)});
   expect(pending.payload).toEqual(posts[1]);
+  const beforeReload=posts.length;
   await page.reload();
   await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
-  expect(posts[2]).toEqual(pending.payload);
-  expect(await saved()).toEqual([pending]);
-  // Restore the primary store. The pending fallback record must be durably
-  // migrated before replay, and removed only after the terminal receipt.
-  await page.evaluate(()=>sessionStorage.setItem('fixture-idb-restored','true'));
-  fail=false;
-  await page.reload();
-  await expect.poll(()=>posts.length).toBe(4);
-  expect(posts[3]).toEqual(pending.payload);
-  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
-  expect(await saved()).toEqual([]);
-  await expect.poll(()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('stark:kiosk:pending-idb:')).length)).toBe(0);
+  await expect.poll(()=>posts.length).toBeGreaterThan(beforeReload);
+  expect(await saved(page)).toEqual([pending]);
+  // Focus and resume can retry the immutable request more than once. Close
+  // the old document before allowing success, then relaunch in the same
+  // storage context with IndexedDB available and hold the terminal receipt.
+  await page.close();
+  const beforeRecovery=posts.length;
+  fail=false;holdReceipt=true;
+  const recovered=await context.newPage();
+  try{
+    await recovered.goto('/kiosk/');
+    await expect.poll(()=>posts.length).toBeGreaterThan(beforeRecovery);
+    expect(posts.slice(1)).toEqual(Array(posts.length-1).fill(pending.payload));
+    expect(await saved(recovered)).toEqual([]);
+    const durable=await recovered.evaluate(()=>new Promise<unknown[]>((resolve,reject)=>{
+      const request=indexedDB.open('stark-kiosk-pilot',1);
+      request.onerror=()=>reject(request.error);
+      request.onsuccess=()=>{
+        const db=request.result;
+        const tx=db.transaction('pending-barcode','readonly');
+        const rows=tx.objectStore('pending-barcode').getAll();
+        tx.oncomplete=()=>{db.close();resolve(rows.result);};
+        tx.onabort=()=>{db.close();reject(tx.error);};
+      };
+    }));
+    expect(durable).toEqual([pending]);
+    await expect(recovered.getByText('Checked in',{exact:true})).toHaveCount(0);
+  }finally{release();}
+  await expect(recovered.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect.poll(()=>saved(recovered)).toEqual([]);
+  await expect.poll(()=>recovered.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('stark:kiosk:pending-idb:')).length)).toBe(0);
+  expect(posts.slice(1)).toEqual(Array(posts.length-1).fill(pending.payload));
 });
 
 test('a kiosk without durable storage waits for each receipt and retries the same in-memory UUID',async({page})=>{
