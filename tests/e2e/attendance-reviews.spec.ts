@@ -7,6 +7,10 @@ const rows=[
   {id:'b',studentId:'avery',studentName:'Avery Example',meetingDay:'2026-12-18',checkInAt:'2026-12-18T21:07:00.000Z',earlier:[],decision:null},
   {id:'c',studentId:'robin',studentName:'Robin Example',meetingDay:'2026-12-18',checkInAt:'2026-12-18T21:22:00.000Z',earlier:[],decision:null},
 ];
+const scans=[
+  {id:'s1',studentName:'Jordan Example',kiosk:'Main check-in kiosk',reason:'activation_closed',
+    capturedAt:'2026-12-18T23:50:00.000Z',receivedAt:'2026-12-18T23:58:00.000Z',attendedThatDay:true},
+];
 for(const width of [320,1100]){
   test(`a mentor can review earlier attendance at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:950});
@@ -19,6 +23,7 @@ for(const width of [320,1100]){
     await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'m',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
     await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
     await page.route(endpoint+'/count',route=>route.fulfill({json:{count:pending.length}}));
+    await page.route(endpoint+'/scans?*',route=>route.fulfill({json:{scans,hasMore:false,total:scans.length,windowDays:14}}));
     await page.route(endpoint+'?*',route=>{
       const params=new URL(route.request().url()).searchParams;
       if(params.get('state')!=='resolved')return route.fulfill({json:{reviews:pending,hasMore:false}});
@@ -46,6 +51,14 @@ for(const width of [320,1100]){
     await expect(summary).toHaveAttribute('data-accent-color','orange');
     await expect.poll(async()=>{const [badge,menu]=await Promise.all([summary.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!badge&&!!menu&&Math.abs(badge.y+badge.height/2-menu.y-menu.height/2)<=1;}).toBe(true);
     const entryRole=width===320?'article':'row';
+    // Scans the server sent to review have no session, so they are listed separately and read-only.
+    const notRecorded=page.getByRole('region',{name:'Kiosk scans not recorded'});
+    await expect(notRecorded.getByRole('heading',{name:'Kiosk scans not recorded · 1'})).toBeVisible();
+    const scan=notRecorded.getByRole(width===320?'listitem':'row',{name:'Jordan Example scan'});
+    await expect(scan.getByText('Kiosk was turned off before the scan arrived',{exact:true})).toBeVisible();
+    await expect(scan.getByText('Other attendance that day',{exact:true})).toBeVisible();
+    await expect(scan.getByText(/Dec 18, 5:50/)).toBeVisible();
+    await expect(scan.getByRole('button')).toHaveCount(0);
     if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();
     const sage=page.getByRole(entryRole,{name:/Sage Example/});
     await expect(sage.getByText('5:44 PM',{exact:true})).toBeVisible();
@@ -130,6 +143,7 @@ for(const width of [305,320])test('all four tabs fit or scroll within the phone 
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:{id:'a',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN'}}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:25}}));
   await page.route('**/api/v1/admin/attendance/reviews?*',route=>route.fulfill({json:{reviews:[],hasMore:false}}));
+  await page.route('**/api/v1/admin/attendance/reviews/scans?*',route=>route.fulfill({json:{scans:[],hasMore:false,total:0,windowDays:14}}));
   await page.goto('/admin/?view=reviews');
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await expect(nav.getByRole('link')).toHaveCount(4);

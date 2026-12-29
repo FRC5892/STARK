@@ -9,6 +9,9 @@ import {memoryQueue,openPendingQueue,type PendingQueueStorage} from './pending-s
 // Buffer a line of students without waiting for individual network round trips.
 const maximumPending=32;
 const pendingRetentionMs=24*60*60_000;
+// Retry an unconfirmed scan without waiting for someone to press Retry.
+// Back off so a long outage sends at most one request a minute.
+const firstAutoRetryMs=5_000,maxAutoRetryMs=60_000;
 const expiredScan=(item:Pending)=>{const at=Date.parse(item.payload.capturedAt);return !Number.isFinite(at)||serverNow()-at>=pendingRetentionMs;};
 // A non-identifying reminder survives reload after irrecoverable requests
 // have been removed. No device ID, student ID, request or receipt is retained.
@@ -46,6 +49,9 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   const [cleared,setCleared]=useState(()=>{try{return localStorage.getItem(clearedMarker)==='true';}catch{return false;}});
   const clearingRef=useRef(false);
   const [unconfirmed,setUnconfirmed]=useState<string|null>(null);
+  // Only transport failures retry automatically, never a credential rejection.
+  const autoRetry=useRef(false);
+  const autoRetryAttempts=useRef(0);
   const [message,setMessage]=useState('');
   const [result,setResult]=useState<Feedback|null>(null);
   const [leaving,setLeaving]=useState(false);
@@ -116,6 +122,13 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   }
   useEffect(()=>onResume(()=>setUnconfirmed(null)),[]);
   useEffect(()=>{
+    if(!unconfirmed||!autoRetry.current)return;
+    const delay=Math.min(maxAutoRetryMs,firstAutoRetryMs*2**autoRetryAttempts.current);
+    autoRetryAttempts.current++;
+    const timer=window.setTimeout(()=>setUnconfirmed(null),delay);
+    return()=>clearTimeout(timer);
+  },[unconfirmed]);
+  useEffect(()=>{
     activeScope.current={deviceId,modeId};
     clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
     setResult(null);setMessage('');setUnconfirmed(null);
@@ -138,7 +151,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
           headers:{'Content-Type':'application/json'},body:JSON.stringify(next!.payload),signal:controller.signal,
         });
         if(response.status===401){
-          if(alive.current){setUnconfirmed('This saved scan can only be retried with the original kiosk setup');refreshStatus();}
+          if(alive.current){autoRetry.current=false;setUnconfirmed('This saved scan can only be retried with the original kiosk setup');refreshStatus();}
           return;
         }
         if(!response.ok||!response.headers.get('Content-Type')?.includes('application/json'))throw new Error('Unconfirmed scan');
@@ -150,6 +163,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
         // recovery copy must not turn success into an uncertain scan.
         await storage.current.remove([next!.payload.requestId]).catch(()=>{if(alive.current){setRecoveryWarning(true);useMemoryOnly();}});
         volatileIds.current.delete(next!.payload.requestId);
+        autoRetryAttempts.current=0;
         if(!alive.current)return;
         setItems(old=>old?.filter(x=>x.payload.requestId!==next!.payload.requestId)??null);
         if(data.outcome==='test_ended')refreshStatus();
@@ -168,7 +182,10 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
           timer.current=window.setTimeout(()=>setResult(null),confirmed?3000:5000);
         }
       }catch{
-        if(alive.current)setUnconfirmed('confirmation' in next!.payload?'Attendance not confirmed · Retry saved scan when connected':'Scan not confirmed · Retry saved scan when connected');
+        if(alive.current){
+          autoRetry.current=true;
+          setUnconfirmed('confirmation' in next!.payload?'Attendance not confirmed · Retry saved scan when connected':'Scan not confirmed · Retry saved scan when connected');
+        }
       }finally{
         clearTimeout(timeout);if(inFlight.current===controller)inFlight.current=null;
         if(alive.current)setSending(false);

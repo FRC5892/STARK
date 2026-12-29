@@ -8,6 +8,7 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   await page.route('**/api/v1/admin/students/search',r=>r.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
   await page.route('**/api/v1/admin/attendance/reviews?*',r=>r.fulfill({json:{reviews:[],hasMore:false}}));
+  await page.route('**/api/v1/admin/attendance/reviews/scans?*',r=>r.fulfill({json:{scans:[],hasMore:false,total:0,windowDays:14}}));
   await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[],hasMore:false}}));
   await page.route('**/api/v1/admin/users',r=>r.fulfill({json:{users:[]}}));
   await page.route('**/api/v1/admin/security-logs?*',r=>r.fulfill({json:{logs:[]}}));
@@ -25,6 +26,7 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   }
   await show('reports','No students to show for these dates','empty-hours');
   await show('reviews','No missed checkouts to review','empty-pending');
+  await expect(page.getByRole('region',{name:'Kiosk scans not recorded'})).toHaveCount(0);
   await page.getByRole('button',{name:'Review actions menu',exact:true}).click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(page.getByText('No reviews yet',{exact:true})).toBeVisible();

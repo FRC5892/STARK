@@ -6,6 +6,7 @@ import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
+import { KioskScanReviews } from './kiosk-scan-reviews.js';
 
 export const reviewCountKey=['attendance-review-count'] as const;
 type ApprovalKind='individual'|'bulk'|'stray_scan';
@@ -222,6 +223,7 @@ export function AttendanceReviews() {
             entries.map(props=><ReviewCard key={props.row.id} {...props}/>))}
     <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
       onPage={next=>{setPage(next);clearSelection();}}/>
+    <KioskScanReviews/>
     {draft&&<AdminDialog formLayout={draft.kind!=='stray_scan'} id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}
       description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive zero hours. The original scan stays in History`:
         draft.kind==='bulk'?`Apply the same hours to ${draft.rows.length} ${draft.rows.length===1?'session':'sessions'} for ${studentsLabel(new Set(draft.rows.map(row=>row.studentId)).size)}`:

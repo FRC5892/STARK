@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 test('header Reload preserves every Admin tab and applied Hours dates',async({page})=>{
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'route-fixture',role:'SYSTEM_ADMIN',email:'synthetic@example.test'}}}));
-  for(const [path,json] of Object.entries({users:{users:[]},kiosks:{devices:[],activeActivationId:null},students:{students:[]},'attendance/reports?*':{students:[],hasMore:false},'attendance/reviews?*':{reviews:[],hasMore:false},'attendance/reviews/count':{count:0}})) {
+  for(const [path,json] of Object.entries({users:{users:[]},kiosks:{devices:[],activeActivationId:null},students:{students:[]},'attendance/reports?*':{students:[],hasMore:false},'attendance/reviews?*':{reviews:[],hasMore:false},'attendance/reviews/count':{count:0},'attendance/reviews/scans?*':{scans:[],hasMore:false,total:0,windowDays:14}})) {
     await page.route('**/api/v1/admin/'+path,r=>r.fulfill({json}));
   }
   await page.goto('/admin/');

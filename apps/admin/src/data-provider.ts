@@ -8,6 +8,7 @@ export const adminAccountsResource='adminAccounts';
 export const kiosksResource='kiosks';
 export const pendingReviewsResource='pendingReviews';
 export const resolvedReviewsResource='resolvedReviews';
+export const kioskScanReviewsResource='kioskScanReviews';
 export const attendanceReportsResource='attendanceReports';
 export const attendanceDaysResource='attendanceDays';
 export const attendanceCalendarResource='attendanceCalendar';
@@ -79,6 +80,10 @@ export function useReviewPage<RecordType extends RaRecord>(resolved:boolean,page
     {pagination:{page,perPage:25}},adminListOptions);
 }
 
+export function useKioskScanReviewPage<RecordType extends RaRecord>(page:number) {
+  return useGetList<RecordType>(kioskScanReviewsResource,{pagination:{page,perPage:25}},adminListOptions);
+}
+
 export function useAttendanceReportPage<RecordType extends RaRecord>(range:{from:string;to:string;search?:string;sort?:ReportSort;minHours?:string;maxHours?:string},page:number,enabled=true) {
   return useGetList<RecordType>(attendanceReportsResource,{filter:range,pagination:{page,perPage:25}},{...adminListOptions,enabled});
 }
@@ -116,6 +121,11 @@ export const adminDataProvider:DataProvider={
       const page=pagination?.page??1;
       const {reviews,hasMore}=await readList<{reviews:RecordType[];hasMore:boolean}>(reviewsPath+'?state='+state+'&page='+page,signal);
       return {data:reviews,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now()}};
+    }
+    if(resource===kioskScanReviewsResource){
+      const page=pagination?.page??1;
+      const {scans,hasMore,total,windowDays}=await readList<{scans:RecordType[];hasMore:boolean;total:number;windowDays:number}>(reviewsPath+'/scans?page='+page,signal);
+      return {data:scans,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now(),total,windowDays}};
     }
     if(resource===attendanceCalendarResource){
       const month=filter?.month;

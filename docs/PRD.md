@@ -108,7 +108,7 @@ Use the same kiosk URL, bundle, pairing, permissions and recovery flow on the Pi
 
 Attendance is online-only. A previously loaded kiosk can recover its cached shell offline. Check the actual API response, not just the browser's network indicator. Captive-portal HTML and unexpected redirects are not success.
 
-- Reject new scans while offline. If a submitted request is unconfirmed, preserve its UUID and immutable payload in IndexedDB or localStorage when available. Show uncertainty until the server confirms or rejects it. **Browser storage is a resilience layer, not a requirement for online attendance.** If both durable stores are unavailable or fail, keep the current request in memory and accept only one scan at a time, waiting for a server receipt before accepting the next. Retry the same UUID while the page is open; a reload or crash can lose an unconfirmed memory-only request, so warn the operator and defer automatic reloads. Never accept new scans offline or indicate success without a server-confirmed receipt. Warn a mentor if earlier saved requests are inaccessible, without blocking unrelated online attendance.
+- Reject new scans while offline. If a submitted request is unconfirmed, preserve its UUID and immutable payload in IndexedDB or localStorage when available. Show uncertainty until the server confirms or rejects it. **Browser storage is a resilience layer, not a requirement for online attendance.** If both durable stores are unavailable or fail, keep the current request in memory and accept only one scan at a time, waiting for a server receipt before accepting the next. Retry the same UUID while the page is open, automatically with backoff as well as from the Retry button; a reload or crash can lose an unconfirmed memory-only request, so warn the operator and defer automatic reloads. Never accept new scans offline or indicate success without a server-confirmed receipt. Warn a mentor if earlier saved requests are inaccessible, without blocking unrelated online attendance.
 - Recover pending requests across supported reloads and reconnects; preserve original device/activation identifiers and timestamps. Never silently retry a request under a new credential or activation.
 - Do not rely on the kiosk device clock. Stamp scan capture times and judge server-issued expiries with the server's time, estimated from ordinary kiosk API responses, so a Pi without clock sync does not send valid scans to review. See [Architecture](ARCHITECTURE.md#kiosk-clock).
 - Serialize unresolved requests for a student, allow independent students to proceed and never let a late response replace newer feedback.
@@ -130,6 +130,10 @@ Confirm practical scanning speed, sound requirements, manual-entry experience an
 ## Individual approval
 
 The Pending tab shows prior-day sessions without a checkout, with the check-in time and earlier completed sessions that day. Mentors approve 1–8 whole hours or dismiss a stray check-in for zero hours. The same day is not pending until local midnight. A mentor can decide independently; do not invent a checkout timestamp.
+
+## Kiosk scans not recorded
+
+**Change, December 29, 2026:** A scan the server records as review required (stale, crossed midnight, closed activation or changed state while queued) creates no session, so it never appears as a missed checkout. Pending now lists these scans from the last 14 days, read-only, with the student, scan time, kiosk, reason and whether the student has other attendance that day. Mentors can ask the student to scan again; there is no way to credit or create attendance from the list, consistent with the no administrative attendance creation decision below. They do not count toward the Pending badge. Whether any of these scans should become creditable remains an open decision (§13).
 
 ## Bulk approval
 
@@ -214,7 +218,7 @@ The server determines a toggle from authoritative attendance state. Persist requ
 
 The development synthetic barcode pilot uses reserved IDs. Paired kiosk Test mode accepts sample and numeric IDs, with separate records. Neither Test mode nor the synthetic pilot contributes official hours in the standard hosted configuration.
 
-If an unseen request is stale, has crossed a meeting boundary, or comes from an old activation, record a review-required outcome without blindly changing attendance. Server time is authoritative. Full stale-request review and authorized recovery remain deferred; this is not permission to backfill a forgotten check-in.
+If an unseen request is stale, has crossed a meeting boundary, or comes from an old activation, record a review-required outcome without blindly changing attendance. Server time is authoritative. Mentors see these scans read-only on Pending (§7). Full stale-request review and authorized recovery remain deferred; this is not permission to backfill a forgotten check-in.
 
 ## Kiosk failover and transaction reconciliation
 
@@ -264,7 +268,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 - Complete local end-to-end rehearsal of enrollment, check-in/out, Pending and Hours before releasing official hosted attendance. Verify shared identity confirmation and barcode-equivalent action determination in both modes.
 - Validate network access at school, Google OAuth and handheld scanner/keypad on the actual Pi. The school network is not currently available for acceptance.
 - Confirm roster import source and retention/access policy; start fresh with no historical attendance migration. Old attendance import requires separate reconciliation if ever needed.
-- Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence.
+- Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence; Pending shows these scans read-only (§7). Decide whether any should be creditable, and whether they belong in the Pending badge.
 - Reporting periods and targets belong in Google Sheets. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the integration's open decisions and school approval gates.
 - General attendance corrections remain deferred pending a specific operational need.
 
