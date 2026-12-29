@@ -7,7 +7,7 @@ test('header Reload preserves every Admin tab and applied Hours dates',async({pa
   await page.goto('/admin/');
   const top=page.getByRole('navigation',{name:'Admin navigation'});
   const settings=page.getByRole('navigation',{name:'Settings navigation'});
-  for(const [tab,view] of [['Hours','reports'],['Pending','reviews'],['Students','students'],['Kiosks','kiosks'],['Users','admins']]) {
+  for(const [tab,view] of [['Attendance','reports'],['Pending','reviews'],['Students','students'],['Kiosks','kiosks'],['Users','admins']]) {
     const nested=tab==='Users'||tab==='Kiosks';
     if(nested)await top.getByRole('link',{name:'Settings',exact:true}).click();
     const item=(nested?settings:top).getByRole(nested?'radio':'link',{name:tab,exact:true});
@@ -15,7 +15,7 @@ test('header Reload preserves every Admin tab and applied Hours dates',async({pa
     await expect(page.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
     await expect(page.getByText('Last updated',{exact:true})).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp('view='+view));
-    if(tab==='Hours') {
+    if(tab==='Attendance') {
       await page.getByLabel('From',{exact:true}).fill('2026-01-01');
       await page.getByLabel('To',{exact:true}).fill('2026-01-31');
       await page.getByRole('button',{name:'Apply',exact:true}).click();
@@ -25,7 +25,7 @@ test('header Reload preserves every Admin tab and applied Hours dates',async({pa
     await page.getByRole('button',{name:'Reload app',exact:true}).click();
     expect(new URL((await req).url()).searchParams.get('view')).toBe(view);
     await expect(item).toHaveAttribute(nested?'aria-checked':'aria-current',nested?'true':'page');
-    if(tab==='Hours') {
+    if(tab==='Attendance') {
       await expect(page.getByLabel('From',{exact:true})).toHaveValue('2026-01-01');
       await expect(page.getByLabel('To',{exact:true})).toHaveValue('2026-01-31');
     }

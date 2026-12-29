@@ -10,7 +10,7 @@ STARK helps FIRST Robotics Competition teams track student attendance and partic
 
 - Student roster, self-enrollment and CSV import/export
 - Kiosk check-in and checkout using a barcode scanner or keypad
-- Hours reporting and missed-checkout review
+- Attendance reporting and missed-checkout review
 - Google sign-in, role-based access and audit history
 
 [Automated Google Sheets sync](docs/GOOGLE_SHEETS_PRD.md) is planned.
@@ -21,7 +21,7 @@ All screenshots use synthetic sample data.
 
 **Admin · Attendance hours**
 
-![STARK Admin showing sorted and filtered date-range attendance totals and pending checkouts](docs/screenshots/readme/admin-hours.png)
+![STARK Admin showing date-range attendance totals and inline hours comparisons](docs/screenshots/style/admin-attendance-wide.png)
 
 **Kiosk · Daily attendance**
 

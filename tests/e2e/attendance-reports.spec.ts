@@ -26,7 +26,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await page.goto('/admin/');
     // Approximate the right safe area in the reported narrow foldable pane.
     if(width===469)await page.addStyleTag({content:'.admin-shell:not(.admin-shell-auth){padding-right:84px}'});
-    await page.getByRole('link',{name:'Hours',exact:true}).click();
+    await page.getByRole('link',{name:'Attendance',exact:true}).click();
     const report=page.getByRole('region',{name:'Attendance hours'});
     const from=report.getByLabel('From',{exact:true});
     const to=report.getByLabel('To',{exact:true});
@@ -478,3 +478,59 @@ for(const width of [320,951]) {
     }
   });
 }
+
+
+test('Attendance bars use a report-wide scale and appear only when room permits',async({page})=>{
+  await page.setViewportSize({width:1280,height:850});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.clock.setFixedTime(new Date('2026-12-21T18:00:00Z'));
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'bars-mentor',email:'mentor@example.test',displayName:'Sample Mentor',role:'MENTOR'}}}));
+  await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
+  const other={...avery,id:'jordan',studentName:'Jordan Example',completedMs:17_400_000,approvedMs:0,totalMs:17_400_000};
+  const third={...avery,id:'casey',studentName:'Casey Example',completedMs:3_625_000,approvedMs:0,totalMs:3_625_000};
+  await page.route('**/api/v1/admin/attendance/reports?*',r=>{
+    const params=new URL(r.request().url()).searchParams;
+    const zero=params.get('maxHours')==='0';
+    const next=params.get('page')==='2';
+    return r.fulfill({json:{students:zero?[sage]:next?[other]:[avery,third,sage],hasMore:!zero&&!next,maxTotalMs:zero?0:other.totalMs}});
+  });
+  await page.goto('/admin/?view=reports');
+  await expect(page.getByRole('link',{name:'Attendance',exact:true})).toBeVisible();
+  const report=page.getByRole('region',{name:'Attendance hours'});
+  const table=report.getByRole('table');
+  const bars=table.locator('[data-slot="relative-value-bar"]');
+  await expect(bars).toHaveCount(3);
+  await expect(table.getByRole('columnheader',{name:'Scale: 0–4.83 h'})).toBeVisible();
+  await expect(bars.nth(0).locator('rect').last()).toHaveAttribute('width','48');
+  await expect(bars.nth(1).locator('rect').last()).toHaveAttribute('width','20');
+  await expect(bars.nth(2).locator('rect')).toHaveCount(1);
+  const boxes=await bars.evaluateAll(elements=>elements.map(e=>e.getBoundingClientRect().x));
+  expect(new Set(boxes).size).toBe(1);
+  const total=await table.getByRole('row').filter({hasText:'Avery Example'}).getByText('2.42',{exact:true}).boundingBox();
+  expect(total!.x+total!.width).toBeLessThan(boxes[0]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-attendance-wide.png',animations:'disabled'});
+  await page.setViewportSize({width:1100,height:850});
+  await expect(bars).toHaveCount(3);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1100);
+  await page.setViewportSize({width:951,height:850});
+  await expect(bars).toHaveCount(0);
+  await expect(table.getByText('2.42',{exact:true})).toBeVisible();
+  await page.setViewportSize({width:320,height:850});
+  await expect(report.getByRole('list')).toBeVisible();
+  await expect(report.getByText('2.42 hours',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-attendance-mobile.png',animations:'disabled'});
+  await page.setViewportSize({width:1280,height:850});
+  await report.getByRole('button',{name:'Next'}).click();
+  await expect(table.getByText('Jordan Example')).toBeVisible();
+  await expect(bars.nth(0).locator('rect').last()).toHaveAttribute('width','96');
+  await expect(table.getByRole('columnheader',{name:'Scale: 0–4.83 h'})).toBeVisible();
+  await report.getByRole('button',{name:'Hours filters'}).click();
+  const dialog=page.getByRole('dialog',{name:'Filters and sorting'});
+  await dialog.getByLabel('max',{exact:true}).fill('0');
+  await dialog.getByRole('button',{name:'Apply filters'}).click();
+  await expect(table.getByRole('columnheader',{name:'Scale: 0–0.00 h'})).toBeVisible();
+  await expect(bars).toHaveCount(1);
+  await expect(bars.first().locator('rect')).toHaveCount(1);
+});

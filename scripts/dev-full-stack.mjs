@@ -230,7 +230,7 @@ try {
     assert.ok(totals?.completedMs > 0 && totals.pendingCount === 1);
 
     // Complete one real review through the mentor UI, not a mocked response.
-    // Confirm the credit reaches Hours and the original check-in is retained.
+    // Confirm the credit reaches Attendance and the original check-in is retained.
     const review = mentorPage.getByRole('button', { name: 'Approve', exact: true });
     await expect(review).toBeVisible();
     await review.click();
@@ -248,7 +248,7 @@ try {
     const original = await AttendanceSession.where({id:missed.id}).first();
     assert.equal(original?.checkInAt.toISOString(), yesterday.toISOString());
     assert.equal(original?.checkOutAt, null);
-    console.log('Full-stack sandbox passed: roles, pairing, regular check-in/checkout, keypad entry, persistence, Pending approval and Hours.');
+    console.log('Full-stack sandbox passed: roles, pairing, regular check-in/checkout, keypad entry, persistence, Pending approval and Attendance.');
   } else {
     console.log('STARK sandbox: separate Chromium windows for System, Mentor, and Kiosk. Use synthetic IDs only. Closing all windows or pressing Ctrl+C removes the sandbox database.');
     await mentorPage.bringToFront();

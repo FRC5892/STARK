@@ -1,4 +1,5 @@
 import { type ReportRange, defaultRange, validDate, validStoredRange, ReportDateField } from './admin-date.js';
+import { RelativeValueBar } from '../../../packages/shared/ui/relative-value-bar.js';
 import { AttendanceHistoryButton } from './attendance-history.js';
 import { useAdminFilter } from './admin-filters.js';
 import { DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
@@ -26,13 +27,14 @@ function Participation({row}:{row:ReportRow}) {
 // date conversion. Older cached API responses may not yet include this field.
 const lastAttendedLabel=(row:ReportRow)=>validDate(row.lastAttendedDay)?displayDay(row.lastAttendedDay):'No attendance for these dates';
 
-function ReportsTable({rows,showLastAttended,range}:{rows:ReportRow[];showLastAttended:boolean;range:ReportRange}) {
+function ReportsTable({rows,showLastAttended,range,maxTotalMs}:{rows:ReportRow[];showLastAttended:boolean;range:ReportRange;maxTotalMs:number|null}) {
   return <AdminDataTable caption="Attendance totals by student">
     <Table.Header><Table.Row>
       <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Hours</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total</Text></Table.ColumnHeaderCell>
+      {maxTotalMs!==null&&<Table.ColumnHeaderCell><Text color="gray" size="1" weight="regular" wrap="nowrap">Scale: 0–{formatHours(maxTotalMs)} h</Text></Table.ColumnHeaderCell>}
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Missed checkouts</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Actions</Table.ColumnHeaderCell>
@@ -45,6 +47,7 @@ function ReportsTable({rows,showLastAttended,range}:{rows:ReportRow[];showLastAt
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
+      {maxTotalMs!==null&&<Table.Cell><RelativeValueBar value={row.totalMs} max={maxTotalMs}/></Table.Cell>}
       <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
       <Table.Cell><Participation row={row}/></Table.Cell>
       <Table.Cell justify="end"><AttendanceHistoryButton studentId={row.id} studentName={row.studentName} range={range}/></Table.Cell>
@@ -75,6 +78,7 @@ function ReportCards({rows,showLastAttended,range}:{rows:ReportRow[];showLastAtt
 
 export function AttendanceReports({accountId}:{accountId:string}) {
   const wide=useMediaQuery('(min-width: 900px)');
+  const roomForBars=useMediaQuery('(min-width: 1100px)');
   const [range,setRange]=useAdminFilter(accountId,'hours.range',defaultRange,validStoredRange);
   const [draft,setDraft]=useState(range);
   const [search,setSearch]=useAdminFilter(accountId,'hours.search',()=>'',validHoursSearch);
@@ -87,6 +91,10 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   const list=useAttendanceReportPage<ReportRow>({...range,search:search||undefined,sort:sort==='name'?undefined:sort,
     minHours:bounds.min||undefined,maxHours:bounds.max||undefined},page);
   const rows=list.data??[];
+  // Older cached responses do not have a report-wide maximum. Never rescale
+  // only the visible page, because bars would become misleading when paging.
+  const maximum=list.meta?.maxTotalMs;
+  const maxTotalMs=roomForBars&&typeof maximum==='number'&&Number.isFinite(maximum)&&maximum>=0?maximum:null;
   const dirty=draft.from!==range.from||draft.to!==range.to;
 
   function applyFilters(next:HoursFilters){
@@ -130,7 +138,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     {list.isPending&&!list.error?<AdminLoading page>Loading attendance hours…</AdminLoading>:
       list.error?<AdminError page>Could not load attendance hours. Try reloading the app</AdminError>:
         rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
-          wide?<ReportsTable rows={rows} showLastAttended={showLastAttended} range={range}/>:<ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
+          wide?<ReportsTable rows={rows} showLastAttended={showLastAttended} range={range} maxTotalMs={maxTotalMs}/>:<ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
       <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
       <Text size="2">Page {page}</Text>

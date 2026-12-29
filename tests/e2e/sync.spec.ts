@@ -149,7 +149,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await page.getByRole('button',{name:'Student roster operations'}).click();
   await expect(page.getByRole('menuitem')).toHaveText(['Add student']);
   await page.keyboard.press('Escape');
-  await page.getByRole('link',{name:'Hours',exact:true}).click();
+  await page.getByRole('link',{name:'Attendance',exact:true}).click();
   await expect(page.getByRole('region',{name:'Attendance hours'})).toBeVisible();
   await expect(page.getByRole('button',{name:/Export CSV/})).toHaveCount(0);
 });

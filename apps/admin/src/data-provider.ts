@@ -114,8 +114,8 @@ export const adminDataProvider:DataProvider={
       if(typeof from!=='string'||typeof to!=='string')throw new HttpError('invalid_range',400);
       const query=new URLSearchParams({from,to,page:String(page)});
       for(const [key,value] of Object.entries({search,sort,minHours,maxHours}))if(typeof value==='string'&&value!=='')query.set(key,value);
-      const {students,hasMore}=await readList<{students:RecordType[];hasMore:boolean}>(reportsPath+'?'+query,signal);
-      return {data:students,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now()}};
+      const {students,hasMore,maxTotalMs}=await readList<{students:RecordType[];hasMore:boolean;maxTotalMs?:number}>(reportsPath+'?'+query,signal);
+      return {data:students,pageInfo:{hasNextPage:hasMore,hasPreviousPage:page>1},meta:{loadedAt:Date.now(),maxTotalMs}};
     }
     return unsupported();
   },
