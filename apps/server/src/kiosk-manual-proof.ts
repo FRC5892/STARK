@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { studentIdSchema } from './student-id-schema.js';
 
@@ -21,26 +21,46 @@ const proofSchema=z.union([
 ]);
 type Proof=z.infer<typeof proofSchema>;
 
-function sign(value:string,key:string|Buffer){
-  // Keep the existing signed envelope compatible with the saved Test requests.
-  // The strict, mutually exclusive scopes prevent a Test proof from authorizing live attendance.
-  return createHmac('sha256',key).update('stark:kiosk-test-confirmation:v1:').update(value).digest();
+// The kiosk only carries the confirmation back; it must not learn anything
+// from it. The payload is encrypted and padded to one fixed size, so whether
+// an active roster record exists (identityRef) changes neither its content
+// nor its length. AES-256-GCM also authenticates it against forgery.
+const version='v2';
+const context=Buffer.from('stark:kiosk-manual-confirmation:'+version);
+export const manualProofPlaintextBytes=448;
+const ivBytes=12, tagBytes=16;
+function encryptionKey(key:string|Buffer){
+  return Buffer.from(hkdfSync('sha256',key,Buffer.alloc(0),context,32));
+}
+function seal(data:Proof,key:string|Buffer){
+  const json=Buffer.from(JSON.stringify(data));
+  // Pad with spaces after the JSON; JSON.parse ignores trailing whitespace.
+  if(json.length>manualProofPlaintextBytes)throw new Error('Manual proof exceeds its fixed size');
+  const plain=Buffer.alloc(manualProofPlaintextBytes,0x20);
+  json.copy(plain);
+  const iv=randomBytes(ivBytes), cipher=createCipheriv('aes-256-gcm',encryptionKey(key),iv);
+  cipher.setAAD(context);
+  const body=Buffer.concat([cipher.update(plain),cipher.final()]);
+  return version+'.'+Buffer.concat([iv,body,cipher.getAuthTag()]).toString('base64url');
 }
 function read(value:string,key:string|Buffer){
   const parts=value.split('.');
-  if(parts.length!==2||!parts[0]||!parts[1])return null;
-  const actual=Buffer.from(parts[1],'base64url'),expected=sign(parts[0],key);
-  if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null;
+  if(parts.length!==2||parts[0]!==version||!parts[1])return null;
+  const raw=Buffer.from(parts[1],'base64url');
+  if(raw.length!==ivBytes+manualProofPlaintextBytes+tagBytes)return null;
   try{
-    const data=proofSchema.safeParse(JSON.parse(Buffer.from(parts[0],'base64url').toString()));
+    const decipher=createDecipheriv('aes-256-gcm',encryptionKey(key),raw.subarray(0,ivBytes),{authTagLength:tagBytes});
+    decipher.setAAD(context);
+    decipher.setAuthTag(raw.subarray(raw.length-tagBytes));
+    const plain=Buffer.concat([decipher.update(raw.subarray(ivBytes,raw.length-tagBytes)),decipher.final()]);
+    const data=proofSchema.safeParse(JSON.parse(plain.toString()));
     return data.success?data.data:null;
   }catch{return null;}
 }
 export function makeManualProof(data:Omit<Extract<Proof,{testId:string}>,'requestId'>|
   Omit<Extract<Proof,{activationId:string}>,'requestId'>,key:string|Buffer){
   const requestId=randomUUID();
-  const value=Buffer.from(JSON.stringify({...data,requestId})).toString('base64url');
-  return {requestId,expiresAt:new Date(data.expiresAt).toISOString(),confirmation:value+'.'+sign(value,key).toString('base64url')};
+  return {requestId,expiresAt:new Date(data.expiresAt).toISOString(),confirmation:seal({...data,requestId},key)};
 }
 export function studentIdentityRef(id:string,key:string|Buffer){
   return createHmac('sha256',key).update('stark:kiosk-manual-identity:v1:').update(id).digest('base64url');
