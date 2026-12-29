@@ -107,7 +107,11 @@ The current code and release verifier pin the expected origins rather than accep
 
 The version endpoint doesn't query PostgreSQL. The health endpoint shares one database check per process, caches its result for five seconds internally, and returns unavailable after a four-second timeout. A timed-out database operation must finish before another starts. The response itself is never HTTP-cached.
 
-Admin APIs require authentication and server-side permissions. OAuth and kiosk routes have per-instance rate limits. These are not global or edge-level protections. Don't trust client-supplied forwarded IP headers. Review available provider protections for both origins before an event.
+Admin APIs require authentication and server-side permissions. OAuth and kiosk routes have per-instance rate limits. These are not global or edge-level protections. Review available provider protections for both origins before an event.
+
+Starting Google sign-in (80 a minute) and starting kiosk pairing (30 a minute) are limited per client address, so one client cannot lock out mentors or kiosks elsewhere. Everyone behind one school network address shares that budget. Express reads the address from the TCP connection and ignores `X-Forwarded-For` unless `STARK_TRUSTED_PROXY_HOPS` names how many reverse proxies in front of it append the real client address. Leave it unset (0) until the platform's behavior is verified: with the wrong value, a client can choose its own address and escape its limit. Prisma's Compute documentation doesn't say how the edge sets forwarded headers, so production currently runs with 0, where every client may share the edge's address and behave like the earlier shared limit.
+
+To verify before setting it to 1 on Compute, set `STARK_TRUSTED_PROXY_HOPS=1` for one release, then request `GET /api/v1/auth/google` without following the redirect from two different networks (for example a phone on cellular and a home connection) and read the `RateLimit` response header. Each network should count down separately. Then repeat from one network with an added `X-Forwarded-For: 203.0.113.7` header: the remaining count must keep decreasing for that network rather than starting a fresh budget. If either check fails, remove the variable. Each request creates a short-lived OAuth state session, so keep the checks small.
 
 ## Runtime diagnostics
 

@@ -35,7 +35,7 @@ Prefer maintained, open-source library functionality to handwritten generic help
 - Production cookies are HttpOnly and Secure; human cookies use SameSite=Lax and kiosk cookies use SameSite=Strict. Check the configured host and exact Origin for protected mutations; reject missing or foreign origins. The Admin entry uses a same-origin referrer policy and permits Google's OAuth form destination in CSP.
 - Reload the active user and permission on protected requests, not from client state or old role claims. Mentors manage students, enrollment, missed checkouts and reports; System Admins also manage users, kiosks and integrations. The [Google Sheets sync foundation](GOOGLE_SHEETS_PRD.md) centralizes bulk CSV transfers and Google draft configuration under Settings → Sync, System Admin only, with server-side permission enforcement.
 - Kiosks authenticate separately with opaque, hashed, revocable device credentials. Enrollment uses a temporary hashed-link token, not a human session.
-- Use bounded inputs, rate limits, no-store API responses and redacted server logs. Unexpected errors and database readiness failures are logged without request data or credentials.
+- Use bounded inputs, rate limits, no-store API responses and redacted server logs. Public entry points without a verified identity (OAuth start, kiosk pairing start) are limited per client address; forwarded headers count only for a configured number of trusted proxy hops ([deployment](DEPLOYMENT.md#traffic-protection)). Unexpected errors and database readiness failures are logged without request data or credentials.
 
 The UI is not an authorization boundary. Never add public roster, attendance or audit access or unaudited attendance mutations.
 

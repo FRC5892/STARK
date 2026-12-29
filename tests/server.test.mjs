@@ -8,6 +8,7 @@ import express from 'express';
 import { requestErrors } from '../apps/server/dist/server-log.js';
 import { createApp } from '../apps/server/dist/app.js';
 import { createReadinessCheck } from '../apps/server/dist/readiness.js';
+import { trustedProxyHops, clientRateKey } from '../apps/server/dist/client-rate-key.js';
 
 async function withServer(checkDatabase, run, assetsRoot = '/nonexistent', humanAuth) {
   const server = createApp({ checkDatabase, version: 'test', assetsRoot, humanAuth }).listen(0, '127.0.0.1');
@@ -219,4 +220,14 @@ test('outer application catches and sanitizes unhandled router errors', async t 
   assert.deepEqual(JSON.parse(log.mock.calls[0].arguments[0]),{
     level:'error',event:'request_failed',area:'kiosk',method:'GET',status:500,errorType:'Error',
   });
+});
+
+test('trusted proxy hops default to none and reject unbounded or malformed values',()=>{
+  assert.equal(trustedProxyHops(undefined),0);
+  assert.equal(trustedProxyHops(''),0);
+  assert.equal(trustedProxyHops('1'),1);
+  for(const value of ['true','-1','1.5','6','all','loopback'])assert.throws(()=>trustedProxyHops(value),/STARK_TRUSTED_PROXY_HOPS/);
+  // Synthetic documentation addresses; IPv6 shares one /56 bucket.
+  assert.equal(clientRateKey({ip:'203.0.113.10'}),'203.0.113.10');
+  assert.equal(clientRateKey({ip:'2001:db8:0:1::1'}),clientRateKey({ip:'2001:db8:0:2::9'}));
 });
