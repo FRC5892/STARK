@@ -8,7 +8,7 @@ Parent: [STARK product requirements](PRD.md) · [Architecture](ARCHITECTURE.md)
 
 School administrators need attendance totals and the student roster in a Google Sheet they already use, without having to sign into another application. Mentors should keep working normally in STARK, without Google-specific controls or spreadsheet maintenance.
 
-**STARK is the sole source of truth.** This is a one-way extract, transform and load (ETL) job: read the official STARK records, calculate daily credited hours, and publish a high-level snapshot. Google Sheets is a reporting copy, never another attendance database. Detailed sessions, check-in and checkout times, reviews and audit records remain in STARK. Any further detailed reporting UI belongs in Admin, not in the spreadsheet.
+**STARK is the sole source of truth.** This is a one-way extract, transform and load (ETL) job: read the official STARK records, calculate daily credited hours, and publish a high-level snapshot. Google Sheets is a reporting copy, never another attendance database. Detailed sessions, check-in and checkout times, reviews and audit records remain in STARK. Individual session history belongs in Admin, not in the spreadsheet. Custom reporting periods, hour targets and eligibility calculations are school-admin-managed in the workbook; STARK does not store or enforce targets.
 
 Data exposure is a primary concern. Bulk data transfers are reserved for technical System Admins; ordinary mentors continue their day-to-day attendance and roster responsibilities. Publish only the school-approved fields and only to a school-approved audience.
 

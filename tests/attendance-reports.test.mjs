@@ -75,6 +75,21 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0,lastAttendedDay:null});
     assert.equal(forStudent(provisional.id).studentName,'ID '+provisional.externalId);
     assert.equal(forStudent(provisional.id).lastAttendedDay,null);
+    const historyPath='/students/'+sage.id+'/history';
+    assert.equal((await fetch(base+historyPath+query)).status,401);
+    assert.equal((await get(historyPath+query,'OTHER')).status,403);
+    assert.equal((await get('/students/not-a-uuid/history'+query)).status,400);
+    const history=await get(historyPath+query);
+    assert.equal(history.status,200,await history.clone().text());
+    assert.equal(history.headers.get('cache-control'),'no-store');
+    const {logs,hasMore}=await history.json();
+    assert.equal(hasMore,false);
+    assert.deepEqual(logs.map(row=>row.status),['checked_in','missed_checkout','approved','completed','completed']);
+    assert.equal(logs.reduce((sum,row)=>sum+row.totalMs,0),forStudent(sage.id).totalMs);
+    assert.equal(logs.find(row=>row.id===approved.id).checkOutAt,null);
+    const robinHistory=await (await get('/students/'+robin.id+'/history'+query)).json();
+    assert.deepEqual(robinHistory.logs.map(row=>[row.status,row.totalMs]),[['dismissed',0],['completed',46789]]);
+    assert.deepEqual((await (await get('/students/'+newStudent.id+'/history'+query)).json()).logs,[]);
     // The publisher reads the same official credit in one seasonal snapshot,
     // without returning internal student/session IDs or detailed event data.
     const snapshot=await loadSeasonalSnapshot(db,'2026-12-16','2026-12-19');

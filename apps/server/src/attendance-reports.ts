@@ -5,6 +5,7 @@ import { meetingDay } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
 import { csvTextCell } from './csv.js';
+import {historyPageSize,pageResult} from './history-pagination.js';
 import {creditedSessions} from './attendance-credit.js';
 
 type Database = ReturnType<typeof createDatabase>;
@@ -101,6 +102,33 @@ export function createAttendanceReports(db:Database,clock=()=>new Date()) {
     next();
   });
   router.get('/',attendanceHoursHandler(db,clock));
+  router.get('/students/:id/history',async(req,res)=>{
+    const id=z.uuid().safeParse(req.params.id);
+    const query=reportQuery.safeParse(req.query);
+    if(!id.success||!query.success){res.status(400).json({error:'invalid_input'});return;}
+    const {from,to,page=1}=query.data;
+    const today=meetingDay(clock());
+    const rows=await db.query(db.raw.sql`
+      WITH credited AS (${creditedSessions(db,from,to,id.data)})
+      SELECT jsonb_build_object(
+        'id',s.id,'meetingDay',s.meeting_day,
+        'checkInAt',to_char(s.check_in_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'checkOutAt',to_char(s.check_out_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'totalMs',coalesce(c.completed_ms,0)+coalesce(c.approved_ms,0),
+        'status',CASE WHEN r.kind='stray_scan' THEN 'dismissed'
+          WHEN r.session_id IS NOT NULL THEN 'approved'
+          WHEN s.check_out_at IS NOT NULL THEN 'completed'
+          WHEN s.meeting_day < ${today} THEN 'missed_checkout' ELSE 'checked_in' END
+      )::text AS entry
+      FROM attendance_sessions s
+      LEFT JOIN attendance_reviews r ON r.session_id=s.id
+      LEFT JOIN credited c ON c.id=s.id
+      WHERE s.student_id=${id.data}::uuid AND s.meeting_day BETWEEN ${from} AND ${to}
+      ORDER BY s.check_in_at DESC,s.id
+      LIMIT ${historyPageSize+1} OFFSET ${(page-1)*historyPageSize}
+    `.returnsRow({entry:'pg/text@1'}).build());
+    res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),historyPageSize));
+  });
   router.get('/export',async(req,res)=>{
     if(!hasPermission(req.user as HumanPrincipal,'reports.export')){res.status(403).json({error:'forbidden'});return;}
     const query=reportQuery.safeParse(req.query);

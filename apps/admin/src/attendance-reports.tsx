@@ -1,4 +1,5 @@
-import { defaultRange, validDate, validStoredRange, ReportDateField } from './admin-date.js';
+import { type ReportRange, defaultRange, validDate, validStoredRange, ReportDateField } from './admin-date.js';
+import { AttendanceHistoryButton } from './attendance-history.js';
 import { useAdminFilter } from './admin-filters.js';
 import { DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useState, type FormEvent } from 'react';
@@ -25,7 +26,7 @@ function Participation({row}:{row:ReportRow}) {
 // date conversion. Older cached API responses may not yet include this field.
 const lastAttendedLabel=(row:ReportRow)=>validDate(row.lastAttendedDay)?displayDay(row.lastAttendedDay):'No attendance for these dates';
 
-function ReportsTable({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:boolean}) {
+function ReportsTable({rows,showLastAttended,range}:{rows:ReportRow[];showLastAttended:boolean;range:ReportRange}) {
   return <AdminDataTable caption="Attendance totals by student">
     <Table.Header><Table.Row>
       <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
@@ -34,6 +35,7 @@ function ReportsTable({rows,showLastAttended}:{rows:ReportRow[];showLastAttended
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Missed checkouts</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell>Actions</Table.ColumnHeaderCell>
     </Table.Row></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
       <Table.RowHeaderCell>{showLastAttended?<Flex direction="column" gap="1">
@@ -45,11 +47,12 @@ function ReportsTable({rows,showLastAttended}:{rows:ReportRow[];showLastAttended
       <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
       <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
       <Table.Cell><Participation row={row}/></Table.Cell>
+      <Table.Cell justify="end"><AttendanceHistoryButton studentId={row.id} studentName={row.studentName} range={range}/></Table.Cell>
     </AdminTableRow>)}</Table.Body>
   </AdminDataTable>;
 }
 
-function ReportCards({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:boolean}) {
+function ReportCards({rows,showLastAttended,range}:{rows:ReportRow[];showLastAttended:boolean;range:ReportRange}) {
   return <AdminRecordList label="Attendance totals by student">
     {rows.map(row=><AdminRecordCard key={row.id} aria-label={row.studentName}>
       <Flex direction="column" gap="3">
@@ -64,6 +67,7 @@ function ReportCards({rows,showLastAttended}:{rows:ReportRow[];showLastAttended:
           <DataList.Item><DataList.Label>Participation</DataList.Label><DataList.Value><Participation row={row}/></DataList.Value></DataList.Item>
           {showLastAttended&&<DataList.Item><DataList.Label>Last attended</DataList.Label><DataList.Value>{lastAttendedLabel(row)}</DataList.Value></DataList.Item>}
         </DataList.Root>
+        <Flex justify="end"><AttendanceHistoryButton studentId={row.id} studentName={row.studentName} range={range}/></Flex>
       </Flex>
     </AdminRecordCard>)}
   </AdminRecordList>;
@@ -126,7 +130,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     {list.isPending&&!list.error?<AdminLoading page>Loading attendance hours…</AdminLoading>:
       list.error?<AdminError page>Could not load attendance hours. Try reloading the app</AdminError>:
         rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
-          wide?<ReportsTable rows={rows} showLastAttended={showLastAttended}/>:<ReportCards rows={rows} showLastAttended={showLastAttended}/>}
+          wide?<ReportsTable rows={rows} showLastAttended={showLastAttended} range={range}/>:<ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
     {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
       <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
       <Text size="2">Page {page}</Text>
