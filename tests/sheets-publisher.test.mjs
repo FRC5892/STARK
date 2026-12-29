@@ -467,6 +467,9 @@ test('real publication requires verified school owner and exact approved individ
     assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,approval,audienceFetch(g,permissions,ownerEmail,opts)),'audience_unverified');
     assert.equal(g.writes,0);
   }
+  const removed=google();
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,approval,audienceFetch(removed,permissions.slice(0,2))),'audience_mismatch');
+  assert.equal(removed.writes,0);
   const wrong=google();
   assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,approval,audienceFetch(wrong,permissions,'other@example.test')),'audience_mismatch');
   assert.equal(wrong.writes,0);

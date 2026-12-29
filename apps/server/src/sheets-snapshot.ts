@@ -2,7 +2,7 @@ import {z} from 'zod';
 import type {createDatabase} from './database.js';
 import {creditedSessions} from './attendance-credit.js';
 
-type Database=ReturnType<typeof createDatabase>;
+type Database=Pick<ReturnType<typeof createDatabase>,'raw'|'query'>;
 export type SnapshotRosterRow={
   studentId:string; firstName:string; lastName:string; preferredName:string;
   graduationYear:number|null; active:boolean;

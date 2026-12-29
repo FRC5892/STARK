@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3898dc4ab6fb60d2972791cee2150e41f4371a14ed59e0c8fd1b97f38e3f824d'>;
+  StorageHashBase<'19d4e8fc233e689d22e03c04b8a9f1874db9df1e3dcdc23d477754e055eff4e8'>;
 export type ExecutionHash =
   ExecutionHashBase<'612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef'>;
 export type ProfileHash =
@@ -508,12 +508,14 @@ export namespace Models {
     readonly [RelationKeys]?: 'actor' | 'target';
   };
   export type public_SheetSyncConnection = {
+    audienceApproval: FieldOutputTypes['public']['SheetSyncConnection']['audienceApproval'];
     createdAt: FieldOutputTypes['public']['SheetSyncConnection']['createdAt'];
     createdById: FieldOutputTypes['public']['SheetSyncConnection']['createdById'];
     credentialRef: FieldOutputTypes['public']['SheetSyncConnection']['credentialRef'];
     enabled: FieldOutputTypes['public']['SheetSyncConnection']['enabled'];
     id: FieldOutputTypes['public']['SheetSyncConnection']['id'];
     label: FieldOutputTypes['public']['SheetSyncConnection']['label'];
+    reportIndexMarker: FieldOutputTypes['public']['SheetSyncConnection']['reportIndexMarker'];
     revision: FieldOutputTypes['public']['SheetSyncConnection']['revision'];
     updatedAt: FieldOutputTypes['public']['SheetSyncConnection']['updatedAt'];
     updatedById: FieldOutputTypes['public']['SheetSyncConnection']['updatedById'];
@@ -1979,6 +1981,12 @@ type ContractBase = Omit<
             };
             readonly sheet_sync_connections: {
               columns: {
+                readonly audience_approval: {
+                  readonly dataType: 'pg/json';
+                  readonly codecId: 'pg/json@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly created_at: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -2016,6 +2024,12 @@ type ContractBase = Omit<
                   readonly many: false;
                 };
                 readonly label: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly report_index_marker: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -3885,6 +3899,10 @@ type ContractBase = Omit<
           };
           readonly SheetSyncConnection: {
             readonly fields: {
+              readonly audienceApproval: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/json@1' };
+              };
               readonly createdAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -3910,6 +3928,10 @@ type ContractBase = Omit<
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
               readonly label: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly reportIndexMarker: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -3980,12 +4002,14 @@ type ContractBase = Omit<
               readonly table: 'sheet_sync_connections';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly audienceApproval: { readonly column: 'audience_approval' };
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly createdById: { readonly column: 'created_by_id' };
                 readonly credentialRef: { readonly column: 'credential_ref' };
                 readonly enabled: { readonly column: 'enabled' };
                 readonly id: { readonly column: 'id' };
                 readonly label: { readonly column: 'label' };
+                readonly reportIndexMarker: { readonly column: 'report_index_marker' };
                 readonly revision: { readonly column: 'revision' };
                 readonly updatedAt: { readonly column: 'updated_at' };
                 readonly updatedById: { readonly column: 'updated_by_id' };
