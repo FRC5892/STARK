@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {generateKeyPairSync} from 'node:crypto';
 import test from 'node:test';
 import {publishSeasonalSnapshot,snapshotMarker} from '../apps/server/dist/sheets-publisher-transport.js';
-import {sampleReportPlan,starterReportRequests} from '../apps/server/dist/sheets-report.js';
+import {sampleReportPlan,starterReportRequests,liveReportPlan,liveSeasonTitles,reportIndex} from '../apps/server/dist/sheets-report.js';
 
 const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'},publicKeyEncoding:{type:'spki',format:'pem'}});
 const email='sample@fixture.iam.gserviceaccount.com';
@@ -472,5 +472,76 @@ test('real publication requires verified school owner and exact approved individ
   assert.equal(wrong.writes,0);
   const g=google();
   assert.equal(await publishApprovedSeasonalSnapshot(credentials,t,snapshot,approval,audienceFetch(g)),'published');
+  assert.equal(g.writes,1);
+  const live=target({layout:'live'}),plan=liveReportPlan('266cd78b-12de-4cbb-9b84-6ca04052e494',[{
+    label:'2027',from:snapshot.from,to:snapshot.to,rosterTitle:liveSeasonTitles('2027').roster,dailyTitle:liveSeasonTitles('2027').daily,state:'Active',
+  }],'2027');
+  const liveGoogle=google();
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,live,snapshot,approval,audienceFetch(liveGoogle),false,{plan}),'published');
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,live,null,approval,audienceFetch(liveGoogle),true,{plan}),'published');
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,live,null,undefined,never,true,{plan}),'audience_not_approved');
+  assert.equal(liveGoogle.writes,1);
+});
+
+test('live report remains one editable tab across seasons, alongside a protected multi-season lookup',async()=>{
+  const connection='266cd78b-12de-4cbb-9b84-6ca04052e494',g=google();
+  const season=(label,from,to,state)=>({label,from,to,rosterTitle:liveSeasonTitles(label).roster,dailyTitle:liveSeasonTitles(label).daily,state});
+  const first=season('2027',snapshot.from,snapshot.to,'Active');
+  const plan=liveReportPlan(connection,[first],first.label);
+  const t=target({layout:'live'});
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,false,{plan}),'published');
+  assert.deepEqual(g.sheets.slice(1).map(s=>s.properties.title),['Read only - 2027 Roster','Read only - 2027 Daily hours','Read only - Seasons','Hours report']);
+  const rows=g.cellWrites.get(plan.reportId);
+  assert.match(rows[8].values[0].userEnteredValue.formulaValue,/\$A\$3:\$F,/);
+  rows[2].values[1].userEnteredValue={numberValue:46389};
+  const saved=structuredClone(rows);
+  const refreshedData={...snapshot,daily:snapshot.daily.map(row=>({...row,totalMs:row.totalMs+1000}))};
+  const refresh=target({layout:'live',mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'},refreshedData);
+  assert.equal(await publishSeasonalSnapshot(credentials,refresh,refreshedData,g.fetcher,false,false,{plan,previousIndexMarker:reportIndex(plan).marker}),'published');
+  assert.equal(g.writes,2);assert.deepEqual(g.cellWrites.get(plan.reportId),saved);
+  const archived=structuredClone(g.sheets.slice(1,3));
+  const nextSnapshot={...snapshot,from:'2028-01-01',to:'2028-06-01',daily:[]};
+  const next=season('2028',nextSnapshot.from,nextSnapshot.to,'Active');
+  const nextPlan=liveReportPlan(connection,[{...first,state:'Archived'},next],next.label);
+  assert.equal(nextPlan.reportId,plan.reportId);assert.equal(nextPlan.indexId,plan.indexId);
+  const updated=target({layout:'live',seasonId:'3b3d1c2a-9f75-4f67-aeaa-dbe8dc7b9c27',seasonLabel:'2028',rosterTabId:30,dailyHoursTabId:40},nextSnapshot);
+  const context={plan:nextPlan,previousIndexMarker:reportIndex(plan).marker};
+  assert.equal(await publishSeasonalSnapshot(credentials,updated,nextSnapshot,g.fetcher,false,false,context),'published');
+  assert.equal(g.writes,3);assert.equal(g.lastBatch.filter(r=>r.addSheet).length,2);
+  assert.deepEqual(g.sheets.slice(1,3),archived);
+  assert.deepEqual(g.cellWrites.get(plan.reportId),saved);
+  assert.deepEqual(g.cellWrites.get(plan.indexId).slice(2).map(r=>[r.values[0].userEnteredValue.stringValue,r.values[5].userEnteredValue.stringValue]),[['2027','Archived'],['2028','Active']]);
+  // A later retry reconciles the persisted marker, without rebuilding changed
+  // real attendance or writing a second copy.
+  assert.equal(await publishSeasonalSnapshot(credentials,updated,null,g.fetcher,true,false,context),'published');
+  assert.equal(g.writes,3);
+  assert.equal(await publishSeasonalSnapshot(credentials,updated,null,g.fetcher,false,false,context),'invalid_snapshot');
+  assert.equal(g.writes,3);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,null,g.fetcher,true,false,{plan}),'write_unconfirmed_marker');
+  assert.equal(g.writes,3);
+  // Repeating the verified publication is a readback only.
+  assert.equal(await publishSeasonalSnapshot(credentials,updated,nextSnapshot,g.fetcher,false,false,context),'published');
+  assert.equal(g.writes,3);
+  // Never silently recreate a missing previously-owned live report.
+  g.sheets.splice(g.sheets.findIndex(s=>s.properties.sheetId===plan.reportId),1);
+  assert.equal(await publishSeasonalSnapshot(credentials,updated,null,g.fetcher,true,false,context),'write_unconfirmed_report');
+  assert.equal(await publishSeasonalSnapshot(credentials,updated,nextSnapshot,g.fetcher,false,false,context),'target_conflict');
+  assert.equal(g.writes,3);
+});
+
+test('live transport refuses unverified previous lookup and cannot write without an active-season plan',async()=>{
+  const first={label:'2027',from:snapshot.from,to:snapshot.to,rosterTitle:liveSeasonTitles('2027').roster,dailyTitle:liveSeasonTitles('2027').daily,state:'Active'};
+  const plan=liveReportPlan('266cd78b-12de-4cbb-9b84-6ca04052e494',[first],first.label),t=target({layout:'live'});
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,never),'invalid_target');
+  const conflict=google({sheets:[{...other,properties:{...other.properties,title:'Hours report'}}]});
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,conflict.fetcher,false,false,{plan}),'target_conflict');
+  assert.equal(conflict.writes,0);
+  const g=google({failure:'lost-after'});
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,false,{plan}),'published');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,null,g.fetcher,true,false,{plan}),'published');
+  const index=g.sheets.find(s=>s.properties.sheetId===plan.indexId);
+  index.developerMetadata.find(m=>m.metadataKey==='stark.snapshot').metadataValue='f'.repeat(64);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,null,g.fetcher,true,false,{plan}),'write_unconfirmed_marker');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,false,{plan}),'target_conflict');
   assert.equal(g.writes,1);
 });
