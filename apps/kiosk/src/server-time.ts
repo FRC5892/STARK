@@ -1,17 +1,27 @@
 import { appFetch } from '../../../packages/shared/src/browser-update.js';
 import { createServerClock,serverTimeHeader } from '../../../packages/shared/src/server-clock.js';
 
-// One estimate per page. Status loads before scanning is enabled and every
-// kiosk response refreshes it, so the offset is current before the first scan.
 const clock=createServerClock();
+export function serverClockSynced(){return clock.synced();}
+export function serverNow(){
+  const now=clock.now();
+  if(now===null)throw new Error('Server time is not available');
+  return now;
+}
 
-/** Server-equivalent epoch milliseconds for scan timestamps and server-issued expiries. */
-export function serverNow(){return clock.now();}
-
-/** appFetch for kiosk API calls that also records the server clock from the response. */
+/** appFetch for kiosk API calls that also records a monotonic server clock. */
 export async function kioskFetch(input:string,init?:RequestInit){
-  const sentAt=Date.now();
+  const sentAt=performance.now();
   const response=await appFetch(input,init);
-  clock.observe(sentAt,Date.now(),response.headers.get(serverTimeHeader));
+  clock.observe(sentAt,performance.now(),response.headers.get(serverTimeHeader));
   return response;
+}
+
+/** A slow status request is not a reliable first sample. Try the existing
+ * lightweight version probe (no DB) before enabling scans or queue cleanup. */
+export async function ensureServerClock(signal:AbortSignal){
+  if(clock.synced())return;
+  const response=await kioskFetch('/api/v1/version?clock=1',{cache:'no-store',credentials:'same-origin',redirect:'error',signal});
+  void response.body?.cancel().catch(()=>{});
+  if(!response.ok||!clock.synced())throw new Error('Server time is not available');
 }

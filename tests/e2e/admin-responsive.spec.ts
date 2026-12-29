@@ -1,5 +1,6 @@
 import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
-import { test, expect, type Page } from '@playwright/test';
+import { test,expect } from './kiosk-clock-fixture';
+import { type Page } from '@playwright/test';
 
 const email = 'synthetic-'+'x'.repeat(55)+'@gmail.com';
 const admin = {id:'admin',email,displayName:'Synthetic Administrator',role:'SYSTEM_ADMIN',active:true,bound:true};

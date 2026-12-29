@@ -154,7 +154,7 @@ These are not flagged and do not appear in the list: a scan the kiosk itself ref
 
 **What the student sees.** The kiosk shows "Scan not recorded · Try again" for about 5 seconds, with no name or hours, so the student can scan again on the spot. If other students have scanned since, the kiosk shows nothing for the flagged scan, so the student may not know.
 
-**What mentors see.** Pending → **Scans not recorded**, hidden when there are none. Each row shows the student (name, or the full ID if the student has no name on the roster), scan time in Central time, kiosk, reason, and **Attended** or **No attendance**. "Attended" means any session that Central day, before or after the flagged scan. The list covers scans received in the last 14 days, is read-only, and does not count toward the Pending badge.
+**What mentors see.** Pending → **Scans not recorded**, hidden when there are none. Each row shows the student (name, or the full ID if the student has no name on the roster), scan time in Central time, kiosk, reason, and **Attended** or **No attendance**. "Attended" means any non-dismissed session that Central day, before or after the flagged scan. If a roster ID was assigned or changed after the scan, show the scanned ID and Unknown attendance instead of guessing the student. The list covers scans received in the last 14 days, is read-only, and does not count toward the Pending badge.
 
 **Hours.** None. A flagged scan creates no session and changes no existing one.
 

@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import { createApp } from '../../apps/server/dist/app.js';
-import { test, expect } from '@playwright/test';
+import { test,expect } from './kiosk-clock-fixture';
 
 test('kiosk, enrollment and admin shells load independently', async ({ page }) => {
   await page.goto('/kiosk/');

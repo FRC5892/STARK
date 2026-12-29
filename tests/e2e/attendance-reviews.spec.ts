@@ -10,6 +10,8 @@ const rows=[
 const scans=[
   {id:'s1',studentName:'Jordan Example',kiosk:'Main check-in kiosk',reason:'activation_closed',
     capturedAt:'2026-12-18T23:50:00.000Z',receivedAt:'2026-12-18T23:58:00.000Z',attendedThatDay:true},
+  {id:'s2',studentName:'ID 1234567',kiosk:'Main check-in kiosk',reason:'state_changed',
+    capturedAt:'2026-12-18T23:51:00.000Z',receivedAt:'2026-12-18T23:59:00.000Z',attendedThatDay:null},
 ];
 for(const width of [320,1100]){
   test(`a mentor can review earlier attendance at ${width}px`,async({page})=>{
@@ -53,12 +55,13 @@ for(const width of [320,1100]){
     const entryRole=width===320?'article':'row';
     // Scans the server sent to review have no session, so they are listed separately and read-only.
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
-    await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 1'})).toBeVisible();
+    await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
     const scan=notRecorded.getByRole(width===320?'listitem':'row',{name:'Jordan Example scan'});
     await expect(scan.getByText('Kiosk turned off',{exact:true})).toBeVisible();
     await expect(scan.getByText('Attended',{exact:true})).toBeVisible();
     await expect(scan.getByText(/Dec 18, 5:50/)).toBeVisible();
     await expect(scan.getByRole('button')).toHaveCount(0);
+    await expect(notRecorded.getByRole(width===320?'listitem':'row',{name:'ID 1234567 scan'}).getByText('Unknown',{exact:true})).toBeVisible();
     if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();
     const sage=page.getByRole(entryRole,{name:/Sage Example/});
     await expect(sage.getByText('5:44 PM',{exact:true})).toBeVisible();

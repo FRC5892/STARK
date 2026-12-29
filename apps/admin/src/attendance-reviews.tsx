@@ -4,7 +4,7 @@ import { HttpError, useNotify, useRecordSelection } from 'ra-core';
 import { AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow, AdminDataTable } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
-import { adminQueryClient, attendanceReportsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
+import { adminQueryClient, attendanceReportsResource, kioskScanReviewsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { KioskScanReviews } from './kiosk-scan-reviews.js';
 
@@ -189,6 +189,7 @@ export function AttendanceReviews() {
         adminQueryClient.invalidateQueries({queryKey:[pendingReviewsResource]}),
         adminQueryClient.invalidateQueries({queryKey:[resolvedReviewsResource]}),
         adminQueryClient.invalidateQueries({queryKey:[attendanceReportsResource]}),
+        adminQueryClient.invalidateQueries({queryKey:[kioskScanReviewsResource]}),
         adminQueryClient.invalidateQueries({queryKey:reviewCountKey}),
       ]);
       notify(draft.kind==='stray_scan'?'Check-in dismissed':count===1?'Hours approved':`Hours approved for ${count} sessions`,{type:'success'});

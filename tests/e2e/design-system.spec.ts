@@ -1,4 +1,5 @@
-import { test,expect,type Locator } from '@playwright/test';
+import { test,expect } from './kiosk-clock-fixture';
+import { type Locator } from '@playwright/test';
 
 for(const width of [320,951]) {
   test(`dark surfaces and semantic control colors agree at ${width}px`,async({page})=>{

@@ -2,7 +2,7 @@ import { StarkPageTitle, RefreshIcon } from '../../../packages/shared/ui/brand-c
 import { useCallback,useEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
-import { kioskFetch,serverNow } from './server-time.js';
+import { ensureServerClock,kioskFetch,serverNow } from './server-time.js';
 import { CheckedInRoster,type RosterScope } from './checked-in-roster.js';
 import { BarcodePilot } from './barcode-pilot.js';
 import './style.css';
@@ -48,6 +48,7 @@ async function api<T>(path:string,signal:AbortSignal,validate:(value:unknown)=>v
   if(res.status===429)throw new ApiError('Too many attempts. Wait a minute, then try again',res.status);
   if(!res.ok)throw new ApiError('STARK is unavailable. Check your connection and try again',res.status);
   if(!validate(data))throw new ApiError('Cannot load kiosk status. Try again',res.status,res.headers.has('x-stark-version')?'unavailable':'offline');
+  try{await ensureServerClock(signal);}catch{throw new ApiError('Could not check STARK time. Try again',res.status);}
   return data;
 }
 function Kiosk(){

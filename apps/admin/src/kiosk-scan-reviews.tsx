@@ -13,7 +13,7 @@ type ScanReviewRow={
   reason:ScanReason;
   capturedAt:string;
   receivedAt:string;
-  attendedThatDay:boolean;
+  attendedThatDay:boolean|null;
 };
 const reasons:Record<ScanReason,string>={
   activation_closed:'Kiosk turned off',
@@ -27,7 +27,7 @@ function Scanned({row}:{row:ScanReviewRow}) {
   return <time dateTime={row.capturedAt}>{scannedFormat.format(new Date(row.capturedAt))}</time>;
 }
 function DayStatus({row}:{row:ScanReviewRow}) {
-  return <Badge color={row.attendedThatDay?'jade':'amber'} radius="full">{row.attendedThatDay?'Attended':'No attendance'}</Badge>;
+  return <Badge color={row.attendedThatDay===null?'gray':row.attendedThatDay?'jade':'amber'} radius="full">{row.attendedThatDay===null?'Unknown':row.attendedThatDay?'Attended':'No attendance'}</Badge>;
 }
 const reasonText=(row:ScanReviewRow)=>reasons[row.reason]??'Needs review';
 

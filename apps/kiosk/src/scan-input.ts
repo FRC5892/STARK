@@ -163,7 +163,11 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
         if(!frame.value)return;
         const value=frame.value;
         frame.value='';frame.terminatorUntil=now+150;
-        if(!accepting){refuse();return;}
+        if(!accepting){
+          const capturedId=value.slice(0,pilotPrefix.length).toUpperCase()===pilotPrefix?value.slice(pilotPrefix.length):value;
+          if(!hasPendingId(capturedId))refuse();
+          return;
+        }
         submitScan(value);return;
       }
       if(manual&&(keypadEnter||event.repeat)){

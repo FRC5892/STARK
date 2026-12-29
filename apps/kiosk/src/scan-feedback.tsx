@@ -18,7 +18,7 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
   const refusing=message===refusedScanMessage;
   return <>
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
-      {result&&destination?(confirmed?<button key={result.outcome} type="button" className="kiosk-attendance-toast"
+      {!refusing&&result&&destination?(confirmed?<button key={result.outcome} type="button" className="kiosk-attendance-toast"
         data-leaving={leaving||undefined} data-outcome={result.outcome} onClick={()=>setResult(null)}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 4v15m-7-7 7 7 7-7"/>

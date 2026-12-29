@@ -1,6 +1,6 @@
 import { useEffect,useRef,useState } from 'react';
 import { onResume } from '../../../packages/shared/src/browser-update.js';
-import { kioskFetch,serverNow } from './server-time.js';
+import { kioskFetch,serverClockSynced,serverNow } from './server-time.js';
 import { kioskStudentLabel,maskKioskStudentId } from './student-label.js';
 import { pilotStudentName } from '../../../packages/shared/src/barcode-pilot.js';
 import type { Pending,Receipt,Feedback,ManualReview,ScanPanelProps } from './scan-types.js';
@@ -15,7 +15,10 @@ const firstAutoRetryMs=5_000,maxAutoRetryMs=60_000;
 // Every scan the kiosk cannot accept says so. It is never saved or sent.
 export const refusedScanMessage='Scan not recorded · Try again';
 const refusedScanFeedbackMs=5_000;
-const expiredScan=(item:Pending)=>{const at=Date.parse(item.payload.capturedAt);return !Number.isFinite(at)||serverNow()-at>=pendingRetentionMs;};
+const transientStatus=(status:number)=>status===408||status===425||status===429||status>=500;
+const definitiveRejection=(status:number,error:unknown)=>
+  (status===400&&(error==='invalid_input'||error==='not_pilot_id'))||(status===409&&error==='request_mismatch');
+const expiredScan=(item:Pending)=>{const at=Date.parse(item.payload.capturedAt);return serverClockSynced()&&(!Number.isFinite(at)||serverNow()-at>=pendingRetentionMs);};
 // A non-identifying reminder survives reload after irrecoverable requests
 // have been removed. No device ID, student ID, request or receipt is retained.
 const clearedMarker='stark:kiosk:previous-scans-cleared';
@@ -59,6 +62,8 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   // A new key re-announces a repeated refusal to assistive technology.
   const [messageKey,setMessageKey]=useState(0);
   const refusalTimer=useRef<number|undefined>(undefined);
+  const refusalActive=useRef(false);
+  const deferredFeedback=useRef<Feedback|null>(null);
   const [result,setResult]=useState<Feedback|null>(null);
   const [leaving,setLeaving]=useState(false);
   const alive=useRef(true);
@@ -72,7 +77,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   const obsolete=confirmedDeviceId!==undefined&&items?.some(x=>x.deviceId!==confirmedDeviceId);
   const modeId=destination?.id;
   const volatilePending=!!items?.some(item=>volatileIds.current.has(item.payload.requestId));
-  const ready=online&&!!deviceId&&!!destination&&items!==null&&!items.some(expiredScan)&&!obsolete&&!clearing&&!unconfirmed&&
+  const ready=serverClockSynced()&&online&&!!deviceId&&!!destination&&items!==null&&!items.some(expiredScan)&&!obsolete&&!clearing&&!unconfirmed&&
     (!memoryOnly||(!items.length&&!writes&&!sending));
   function useMemoryOnly(){
     memoryOnlyRef.current=true;setMemoryOnly(true);
@@ -126,7 +131,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     try{localStorage.removeItem(clearedMarker);}catch{/* Storage unavailable. */}
     setCleared(false);
   }
-  useEffect(()=>onResume(()=>setUnconfirmed(null)),[]);
+  useEffect(()=>onResume(()=>{if(autoRetry.current)setUnconfirmed(null);}),[]);
   useEffect(()=>{
     if(!unconfirmed||!autoRetry.current)return;
     const delay=Math.min(maxAutoRetryMs,firstAutoRetryMs*2**autoRetryAttempts.current);
@@ -137,10 +142,11 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   useEffect(()=>{
     activeScope.current={deviceId,modeId};
     clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
+    clearTimeout(refusalTimer.current);refusalActive.current=false;deferredFeedback.current=null;
     setResult(null);setMessage('');setUnconfirmed(null);
   },[deviceId,modeId]);
   useEffect(()=>{
-    if(!online||!navigator.onLine||!items||items.some(expiredScan)||obsolete||clearing||unconfirmed||inFlight.current)return;
+    if(!serverClockSynced()||!online||!navigator.onLine||!items||items.some(expiredScan)||obsolete||clearing||unconfirmed||inFlight.current)return;
     const next=items.filter(x=>x.deviceId===deviceId)
       .sort((a,b)=>a.payload.capturedAt.localeCompare(b.payload.capturedAt))[0];
     if(!next)return;
@@ -160,7 +166,26 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
           if(alive.current){autoRetry.current=false;setUnconfirmed('This saved scan can only be retried with the original kiosk setup');refreshStatus();}
           return;
         }
-        if(!response.ok||!response.headers.get('Content-Type')?.includes('application/json'))throw new Error('Unconfirmed scan');
+        if(!response.ok){
+          // Only retry transport/transient failures automatically. Other HTTP
+          // errors may reflect a setup or configuration problem; keep the
+          // original request unless STARK definitively rejected this payload.
+          if(transientStatus(response.status))throw new Error('Unconfirmed scan');
+          const error=response.headers.get('Content-Type')?.includes('application/json')?
+            (await response.json().catch(()=>null))?.error:null;
+          autoRetry.current=false;
+          if(definitiveRejection(response.status,error)){
+            await storage.current.remove([next!.payload.requestId]).catch(()=>{if(alive.current){setRecoveryWarning(true);useMemoryOnly();}});
+            volatileIds.current.delete(next!.payload.requestId);
+            autoRetryAttempts.current=0;
+            if(alive.current){setItems(old=>old?.filter(x=>x.payload.requestId!==next!.payload.requestId)??null);refuse();}
+          }else if(alive.current){
+            setUnconfirmed('Scan not confirmed · Ask a mentor to check this kiosk');
+            refreshStatus();
+          }
+          return;
+        }
+        if(!response.headers.get('Content-Type')?.includes('application/json'))throw new Error('Unconfirmed scan');
         const data:unknown=await response.json();
         if(!receipt(data,path))throw new Error('Invalid receipt');
         // Do not remove anything on a timeout, rejected credentials, or a
@@ -169,7 +194,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
         // recovery copy must not turn success into an uncertain scan.
         await storage.current.remove([next!.payload.requestId]).catch(()=>{if(alive.current){setRecoveryWarning(true);useMemoryOnly();}});
         volatileIds.current.delete(next!.payload.requestId);
-        autoRetryAttempts.current=0;
+        autoRetry.current=false;autoRetryAttempts.current=0;
         if(!alive.current)return;
         setItems(old=>old?.filter(x=>x.payload.requestId!==next!.payload.requestId)??null);
         if(data.outcome==='test_ended')refreshStatus();
@@ -182,10 +207,11 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
           (confirmed||feedback===nextScan.current)){
           const id=next!.payload.externalId;
           const name=path==='test'?pilotStudentName(id):data.studentName;
-          setResult({...data,studentLabel:kioskStudentLabel(name,maskKioskStudentId(id))});
-          clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
-          if(confirmed)exitTimer.current=window.setTimeout(()=>setLeaving(true),2600);
-          timer.current=window.setTimeout(()=>setResult(null),confirmed?3000:5000);
+          const received={...data,studentLabel:kioskStudentLabel(name,maskKioskStudentId(id))};
+          // A refused student sees only their warning. A genuine earlier
+          // receipt may follow after it clears, unless a new scan starts first.
+          if(refusalActive.current){if(confirmed)deferredFeedback.current=received;}
+          else showFeedback(received);
         }
       }catch{
         if(alive.current){
@@ -200,13 +226,27 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     void send();
   },[deviceId,items,online,refreshStatus,onAttendanceChanged,sending,unconfirmed,obsolete,clearing]);
 
+  function showFeedback(feedback:Feedback){
+    const confirmed=feedback.outcome==='checked_in'||feedback.outcome==='checked_out';
+    setResult(feedback);
+    clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
+    if(confirmed)exitTimer.current=window.setTimeout(()=>setLeaving(true),2600);
+    timer.current=window.setTimeout(()=>setResult(null),confirmed?3000:5000);
+  }
+
   /** Tell the student a scan was dropped: offline, unconfirmed earlier scan, or one-at-a-time mode. */
   function refuse(){
-    setMessage(refusedScanMessage);setMessageKey(n=>n+1);
+    clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);setResult(null);
+    refusalActive.current=true;setMessage(refusedScanMessage);setMessageKey(n=>n+1);
     clearTimeout(refusalTimer.current);
-    refusalTimer.current=window.setTimeout(()=>setMessage(current=>current===refusedScanMessage?'':current),refusedScanFeedbackMs);
+    refusalTimer.current=window.setTimeout(()=>{
+      refusalActive.current=false;setMessage(current=>current===refusedScanMessage?'':current);
+      const pending=deferredFeedback.current;deferredFeedback.current=null;
+      if(pending)showFeedback(pending);
+    },refusedScanFeedbackMs);
   }
   async function enqueue(id:string,confirmation?:ManualReview){
+    if(!confirmation&&hasPendingId(id))return;
     if(!ready||!deviceId||!destination||!navigator.onLine){refuse();return;}
     // When durable storage is unavailable, wait for each server receipt.
     // A ref also closes the same-event-loop window before React re-renders.
@@ -219,6 +259,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       setMessage('Wait for saved scans to finish before trying again');return;
     }
     reservations.current.add(id);
+    clearTimeout(refusalTimer.current);refusalActive.current=false;deferredFeedback.current=null;
     setWrites(n=>n+1);setMessage('');nextScan.current++;
     try {
       const scope=destination.kind==='test'?{testId:destination.id}:{activationId:destination.id};

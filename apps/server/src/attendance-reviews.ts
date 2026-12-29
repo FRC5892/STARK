@@ -3,6 +3,7 @@ import express from 'express';
 import { z } from 'zod';
 import {adminStudentLabel} from '@stark/shared';
 import { meetingDay } from './attendance.js';
+import { nonDismissedAttendance } from './attendance-credit.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, loadHumanPrincipal, type HumanPrincipal } from './human-identity.js';
 import { rosterLock } from './transaction-locks.js';
@@ -57,17 +58,29 @@ export function createAttendanceReviews(db: Database, origin: string, clock = ()
         'id', r.id, 'reason', r.review_reason, 'kiosk', d.label,
         'capturedAt', to_char(r.captured_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
         'receivedAt', to_char(r.received_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-        'identity', jsonb_build_object('externalId',CASE WHEN student.first_name IS NULL THEN r.external_id ELSE '' END,
-          'firstName',student.first_name,'lastName',student.last_name,'preferredName',student.preferred_name),
-        'attendedThatDay', EXISTS (
-          SELECT 1 FROM attendance_sessions s
+        'identity', jsonb_build_object('externalId',CASE WHEN uncertain.value OR student.first_name IS NULL THEN r.external_id ELSE '' END,
+          'firstName',CASE WHEN NOT uncertain.value THEN student.first_name END,
+          'lastName',CASE WHEN NOT uncertain.value THEN student.last_name END,
+          'preferredName',CASE WHEN NOT uncertain.value THEN student.preferred_name END),
+        'attendedThatDay', CASE WHEN uncertain.value THEN NULL ELSE EXISTS (
+          SELECT 1 FROM (${nonDismissedAttendance(db)}) s
           WHERE s.student_id = student.id
             AND s.meeting_day = to_char(r.captured_at AT TIME ZONE 'America/Chicago', 'YYYY-MM-DD')
-        )
+        ) END
       )::text AS entry
       FROM attendance_requests r
       JOIN kiosk_devices d ON d.id = r.device_id
       LEFT JOIN students student ON student.external_id = r.external_id
+      -- A request records the scanned ID, not a permanent student identity.
+      -- Do not guess a name or attendance if that ID changed hands since capture.
+      CROSS JOIN LATERAL (
+        SELECT coalesce(student.created_at > r.captured_at,false) OR EXISTS (
+          SELECT 1 FROM student_audit a
+          WHERE a.occurred_at > r.captured_at
+            AND (a."before"->>'externalId' = r.external_id OR a."after"->>'externalId' = r.external_id)
+            AND (a."before"->>'externalId') IS DISTINCT FROM (a."after"->>'externalId')
+        ) AS value
+      ) uncertain
       WHERE r.outcome = 'review_required' AND r.received_at >= ${since}::timestamptz
       ORDER BY r.received_at DESC, r.id
       LIMIT ${pageSize + 1} OFFSET ${(page - 1) * pageSize}
