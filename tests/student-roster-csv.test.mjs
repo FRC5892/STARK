@@ -85,13 +85,13 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     const excel=header+stripped[0]+',"Casey, Junior",Sample,,2030,true\r\n'+stripped[2]+',Existing,Student,,,false\r\n';
     const excelPreview=(await admin('/import/preview',{csv:excel})).value;
     assert.deepEqual(excelPreview.rows.map(r=>r.action),['conflict','conflict']);
-    assert.match(excelPreview.rows[0].detail,new RegExp('Matches existing student ID '+ids[0]+' except for leading zeros'));
+    assert.match(excelPreview.rows[0].detail,new RegExp('^Same as ID '+ids[0]+' without leading zeros'));
     assert.deepEqual((await admin('/import/confirm',{csv:excel,revision:excelPreview.revision,completeProvisional:false})).value,{added:0,completed:0,skipped:2});
     assert.equal(await db.orm.public.Student.where({externalId:stripped[0]}).first(),null);
     // Two new rows that differ only by leading zeros are ambiguous.
     const newIds=['000000074199','74199'];
     const ambiguous=(await admin('/import/preview',{csv:header+newIds.map(id=>id+',New,Sample,,2030,true').join('\r\n')+'\r\n'})).value;
-    assert.deepEqual(ambiguous.rows.map(r=>[r.action,r.detail]),newIds.map(()=>['invalid','Another row has the same student ID except for leading zeros']));
+    assert.deepEqual(ambiguous.rows.map(r=>[r.action,r.detail]),newIds.map(()=>['invalid','Same as another row without leading zeros']));
     // The normal mentor roster is a bounded view, not a bulk transfer.
     const rosterIds=Array.from({length:30},(_,i)=>'00000009'+String(i).padStart(4,'0'));
     ids.push(...rosterIds);

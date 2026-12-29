@@ -16,10 +16,10 @@ type ScanReviewRow={
   attendedThatDay:boolean;
 };
 const reasons:Record<ScanReason,string>={
-  activation_closed:'Kiosk was turned off before the scan arrived',
-  scan_time:'Scan arrived too late or with a wrong kiosk clock',
-  meeting_day_changed:'Scan crossed midnight before it arrived',
-  state_changed:'Student record or attendance changed while the scan waited',
+  activation_closed:'Kiosk turned off',
+  scan_time:'Arrived late or clock wrong',
+  meeting_day_changed:'Crossed midnight',
+  state_changed:'Changed while sending',
 };
 const scannedFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'});
 
@@ -27,7 +27,7 @@ function Scanned({row}:{row:ScanReviewRow}) {
   return <time dateTime={row.capturedAt}>{scannedFormat.format(new Date(row.capturedAt))}</time>;
 }
 function DayStatus({row}:{row:ScanReviewRow}) {
-  return <Badge color={row.attendedThatDay?'jade':'amber'} radius="full">{row.attendedThatDay?'Other attendance that day':'No attendance that day'}</Badge>;
+  return <Badge color={row.attendedThatDay?'jade':'amber'} radius="full">{row.attendedThatDay?'Attended':'No attendance'}</Badge>;
 }
 const reasonText=(row:ScanReviewRow)=>reasons[row.reason]??'Needs review';
 
@@ -43,16 +43,16 @@ export function KioskScanReviews() {
   const rows=list.data??[];
   const total=typeof list.meta?.total==='number'?list.meta.total:rows.length;
   const days=typeof list.meta?.windowDays==='number'?list.meta.windowDays:14;
-  if(list.isPending&&!list.error)return <AdminLoading page>Loading kiosk scans…</AdminLoading>;
+  if(list.isPending&&!list.error)return <AdminLoading page>Loading scans…</AdminLoading>;
   if(list.error)return <Flex direction="column" gap="2" align="start">
-    <AdminError page>Could not load kiosk scans that need review</AdminError>
+    <AdminError page>Could not load scans</AdminError>
     <AdminButton size="2" onClick={()=>void list.refetch()}>Retry</AdminButton>
   </Flex>;
   if(!rows.length&&page===1)return null;
-  return <Flex asChild direction="column" gap="3"><section aria-label="Kiosk scans not recorded">
-    <Heading as="h3" size="3" className="admin-page-copy">Kiosk scans not recorded · {total}</Heading>
-    <AdminPageText color="gray" size="2">These scans reached STARK in the last {days} days but were not recorded, so they earn no hours. Ask the student to scan again while they’re at the meeting. This list is read-only</AdminPageText>
-    {wide?<AdminDataTable caption="Kiosk scans not recorded">
+  return <Flex asChild direction="column" gap="3"><section aria-label="Scans not recorded">
+    <Heading as="h3" size="3" className="admin-page-copy">Scans not recorded · {total}</Heading>
+    <AdminPageText color="gray" size="2">Last {days} days. No hours. Ask the student to scan again</AdminPageText>
+    {wide?<AdminDataTable caption="Scans not recorded">
       <Table.Header><Table.Row>
         <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Scanned</Table.ColumnHeaderCell>
@@ -67,7 +67,7 @@ export function KioskScanReviews() {
         <Table.Cell>{reasonText(row)}</Table.Cell>
         <Table.Cell><DayStatus row={row}/></Table.Cell>
       </AdminTableRow>)}</Table.Body>
-    </AdminDataTable>:<AdminRecordList label="Kiosk scans not recorded">
+    </AdminDataTable>:<AdminRecordList label="Scans not recorded">
       {rows.map(row=><AdminRecordCard key={row.id} aria-label={row.studentName+' scan'}>
         <Flex direction="column" gap="2">
           <Text weight="bold">{row.studentName}</Text>

@@ -52,11 +52,11 @@ for(const width of [320,1100]){
     await expect.poll(async()=>{const [badge,menu]=await Promise.all([summary.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!badge&&!!menu&&Math.abs(badge.y+badge.height/2-menu.y-menu.height/2)<=1;}).toBe(true);
     const entryRole=width===320?'article':'row';
     // Scans the server sent to review have no session, so they are listed separately and read-only.
-    const notRecorded=page.getByRole('region',{name:'Kiosk scans not recorded'});
-    await expect(notRecorded.getByRole('heading',{name:'Kiosk scans not recorded · 1'})).toBeVisible();
+    const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
+    await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 1'})).toBeVisible();
     const scan=notRecorded.getByRole(width===320?'listitem':'row',{name:'Jordan Example scan'});
-    await expect(scan.getByText('Kiosk was turned off before the scan arrived',{exact:true})).toBeVisible();
-    await expect(scan.getByText('Other attendance that day',{exact:true})).toBeVisible();
+    await expect(scan.getByText('Kiosk turned off',{exact:true})).toBeVisible();
+    await expect(scan.getByText('Attended',{exact:true})).toBeVisible();
     await expect(scan.getByText(/Dec 18, 5:50/)).toBeVisible();
     await expect(scan.getByRole('button')).toHaveCount(0);
     if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();

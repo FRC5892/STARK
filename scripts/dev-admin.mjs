@@ -260,7 +260,7 @@ async function checkPreview(page, role) {
   await page.getByRole('button',{name:'Dismiss',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true}).click();
   await expect(page.getByText('No missed checkouts to review')).toBeVisible();
-  await expect(page.getByRole('region',{name:'Kiosk scans not recorded'}).getByText('Scan arrived too late or with a wrong kiosk clock')).toBeVisible();
+  await expect(page.getByRole('region',{name:'Scans not recorded'}).getByText('Arrived late or clock wrong')).toBeVisible();
   await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Student roster operations',exact:true}).click();

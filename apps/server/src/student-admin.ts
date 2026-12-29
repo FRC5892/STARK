@@ -52,8 +52,8 @@ function rosterPlan(csv:string, inputs:ReturnType<typeof parseRosterCsv>, studen
     else if(blankProvisional){action='unchanged';detail='Student details are missing';}
     else if(!parsed.success){action='invalid';detail='Check Student ID (numbers only), names, Graduation year (1900–2200) and Active (true or false)';}
     else if(!previous&&rosterByKey.has(leadingZeroKey(data.externalId))){action='conflict';
-      detail=`Matches existing student ID ${rosterByKey.get(leadingZeroKey(data.externalId))} except for leading zeros. A spreadsheet app may have removed them. Fix the ID in the file, or add the student on the roster if this is a different student`;}
-    else if(!previous&&(fileByKey.get(leadingZeroKey(data.externalId))?.size??0)>1){action='invalid';detail='Another row has the same student ID except for leading zeros';}
+      detail=`Same as ID ${rosterByKey.get(leadingZeroKey(data.externalId))} without leading zeros. Fix the ID in the file`;}
+    else if(!previous&&(fileByKey.get(leadingZeroKey(data.externalId))?.size??0)>1){action='invalid';detail='Same as another row without leading zeros';}
     else if(!previous){action='add';detail='Add new student';}
     else if(JSON.stringify(snapshot(previous))===JSON.stringify(snapshot(parsed.data))){action='unchanged';detail='Matches existing student';}
     else if(previous.active&&parsed.data.active&&previous.firstName===null&&previous.lastName===null&&previous.preferredName===null&&previous.graduationYear===null){action='complete';detail='Fill in missing student details and keep existing attendance';}

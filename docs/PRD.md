@@ -132,7 +132,7 @@ Confirm practical scanning speed, sound requirements, manual-entry experience an
 
 The Pending tab shows prior-day sessions without a checkout, with the check-in time and earlier completed sessions that day. Mentors approve 1–8 whole hours or dismiss a stray check-in for zero hours. The same day is not pending until local midnight. A mentor can decide independently; do not invent a checkout timestamp.
 
-## Kiosk scans not recorded
+## Scans not recorded
 
 **Change, December 29, 2026:** A scan the server records as review required (stale, crossed midnight, closed activation or changed state while queued) creates no session, so it never appears as a missed checkout. Pending now lists these scans from the last 14 days, read-only, with the student, scan time, kiosk, reason and whether the student has other attendance that day. Mentors can ask the student to scan again; there is no way to credit or create attendance from the list, consistent with the no administrative attendance creation decision below. They do not count toward the Pending badge.
 
@@ -140,20 +140,20 @@ The Pending tab shows prior-day sessions without a checkout, with the check-in t
 
 ### When a scan is not recorded
 
-The server records the first matching reason below and changes no attendance. Admin shows the reason in plain words; the code name is in brackets. See [Architecture](ARCHITECTURE.md#review-required-scans) for the exact checks and the [mentor guide](MENTOR_GUIDE.md#kiosk-scans-not-recorded) for the mentor-facing version.
+The server records the first matching reason below and changes no attendance. Admin shows the reason in plain words; the code name is in brackets. See [Architecture](ARCHITECTURE.md#review-required-scans) for the exact checks and the [mentor guide](MENTOR_GUIDE.md#scans-not-recorded) for the mentor-facing version.
 
 | Reason shown in Admin | When it happens | Example |
 | --- | --- | --- |
-| Kiosk was turned off before the scan arrived (`activation_closed`) | The kiosk's activation was closed before the server received the scan: a System Admin deactivated the kiosk, or deactivated and reactivated it (which starts a new activation). | A mentor disables the Pi while three scans from the line are still sending. |
-| Scan crossed midnight before it arrived (`meeting_day_changed`) | The scan was made on one Central calendar day and reached the server on the next. | A student scans at 11:59:50 PM and the scan arrives at 12:00:20 AM. |
-| Scan arrived too late or with a wrong kiosk clock (`scan_time`) | The server received the scan more than 60 seconds after it was made, the scan's time is more than 5 seconds ahead of the server, or it was made more than 5 seconds before the kiosk's activation opened. | School Wi-Fi drops mid-line; the kiosk keeps the scans and they get through two minutes later. Since the kiosk now uses server time, a drifting Pi clock should no longer cause this. |
-| Student record or attendance changed while the scan waited (`state_changed`) | Between the scan and its arrival, the student got a newer check-in or checkout, a mentor changed the student's roster record (edit, CSV completion or enrollment approval), or, for an ID not on the roster, a mentor changed a student away from that ID. | Wi-Fi is down at the Pi, so the student also scans on the backup phone kiosk; when the Pi's older scan arrives, the phone's newer one already counted. |
+| Kiosk turned off (`activation_closed`) | The kiosk's activation was closed before the server received the scan: a System Admin deactivated the kiosk, or deactivated and reactivated it (which starts a new activation). | A mentor disables the Pi while three scans from the line are still sending. |
+| Crossed midnight (`meeting_day_changed`) | The scan was made on one Central calendar day and reached the server on the next. | A student scans at 11:59:50 PM and the scan arrives at 12:00:20 AM. |
+| Arrived late or clock wrong (`scan_time`) | The server received the scan more than 60 seconds after it was made, the scan's time is more than 5 seconds ahead of the server, or it was made more than 5 seconds before the kiosk's activation opened. | School Wi-Fi drops mid-line; the kiosk keeps the scans and they get through two minutes later. Since the kiosk now uses server time, a drifting Pi clock should no longer cause this. |
+| Changed while sending (`state_changed`) | Between the scan and its arrival, the student got a newer check-in or checkout, a mentor changed the student's roster record (edit, CSV completion or enrollment approval), or, for an ID not on the roster, a mentor changed a student away from that ID. | Wi-Fi is down at the Pi, so the student also scans on the backup phone kiosk; when the Pi's older scan arrives, the phone's newer one already counted. |
 
 These are not flagged and do not appear in the list: a scan the kiosk itself refused because it was offline or still waiting on an earlier scan (it shows "Scan not recorded · Try again" and nothing reaches the server), a scan within 5 seconds of the student's last check-in or checkout ("Already scanned"), an inactive student ("Inactive student"), and saved scans from a revoked kiosk, which cannot reach the server and stay on the device ("This saved scan can only be retried with the original kiosk setup").
 
 **What the student sees.** The kiosk shows "Scan not recorded · Try again" for about 5 seconds, with no name or hours, so the student can scan again on the spot. If other students have scanned since, the kiosk shows nothing for the flagged scan, so the student may not know.
 
-**What mentors see.** Pending → **Kiosk scans not recorded**, hidden when there are none. Each row shows the student (name, or the full ID if the student has no name on the roster), scan time in Central time, kiosk, reason, and **Other attendance that day** or **No attendance that day**. "Other attendance" means any session that Central day, before or after the flagged scan. The list covers scans received in the last 14 days, is read-only, and does not count toward the Pending badge.
+**What mentors see.** Pending → **Scans not recorded**, hidden when there are none. Each row shows the student (name, or the full ID if the student has no name on the roster), scan time in Central time, kiosk, reason, and **Attended** or **No attendance**. "Attended" means any session that Central day, before or after the flagged scan. The list covers scans received in the last 14 days, is read-only, and does not count toward the Pending badge.
 
 **Hours.** None. A flagged scan creates no session and changes no existing one.
 

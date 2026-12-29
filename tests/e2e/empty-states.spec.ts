@@ -26,7 +26,7 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   }
   await show('reports','No students to show for these dates','empty-hours');
   await show('reviews','No missed checkouts to review','empty-pending');
-  await expect(page.getByRole('region',{name:'Kiosk scans not recorded'})).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Scans not recorded'})).toHaveCount(0);
   await page.getByRole('button',{name:'Review actions menu',exact:true}).click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(page.getByText('No reviews yet',{exact:true})).toBeVisible();
