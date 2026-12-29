@@ -30,6 +30,10 @@ Use shared spacing tokens and library spacing props. Use rem for type, unitless 
 
 ## Kiosk browser compatibility
 
+Checkout feedback displays the student’s credited hours today in the existing toast, with no extra controls or custom CSS. The isolated Test mode labels its hours as test hours.
+
+![Checkout with personal hours](screenshots/style/kiosk-checkout-hours.png)
+
 Use established Grid, Flexbox and CSS columns, with ordinary gaps/margins where needed. Avoid container queries, subgrid, CSS anchoring, `:has()`, scroll-driven animations and new color functions for critical layout. Provide fallbacks for fluid type, dynamic viewport height and focus indicators. The build checks CSS compatibility and bundle size; actual Pi browser startup, pairing and scanner behavior still need hardware verification.
 
 ## Color, type and feedback

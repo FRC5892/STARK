@@ -1,6 +1,7 @@
 import type { ScanPanelProps,Outcome } from './scan-types.js';
 import type { useScanQueue } from './scan-queue.js';
 
+const hours=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const copy:Record<Outcome,string>={
   checked_in:'Checked in',checked_out:'Checked out',duplicate_scan:'Already scanned',
   inactive_student:'Inactive student',review_required:'Scan needs review',
@@ -22,7 +23,8 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
         <span className="kiosk-attendance-toast-copy">
           <strong>{copy[result.outcome]}</strong>
           {result.studentLabel&&<small>{result.studentLabel}</small>}
-          {result.detailsPending&&<small>Details pending</small>}</span>
+          {result.detailsPending&&<small>Details pending</small>}
+          {result.outcome==='checked_out'&&result.creditedTodayMs!==undefined&&<small>{destination.kind==='test'?'Test hours today':'Hours today'}: {hours.format(result.creditedTodayMs/3_600_000)}</small>}</span>
       </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
         <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p className="stark-warning">{message}</p>}

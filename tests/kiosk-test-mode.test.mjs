@@ -85,7 +85,7 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.equal(checkoutReview.action,undefined);
     const checkoutConfirm={...manual,requestId:checkoutReview.requestId,confirmation:checkoutReview.confirmation,capturedAt:at(7000)().toISOString()};
     const changed={...manual,requestId:randomUUID(),capturedAt:at(1000)().toISOString()};
-    assert.deepEqual(await recordKioskTest(db,hashes[1],changed,at(1000)),{outcome:'checked_out'});
+    assert.deepEqual(await recordKioskTest(db,hashes[1],changed,at(1000)),{outcome:'checked_out',creditedTodayMs:7000});
     // Identity review does not bind the predicted toggle. A scan between
     // review and the user's confirm changes the action, not the identity.
     assert.deepEqual(await recordKioskManual(db,hashes[1],checkoutConfirm,false,at(7000)),{outcome:'checked_in'});
@@ -110,7 +110,8 @@ test('a test session is device-scoped, time-limited, replay-safe, and never reco
     assert.deepEqual(await (await scan({...request,requestId:randomUUID()})).json(),{outcome:'duplicate_scan'});
     t.mock.timers.tick(5000);
     const checkout={...request,requestId:randomUUID(),capturedAt:new Date().toISOString()};
-    assert.deepEqual(await (await scan(checkout)).json(),{outcome:'checked_out'});
+    assert.deepEqual(await (await scan(checkout)).json(),{outcome:'checked_out',creditedTodayMs:5000});
+    assert.deepEqual(await (await scan(checkout)).json(),{outcome:'checked_out',creditedTodayMs:5000});
     assert.equal(await Student.where({externalId:good}).first(),null);
     assert.equal(await AttendanceRequest.where({id:request.requestId}).first(),null);
     const raw='00987654321';

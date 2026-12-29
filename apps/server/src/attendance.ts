@@ -5,7 +5,7 @@ import {decideAttendanceToggle,meetingDay,scanInputFields,scanTimeIssue,futureTo
 // Existing imports of these pure helpers remain valid.
 export {decideAttendanceToggle,duplicateScanMs,meetingDay,nextAttendanceAction,type LastAttendance} from './attendance-scan.js';
 import type { createDatabase } from './database.js';
-import { activationLock, rosterLock } from './transaction-locks.js';
+import { activationLock, rosterLock, type Transaction } from './transaction-locks.js';
 import { studentIdentityRef, verifyManualProof, type ManualProof } from './kiosk-manual-proof.js';
 
 type Database = ReturnType<typeof createDatabase>;
@@ -18,9 +18,22 @@ const scanInput = z.strictObject({
 type Action = 'checked_in' | 'checked_out';
 type ReviewReason = 'activation_closed' | 'scan_time' | 'meeting_day_changed' | 'state_changed';
 type Rejection = 'duplicate_scan' | 'inactive_student';
-type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date; studentName?:string} |
+type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date; studentName?:string; creditedTodayMs?:number} |
   {outcome:'review_required'; reason:string} | {outcome:Rejection};
 type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'|'test_mode_active'|'manual_expired'|'manual_changed'};
+
+// Only closed sessions from the student's current Central meeting day can
+// contribute here. Reviews are allowed only on prior days. The cutoff is the
+// recorded checkout, so a replay cannot disclose a later session's hours.
+async function checkoutCredit(tx:Transaction,studentId:string,day:string,through:Date){
+  const [row]=await tx.query(tx.raw.sql`
+    SELECT coalesce(sum(credited_ms),0)::text AS total
+    FROM attendance_sessions
+    WHERE student_id=${studentId}::uuid AND meeting_day=${day}
+      AND check_out_at <= ${through.toISOString()}::timestamptz
+  `.returnsRow({total:'pg/text@1'}).build());
+  return Number(row?.total??0);
+}
 
 /**
  * Shared attendance transaction. The HTTP adapter supplies the hash of the
@@ -58,7 +71,10 @@ export async function recordBarcode(
           await AttendanceSession.where({id:event.sessionId}).first():null;
         const student=session?await Student.where({id:session.studentId,active:true}).first():null;
         const studentName=student?displayStudentName(student):'';
-        return {outcome:existing.outcome,detailsPending:existing.detailsPending,occurredAt:event.occurredAt,...(studentName?{studentName}:{})};
+        const creditedTodayMs=existing.outcome==='checked_out'&&student&&session&&session.meetingDay===meetingDay(receivedAt)?
+          await checkoutCredit(tx,student.id,session.meetingDay,event.occurredAt):undefined;
+        return {outcome:existing.outcome,detailsPending:existing.detailsPending,occurredAt:event.occurredAt,
+          ...(studentName?{studentName}:{}),...(creditedTodayMs===undefined?{}:{creditedTodayMs})};
       }
       if(existing.outcome==='review_required'&&existing.reviewReason!==null)
         return {outcome:'review_required',reason:existing.reviewReason};
@@ -128,6 +144,8 @@ export async function recordBarcode(
     await AttendanceRequest.create({...request,outcome,detailsPending});
     await AttendanceEvent.create({requestId,sessionId,action:outcome,occurredAt:now,source:'kiosk_barcode'});
     const studentName=displayStudentName(student);
-    return {outcome,detailsPending,occurredAt:now,...(studentName?{studentName}:{})};
+    const creditedTodayMs=outcome==='checked_out'?await checkoutCredit(tx,student.id,day,now):undefined;
+    return {outcome,detailsPending,occurredAt:now,...(studentName?{studentName}:{}),
+      ...(creditedTodayMs===undefined?{}:{creditedTodayMs})};
   });
 }

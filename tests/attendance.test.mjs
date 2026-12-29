@@ -55,7 +55,7 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
     assert.equal((await run(duplicate,hashes[1])).outcome,'duplicate_scan');
     now=at(9);
     const checkout=scan(newId,9,second.id);
-    assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:now});
+    assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:now,creditedTodayMs:9000});
     assert.equal((await run(duplicate,hashes[1])).outcome,'duplicate_scan');
     const sessions=await AttendanceSession.where({studentId:unnamed.id}).all();
     assert.equal(sessions.length,1);
@@ -64,9 +64,15 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
     assert.equal(sessions[0].creditedMs,9000n);
     assert.equal(sessions[0].openSlot,null);
     assert.equal((await AttendanceEvent.where({sessionId:sessions[0].id}).all()).length,2);
+    now=at(15);
+    assert.equal((await run(scan(newId,15,second.id),hashes[1])).outcome,'checked_in');
+    now=at(22);
+    const secondCheckout=scan(newId,22,second.id);
+    assert.equal((await run(secondCheckout,hashes[1])).creditedTodayMs,16000);
+    assert.equal((await run(checkout,hashes[1])).creditedTodayMs,9000);
     await Student.where({id:unnamed.id}).updateFirst({firstName:'Synthetic',lastName:'Completed'});
     assert.equal((await Student.where({externalId:newId}).first()).id,unnamed.id);
-    assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:at(9),studentName:'Synthetic Completed'});
+    assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:at(9),studentName:'Synthetic Completed',creditedTodayMs:9000});
     assert.equal((await Student.where({externalId:newId}).all()).length,1);
 
     const rename=await Student.create({externalId:renamedId,firstName:'Synthetic',lastName:'Renamed'});
@@ -79,6 +85,7 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
     now=at(110);
     assert.equal((await run(scan(overnightId,110))).outcome,'checked_in');
     now=at(122);
+    assert.equal((await run(checkout,hashes[1])).creditedTodayMs,undefined);
     assert.deepEqual(await run(scan(overnightId,119)),{outcome:'review_required',reason:'meeting_day_changed'});
     assert.equal((await run(scan(overnightId,122))).outcome,'checked_in');
     const overnight=await Student.where({externalId:overnightId}).first();
@@ -170,6 +177,7 @@ test('official manual confirmation is identity-only, scope-bound and follows the
     assert.equal((await recordBarcode(db,hashes[0],scan,at(1))).outcome,'checked_in');
     const recorded=await confirm(commit,8);
     assert.equal(recorded.outcome,'checked_out');
+    assert.equal(recorded.creditedTodayMs,7000);
     assert.deepEqual(await confirm(commit,30),recorded);
     const sessions=await AttendanceSession.where({studentId:student.id}).all();
     assert.equal(sessions.length,1);assert.equal(sessions[0].creditedMs,7000n);
