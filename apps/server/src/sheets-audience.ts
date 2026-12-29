@@ -4,7 +4,7 @@ import {getSheetsToken,sheetsServiceAccountEmail} from './google-sheets-access.j
 const driveScope='https://www.googleapis.com/auth/drive.metadata.readonly';
 const email=z.email().transform(value=>value.toLowerCase());
 const member=z.strictObject({email,role:z.enum(['reader','commenter','writer'])});
-const approvalSchema=z.strictObject({
+export const approvalSchema=z.strictObject({
   workbookId:z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
   ownerEmail:email,
   members:z.array(member).max(100),
@@ -58,7 +58,10 @@ export async function verifyWorkbookAudience(credentials:string|undefined,workbo
         seen.add(p.emailAddress);
       }
       next=result.data.nextPageToken;
-      if(!next)return seen.has(service)&&seen.has(parsed.data.ownerEmail)?'audience_verified':'audience_unverified';
+      if(!next){
+        if(!seen.has(service)||!seen.has(parsed.data.ownerEmail))return 'audience_unverified';
+        return seen.size===allowed.size?'audience_verified':'audience_mismatch';
+      }
       if(tokens.has(next))return 'audience_unverified';
       tokens.add(next);
     }

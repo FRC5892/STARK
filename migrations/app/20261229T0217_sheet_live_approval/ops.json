@@ -1,0 +1,266 @@
+[
+  {
+    "id": "dropCheckConstraint.data_transfer_audit.data_transfer_audit_valid_d39f9de6",
+    "label": "Drop check constraint \"data_transfer_audit_valid_d39f9de6\" on \"data_transfer_audit\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "data_transfer_audit_valid_d39f9de6",
+        "table": "data_transfer_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"data_transfer_audit_valid_d39f9de6\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "data_transfer_audit_valid_d39f9de6",
+          "public",
+          "\"public\".\"data_transfer_audit\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"data_transfer_audit_valid_d39f9de6\" on \"data_transfer_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"data_transfer_audit_valid_d39f9de6\"",
+        "sql": "ALTER TABLE \"public\".\"data_transfer_audit\" DROP CONSTRAINT \"data_transfer_audit_valid_d39f9de6\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"data_transfer_audit_valid_d39f9de6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "data_transfer_audit_valid_d39f9de6",
+          "public",
+          "\"public\".\"data_transfer_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"data_transfer_audit_valid_d39f9de6\" on \"data_transfer_audit\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.sheet_sync_connections.audience_approval",
+    "label": "Add column \"audience_approval\" to \"sheet_sync_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "audience_approval",
+        "table": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"audience_approval\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_connections",
+          "audience_approval"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"audience_approval\" on \"sheet_sync_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"audience_approval\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_connections\" ADD COLUMN \"audience_approval\" json"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"audience_approval\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_connections",
+          "audience_approval"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"audience_approval\" on \"sheet_sync_connections\""
+        }
+      },
+      {
+        "description": "verify column \"audience_approval\" has type \"json\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_connections",
+          "audience_approval",
+          "json"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.sheet_sync_connections.report_index_marker",
+    "label": "Add column \"report_index_marker\" to \"sheet_sync_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "report_index_marker",
+        "table": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"report_index_marker\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_connections",
+          "report_index_marker"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"report_index_marker\" on \"sheet_sync_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"report_index_marker\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_connections\" ADD COLUMN \"report_index_marker\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"report_index_marker\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_connections",
+          "report_index_marker"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"report_index_marker\" on \"sheet_sync_connections\""
+        }
+      },
+      {
+        "description": "verify column \"report_index_marker\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "sheet_sync_connections",
+          "report_index_marker",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.data_transfer_audit.data_transfer_audit_valid_b806bdef",
+    "label": "Add check constraint \"data_transfer_audit_valid_b806bdef\" on \"data_transfer_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "data_transfer_audit_valid_b806bdef",
+        "table": "data_transfer_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"data_transfer_audit_valid_b806bdef\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "data_transfer_audit_valid_b806bdef",
+          "public",
+          "\"public\".\"data_transfer_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"data_transfer_audit_valid_b806bdef\" on \"data_transfer_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"data_transfer_audit_valid_b806bdef\"",
+        "sql": "ALTER TABLE \"public\".\"data_transfer_audit\" ADD CONSTRAINT \"data_transfer_audit_valid_b806bdef\" CHECK (action IN ('ROSTER_CSV_EXPORT','ROSTER_CSV_PREVIEW','ROSTER_CSV_IMPORT','HOURS_CSV_EXPORT','SHEETS_DRAFT_SAVED','SHEETS_ACTIVATED','SHEETS_PAUSED','SHEETS_RESUMED') AND (row_count IS NULL OR row_count >= 0) AND (from_day IS NULL) = (to_day IS NULL) AND (from_day IS NULL OR from_day <= to_day))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"data_transfer_audit_valid_b806bdef\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "data_transfer_audit_valid_b806bdef",
+          "public",
+          "\"public\".\"data_transfer_audit\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.sheet_sync_connections.sheet_sync_live_approval_f8f1c3eb",
+    "label": "Add check constraint \"sheet_sync_live_approval_f8f1c3eb\" on \"sheet_sync_connections\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "sheet_sync_live_approval_f8f1c3eb",
+        "table": "sheet_sync_connections"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"sheet_sync_live_approval_f8f1c3eb\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "sheet_sync_live_approval_f8f1c3eb",
+          "public",
+          "\"public\".\"sheet_sync_connections\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"sheet_sync_live_approval_f8f1c3eb\" on \"sheet_sync_connections\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"sheet_sync_live_approval_f8f1c3eb\"",
+        "sql": "ALTER TABLE \"public\".\"sheet_sync_connections\" ADD CONSTRAINT \"sheet_sync_live_approval_f8f1c3eb\" CHECK ((NOT enabled OR audience_approval IS NOT NULL) AND (report_index_marker IS NULL OR report_index_marker ~ '^[0-9a-f]{64}$'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"sheet_sync_live_approval_f8f1c3eb\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "sheet_sync_live_approval_f8f1c3eb",
+          "public",
+          "\"public\".\"sheet_sync_connections\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

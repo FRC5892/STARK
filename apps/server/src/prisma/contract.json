@@ -1871,6 +1871,13 @@
           },
           "SheetSyncConnection": {
             "fields": {
+              "audienceApproval": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/json@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -1910,6 +1917,13 @@
                 }
               },
               "label": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "reportIndexMarker": {
                 "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
@@ -2014,6 +2028,9 @@
             },
             "storage": {
               "fields": {
+                "audienceApproval": {
+                  "column": "audience_approval"
+                },
                 "createdAt": {
                   "column": "created_at"
                 },
@@ -2031,6 +2048,9 @@
                 },
                 "label": {
                   "column": "label"
+                },
+                "reportIndexMarker": {
+                  "column": "report_index_marker"
                 },
                 "revision": {
                   "column": "revision"
@@ -3700,8 +3720,8 @@
             "data_transfer_audit": {
               "checks": [
                 {
-                  "expression": "action IN ('ROSTER_CSV_EXPORT','ROSTER_CSV_PREVIEW','ROSTER_CSV_IMPORT','HOURS_CSV_EXPORT','SHEETS_DRAFT_SAVED') AND (row_count IS NULL OR row_count >= 0) AND (from_day IS NULL) = (to_day IS NULL) AND (from_day IS NULL OR from_day <= to_day)",
-                  "name": "data_transfer_audit_valid_d39f9de6",
+                  "expression": "action IN ('ROSTER_CSV_EXPORT','ROSTER_CSV_PREVIEW','ROSTER_CSV_IMPORT','HOURS_CSV_EXPORT','SHEETS_DRAFT_SAVED','SHEETS_ACTIVATED','SHEETS_PAUSED','SHEETS_RESUMED') AND (row_count IS NULL OR row_count >= 0) AND (from_day IS NULL) = (to_day IS NULL) AND (from_day IS NULL OR from_day <= to_day)",
+                  "name": "data_transfer_audit_valid_b806bdef",
                   "prefix": "data_transfer_audit_valid"
                 }
               ],
@@ -4901,9 +4921,19 @@
                   "expression": "workbook_id ~ '^[A-Za-z0-9_-]{1,200}$' AND revision > 0 AND (NOT enabled OR credential_ref IS NOT NULL)",
                   "name": "sheet_sync_connection_valid_b5d05154",
                   "prefix": "sheet_sync_connection_valid"
+                },
+                {
+                  "expression": "(NOT enabled OR audience_approval IS NOT NULL) AND (report_index_marker IS NULL OR report_index_marker ~ '^[0-9a-f]{64}$')",
+                  "name": "sheet_sync_live_approval_f8f1c3eb",
+                  "prefix": "sheet_sync_live_approval"
                 }
               ],
               "columns": {
+                "audience_approval": {
+                  "codecId": "pg/json@1",
+                  "dataType": "pg/json",
+                  "nullable": true
+                },
                 "created_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -4941,6 +4971,11 @@
                   "nullable": false
                 },
                 "label": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "report_index_marker": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": true
@@ -5765,7 +5800,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3898dc4ab6fb60d2972791cee2150e41f4371a14ed59e0c8fd1b97f38e3f824d"
+    "storageHash": "19d4e8fc233e689d22e03c04b8a9f1874db9df1e3dcdc23d477754e055eff4e8"
   },
   "execution": {
     "executionHash": "612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef",

@@ -311,6 +311,8 @@ model SheetSyncConnection {
   workbookId    String   @unique @map("workbook_id")
   label         String?
   credentialRef String?  @map("credential_ref")
+  audienceApproval Json? @map("audience_approval")
+  reportIndexMarker String? @map("report_index_marker")
   enabled       Boolean  @default(false)
   revision      Int      @default(1)
   createdById   Uuid     @map("created_by_id")
@@ -323,6 +325,7 @@ model SheetSyncConnection {
   runs          SheetSyncRun[]
 
   @@check(expression: sql`workbook_id ~ '^[A-Za-z0-9_-]{1,200}$' AND revision > 0 AND (NOT enabled OR credential_ref IS NOT NULL)`, name: "sheet_sync_connection_valid")
+  @@check(expression: sql`(NOT enabled OR audience_approval IS NOT NULL) AND (report_index_marker IS NULL OR report_index_marker ~ '^[0-9a-f]{64}$')`, name: "sheet_sync_live_approval")
   @@map("sheet_sync_connections")
 }
 
@@ -397,6 +400,6 @@ model DataTransferAudit {
   fromDay     String?  @map("from_day")
   toDay       String?  @map("to_day")
   @@index([occurredAt])
-  @@check(expression: sql`action IN ('ROSTER_CSV_EXPORT','ROSTER_CSV_PREVIEW','ROSTER_CSV_IMPORT','HOURS_CSV_EXPORT','SHEETS_DRAFT_SAVED') AND (row_count IS NULL OR row_count >= 0) AND (from_day IS NULL) = (to_day IS NULL) AND (from_day IS NULL OR from_day <= to_day)`, name: "data_transfer_audit_valid")
+  @@check(expression: sql`action IN ('ROSTER_CSV_EXPORT','ROSTER_CSV_PREVIEW','ROSTER_CSV_IMPORT','HOURS_CSV_EXPORT','SHEETS_DRAFT_SAVED','SHEETS_ACTIVATED','SHEETS_PAUSED','SHEETS_RESUMED') AND (row_count IS NULL OR row_count >= 0) AND (from_day IS NULL) = (to_day IS NULL) AND (from_day IS NULL OR from_day <= to_day)`, name: "data_transfer_audit_valid")
   @@map("data_transfer_audit")
 }

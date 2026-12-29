@@ -1,6 +1,6 @@
 import type {createDatabase} from './database.js';
 
-type Database=ReturnType<typeof createDatabase>;
+type Database=Pick<ReturnType<typeof createDatabase>,'raw'|'query'>;
 
 // One definition of official credit, shared by Admin Hours and the Sheets
 // snapshot. A reviewed session replaces raw credit; dismissed scans disappear.
