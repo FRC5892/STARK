@@ -5,6 +5,7 @@ import { scanTimeIssue } from '../apps/server/dist/attendance-scan.js';
 import { studentIdSchema, studentIdFormSchema } from '../apps/server/dist/student-id-schema.js';
 import { isStudentId,isTestStudentId,pilotIds,maskStudentId,kioskStudentLabel,displayStudentName,officialStudentName,adminStudentLabel } from '../packages/shared/dist/index.js';
 import { makeManualProof, verifyManualProof, studentIdentityRef } from '../apps/server/dist/kiosk-manual-proof.js';
+import { manualProofPlaintextBytes } from '../apps/server/dist/kiosk-manual-proof.js';
 
 const base=new Date('2026-12-22T18:00:00Z'), at=n=>new Date(base.getTime()+n*1000);
 test('the shared toggle decision suppresses duplicates and derives the action at commit',()=>{
@@ -17,6 +18,45 @@ test('the shared toggle decision suppresses duplicates and derives the action at
   assert.equal(decideAttendanceToggle(closed,at(7),at(14)),'state_changed');
   assert.equal(decideAttendanceToggle({at:at(-86400),open:true},at(0),at(0)),'checked_in');
 });
+
+test('the confirmation is opaque, tamper-evident and the same size whether or not a roster record exists',()=>{
+  const key='synthetic-test-key', deviceId='3857e21b-97ba-4aca-b522-f10724aec698';
+  const scopeId='72010de8-9229-4a82-9ab2-ee90c14a5f40', day='2026-12-22';
+  const fields={deviceId,day,expiresAt:at(15).getTime()};
+  const longest='9'.repeat(64);
+  const variants=[
+    {activationId:scopeId,externalId:'1234567',identityRef:null},
+    {activationId:scopeId,externalId:'1234567',identityRef:studentIdentityRef('student-fixture-id',key)},
+    {activationId:scopeId,externalId:longest,identityRef:studentIdentityRef('student-fixture-id',key)},
+    {testId:scopeId,externalId:'1234567'},
+    {testId:scopeId,externalId:longest,previousId:scopeId,action:'checked_out'},
+  ];
+  const reviews=variants.map(scope=>makeManualProof({...fields,...scope},key));
+  const lengths=new Set(reviews.map(r=>r.confirmation.length));
+  assert.equal(lengths.size,1,'every confirmation has one fixed length');
+  for(const [i,review] of reviews.entries()){
+    assert.match(review.confirmation,/^v2\.[A-Za-z0-9_-]+$/);
+    const raw=Buffer.from(review.confirmation.slice(3),'base64url');
+    assert.equal(raw.length,12+manualProofPlaintextBytes+16);
+    for(const secret of [deviceId,scopeId,variants[i].externalId,day,'identityRef','null'])
+      assert.ok(!raw.toString('latin1').includes(secret),'no readable payload');
+    assert.ok(review.confirmation.length<=768);
+    // The 64-digit IDs only show that the longest payload still fits the fixed size.
+    if(variants[i].externalId===longest)continue;
+    const expected={deviceId,externalId:variants[i].externalId,requestId:review.requestId,
+      ...('testId' in variants[i]?{testId:scopeId}:{activationId:scopeId})};
+    assert.ok(verifyManualProof({token:review.confirmation,key},expected,at(1),day).proof);
+    // A different server key, a flipped byte or a truncated value cannot be read or forged.
+    assert.deepEqual(verifyManualProof({token:review.confirmation,key:'other-synthetic-key'},expected,at(1),day),{error:'manual_expired'});
+    const flipped=Buffer.from(raw);flipped[20]^=1;
+    assert.deepEqual(verifyManualProof({token:'v2.'+flipped.toString('base64url'),key},expected,at(1),day),{error:'manual_expired'});
+    assert.deepEqual(verifyManualProof({token:review.confirmation.slice(0,-4),key},expected,at(1),day),{error:'manual_expired'});
+  }
+  // Two reviews of the same input never repeat a value.
+  const again=makeManualProof({...fields,...variants[0]},key);
+  assert.notEqual(again.confirmation,reviews[0].confirmation);
+});
+
 
 test('one identity proof format binds the exact kiosk and mode without prescribing an action',()=>{
   const key='synthetic-test-key', deviceId='3857e21b-97ba-4aca-b522-f10724aec698';
@@ -36,7 +76,6 @@ test('one identity proof format binds the exact kiosk and mode without prescribi
       ...('testId' in scope?{activationId:scopeId}:{testId:scopeId})},at(1),day),{error:'manual_changed'});
     assert.deepEqual(verifyManualProof(manual,expected,at(15),day),{error:'manual_expired'});
     assert.deepEqual(verifyManualProof({...manual,token:'invalid'},expected,at(1),day),{error:'manual_expired'});
-    assert.ok(!Buffer.from(review.confirmation.split('.')[0],'base64url').toString().includes('student-fixture-id'));
   }
 });
 
