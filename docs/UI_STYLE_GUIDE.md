@@ -154,6 +154,12 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ![Configured Sync on narrow phones](screenshots/style/admin-sync-narrow.png)
 
+![School-approved audience review with a fixed close button and explicit consent (synthetic accounts only)](screenshots/style/admin-live-sync-approval.png)
+
+![Live sync and next-season setup, wide synthetic preview](screenshots/style/admin-live-sync-wide.png)
+
+![Live sync and next-season setup on a narrow phone, synthetic preview](screenshots/style/admin-live-sync-narrow.png)
+
 ![Edit kiosk dialog in dark mode with labels above fields, active switch, red Revoke and orange Save actions](screenshots/style/admin-edit-dialog.png)
 
 ![Desktop roster showing the same student status, details and Edit action in table rows](screenshots/style/admin-roster-table.png)

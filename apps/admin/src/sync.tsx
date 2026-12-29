@@ -10,12 +10,13 @@ import { RosterCsvTransfer } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { defaultRange, validDate, validStoredRange, ReportDateField, type ReportRange } from './admin-date.js';
 import { studentsResource } from './data-provider.js';
+import {AudienceReview,LiveSyncCard,type LiveSyncStatus,type SyncSeason} from './live-sync.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
-type SyncDraft={workbookUrl:string;seasonLabel:string;from:string;to:string;revision:number};
+type SyncDraft=SyncSeason;
 type SampleStatus={rosterTitle:string;dailyTitle:string;state:'idle'|'running'|'succeeded'|'failed'|'unconfirmed';lastSuccessfulAt:string|null;error:string|null};
-type Configuration={draft:SyncDraft|null;publicationAvailable:false;serviceAccountEmail:string|null;sample?:SampleStatus|null};
-type DraftInput=Omit<SyncDraft,'revision'>;
+type Configuration={draft:SyncDraft|null;publicationAvailable:boolean;serviceAccountEmail:string|null;sample?:SampleStatus|null;live?:LiveSyncStatus|null};
+type DraftInput=Omit<SyncDraft,'revision'|'seasonId'>;
 const base='/api/v1/admin/sync';
 const syncKey=['sheetSyncConfiguration'] as const;
 const blank:DraftInput={workbookUrl:'',seasonLabel:'',from:'',to:''};
@@ -36,8 +37,10 @@ const formatDay=(day:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',mo
 
 function GoogleConfiguration(){
   const queryClient=useQueryClient();
-  const config=useQuery({queryKey:syncKey,queryFn:({signal})=>adminJson<Configuration>(base+'/configuration',{signal}),retry:false,gcTime:0,refetchInterval:query=>query.state.data?.sample?.state==='running'?3000:false});
+  const config=useQuery({queryKey:syncKey,queryFn:({signal})=>adminJson<Configuration>(base+'/configuration',{signal}),retry:false,gcTime:0,refetchInterval:query=>query.state.data?.sample?.state==='running'||query.state.data?.live?.state==='running'?3000:query.state.data?.live?.enabled?15000:false});
   const [editing,setEditing]=useState(false);
+  const [review,setReview]=useState<(SyncDraft&{seasonId:string})|null>(null);
+  const activateTrigger=useRef<HTMLButtonElement>(null);
   const [copyNotice,setCopyNotice]=useState('');
   const [checking,setChecking]=useState(false);
   const [syncing,setSyncing]=useState(false);
@@ -52,6 +55,9 @@ function GoogleConfiguration(){
   const trigger=useRef<HTMLButtonElement>(null);
   const current=config.data?.draft;
   const serviceAccountEmail=config.data?.serviceAccountEmail;
+  const live=config.data?.live;
+  const liveAvailable=config.data?.publicationAvailable===true;
+  async function liveChanged(){await queryClient.invalidateQueries({queryKey:syncKey});await queryClient.invalidateQueries({queryKey:['dataTransferHistory']});}
   const dirty=JSON.stringify(draft)!==JSON.stringify(baseline);
   const sample=config.data?.sample;
   const sampleBusy=syncing||sample?.state==='running';
@@ -79,7 +85,7 @@ function GoogleConfiguration(){
   const verified=access?.result==='write_access_verified'||access?.result==='read_access_verified';
   function open(){
     if(!config.data||checking||sampleBusy||sampleUnconfirmed||!canLeaveDraft())return;
-    const value=current?{workbookUrl:current.workbookUrl,seasonLabel:current.seasonLabel,from:current.from,to:current.to}:blank;
+    const value=current?{workbookUrl:current.workbookUrl,seasonLabel:current.seasonLabel,from:current.from,to:current.to}:live?{...blank,workbookUrl:live.workbookUrl}:blank;
     setBaseline(value);setDraft(value);setRevision(current?.revision??null);setError('');setCopyNotice('');setEditing(true);
   }
   async function copyEmail(){
@@ -104,19 +110,19 @@ function GoogleConfiguration(){
     }catch(cause){setError(adminFailure(cause,errorMessages,'Could not confirm the configuration. Reload before trying again'));}
     finally{setBusy(false);}
   }
-  return <Card size="2" variant="surface"><Flex direction="column" gap="3">
+  return <>{live&&<LiveSyncCard live={live} serviceAccountEmail={serviceAccountEmail??null} onChanged={liveChanged}/>}<Card size="2" variant="surface" role="region" aria-label={live?'Next season setup':'Google Sheets setup'}><Flex direction="column" gap="3">
     <Flex align="center" justify="between" gap="2" wrap="wrap">
-      <Heading as="h3" size="3">Google Sheets</Heading><Badge color={sampleBusy?'gray':sampleUnconfirmed?'orange':sample?.state==='failed'?'red':verified||sample?.state==='succeeded'?'green':'gray'} radius="full">{sampleBusy?'Syncing sample':sampleUnconfirmed?'Check sample sync':sample?.state==='failed'?'Sample failed':access?.result==='write_access_verified'?'Read and write access verified':verified?'Read access verified':sample?.state==='succeeded'?'Sample synced':'Not connected'}</Badge>
+      <Heading as="h3" size="3">{live?'Next season setup':'Google Sheets'}</Heading><Badge color={sampleBusy?'gray':sampleUnconfirmed?'orange':sample?.state==='failed'?'red':verified||sample?.state==='succeeded'?'green':'gray'} radius="full">{sampleBusy?'Syncing sample':sampleUnconfirmed?'Check sample sync':sample?.state==='failed'?'Sample failed':access?.result==='write_access_verified'?'Read and write access verified':verified?'Read access verified':sample?.state==='succeeded'?'Sample synced':live?'Not configured':'Not connected'}</Badge>
     </Flex>
-    <Text size="2">Publish the roster and daily hours to an approved Google Sheet</Text>
+    <Text size="2">{live?'Prepare the next season in the same spreadsheet':'Publish the roster and daily hours to an approved Google Sheet'}</Text>
     {config.isPending?<AdminLoading>Loading configuration…</AdminLoading>:config.isError?<AdminError>Could not load sync configuration. Try reloading the app</AdminError>:current?
       <DataList.Root size="2" orientation={{initial:"vertical",sm:"horizontal"}}>
         <DataList.Item><DataList.Label>Spreadsheet</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}><Link href={current.workbookUrl} target="_blank" rel="noopener noreferrer">{current.workbookUrl}</Link></Text></DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Season</DataList.Label><DataList.Value>{current.seasonLabel}</DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{formatDay(current.from)} – {formatDay(current.to)}</DataList.Value></DataList.Item>
         <DataList.Item><DataList.Label>Last sample sync</DataList.Label><DataList.Value>{sample?.lastSuccessfulAt?<AdminTimestamp value={sample.lastSuccessfulAt}/>: 'Never'}</DataList.Value></DataList.Item>
-      </DataList.Root>:<Text size="2" color="gray">No configuration saved. Select Edit for setup instructions</Text>}
-    <Text size="2" color="gray">Sample data only. Real student sync is off</Text>
+      </DataList.Root>:<Text size="2" color="gray">{live?'No next season configured. Select Edit to prepare it':'No configuration saved. Select Edit for setup instructions'}</Text>}
+    {(!live||current)&&<Text size="2" color="gray">{live?'Changes here do not affect the active season':'Sample data only. Real student sync is off'}</Text>}
     {sample?.state==='succeeded'&&<Text size="2" color="green" role="status">Sample data synced</Text>}
     {sampleBusy&&<Text size="2" color="gray" role="status">Sample sync in progress…</Text>}
     {sample?.error&&!sampleBusy&&<Text size="2" color="red" role="status">{sampleErrors[sample.error]??(verificationDetails[sample.error]?verificationDetails[sample.error]+'. Select Sync to check again without writing':'Sample sync failed. Try again')}</Text>}
@@ -124,13 +130,15 @@ function GoogleConfiguration(){
     {access&&<Text size="2" color={verified?'green':'red'} role="status">{accessMessages[access.result]??access.result}</Text>}
     <Flex justify="end" gap="2" wrap="wrap">
       <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking||sampleBusy||sampleUnconfirmed} onClick={open}>Edit</AdminButton>
-      <AdminButton size="3" disabled={!current||config.isError||checking||sampleBusy} onClick={()=>requestConfirmation({title:'Test Google Sheets connection',description:'Create a temporary hidden tab in the saved spreadsheet, write and verify a sample cell, then remove the tab. No student data or existing tabs will be changed',action:'Test connection',onConfirm:()=>{void checkConnection();}})}>{checking?'Testing…':'Test connection'}</AdminButton>
+      {(!live||current)&&<><AdminButton size="3" disabled={!current||config.isError||checking||sampleBusy} onClick={()=>requestConfirmation({title:'Test Google Sheets connection',description:'Create a temporary hidden tab in the saved spreadsheet, write and verify a sample cell, then remove the tab. No student data or existing tabs will be changed',action:'Test connection',onConfirm:()=>{void checkConnection();}})}>{checking?'Testing…':'Test connection'}</AdminButton>
       <AdminPrimaryButton size="3" disabled={!current||!sample||!serviceAccountEmail||config.isError||checking||sampleBusy}
         onClick={()=>requestConfirmation({title:sampleUnconfirmed?'Check sample sync':'Sync sample data',
           description:sampleUnconfirmed?'Check whether the previous sample completed. No cells will be written':
             `Write 3 sample students and 2 daily totals to protected tabs in the saved disposable spreadsheet, and reuse the editable Sample Hours report and protected season lookup: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
-          action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':'Sync'}</AdminPrimaryButton>
+          action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':live?'Sync sample':'Sync'}</AdminPrimaryButton></>}
+      {liveAvailable&&current?.seasonId&&<AdminButton size="3" ref={activateTrigger} disabled={!serviceAccountEmail||checking||sampleBusy||sampleUnconfirmed||live?.state==='running'||live?.state==='unconfirmed'} onClick={()=>{if(canLeaveDraft()&&current.seasonId)setReview({...current,seasonId:current.seasonId});}}>{live?'Activate next season':'Activate sync'}</AdminButton>}
     </Flex>
+    {review&&<AudienceReview selection={{kind:'draft',season:review,previous:live}} serviceAccountEmail={serviceAccountEmail??null} onChanged={liveChanged} onDismiss={()=>setReview(null)} restoreFocus={()=>activateTrigger.current}/>}
     {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}
     {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout keyboardSafe onDismiss={close} restoreFocus={()=>trigger.current}>
       <Flex direction="column" gap="2" mb="5" role="region" aria-label="Spreadsheet setup instructions">
@@ -144,13 +152,13 @@ function GoogleConfiguration(){
       <AdminEvenControlForm onSubmit={save} data-reload-busy={busy} data-reload-dirty={dirty}
         beforeActions={error&&<AdminError>{error}</AdminError>}
         actions={<AdminSubmitActions cancelDisabled={busy} onCancel={close} submitDisabled={busy||!dirty}>{busy?'Saving…':'Save'}</AdminSubmitActions>}>
-        <AdminTextField label="Spreadsheet link" type="url" placeholder="https://docs.google.com/spreadsheets/…" required value={draft.workbookUrl} maxLength={2048} disabled={busy} onChange={event=>{setError('');setDraft({...draft,workbookUrl:event.target.value});}}/>
+        <AdminTextField label="Spreadsheet link" type="url" placeholder="https://docs.google.com/spreadsheets/…" required value={draft.workbookUrl} maxLength={2048} disabled={busy||!!live} onChange={event=>{setError('');setDraft({...draft,workbookUrl:event.target.value});}}/>
         <AdminTextField label="Season name" placeholder="2027" required maxLength={60} disabled={busy} value={draft.seasonLabel} onChange={event=>{setError('');setDraft({...draft,seasonLabel:event.target.value});}}/>
         <ReportDateField label="Season start" disabled={busy} value={draft.from} onChange={event=>{setError('');setDraft({...draft,from:event.target.value});}}/>
         <ReportDateField label="Season end" disabled={busy} value={draft.to} onChange={event=>{setError('');setDraft({...draft,to:event.target.value});}}/>
       </AdminEvenControlForm>
     </AdminDialog>}
-  </Flex></Card>;
+  </Flex></Card></>;
 }
 
 function HoursCsvTransfer({accountId}:{accountId:string}){
@@ -186,7 +194,7 @@ function HoursCsvTransfer({accountId}:{accountId:string}){
 }
 
 type TransferHistoryEntry={id:string;actor:string;action:string;occurredAt:string;rowCount:number|null;from:string|null;to:string|null};
-const labels:Record<string,string>={ROSTER_CSV_EXPORT:'Roster exported',ROSTER_CSV_PREVIEW:'Roster import previewed',ROSTER_CSV_IMPORT:'Roster imported',HOURS_CSV_EXPORT:'Hours exported',SHEETS_DRAFT_SAVED:'Google Sheets configuration saved',SHEETS_SAMPLE_SUCCEEDED:'Sample sync completed',SHEETS_SAMPLE_FAILED:'Sample sync not confirmed',SHEETS_SAMPLE_STARTED:'Sample sync started'};
+const labels:Record<string,string>={ROSTER_CSV_EXPORT:'Roster exported',ROSTER_CSV_PREVIEW:'Roster import previewed',ROSTER_CSV_IMPORT:'Roster imported',HOURS_CSV_EXPORT:'Hours exported',SHEETS_DRAFT_SAVED:'Google Sheets configuration saved',SHEETS_SAMPLE_SUCCEEDED:'Sample sync completed',SHEETS_SAMPLE_FAILED:'Sample sync not confirmed',SHEETS_SAMPLE_STARTED:'Sample sync started',SHEETS_ACTIVATED:'Student sync activated',SHEETS_PAUSED:'Student sync paused',SHEETS_RESUMED:'Spreadsheet access approved',SHEETS_LIVE_STARTED:'Student sync started',SHEETS_LIVE_SUCCEEDED:'Student sync completed',SHEETS_LIVE_FAILED:'Student sync not confirmed'};
 function SyncHistory(){
   const {history,page,setPage}=useAdminHistoryPage(['dataTransferHistory'],
     (page,signal)=>adminJson<HistoryPage<TransferHistoryEntry>>(base+'/history?page='+page,{signal}),true);
