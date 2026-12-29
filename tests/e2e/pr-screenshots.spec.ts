@@ -20,7 +20,7 @@ for(const [size,width,height] of kioskSizes){
     await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
     await page.keyboard.type('STARK:00000000001234');
     await page.keyboard.press('Enter');
-    await expect(page.getByText('Scan not recorded · Scan again',{exact:true})).toBeVisible();
+    await expect(page.getByText('Scan not recorded · Try again',{exact:true})).toBeVisible();
     await shot(page,`kiosk-flagged-scan-${size}`);
   });
 
@@ -35,7 +35,7 @@ for(const [size,width,height] of kioskSizes){
     await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
     await page.keyboard.type('STARK:00000000001235');
     await page.keyboard.press('Enter');
-    await expect(page.getByText('Scan not recorded · Scan again in a moment',{exact:true})).toBeVisible();
+    await expect(page.getByText('Scan not recorded · Try again',{exact:true})).toBeVisible();
     await shot(page,`kiosk-refused-scan-${size}`);
   });
 }

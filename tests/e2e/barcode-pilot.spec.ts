@@ -114,7 +114,7 @@ test('a scan the server sends to review tells the student to scan again',async({
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not recorded · Scan again',{exact:true})).toBeVisible();
+  await expect(page.getByText('Scan not recorded · Try again',{exact:true})).toBeVisible();
   await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   await expect.poll(()=>pending(page)).toBe(0);
 });
@@ -133,13 +133,17 @@ test('scans the kiosk cannot accept say they were not recorded and are never sen
   await expect(panel).toHaveAttribute('data-scan-ready','false');
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
-  const refused=page.getByText('Scan not recorded · Scan again in a moment',{exact:true});
+  const refused=page.getByText('Scan not recorded · Try again',{exact:true});
   await expect(refused).toBeVisible();
+  // The student reads one message; the saved-scan banner and Retry come back afterward.
+  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Retry saved scan'})).toHaveCount(0);
   await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   // The refused scan is neither saved nor sent; only the first scan retries.
   expect(posts.every(post=>post.externalId===firstId)).toBe(true);
   await expect.poll(()=>pending(page)).toBe(1);
   await expect(refused).toHaveCount(0,{timeout:8000});
+  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
 });
 
 test('a failed response keeps its original payload across reload; standby reconciles the saved scan',async({page})=>{

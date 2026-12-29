@@ -13,7 +13,7 @@ const pendingRetentionMs=24*60*60_000;
 // Back off so a long outage sends at most one request a minute.
 const firstAutoRetryMs=5_000,maxAutoRetryMs=60_000;
 // Every scan the kiosk cannot accept says so. It is never saved or sent.
-export const refusedScanMessage='Scan not recorded · Scan again in a moment';
+export const refusedScanMessage='Scan not recorded · Try again';
 const refusedScanFeedbackMs=5_000;
 const expiredScan=(item:Pending)=>{const at=Date.parse(item.payload.capturedAt);return !Number.isFinite(at)||serverNow()-at>=pendingRetentionMs;};
 // A non-identifying reminder survives reload after irrecoverable requests
