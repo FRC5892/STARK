@@ -17,8 +17,14 @@ type Season={id:string;connectionId:string;label:string;fromDay:string;toDay:str
 type Run={id:string;state:string;attempt:number;leaseUntil:Date|null;startedAt:Date|null;queuedAt:Date;finishedAt:Date|null;snapshotMarker:string|null;errorCode:string|null};
 export type LiveTransport=(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot|null,
   approval:WorkbookAudienceApproval,verifyOnly:boolean,report:LiveReportContext)=>Promise<PublishResult>;
-const transport:LiveTransport=(credentials,target,snapshot,approval,verifyOnly,report)=>
-  publishApprovedSeasonalSnapshot(credentials,target,snapshot,approval,fetch,verifyOnly,report);
+const transport:LiveTransport=(credentials,target,snapshot,approval,verifyOnly,report)=>{
+  // Bound the whole provider phase, not each request independently. A lost
+  // mutation response remains unconfirmed and the durable job recovers by
+  // readback. Leave time for finalization within the hosting request window.
+  const deadline=AbortSignal.timeout(40_000);
+  const bounded:typeof fetch=(input,init)=>fetch(input,{...init,signal:init?.signal?AbortSignal.any([deadline,init.signal]):deadline});
+  return publishApprovedSeasonalSnapshot(credentials,target,snapshot,approval,bounded,verifyOnly,report);
+};
 const leaseMs=180_000;
 const maxAttempts=4;
 const unconfirmed=(value:string|null|undefined)=>value==='write_unconfirmed'||value?.startsWith('write_unconfirmed_')===true;
@@ -74,13 +80,13 @@ async function reportContext(tx:Transaction,season:Season,connection:Connection)
 // Keeping this separate from the job allows safe configuration with zero
 // publication. Recheck revisions and authorization under the shared locks.
 export async function activateLiveSeason(db:Database,actorId:string,expectedRevision:number,approval:unknown,
-  confirmFinal:boolean,credentials:string|undefined,verify=verifyWorkbookAudience){
+  confirmFinal:boolean,credentials:string|undefined,verify=verifyWorkbookAudience,expectedSeasonId?:string){
   const parsed=approvalSchema.safeParse(approval);
   if(!parsed.success)return {status:400,error:'audience_not_approved'};
   const actor=await db.orm.public.User.where({id:actorId}).first();
   if(!actor?.active||!actor.googleSubject||actor.role!=='SYSTEM_ADMIN')return {status:403,error:'forbidden'};
   const initial=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
-  if(!initial||initial.revision!==expectedRevision)return {status:409,error:'stale_configuration'};
+  if(!initial||initial.revision!==expectedRevision||expectedSeasonId&&initial.id!==expectedSeasonId)return {status:409,error:'stale_configuration'};
   const initialConnection=await db.orm.public.SheetSyncConnection.where({id:initial.connectionId}).first();
   if(!initialConnection||parsed.data.workbookId!==initialConnection.workbookId)return {status:400,error:'audience_not_approved'};
   const verified=await verify(credentials,initialConnection.workbookId,parsed.data);

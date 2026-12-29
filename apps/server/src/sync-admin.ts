@@ -6,6 +6,7 @@ import {historyPage,historyPageSize,pageResult} from './history-pagination.js';
 import {rosterLock} from './transaction-locks.js';
 import {checkSheetsReadAccess,checkSheetsWriteAccess,sheetsServiceAccountEmail} from './google-sheets-access.js';
 import {rateLimit} from 'express-rate-limit';
+import {createLiveAdmin,liveStatus,type LiveAdminOptions} from './sheets-live-admin.js';
 import {sampleStatus,runSampleSync,syncLock,draftHasUnresolvedSample,sampleTransport,type SampleTransport} from './sheets-sample-job.js';
 
 type Database=ReturnType<typeof createDatabase>;
@@ -23,7 +24,7 @@ const draftBody=z.strictObject({
   expectedRevision:z.number().int().positive().nullable(),
 }).refine(value=>value.from!=='0000-01-01'&&!value.from.startsWith('0000-')&&!value.to.startsWith('0000-')&&value.from<=value.to);
 
-export function createSyncAdmin(db:Database,origin:string,credentials?:string,checkAccess=checkSheetsReadAccess,checkWrite=checkSheetsWriteAccess,publishSample:SampleTransport=sampleTransport,clock=()=>new Date()){
+export function createSyncAdmin(db:Database,origin:string,credentials?:string,checkAccess=checkSheetsReadAccess,checkWrite=checkSheetsWriteAccess,publishSample:SampleTransport=sampleTransport,clock=()=>new Date(),liveOptions?:LiveAdminOptions){
   const router=express.Router();
   const serviceAccountEmail=sheetsServiceAccountEmail(credentials);
   router.use((req,res,next)=>{
@@ -33,14 +34,16 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
     if(!['GET','HEAD'].includes(req.method)&&req.get('origin')!==origin){res.status(403).json({error:'invalid_origin'});return;}
     next();
   });
-  router.use(express.json({limit:'8kb'}));
+  router.use(express.json({limit:liveOptions?'40kb':'8kb'}));
+  if(liveOptions)router.use('/live',createLiveAdmin(db,credentials,liveOptions,clock));
+  const availability=async()=>liveOptions?{publicationAvailable:true,live:await liveStatus(db,clock)}:{publicationAvailable:false};
   router.get('/configuration',async(_req,res)=>{
     const draft=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
-    if(!draft){res.json({draft:null,publicationAvailable:false,serviceAccountEmail,sample:null});return;}
+    if(!draft){res.json({draft:null,...await availability(),serviceAccountEmail,sample:null});return;}
     const connection=await db.orm.public.SheetSyncConnection.where({id:draft.connectionId}).first();
     if(!connection)throw new Error('Missing sync connection');
     res.json({draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+connection.workbookId+'/edit',seasonLabel:draft.label,
-      from:draft.fromDay,to:draft.toDay,revision:draft.revision},publicationAvailable:false,serviceAccountEmail,sample:await sampleStatus(db,draft,connection,clock)});
+      from:draft.fromDay,to:draft.toDay,revision:draft.revision,...(liveOptions?{seasonId:draft.id}:{})},...await availability(),serviceAccountEmail,sample:await sampleStatus(db,draft,connection,clock)});
   });
   router.put('/configuration',async(req,res)=>{
     const parsed=draftBody.safeParse(req.body);
@@ -70,10 +73,10 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
         await seasons.create({...fields,state:'draft',slot:'draft'});
       if(!saved)throw new Error('Missing saved draft');
       await tx.orm.public.DataTransferAudit.create({actorId,action:'SHEETS_DRAFT_SAVED',fromDay:from,toDay:to});
-      return {status:200,saved,connection,draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+id+'/edit',seasonLabel,from,to,revision:saved.revision}};
+      return {status:200,saved,connection,draft:{workbookUrl:'https://docs.google.com/spreadsheets/d/'+id+'/edit',seasonLabel,from,to,revision:saved.revision,...(liveOptions?{seasonId:saved.id}:{})}};
     });
     if(result.status!==200){res.status(result.status).json({error:result.error});return;}
-    res.json({draft:result.draft,publicationAvailable:false,serviceAccountEmail,sample:await sampleStatus(db,result.saved!,result.connection!,clock)});
+    res.json({draft:result.draft,...await availability(),serviceAccountEmail,sample:await sampleStatus(db,result.saved!,result.connection!,clock)});
   });
   // Connectivity check for the saved draft only. An explicit write test uses a synthetic tab. Never accept a URL,
   // key or token from a browser; never publish data or mark a season active.
@@ -125,11 +128,17 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
           CASE WHEN r.state='succeeded' THEN r.roster_count+r.daily_hours_count ELSE NULL END,
           NULL::text,NULL::text,coalesce(r.finished_at,r.started_at,r.queued_at)
         FROM sheet_sync_runs r WHERE r.mode='sample'
+        UNION ALL
+        SELECT r.id,r.actor_id,CASE WHEN r.state='succeeded' THEN 'SHEETS_LIVE_SUCCEEDED'
+          WHEN r.state='failed' THEN 'SHEETS_LIVE_FAILED' ELSE 'SHEETS_LIVE_STARTED' END,
+          CASE WHEN r.state='succeeded' THEN r.roster_count+r.daily_hours_count ELSE NULL END,
+          NULL::text,NULL::text,coalesce(r.finished_at,r.started_at,r.queued_at)
+        FROM sheet_sync_runs r WHERE r.mode='live'
       )
-      SELECT jsonb_build_object('id',a.id,'actor',coalesce(u.display_name,u.email),'action',a.action,
+      SELECT jsonb_build_object('id',a.id,'actor',coalesce(u.display_name,u.email,'Automatic sync'),'action',a.action,
         'rowCount',a.row_count,'from',a.from_day,'to',a.to_day,
         'occurredAt',to_char(a.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))::text AS entry
-      FROM transfers a JOIN users u ON u.id=a.actor_id
+      FROM transfers a LEFT JOIN users u ON u.id=a.actor_id
       ORDER BY a.occurred_at DESC,a.id LIMIT ${size+1} OFFSET ${((page.data??1)-1)*size}
     `.returnsRow({entry:'pg/text@1'}).build());
     res.json(pageResult(rows.map(row=>JSON.parse(row.entry)),size));

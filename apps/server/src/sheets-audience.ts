@@ -18,17 +18,17 @@ const permissionSchema=z.object({type:z.string(),role:z.string(),emailAddress:em
   pendingOwner:z.boolean().optional(),view:z.string().optional()});
 const pageSchema=z.object({permissions:z.array(permissionSchema).max(100),nextPageToken:z.string().min(1).max(4096).optional()});
 
-// Never fetch workbook contents, list unrelated files, alter sharing, or
-// serialize reader identities to logs or clients. No group/domain/public or
-// published-link permission may be accepted implicitly.
-export async function verifyWorkbookAudience(credentials:string|undefined,workbookId:string,approval:unknown,
-  fetcher:typeof fetch=fetch):Promise<AudienceResult>{
-  const parsed=approvalSchema.safeParse(approval);
-  if(!parsed.success||parsed.data.workbookId!==workbookId)return 'audience_not_approved';
+export type AudienceDiscovery={approval:WorkbookAudienceApproval}|{error:'audience_unverified'|'audience_mismatch'};
+
+// Only inspect the configured workbook's metadata. The resulting exact
+// individual allowlist is shown solely in the System Admin approval dialog.
+// Never include this information in logs, sync history or public responses.
+export async function discoverWorkbookAudience(credentials:string|undefined,workbookId:string,
+  fetcher:typeof fetch=fetch):Promise<AudienceDiscovery>{
   const service=sheetsServiceAccountEmail(credentials)?.toLowerCase();
-  if(!service||service===parsed.data.ownerEmail||parsed.data.members.some(m=>m.email===service))return 'audience_unverified';
+  if(!service||!/^[A-Za-z0-9_-]{1,200}$/.test(workbookId))return {error:'audience_unverified'};
   const token=await getSheetsToken(credentials,driveScope,AbortSignal.timeout(6000),fetcher);
-  if('error' in token)return 'audience_unverified';
+  if('error' in token)return {error:'audience_unverified'};
   const accessToken=token.token;
   const base='https://www.googleapis.com/drive/v3/files/'+workbookId;
   async function read(path:string,query:URLSearchParams){
@@ -39,32 +39,50 @@ export async function verifyWorkbookAudience(credentials:string|undefined,workbo
   }
   try{
     const file=fileSchema.safeParse(await read('',new URLSearchParams({fields:'id,mimeType,driveId,owners(emailAddress),capabilities(canShare)',supportsAllDrives:'true'})));
-    if(!file.success||file.data.id!==workbookId||file.data.driveId)return 'audience_unverified';
-    if(file.data.owners[0]?.emailAddress!==parsed.data.ownerEmail)return 'audience_mismatch';
-    const allowed=new Map<string,string>([[parsed.data.ownerEmail,'owner'],[service,'writer'],
-      ...parsed.data.members.map(m=>[m.email,m.role] as [string,string])]);
+    if(!file.success||file.data.id!==workbookId||file.data.driveId)return {error:'audience_unverified'};
+    const ownerEmail=file.data.owners[0]!.emailAddress;
+    if(ownerEmail===service)return {error:'audience_unverified'};
+    const members:WorkbookAudienceApproval['members']=[];
     const seen=new Set<string>(),tokens=new Set<string>();
     let next:string|undefined;
-    // Bound response size and latency, fail closed on incomplete pagination.
     for(let page=0;page<4;page++){
       const query=new URLSearchParams({fields:'nextPageToken,permissions(type,role,emailAddress,deleted,pendingOwner,view)',
         pageSize:'100',supportsAllDrives:'true',includePermissionsForView:'published'});
       if(next)query.set('pageToken',next);
       const result=pageSchema.safeParse(await read('/permissions',query));
-      if(!result.success)return 'audience_unverified';
+      if(!result.success||result.data.nextPageToken&&tokens.has(result.data.nextPageToken))return {error:'audience_unverified'};
       for(const p of result.data.permissions){
         if(p.deleted===true)continue;
-        if(p.type!=='user'||!p.emailAddress||p.pendingOwner||p.view||allowed.get(p.emailAddress)!==p.role)return 'audience_mismatch';
+        if(p.type!=='user'||!p.emailAddress||p.pendingOwner||p.view||seen.has(p.emailAddress))return {error:'audience_mismatch'};
         seen.add(p.emailAddress);
+        if(p.emailAddress===ownerEmail){if(p.role!=='owner')return {error:'audience_mismatch'};continue;}
+        if(p.emailAddress===service){if(p.role!=='writer')return {error:'audience_mismatch'};continue;}
+        const parsed=member.safeParse({email:p.emailAddress,role:p.role});
+        if(!parsed.success)return {error:'audience_mismatch'};
+        members.push(parsed.data);
+        if(members.length>100)return {error:'audience_unverified'};
       }
       next=result.data.nextPageToken;
       if(!next){
-        if(!seen.has(service)||!seen.has(parsed.data.ownerEmail))return 'audience_unverified';
-        return seen.size===allowed.size?'audience_verified':'audience_mismatch';
+        if(!seen.has(service)||!seen.has(ownerEmail))return {error:'audience_unverified'};
+        return {approval:{workbookId,ownerEmail,members:members.sort((a,b)=>a.email.localeCompare(b.email))}};
       }
-      if(tokens.has(next))return 'audience_unverified';
       tokens.add(next);
     }
-    return 'audience_unverified';
-  }catch{return 'audience_unverified';}
+    return {error:'audience_unverified'};
+  }catch{return {error:'audience_unverified'};}
+}
+
+export async function verifyWorkbookAudience(credentials:string|undefined,workbookId:string,approval:unknown,
+  fetcher:typeof fetch=fetch):Promise<AudienceResult>{
+  const parsed=approvalSchema.safeParse(approval);
+  if(!parsed.success||parsed.data.workbookId!==workbookId)return 'audience_not_approved';
+  const service=sheetsServiceAccountEmail(credentials)?.toLowerCase();
+  if(!service||service===parsed.data.ownerEmail||parsed.data.members.some(m=>m.email===service))return 'audience_unverified';
+  const observed=await discoverWorkbookAudience(credentials,workbookId,fetcher);
+  if('error' in observed)return observed.error;
+  const expected=new Map(parsed.data.members.map(m=>[m.email,m.role]));
+  const actual=observed.approval;
+  return actual.ownerEmail===parsed.data.ownerEmail&&actual.members.length===expected.size&&
+    actual.members.every(m=>expected.get(m.email)===m.role)?'audience_verified':'audience_mismatch';
 }

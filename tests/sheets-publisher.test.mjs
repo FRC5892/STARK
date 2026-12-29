@@ -455,6 +455,13 @@ test('real publication requires verified school owner and exact approved individ
       return g.fetcher(url,options);
     };
   }
+  const {discoverWorkbookAudience}=await import('../apps/server/dist/sheets-audience.js');
+  const discovered=google();
+  assert.deepEqual(await discoverWorkbookAudience(credentials,workbookId,audienceFetch(discovered)),{approval});
+  assert.deepEqual(await discoverWorkbookAudience(credentials,workbookId,audienceFetch(discovered,[...permissions,permissions[2]])),{error:'audience_mismatch'});
+  assert.deepEqual(await discoverWorkbookAudience(credentials,workbookId,audienceFetch(discovered,[...permissions,{type:'anyone',role:'reader'}])),{error:'audience_mismatch'});
+  assert.deepEqual(await discoverWorkbookAudience(credentials,workbookId,audienceFetch(discovered,permissions.slice(0,1))),{error:'audience_unverified'});
+  assert.equal(discovered.writes,0);
   for(const entry of [{type:'anyone',role:'reader'}, {type:'domain',role:'reader'}, {type:'group',role:'reader'},
       {type:'user',role:'writer',emailAddress:'school.reader@example.test'},{type:'user',role:'reader',emailAddress:'unapproved@example.test'},
       {type:'user',role:'reader',emailAddress:'school.reader@example.test',view:'published'}]){
