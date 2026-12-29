@@ -1,10 +1,10 @@
 import { historyPage, historyPageSize, pageResult } from './history-pagination.js';
 import { createHash } from 'node:crypto';
-import { leadingZeroKey, parseRosterCsv, rosterCsv, RosterCsvValidationError } from './student-roster-csv.js';
+import { parseRosterCsv, rosterCsv, RosterCsvValidationError } from './student-roster-csv.js';
 import express from 'express';
 import { z } from 'zod';
 import {rateLimit} from 'express-rate-limit';
-import {maskStudentId} from '@stark/shared';
+import {maskStudentId,studentIdLength} from '@stark/shared';
 import { studentIdFormSchema } from './student-id-schema.js';
 import type { createDatabase } from './database.js';
 import { rosterLock } from './transaction-locks.js';
@@ -33,14 +33,13 @@ function rosterPlan(csv:string, inputs:ReturnType<typeof parseRosterCsv>, studen
   const byId=new Map(students.map(s=>[s.externalId,s]));
   const counts=new Map<string,number>();
   for(const {data:{externalId}} of inputs)counts.set(externalId,(counts.get(externalId)??0)+1);
-  // Never add an ID that matches an existing or other new ID once leading zeros are stripped.
-  const rosterByKey=new Map<string,string>();
-  for(const s of students)if(!rosterByKey.has(leadingZeroKey(s.externalId)))rosterByKey.set(leadingZeroKey(s.externalId),s.externalId);
-  const fileByKey=new Map<string,Set<string>>();
-  for(const {data:{externalId}} of inputs){
-    const key=leadingZeroKey(externalId);
-    fileByKey.set(key,(fileByKey.get(key)??new Set()).add(externalId));
-  }
+  // Excel strips leading zeros, so a short all-digit ID may be a known ID. Name it in the row.
+  const knownIds=new Set([...byId.keys(),...counts.keys()]);
+  const strippedMatch=(id:string)=>{
+    if(!/^[0-9]+$/u.test(id)||id.length>=studentIdLength)return;
+    const padded=id.padStart(studentIdLength,'0');
+    return knownIds.has(padded)?padded:undefined;
+  };
   const entries=inputs.map(({row,data,malformed})=>{
     const previous=byId.get(data.externalId);
     const blankProvisional=previous&&previous.firstName===null&&previous.lastName===null&&!data.firstName&&!data.lastName&&
@@ -50,10 +49,8 @@ function rosterPlan(csv:string, inputs:ReturnType<typeof parseRosterCsv>, studen
     if(malformed){action='invalid';detail='Check the number of columns and remove unsupported characters';}
     else if((counts.get(data.externalId)??0)>1){action='invalid';detail='Duplicate student ID in this file';}
     else if(blankProvisional){action='unchanged';detail='Student details are missing';}
-    else if(!parsed.success){action='invalid';detail='Check Student ID (7 digits), names, Graduation year (1900–2200) and Active (true or false)';}
-    else if(!previous&&rosterByKey.has(leadingZeroKey(data.externalId))){action='conflict';
-      detail=`Same as ID ${rosterByKey.get(leadingZeroKey(data.externalId))} without leading zeros. Fix the ID in the file`;}
-    else if(!previous&&(fileByKey.get(leadingZeroKey(data.externalId))?.size??0)>1){action='invalid';detail='Same as another row without leading zeros';}
+    else if(!parsed.success){action='invalid';const match=strippedMatch(data.externalId);
+      detail=match?`Check Student ID (7 digits) · Use ${match}`:'Check Student ID (7 digits), names, Graduation year (1900–2200) and Active (true or false)';}
     else if(!previous){action='add';detail='Add new student';}
     else if(JSON.stringify(snapshot(previous))===JSON.stringify(snapshot(parsed.data))){action='unchanged';detail='Matches existing student';}
     else if(previous.active&&parsed.data.active&&previous.firstName===null&&previous.lastName===null&&previous.preferredName===null&&previous.graduationYear===null){action='complete';detail='Fill in missing student details and keep existing attendance';}
