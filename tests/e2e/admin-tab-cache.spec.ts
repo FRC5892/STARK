@@ -172,8 +172,21 @@ test('definite session expiry on resume hides private lists and removes saved se
 test('private roster locks after fifteen minutes without identity verification',async({page})=>{
   await page.clock.install();
   const user={id:'owner',displayName:'Synthetic Owner',email:'owner@example.test',role:'SYSTEM_ADMIN'};
-  let offline=false;
-  await page.route('**/api/v1/auth/me',route=>offline?route.fulfill({status:503,json:{error:'authentication_unavailable'}}):route.fulfill({json:{user}}));
+  let offline=false,stalled=false;
+  let begin!:()=>void,release!:()=>void;
+  const pending=new Promise<void>(resolve=>{begin=resolve;});
+  const hold=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/v1/auth/me',async route=>{
+    if(!offline)return route.fulfill({json:{user}});
+    if(!stalled){
+      stalled=true;begin();await hold;
+      // The old response may be aborted at the privacy deadline, or by the
+      // normal request timeout. It must never revive the closed access scope.
+      await route.fulfill({json:{user}}).catch(()=>{});
+      return;
+    }
+    return route.fulfill({status:503,json:{error:'authentication_unavailable'}});
+  });
   await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{total:1,matched:1,hasMore:false,students:[
     {id:'student',externalId:'••••0123',firstName:'Cached',lastName:'Student',preferredName:null,graduationYear:2028,active:true} ]}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
@@ -181,8 +194,11 @@ test('private roster locks after fifteen minutes without identity verification',
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
   offline=true;
   await page.clock.fastForward(5*60*1000);
+  await pending;
   await expect(page.getByText('Cached Student',{exact:true})).toBeVisible();
   await page.clock.fastForward(11*60*1000);
+  await expect(page.getByText('Cached Student',{exact:true})).toHaveCount(0);
+  release();
   await expect(page.getByText('Cached Student',{exact:true})).toHaveCount(0);
   offline=false;
   await page.clock.fastForward(1500);

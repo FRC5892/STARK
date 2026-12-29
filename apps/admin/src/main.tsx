@@ -97,12 +97,15 @@ function AuthHome() {
   }, []);
   useEffect(() => {
     let closed=false;
+    const privacyWindow=15*60_000;
+    let privacyTimer:number|undefined;
     function updateState(next:AuthState) {
       currentState.current=next;
       setState(next);
     }
     function clearAccess() {
       lastVerified.current=0;
+      clearTimeout(privacyTimer);privacyTimer=undefined;
       invalidateAdminAccess();
       adminQueryClient.clear();
       clearAdminSearches();
@@ -121,16 +124,31 @@ function AuthHome() {
         void check();
       }else updateState({status:'signed-out'});
     }
-    async function check(){
-      if(closed||validation.current||logoutInProgress.current||document.hidden||
-        currentState.current.status==='signed-out')return;
-      // Limit stale student data on a shared or disconnected device. A
-      // brief outage preserves work, but an unverified session cannot keep
-      // private lists visible indefinitely.
-      if(currentState.current.status==='signed-in'&&lastVerified.current&&Date.now()-lastVerified.current>=15*60_000){
-        clearAccess();
-        updateState({status:'unavailable'});
+    function lockExpiredAccess(){
+      if(currentState.current.status==='signed-in'&&lastVerified.current&&Date.now()-lastVerified.current>=privacyWindow){
+        // Invalidate an in-flight identity read too. A delayed old response
+        // cannot reopen a scope that has passed its privacy deadline.
+        stopValidation();clearAccess();updateState({status:'unavailable'});
+        return true;
       }
+      return false;
+    }
+    function recordVerification(){
+      lastVerified.current=Date.now();
+      clearTimeout(privacyTimer);
+      const expire=()=>{
+        if(closed)return;
+        if(lockExpiredAccess()){void check();return;}
+        if(lastVerified.current)privacyTimer=window.setTimeout(expire,Math.max(1,privacyWindow-(Date.now()-lastVerified.current)));
+      };
+      privacyTimer=window.setTimeout(expire,privacyWindow);
+    }
+    async function check(){
+      if(closed||logoutInProgress.current||document.hidden||currentState.current.status==='signed-out')return;
+      // The deadline must be enforced before the single-flight guard, on
+      // every resume and timer check, even if the network request is stuck.
+      lockExpiredAccess();
+      if(validation.current)return;
       const abort=new AbortController();
       validation.current=abort;
       const timeout=window.setTimeout(()=>abort.abort(),10_000);
@@ -153,11 +171,11 @@ function AuthHome() {
         const user=body?.user as Partial<HumanUser>|undefined;
         if(!response.ok||typeof user?.id!=='string'||typeof user.email!=='string'||
           (user.role!=='SYSTEM_ADMIN'&&user.role!=='MENTOR'))throw new Error('Sign-in unavailable');
-        lastVerified.current=Date.now();
+        recordVerification();
         const next:HumanUser={id:user.id,email:user.email,displayName:typeof user.displayName==='string'?user.displayName:null,role:user.role};
         const previous=currentState.current;
         if(previous.status==='signed-in'){
-          if(previous.user.id!==next.id||previous.user.role!==next.role){clearAccess();lastVerified.current=Date.now();}
+          if(previous.user.id!==next.id||previous.user.role!==next.role){clearAccess();recordVerification();}
           else if(previous.user.email===next.email&&previous.user.displayName===next.displayName)return;
         }else clearAdminSearches(next.id);
         updateState({status:'signed-in',user:next});
@@ -175,7 +193,7 @@ function AuthHome() {
     const timer=window.setInterval(()=>void check(),60_000);
     void check();
     return()=>{
-      closed=true;stopValidation();unsubscribe();clearInterval(timer);
+      closed=true;stopValidation();unsubscribe();clearInterval(timer);clearTimeout(privacyTimer);
       window.removeEventListener(adminAccessEndedEvent,endSession);
     };
   }, []);
