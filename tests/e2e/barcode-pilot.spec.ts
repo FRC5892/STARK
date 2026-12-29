@@ -107,6 +107,29 @@ test('a kiosk with a wrong clock stamps scans with server time',async({page})=>{
   expect(posts[0]!.capturedAt).toBe(new Date(serverTime).toISOString());
 });
 
+test('scans the kiosk cannot accept say they were not recorded and are never sent',async({page})=>{
+  // Wi-Fi blips on the first scan. The next students must not walk away thinking they checked in.
+  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
+  const posts:{externalId:string}[]=[];
+  await page.route('**/api/v1/kiosk/attendance/barcode',route=>{posts.push(route.request().postDataJSON());return route.abort();});
+  await page.goto('/kiosk/');
+  const panel=page.locator('.barcode-pilot');
+  await expect(panel).toHaveAttribute('data-scan-ready','true');
+  await page.keyboard.type('STARK:'+firstId);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(panel).toHaveAttribute('data-scan-ready','false');
+  await page.keyboard.type('STARK:'+secondId);
+  await page.keyboard.press('Enter');
+  const refused=page.getByText('Scan not recorded · Scan again in a moment',{exact:true});
+  await expect(refused).toBeVisible();
+  await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+  // The refused scan is neither saved nor sent; only the first scan retries.
+  expect(posts.every(post=>post.externalId===firstId)).toBe(true);
+  await expect.poll(()=>pending(page)).toBe(1);
+  await expect(refused).toHaveCount(0,{timeout:8000});
+});
+
 test('a failed response keeps its original payload across reload; standby reconciles the saved scan',async({page})=>{
   let documents=0,reloadedIntoStandby=false;
   // Count committed documents, not network requests. An installed kiosk

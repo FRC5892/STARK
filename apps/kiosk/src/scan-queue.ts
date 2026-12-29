@@ -12,6 +12,9 @@ const pendingRetentionMs=24*60*60_000;
 // Retry an unconfirmed scan without waiting for someone to press Retry.
 // Back off so a long outage sends at most one request a minute.
 const firstAutoRetryMs=5_000,maxAutoRetryMs=60_000;
+// Every scan the kiosk cannot accept says so. It is never saved or sent.
+export const refusedScanMessage='Scan not recorded · Scan again in a moment';
+const refusedScanFeedbackMs=5_000;
 const expiredScan=(item:Pending)=>{const at=Date.parse(item.payload.capturedAt);return !Number.isFinite(at)||serverNow()-at>=pendingRetentionMs;};
 // A non-identifying reminder survives reload after irrecoverable requests
 // have been removed. No device ID, student ID, request or receipt is retained.
@@ -53,6 +56,9 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   const autoRetry=useRef(false);
   const autoRetryAttempts=useRef(0);
   const [message,setMessage]=useState('');
+  // A new key re-announces a repeated refusal to assistive technology.
+  const [messageKey,setMessageKey]=useState(0);
+  const refusalTimer=useRef<number|undefined>(undefined);
   const [result,setResult]=useState<Feedback|null>(null);
   const [leaving,setLeaving]=useState(false);
   const alive=useRef(true);
@@ -92,7 +98,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       if(value.recoveryWarning)setRecoveryWarning(true);
       setItems(value.items);
     },()=>{if(alive.current){storage.current=memoryQueue;useMemoryOnly();setRecoveryWarning(true);setItems([]);}});
-    return()=>{alive.current=false;inFlight.current?.abort();inFlight.current=null;clearTimeout(timer.current);clearTimeout(exitTimer.current);};
+    return()=>{alive.current=false;inFlight.current?.abort();inFlight.current=null;clearTimeout(timer.current);clearTimeout(exitTimer.current);clearTimeout(refusalTimer.current);};
   },[]);
   useEffect(()=>{
     if(!items||writes||sending||inFlight.current||clearingRef.current)return;
@@ -194,11 +200,17 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     void send();
   },[deviceId,items,online,refreshStatus,onAttendanceChanged,sending,unconfirmed,obsolete,clearing]);
 
+  /** Tell the student a scan was dropped: offline, unconfirmed earlier scan, or one-at-a-time mode. */
+  function refuse(){
+    setMessage(refusedScanMessage);setMessageKey(n=>n+1);
+    clearTimeout(refusalTimer.current);
+    refusalTimer.current=window.setTimeout(()=>setMessage(current=>current===refusedScanMessage?'':current),refusedScanFeedbackMs);
+  }
   async function enqueue(id:string,confirmation?:ManualReview){
-    if(!ready||!deviceId||!destination||!navigator.onLine)return;
+    if(!ready||!deviceId||!destination||!navigator.onLine){refuse();return;}
     // When durable storage is unavailable, wait for each server receipt.
     // A ref also closes the same-event-loop window before React re-renders.
-    if(memoryOnlyRef.current&&(reservations.current.size||volatileIds.current.size||items?.length||inFlight.current))return;
+    if(memoryOnlyRef.current&&(reservations.current.size||volatileIds.current.size||items?.length||inFlight.current)){refuse();return;}
     if(hasPendingId(id)){
       if(confirmation)setMessage('A scan for this student ID is already in progress');
       return;
@@ -233,5 +245,5 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     return reservations.current.has(id)||local.some(x=>x.payload.externalId===id);
   }
   return {items,local,foreign,obsolete,writes,sending,clearing,cleared,memoryOnly,recoveryWarning,volatilePending,unconfirmed,ready,
-    message,setMessage,result,setResult,leaving,retry,dismissCleared,hasPendingId,enqueue};
+    message,messageKey,setMessage,result,setResult,leaving,retry,dismissCleared,hasPendingId,enqueue,refuse};
 }

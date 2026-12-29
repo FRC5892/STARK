@@ -25,7 +25,7 @@ Open **Pending**. Below the missed checkouts, **Kiosk scans not recorded** lists
 | Scan arrived too late or with a wrong kiosk clock | The scan reached STARK more than a minute after it was made, or its time didn't make sense (ahead of STARK's clock, or before the kiosk was enabled). | School Wi-Fi drops mid-line and the kiosk sends the saved scans two minutes later. |
 | Student record or attendance changed while the scan waited | While the scan was on its way, the student checked in or out somewhere else, or a mentor changed the student's roster record. | Wi-Fi is down at the Pi, so the student also scans on the backup phone kiosk. When the Pi's older scan arrives, the phone's newer scan has already counted. |
 
-Not in this list: a repeat scan within 5 seconds (the kiosk shows "Already scanned"), an inactive student (the kiosk shows "Inactive student"), and saved scans on a revoked kiosk, which can't reach STARK at all.
+Not in this list: scans the kiosk refused before sending, because it was offline or still waiting on an earlier scan. The kiosk shows **Scan not recorded · Scan again in a moment** and nothing reaches STARK, so ask the student to scan again once the kiosk is ready. Also not listed: a repeat scan within 5 seconds (the kiosk shows "Already scanned"), an inactive student (the kiosk shows "Inactive student"), and saved scans on a revoked kiosk, which can't reach STARK at all.
 
 ### What the student sees
 

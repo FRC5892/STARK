@@ -14,7 +14,7 @@ function isManualReview(value:unknown):value is ManualReview{
 
 /** Shared keypad review and HID input. The queue is the only path to a committed scan. */
 export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps,queue:ReturnType<typeof useScanQueue>){
-  const {ready,enqueue,hasPendingId,setMessage,setResult}=queue;
+  const {ready,enqueue,hasPendingId,setMessage,setResult,refuse}=queue;
   const modeId=destination?.id;
   const input=useRef<HTMLInputElement>(null);
   const scan=useRef({value:'',lastKey:0,terminatorUntil:0,discard:false});
@@ -133,7 +133,11 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   // HID scanners send key events followed by Enter. Capture the short
   // sequence on the page, not in a field. Numeric badges are accepted in Test mode and regular attendance.
   const onKioskKey=useEffectEvent((event:KeyboardEvent)=>{
-    if(!ready||!navigator.onLine||document.hidden||event.defaultPrevented||event.isComposing||
+    // While attendance is showing but the kiosk can't accept a scan (offline,
+    // an earlier scan unconfirmed, or one-at-a-time mode waiting), still read
+    // scanner frames so each dropped scan gets feedback. Nothing is queued.
+    const accepting=ready&&navigator.onLine;
+    if((!accepting&&!destination)||document.hidden||event.defaultPrevented||event.isComposing||
       event.metaKey||event.ctrlKey||event.altKey)return;
     const target=event.target instanceof Element?event.target:null;
     const editor=target?.closest('input, textarea, select, [contenteditable], [role="textbox"]');
@@ -156,6 +160,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
         if(!frame.value)return;
         const value=frame.value;
         frame.value='';frame.terminatorUntil=now+150;
+        if(!accepting){refuse();return;}
         submitScan(value);return;
       }
       if(manual&&(keypadEnter||event.repeat)){
@@ -191,6 +196,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     if(keypadDigit&&manualAvailable){
       event.preventDefault();
       if(event.repeat)return;
+      if(!accepting&&!manual){refuse();return;}
       // An intentional keypad entry starts a new interaction, not a scanner terminator.
       frame.terminatorUntil=0;
       if(!manual){beginManual(key);return;}
