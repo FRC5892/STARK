@@ -14,7 +14,7 @@ Open **Pending**. Below the missed checkouts, **Scans not recorded** lists scans
 - **Scanned**: when the student scanned, in Central time.
 - **Kiosk**: which kiosk the scan came from.
 - **Reason**: why it wasn't recorded (below).
-- **That day**: **Attended** if the student has a non-dismissed check-in that day (before or after this scan, for example because they scanned again), or **No attendance**. If an ID was assigned or changed after the scan, STARK shows that ID and **Unknown** rather than guessing who attended.
+- **That day**: **Attended** if the student has a non-dismissed check-in that day (before or after this scan, for example because they scanned again), or **No attendance**. If an existing roster ID changed after the scan, STARK shows that ID and **Unknown** rather than guessing who attended.
 
 ### Why a scan isn't recorded
 

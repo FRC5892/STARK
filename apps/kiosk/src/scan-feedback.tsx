@@ -1,5 +1,5 @@
 import type { ScanPanelProps,Outcome } from './scan-types.js';
-import { refusedScanMessage,type useScanQueue } from './scan-queue.js';
+import { refusedScanMessage,waitingScanMessage,type useScanQueue } from './scan-queue.js';
 
 const hours=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const copy:Record<Outcome,string>={
@@ -18,7 +18,7 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
   const refusing=message===refusedScanMessage;
   return <>
     <div className="barcode-pilot-feedback" aria-live="polite" aria-atomic="true">
-      {!refusing&&result&&destination?(confirmed?<button key={result.outcome} type="button" className="kiosk-attendance-toast"
+      {!refusing&&message!==waitingScanMessage&&result&&destination?(confirmed?<button key={result.outcome} type="button" className="kiosk-attendance-toast"
         data-leaving={leaving||undefined} data-outcome={result.outcome} onClick={()=>setResult(null)}>
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M12 4v15m-7-7 7 7 7-7"/>
@@ -34,7 +34,7 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
       {!refusing&&<>{memoryOnly&&destination&&<p className="stark-warning">Scan recovery is unavailable. Wait for confirmation before scanning again</p>}
       {volatilePending&&<p className="stark-warning">Keep this screen open until the scan is confirmed</p>}
       {recoveryWarning&&<p className="stark-warning">Some saved scans may not be recoverable. Ask a mentor to check attendance</p>}
-      {unconfirmed&&<p className="stark-warning">{unconfirmed}</p>}
+      {unconfirmed&&message!==waitingScanMessage&&<p className="stark-warning">{unconfirmed}</p>}
       {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning">Saved scans are waiting for this kiosk to reconnect</p>}
       {foreign&&!obsolete&&<p className="stark-warning">Saved scans belong to a different kiosk setup</p>}
       {cleared&&<><p className="stark-warning">Older saved scans were cleared. Ask a mentor to check their attendance</p>

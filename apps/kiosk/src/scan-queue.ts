@@ -15,6 +15,7 @@ const firstAutoRetryMs=5_000,maxAutoRetryMs=60_000;
 // Every scan the kiosk cannot accept says so. It is never saved or sent.
 export const refusedScanMessage='Scan not recorded · Try again';
 const refusedScanFeedbackMs=5_000;
+export const waitingScanMessage='Waiting for confirmation';
 const transientStatus=(status:number)=>status===408||status===425||status===429||status>=500;
 const definitiveRejection=(status:number,error:unknown)=>
   (status===400&&(error==='invalid_input'||error==='not_pilot_id'))||(status===409&&error==='request_mismatch');
@@ -62,6 +63,8 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   // A new key re-announces a repeated refusal to assistive technology.
   const [messageKey,setMessageKey]=useState(0);
   const refusalTimer=useRef<number|undefined>(undefined);
+  const waitingTimer=useRef<number|undefined>(undefined);
+  const waitingId=useRef<string|null>(null);
   const refusalActive=useRef(false);
   const deferredFeedback=useRef<Feedback|null>(null);
   const [result,setResult]=useState<Feedback|null>(null);
@@ -77,7 +80,8 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   const obsolete=confirmedDeviceId!==undefined&&items?.some(x=>x.deviceId!==confirmedDeviceId);
   const modeId=destination?.id;
   const volatilePending=!!items?.some(item=>volatileIds.current.has(item.payload.requestId));
-  const ready=serverClockSynced()&&online&&!!deviceId&&!!destination&&items!==null&&!items.some(expiredScan)&&!obsolete&&!clearing&&!unconfirmed&&
+  const clockReady=serverClockSynced();
+  const ready=clockReady&&online&&!!deviceId&&!!destination&&items!==null&&!items.some(expiredScan)&&!obsolete&&!clearing&&!unconfirmed&&
     (!memoryOnly||(!items.length&&!writes&&!sending));
   function useMemoryOnly(){
     memoryOnlyRef.current=true;setMemoryOnly(true);
@@ -103,7 +107,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       if(value.recoveryWarning)setRecoveryWarning(true);
       setItems(value.items);
     },()=>{if(alive.current){storage.current=memoryQueue;useMemoryOnly();setRecoveryWarning(true);setItems([]);}});
-    return()=>{alive.current=false;inFlight.current?.abort();inFlight.current=null;clearTimeout(timer.current);clearTimeout(exitTimer.current);clearTimeout(refusalTimer.current);};
+    return()=>{alive.current=false;inFlight.current?.abort();inFlight.current=null;clearTimeout(timer.current);clearTimeout(exitTimer.current);clearTimeout(refusalTimer.current);clearTimeout(waitingTimer.current);};
   },[]);
   useEffect(()=>{
     if(!items||writes||sending||inFlight.current||clearingRef.current)return;
@@ -126,7 +130,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       clearingRef.current=false;
       if(alive.current)setClearing(false);
     });
-  },[confirmedDeviceId,items,writes,sending,clearing,retentionTick]);
+  },[confirmedDeviceId,items,writes,sending,clearing,retentionTick,clockReady]);
   function dismissCleared(){
     try{localStorage.removeItem(clearedMarker);}catch{/* Storage unavailable. */}
     setCleared(false);
@@ -143,6 +147,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     activeScope.current={deviceId,modeId};
     clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);
     clearTimeout(refusalTimer.current);refusalActive.current=false;deferredFeedback.current=null;
+    clearTimeout(waitingTimer.current);waitingId.current=null;
     setResult(null);setMessage('');setUnconfirmed(null);
   },[deviceId,modeId]);
   useEffect(()=>{
@@ -180,7 +185,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
             autoRetryAttempts.current=0;
             if(alive.current){setItems(old=>old?.filter(x=>x.payload.requestId!==next!.payload.requestId)??null);refuse();}
           }else if(alive.current){
-            setUnconfirmed('Scan not confirmed · Ask a mentor to check this kiosk');
+            setUnconfirmed('Not confirmed · Ask a mentor');
             refreshStatus();
           }
           return;
@@ -197,6 +202,9 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
         autoRetry.current=false;autoRetryAttempts.current=0;
         if(!alive.current)return;
         setItems(old=>old?.filter(x=>x.payload.requestId!==next!.payload.requestId)??null);
+        if(waitingId.current===next!.payload.externalId){
+          clearTimeout(waitingTimer.current);waitingId.current=null;setMessage(current=>current===waitingScanMessage?'':current);
+        }
         if(data.outcome==='test_ended')refreshStatus();
         const confirmed=data.outcome==='checked_in'||data.outcome==='checked_out';
         if(confirmed)onAttendanceChanged();
@@ -224,7 +232,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       }
     }
     void send();
-  },[deviceId,items,online,refreshStatus,onAttendanceChanged,sending,unconfirmed,obsolete,clearing]);
+  },[deviceId,items,online,refreshStatus,onAttendanceChanged,sending,unconfirmed,obsolete,clearing,clockReady]);
 
   function showFeedback(feedback:Feedback){
     const confirmed=feedback.outcome==='checked_in'||feedback.outcome==='checked_out';
@@ -236,6 +244,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
 
   /** Tell the student a scan was dropped: offline, unconfirmed earlier scan, or one-at-a-time mode. */
   function refuse(){
+    clearTimeout(waitingTimer.current);waitingId.current=null;
     clearTimeout(timer.current);clearTimeout(exitTimer.current);setLeaving(false);setResult(null);
     refusalActive.current=true;setMessage(refusedScanMessage);setMessageKey(n=>n+1);
     clearTimeout(refusalTimer.current);
@@ -246,13 +255,14 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     },refusedScanFeedbackMs);
   }
   async function enqueue(id:string,confirmation?:ManualReview){
-    if(!confirmation&&hasPendingId(id))return;
+    if(!confirmation&&notePendingScan(id))return;
+    if(!serverClockSynced()){refreshStatus();refuse();return;}
     if(!ready||!deviceId||!destination||!navigator.onLine){refuse();return;}
     // When durable storage is unavailable, wait for each server receipt.
     // A ref also closes the same-event-loop window before React re-renders.
     if(memoryOnlyRef.current&&(reservations.current.size||volatileIds.current.size||items?.length||inFlight.current)){refuse();return;}
-    if(hasPendingId(id)){
-      if(confirmation)setMessage('A scan for this student ID is already in progress');
+    if(notePendingScan(id)){
+      if(confirmation)setMessage(waitingScanMessage);
       return;
     }
     if(local.length+reservations.current.size>=maximumPending){
@@ -260,6 +270,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
     }
     reservations.current.add(id);
     clearTimeout(refusalTimer.current);refusalActive.current=false;deferredFeedback.current=null;
+    clearTimeout(waitingTimer.current);waitingId.current=null;
     setWrites(n=>n+1);setMessage('');nextScan.current++;
     try {
       const scope=destination.kind==='test'?{testId:destination.id}:{activationId:destination.id};
@@ -285,6 +296,24 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
   function hasPendingId(id:string){
     return reservations.current.has(id)||local.some(x=>x.payload.externalId===id);
   }
+  // Immediate repeated reads from a badge left on the scanner stay quiet.
+  // If the same request is stuck, explain that it is still waiting, not a
+  // newly recorded scan or a refusal. Never enqueue a second toggle.
+  function notePendingScan(id:string){
+    if(!hasPendingId(id))return false;
+    const item=local.find(x=>x.payload.externalId===id);
+    if(unconfirmed||!online||!serverClockSynced()||(item&&serverNow()-Date.parse(item.payload.capturedAt)>=5_000)){
+      clearTimeout(waitingTimer.current);
+      clearTimeout(refusalTimer.current);refusalActive.current=false;deferredFeedback.current=null;
+      waitingId.current=id;
+      clearTimeout(timer.current);clearTimeout(exitTimer.current);setResult(null);setLeaving(false);
+      setMessage(waitingScanMessage);setMessageKey(n=>n+1);
+      waitingTimer.current=window.setTimeout(()=>{
+        waitingId.current=null;setMessage(current=>current===waitingScanMessage?'':current);
+      },refusedScanFeedbackMs);
+    }
+    return true;
+  }
   return {items,local,foreign,obsolete,writes,sending,clearing,cleared,memoryOnly,recoveryWarning,volatilePending,unconfirmed,ready,
-    message,messageKey,setMessage,result,setResult,leaving,retry,dismissCleared,hasPendingId,enqueue,refuse};
+    message,messageKey,setMessage,result,setResult,leaving,retry,dismissCleared,hasPendingId,notePendingScan,enqueue,refuse};
 }

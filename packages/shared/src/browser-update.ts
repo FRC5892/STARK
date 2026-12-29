@@ -109,12 +109,13 @@ export function reloadApp() {
 
 // Resume checks are coalesced: iOS can deliver focus, visibility and pageshow
 // in quick succession (and pageshow after back/forward-cache restoration).
-export function onResume(action: () => void) {
-  let last = 0;
-  const resume = () => {
-    if (document.hidden || Date.now() - last < 1000) return;
-    last = Date.now();
-    action();
+export function onResume(action: (event:Event) => void) {
+  let lastMono = -Infinity, lastWall = -Infinity;
+  const resume = (event:Event) => {
+    const mono=performance.now(),wall=Date.now();
+    if (document.hidden || (mono-lastMono<1000 && Math.abs(wall-lastWall)<1000)) return;
+    lastMono=mono;lastWall=wall;
+    action(event);
   };
   document.addEventListener('visibilitychange', resume);
   window.addEventListener('focus', resume);

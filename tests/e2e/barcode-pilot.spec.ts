@@ -411,8 +411,11 @@ test('a definite rejected scan clears without reporting success; an ambiguous re
   await expect.poll(()=>pending(page)).toBe(0);
   await expect(ready).toBeVisible();
   await scan('1234568');
-  await expect(page.getByText('Scan not confirmed · Ask a mentor to check this kiosk',{exact:true})).toBeVisible();
+  await expect(page.getByText('Not confirmed · Ask a mentor',{exact:true})).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(1);
+  await scan('1234568');
+  await expect(page.getByText('Waiting for confirmation',{exact:true})).toBeVisible();
+  expect(posts).toHaveLength(2);
   await page.clock.runFor(61_000);
   expect(posts).toHaveLength(2);
   deny=false;
@@ -420,4 +423,44 @@ test('a definite rejected scan clears without reporting success; an ambiguous re
   await expect(page.getByRole('button',{name:/Checked in/})).toBeVisible();
   expect(posts[2]).toEqual(posts[1]);
   await expect.poll(()=>pending(page)).toBe(0);
+});
+
+test('waking a kiosk requires fresh server time before another scan',async({page})=>{
+  const initial=Date.parse('2026-12-22T18:00:00Z');
+  await page.clock.install({time:initial});
+  let resumed=false,holdStatus=false,release!:()=>void;
+  const hold=new Promise<void>(resolve=>release=resolve);
+  await page.route('**/api/v1/kiosk/status',async route=>{
+    if(holdStatus)await hold;
+    return route.fulfill({json:{...status,barcodePilot:false,attendanceAvailable:true},
+      headers:{'x-stark-time':String(initial+(resumed?600_000:0))}});
+  });
+  const posts:{externalId:string;capturedAt:string}[]=[];
+  await page.route('**/api/v1/kiosk/attendance/barcode',route=>{
+    posts.push(route.request().postDataJSON());
+    return route.fulfill({json:{outcome:'checked_in',detailsPending:false}});
+  });
+  await page.goto('/kiosk/');
+  const ready=page.locator('.barcode-pilot[data-scan-ready=true]');
+  await expect(ready).toBeVisible();
+  // Simulate a device asleep for ten minutes: wall time advances but the
+  // browser's monotonic timers do not. Hold the first status after resume.
+  await page.clock.setSystemTime(initial+600_000);
+  resumed=true;holdStatus=true;
+  const freshStatus=page.waitForRequest('**/api/v1/kiosk/status');
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  try{
+    await freshStatus;
+    await expect(ready).toHaveCount(0);
+    await page.keyboard.type('1234567');
+    await page.keyboard.press('Enter');
+    expect(posts).toEqual([]);
+  }finally{release();}
+  await expect(ready).toBeVisible();
+  await page.keyboard.type('1234568');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button',{name:/Checked in/})).toBeVisible();
+  expect(posts).toHaveLength(1);
+  expect(posts[0]!.externalId).toBe('1234568');
+  expect(Math.abs(Date.parse(posts[0]!.capturedAt)-(initial+600_000))).toBeLessThan(2500);
 });

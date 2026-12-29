@@ -74,10 +74,11 @@ export function createAttendanceReviews(db: Database, origin: string, clock = ()
       -- A request records the scanned ID, not a permanent student identity.
       -- Do not guess a name or attendance if that ID changed hands since capture.
       CROSS JOIN LATERAL (
-        SELECT coalesce(student.created_at > r.captured_at,false) OR EXISTS (
+        SELECT EXISTS (
           SELECT 1 FROM student_audit a
           WHERE a.occurred_at > r.captured_at
             AND (a."before"->>'externalId' = r.external_id OR a."after"->>'externalId' = r.external_id)
+            AND a."before"->>'externalId' IS NOT NULL
             AND (a."before"->>'externalId') IS DISTINCT FROM (a."after"->>'externalId')
         ) AS value
       ) uncertain

@@ -110,7 +110,7 @@ test('kiosk scans sent to review are listed read-only for 14 days with their rea
   const now=new Date('2031-01-15T18:00:00.000Z');
   const at=(day,time)=>new Date(`2031-01-${day}T${time}:00.000Z`);
   const requestIds=[];
-  let actor,device,activation,named,dismissedStudent,replacement,server;
+  let actor,device,activation,named,dismissedStudent,replacement,recovered,server;
   const unknownId=String(BigInt('0x'+randomUUID().replaceAll('-','')));
   try {
     actor=await User.create({email:randomUUID()+'@example.test',displayName:'Sample Mentor',googleSubject:randomUUID(),role:'MENTOR'});
@@ -137,6 +137,15 @@ test('kiosk scans sent to review are listed read-only for 14 days with their rea
       before:{externalId:String(BigInt('0x'+randomUUID().replaceAll('-','')))},after:{externalId:reassignedId}});
     await AttendanceSession.create({studentId:replacement.id,meetingDay:'2031-01-14',checkInAt:at('14','22:00'),openSlot:'open'});
     const reassigned=await request(reassignedId,at('14','23:50'),at('15','00:30'),'review_required','state_changed');
+    // A later successful check-in creates the first provisional student for
+    // the same ID. A creation audit is not an ID reassignment.
+    const recoveredId=String(BigInt('0x'+randomUUID().replaceAll('-','')));
+    const recoveredScan=await request(recoveredId,at('14','23:40'),at('14','23:42'),'review_required','scan_time');
+    recovered=await Student.create({externalId:recoveredId,createdAt:at('14','23:43'),updatedAt:at('14','23:43')});
+    await AttendanceSession.create({studentId:recovered.id,meetingDay:'2031-01-14',checkInAt:at('14','23:43'),openSlot:'open'});
+    await StudentAudit.create({studentId:recovered.id,actorId:actor.id,action:'CREATED',occurredAt:at('14','23:45'),
+      before:null,after:{externalId:recoveredId}});
+
 
     await request(named.externalId,at('14','22:01'),at('14','22:01'),'duplicate_scan');
     await request(named.externalId,at('01','12:00'),at('01','12:00'),'review_required','scan_time'); // Older than 14 days.
@@ -150,10 +159,10 @@ test('kiosk scans sent to review are listed read-only for 14 days with their rea
     const response=await fetch(base+'/scans');
     assert.equal(response.status,200);
     const list=await response.json();
-    assert.equal(list.total,4);
+    assert.equal(list.total,5);
     assert.equal(list.windowDays,14);
     assert.equal(list.hasMore,false);
-    assert.deepEqual(list.scans.map(scan=>scan.id),[closed,reassigned,stray,stale]);
+    assert.deepEqual(list.scans.map(scan=>scan.id),[closed,reassigned,stray,stale,recoveredScan]);
     assert.deepEqual(list.scans[3],{id:stale,reason:'scan_time',kiosk:'Synthetic main kiosk',
       capturedAt:at('14','23:50').toISOString(),receivedAt:at('15','00:10').toISOString(),
       attendedThatDay:true,studentName:'Sage Example'});
@@ -164,6 +173,8 @@ test('kiosk scans sent to review are listed read-only for 14 days with their rea
     assert.equal(list.scans[1].attendedThatDay,null);
     assert.equal(list.scans[2].studentName,'Dismissed Sample');
     assert.equal(list.scans[2].attendedThatDay,false);
+    assert.equal(list.scans[4].studentName,'ID '+recoveredId);
+    assert.equal(list.scans[4].attendedThatDay,true);
     assert.equal((await fetch(base+'/scans?page=0')).status,400);
     // Read-only: no write route exists, and the permission check still applies.
     assert.equal((await fetch(base+'/scans',{method:'POST',headers:{origin:'https://stark.example.test'}})).status,404);
@@ -172,7 +183,7 @@ test('kiosk scans sent to review are listed read-only for 14 days with their rea
   } finally {
     if(server) await new Promise(resolve=>server.close(resolve));
     if(requestIds.length) await cleanup.query('DELETE FROM attendance_requests WHERE id=ANY($1::uuid[])',[requestIds]);
-    for(const student of [named,dismissedStudent,replacement].filter(Boolean)){
+    for(const student of [named,dismissedStudent,replacement,recovered].filter(Boolean)){
       await cleanup.query('DELETE FROM attendance_reviews WHERE session_id IN (SELECT id FROM attendance_sessions WHERE student_id=$1)',[student.id]);
       await cleanup.query('DELETE FROM attendance_sessions WHERE student_id=$1',[student.id]);
       await cleanup.query('DELETE FROM student_audit WHERE student_id=$1',[student.id]);
