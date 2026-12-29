@@ -26,7 +26,7 @@ The hosted synthetic release does not enable official attendance. Use the [local
 - [ ] Confirm a student who forgot to check in earns zero hours; Admin cannot create or backdate attendance.
 - [ ] A prior-day open session earns zero until approval. Approve an individual and a bulk missed checkout, dismiss a stray check-in for zero, and verify the original scan and review audit remain intact. General corrections and reversals are out of v1 scope (see [requirements](PRD.md)).
 - [ ] Disable the kiosk while a scan is queued (or hold a scan offline for over a minute), reconnect without pressing Retry, and confirm the scan retries by itself and appears under Pending → Kiosk scans not recorded with the right reason. Confirm it earns no hours and offers no way to create attendance.
-- [ ] As a System Admin, use Settings → Sync to export Hours for a date range and verify the CSV includes all matching students. Preview a synthetic roster CSV with new and conflicting records, commit only expected rows, and verify Transfer history and existing attendance. Confirm mentors cannot access Sync or direct bulk transfer endpoints.
+- [ ] As a System Admin, use Settings → Sync to export Hours for a date range and verify the CSV includes all matching students. Preview a synthetic roster CSV with new and conflicting records, commit only expected rows, then open the roster export in Excel, save it and preview it again to confirm IDs with lost leading zeros show as conflicts, not new students, and verify Transfer history and existing attendance. Confirm mentors cannot access Sync or direct bulk transfer endpoints.
 
 ## 3. Backup and independent restore
 
