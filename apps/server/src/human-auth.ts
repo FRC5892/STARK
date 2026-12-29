@@ -14,6 +14,7 @@ import { createKioskAdmin, createKioskAuth } from './kiosk-auth.js';
 import { createStaffAdmin } from './staff-admin.js';
 import { createStudentAdmin } from './student-admin.js';
 import { createSyncAdmin } from './sync-admin.js';
+import {createSheetsScheduler} from './sheets-scheduler.js';
 import type { createDatabase } from './database.js';
 import { logServerError, requestErrors } from './server-log.js';
 
@@ -186,7 +187,8 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   router.use('/admin/attendance/reports', createAttendanceReports(db));
   router.use('/admin/enrollment',createEnrollmentAdmin(db,config.origin));
   router.use('/enrollment',createPublicEnrollment(db,config.origin));
-  router.use('/admin/sync', createSyncAdmin(db, config.origin, config.sheetsServiceAccount));
+  if(config.origin===canonicalOrigin)router.use(createSheetsScheduler(db,config.sheetsServiceAccount));
+  router.use('/admin/sync', createSyncAdmin(db, config.origin, config.sheetsServiceAccount,undefined,undefined,undefined,undefined,{}));
   router.use('/admin/students', createStudentAdmin(db, config.origin));
   router.use('/admin/kiosks', createKioskAdmin(db, config.origin));
   router.use('/kiosk', createKioskAuth(db, config.origin, config.barcodePilot, config.liveKioskRoster, config.sessionSecret, config.liveKioskAttendance));

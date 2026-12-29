@@ -41,7 +41,7 @@ async function installFixtures(context, origin, role) {
     {id:randomUUID(),label:'Backup kiosk',status:'standby',registeredAt:now(),lastSeenAt:null,revokedAt:null,activation:null,test:null},
   ];
   const securityLogs=[], kioskLogs=[], studentLogs=new Map();
-  let signedIn=true,syncDraft=null,sampleStatus=null;
+  let signedIn=true,syncDraft=null,sampleStatus=null,liveSync=null;
   const transferLogs=[];
   await context.route('**/*',async route=>{
     const request=route.request(),url=new URL(request.url()),method=request.method();
@@ -95,16 +95,35 @@ async function installFixtures(context, origin, role) {
     if(resource!=='students'&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     const body=request.postDataJSON()??{};
     if(path==='admin/sync/configuration'){
-      if(method==='GET')return reply({draft:syncDraft,publicationAvailable:false,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com',sample:sampleStatus});
+      if(method==='GET')return reply({draft:syncDraft,live:liveSync,publicationAvailable:true,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com',sample:sampleStatus});
       if(method==='PUT'){
         if((syncDraft?.revision??null)!==body.expectedRevision)return fail('stale_configuration',409);
         const {workbookUrl,seasonLabel,from,to}=body;
         if(!workbookUrl||!seasonLabel||!from||!to||from>to)return fail('invalid_input');
-        syncDraft={workbookUrl,seasonLabel,from,to,revision:(syncDraft?.revision??0)+1};
+        syncDraft={seasonId:syncDraft?.seasonId??randomUUID(),workbookUrl,seasonLabel,from,to,revision:(syncDraft?.revision??0)+1};
         sampleStatus={rosterTitle:'STARK Sample '+seasonLabel+' Roster',dailyTitle:'STARK Sample '+seasonLabel+' Daily hours',state:'idle',lastSuccessfulAt:null,error:null};
         transferLogs.unshift({id:randomUUID(),actor:actor.displayName,action:'SHEETS_DRAFT_SAVED',from,to,rowCount:null,occurredAt:now()});
-        return reply({draft:syncDraft,publicationAvailable:false,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com',sample:sampleStatus});
+        return reply({draft:syncDraft,live:liveSync,publicationAvailable:true,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com',sample:sampleStatus});
       }
+    }
+    if(path.startsWith('admin/sync/live/')&&method==='POST'){
+      const operation=path.split('/').at(-1);
+      if(operation==='audience'){
+        const selected=body.kind==='draft'?syncDraft:liveSync;
+        if(!selected||selected.seasonId!==body.seasonId||selected.revision!==body.expectedRevision)return fail('stale_configuration',409);
+        return reply({approval:{workbookId:new URL(selected.workbookUrl).pathname.split('/')[3],ownerEmail:'school.owner@example.test',members:[{email:'school.mentor@example.test',role:'reader'}]}});
+      }
+      if(operation==='activate'){
+        if(!syncDraft||syncDraft.seasonId!==body.seasonId||syncDraft.revision!==body.expectedRevision||!body.confirmSchoolApproval)return fail('stale_configuration',409);
+        liveSync={...syncDraft,revision:(liveSync?.revision??0)+1,enabled:true,state:'idle',lastSuccessfulAt:null,error:null};syncDraft=null;sampleStatus=null;
+      }else{
+        if(!liveSync||liveSync.revision!==body.expectedRevision)return fail('stale_configuration',409);
+        if(operation==='pause')liveSync={...liveSync,enabled:false,revision:liveSync.revision+1};
+        else if(operation==='resume'&&body.confirmSchoolApproval)liveSync={...liveSync,enabled:true,revision:liveSync.revision+1};
+        else if(operation==='sync'&&liveSync.enabled)liveSync={...liveSync,state:'succeeded',lastSuccessfulAt:now()};
+        else return fail('invalid_input',400);
+      }
+      return reply({live:liveSync});
     }
     if(path==='admin/sync/sample-sync'&&method==='POST'){
       if(!syncDraft||body.expectedRevision!==syncDraft.revision||body.confirmSample!==true)return fail('stale_configuration',409);

@@ -153,3 +153,93 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(page.getByRole('region',{name:'Attendance hours'})).toBeVisible();
   await expect(page.getByRole('button',{name:/Export CSV/})).toHaveCount(0);
 });
+
+test('school-approved live sync reviews exact audience before activation, and keeps sample setup independent',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await page.clock.setFixedTime(new Date('2027-01-03T08:15:00Z'));
+  const owner={id:'sync-owner',email:'owner@example.test',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
+  const serviceAccountEmail='stark-sync@fixture.iam.gserviceaccount.com';
+  const approval={workbookId:'school_fixture',ownerEmail:'school.owner@example.test',members:[{email:'school.mentor@example.test',role:'reader'},{email:'school.admin@example.test',role:'writer'}]};
+  const first={seasonId:'266cd78b-12de-4cbb-9b84-6ca04052e494',workbookUrl:'https://docs.google.com/spreadsheets/d/school_fixture/edit',seasonLabel:'2027',from:'2027-01-01',to:'2027-06-30',revision:1};
+  type Live=typeof first&{enabled:boolean;state:string;lastSuccessfulAt:string|null;error:string|null};
+  let draft:typeof first|null=first,live:Live|null=null,activation=0,manual=0,deny=true;
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:owner}}));
+  await page.route('**/api/v1/admin/students/search',r=>r.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
+  await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
+  await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[],hasMore:false}}));
+  await page.route('**/api/v1/admin/sync/configuration',r=>r.fulfill({json:{draft,live,publicationAvailable:true,serviceAccountEmail,sample:draft?{rosterTitle:'Read only - Sample roster',dailyTitle:'Read only - Sample daily hours',state:'succeeded',lastSuccessfulAt:'2026-12-27T18:00:00Z',error:null}:null}}));
+  await page.route('**/api/v1/admin/sync/live/audience',r=>{
+    const picked=r.request().postDataJSON();const selected=picked.kind==='draft'?draft:live;
+    expect(picked).toEqual({kind:picked.kind,seasonId:selected!.seasonId,expectedRevision:selected!.revision});
+    return deny?r.fulfill({status:409,json:{error:'audience_mismatch'}}):r.fulfill({json:{approval}});
+  });
+  await page.route('**/api/v1/admin/sync/live/activate',r=>{
+    expect(r.request().postDataJSON()).toEqual({seasonId:first.seasonId,expectedRevision:1,approval,confirmSchoolApproval:true,confirmFinal:false});activation++;
+    live={...first,revision:2,enabled:true,state:'idle',lastSuccessfulAt:null,error:null};draft=null;return r.fulfill({json:{live}});
+  });
+  await page.route('**/api/v1/admin/sync/live/sync',r=>{
+    expect(r.request().postDataJSON()).toEqual({expectedRevision:live!.revision});manual++;
+    live={...live!,state:manual===1?'unconfirmed':'succeeded',error:manual===1?'write_unconfirmed':null,lastSuccessfulAt:manual===1?null:'2027-01-03T08:00:00Z'};
+    return r.fulfill({json:{result:manual===1?'write_unconfirmed':'published',live}});
+  });
+  await page.route('**/api/v1/admin/sync/live/pause',r=>{
+    expect(r.request().postDataJSON()).toEqual({expectedRevision:live!.revision});live={...live!,enabled:false,revision:live!.revision+1,state:'idle'};return r.fulfill({json:{live}});
+  });
+  await page.route('**/api/v1/admin/sync/live/resume',r=>{
+    expect(r.request().postDataJSON()).toEqual({expectedRevision:live!.revision,approval,confirmSchoolApproval:true});live={...live!,enabled:true,revision:live!.revision+1};return r.fulfill({json:{live}});
+  });
+  await page.goto('/admin/?view=sync');
+  const setup=page.getByRole('region',{name:'Google Sheets setup'});
+  await expect(setup.getByText('Sample data only. Real student sync is off')).toBeVisible();
+  await setup.getByRole('button',{name:'Activate sync'}).click();
+  const dialog=page.getByRole('dialog',{name:'Activate Google Sheets sync'});
+  await expect(dialog.getByRole('alert')).toContainText('unsupported sharing');
+  expect(activation).toBe(0);
+  deny=false;await dialog.getByRole('button',{name:'Check access again'}).click();
+  await expect(dialog.getByText(approval.ownerEmail,{exact:true})).toBeVisible();
+  await expect(dialog.getByText(approval.members[0]!.email,{exact:true})).toBeVisible();
+  await expect(dialog.getByText(serviceAccountEmail,{exact:true})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Activate sync'})).toBeDisabled();
+  for(const width of [320,951]){
+    await page.setViewportSize({width,height:844});
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Live sync approval '+width+'.png',animations:'disabled'});
+    if(width===320){
+      const header=dialog.getByRole('button',{name:'Close'});const before=await header.boundingBox();
+      await dialog.getByRole('button',{name:'Activate sync'}).scrollIntoViewIfNeeded();
+      await expect(header).toBeInViewport();
+      expect((await header.boundingBox())!.y).toBe(before!.y);
+      if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Live sync approval controls 320.png',animations:'disabled'});
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await dialog.getByRole('checkbox',{name:/school has approved/}).check();
+  await expect(dialog.getByRole('button',{name:'Activate sync'})).toBeEnabled();
+  await dialog.getByRole('button',{name:'Activate sync'}).click();
+  const real=page.getByRole('region',{name:'Live Google Sheets sync'});
+  await expect(real.getByText('Active',{exact:true})).toBeVisible();
+  expect(activation).toBe(1);expect(manual).toBe(0);
+  await expect(page.getByRole('region',{name:'Next season setup'})).toBeVisible();
+  const sync=real.getByRole('button',{name:'Sync',exact:true});
+  await sync.click();await page.getByRole('dialog',{name:'Sync student data'}).getByRole('button',{name:'Sync',exact:true}).click();
+  await expect(real.getByText('Check sync',{exact:true})).toBeVisible();
+  await expect(real.getByRole('button',{name:'Pause'})).toBeDisabled();
+  await sync.click();const check=page.getByRole('dialog',{name:'Check sync'});await expect(check).toContainText('without writing again');
+  await check.getByRole('button',{name:'Sync',exact:true}).click();
+  await expect(real.getByText('Student data synced')).toBeVisible();expect(manual).toBe(2);
+  for(const width of [320,951]){
+    await page.setViewportSize({width,height:844});
+    await expect(real).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Live sync active '+width+'.png',fullPage:true,animations:'disabled'});
+  }
+  await real.getByRole('button',{name:'Pause'}).click();await page.getByRole('dialog',{name:'Pause Google Sheets sync'}).getByRole('button',{name:'Pause'}).click();
+  await expect(real.getByText('Paused',{exact:true})).toBeVisible();await expect(sync).toBeDisabled();
+  await real.getByRole('button',{name:'Resume'}).click();
+  const review=page.getByRole('dialog',{name:'Review spreadsheet access'});
+  await expect(review.getByText(approval.ownerEmail,{exact:true})).toBeVisible();
+  await review.getByRole('checkbox',{name:/school has approved/}).check();await review.getByRole('button',{name:'Approve access'}).click();
+  await expect(real.getByText('Active',{exact:true})).toBeVisible();
+});
