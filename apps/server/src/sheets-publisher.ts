@@ -1,8 +1,8 @@
-import {publishSeasonalSnapshot,snapshotMarker,type PublishTarget,type PublishResult} from './sheets-publisher-transport.js';
+import {publishSeasonalSnapshot,snapshotMarker,type PublishTarget,type PublishResult,type LiveReportContext} from './sheets-publisher-transport.js';
 import {verifyWorkbookAudience,type WorkbookAudienceApproval} from './sheets-audience.js';
 import type {SeasonalSnapshot} from './sheets-snapshot.js';
 export {snapshotMarker};
-export type {PublishTarget,PublishResult};
+export type {PublishTarget,PublishResult,LiveReportContext};
 
 // The sole synthetic fixture. Never read the real roster or attendance here.
 export function makeSampleSnapshot(from:string,to:string):SeasonalSnapshot{
@@ -34,10 +34,10 @@ export function publishSampleSnapshot(credentials:string|undefined,target:Publis
 // call this entry point for every publication, not the synthetic transport.
 // No live route or automatic job is enabled yet. Sharing can still change
 // after verification; the school must control workbook access continuously.
-export async function publishApprovedSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,
-  approval:WorkbookAudienceApproval|undefined,fetcher:typeof fetch=fetch,verifyOnly=false):Promise<PublishResult>{
+export async function publishApprovedSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot|null,
+  approval:WorkbookAudienceApproval|undefined,fetcher:typeof fetch=fetch,verifyOnly=false,report?:LiveReportContext):Promise<PublishResult>{
   if(target.layout==='stable-sample')return 'invalid_target';
   const audience=await verifyWorkbookAudience(credentials,target.workbookId,approval,fetcher);
   if(audience!=='audience_verified')return audience;
-  return publishSeasonalSnapshot(credentials,target,snapshot,fetcher,verifyOnly);
+  return publishSeasonalSnapshot(credentials,target,snapshot,fetcher,verifyOnly,false,report);
 }

@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {createHash} from 'node:crypto';
 import {getSheetsToken,sheetsServiceAccountEmail,writeScope} from './google-sheets-access.js';
 import type {AudienceResult} from './sheets-audience.js';
-import {reportIndex,sampleReportPlan,starterReportRequests,sampleTabTitles,refreshSampleIndexRequests} from './sheets-report.js';
+import {reportIndex,sampleReportPlan,starterReportRequests,sampleTabTitles,refreshSampleIndexRequests,refreshLiveIndexRequests,liveSeasonTitles,type ReportPlan} from './sheets-report.js';
 import type {SeasonalSnapshot} from './sheets-snapshot.js';
 
 // Only an authorized, serialized job may call this transport. The current
@@ -14,7 +14,7 @@ export type PublishTarget={
   // A retry of a first publish may reconcile its own exact snapshot only.
   mode:'create'|'refresh'; previousMarker?:string; marker:string;
   publishedAt:string;
-  layout?:'stable-sample';
+  layout?:'stable-sample'|'live';
 };
 export type UnconfirmedResult='write_unconfirmed'|
   'write_unconfirmed_response'|'write_unconfirmed_tabs'|'write_unconfirmed_metadata'|
@@ -33,7 +33,7 @@ const targetSchema=z.strictObject({
   workbookId:z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),seasonId:z.uuid(),
   seasonLabel:z.string().trim().min(1).max(60).refine(v=>!/[\x00-\x1f:\\\/?*\[\]]/.test(v)),
   rosterTabId:id,dailyHoursTabId:id,mode:z.enum(['create','refresh']),
-  previousMarker:marker.optional(),marker,publishedAt:z.iso.datetime(),layout:z.literal('stable-sample').optional(),
+  previousMarker:marker.optional(),marker,publishedAt:z.iso.datetime(),layout:z.enum(['stable-sample','live']).optional(),
 }).refine(v=>v.rosterTabId!==v.dailyHoursTabId&&
   (v.mode==='refresh' ? v.previousMarker!==undefined : v.previousMarker===undefined));
 const snapshotSchema=z.strictObject({
@@ -48,8 +48,8 @@ type Dataset={
   id:number; title:string; ownership:string; columns:number; rows:Cell[][];
 };
 function datasets(t:Omit<PublishTarget,'marker'>,s:SeasonalSnapshot):Dataset[]{
-  const stable=t.layout==='stable-sample';
-  const titles=stable?sampleTabTitles:{roster:t.seasonLabel+' Roster',daily:t.seasonLabel+' Daily hours'};
+  const stable=t.layout!==undefined;
+  const titles=t.layout==='live'?liveSeasonTitles(t.seasonLabel):stable?sampleTabTitles:{roster:t.seasonLabel+' Roster',daily:t.seasonLabel+' Daily hours'};
   const prefix=(headers:Cell[],description:string):Cell[][]=>[
     ...(stable?[[description]]:[]),
     ['Season',t.seasonLabel],['Season dates (from / to)',s.from,s.to],
@@ -63,7 +63,7 @@ function datasets(t:Omit<PublishTarget,'marker'>,s:SeasonalSnapshot):Dataset[]{
       rows:[...prefix(['Student ID','First name','Last name','Preferred name','Graduation year','Status'],'Read only: STARK updates this roster. Make student changes in STARK Admin.'),
         ...s.roster.map(r=>[r.studentId,r.firstName,r.lastName,r.preferredName,r.graduationYear,r.active?'Active':'Inactive'])]},
     {id:t.dailyHoursTabId,title:titles.daily,ownership:t.seasonId+':daily',columns:3,
-      rows:[...prefix(['Student ID','Date','Total hours'],'Read only: STARK updates daily totals. Use Sample Hours report to choose dates.'),
+      rows:[...prefix(['Student ID','Date','Total hours'],'Read only: STARK updates daily totals. Use '+(t.layout==='live'?'Hours report':'Sample Hours report')+' to choose dates.'),
         ...s.daily.map(r=>[r.studentId,dateSerial(r.day),r.totalMs/3_600_000])]},
   ];
 }
@@ -159,7 +159,7 @@ const addMetadata=(sheetId:number,key:string,value:string)=>({createDeveloperMet
   metadataKey:key,metadataValue:value,visibility:'PROJECT',location:{sheetId}
 }}});
 function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:string){
-  const headerRows=t.layout==='stable-sample'?5:4;
+  const headerRows=t.layout!==undefined?5:4;
   const rowCount=Math.max(d.rows.length,current?.properties.gridProperties?.rowCount??0,headerRows+1);
   const requests:unknown[]=[];
   if(!current){
@@ -190,7 +190,7 @@ function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:str
   }
   requests.push({repeatCell:{range:{sheetId:d.id,startRowIndex:headerRows-1,endRowIndex:headerRows,startColumnIndex:0,endColumnIndex:d.columns},
     cell:{userEnteredFormat:{textFormat:{bold:true}}},fields:'userEnteredFormat.textFormat.bold'}});
-  if(t.layout==='stable-sample'){
+  if(t.layout!==undefined){
     // Keep the instructions visible without allowing them to expand column A.
     requests.push({repeatCell:{range:{sheetId:d.id,startRowIndex:0,endRowIndex:1,startColumnIndex:0,endColumnIndex:1},
       cell:{userEnteredFormat:{textFormat:{bold:true},wrapStrategy:'WRAP'}},fields:'userEnteredFormat.textFormat.bold,userEnteredFormat.wrapStrategy'}});
@@ -204,20 +204,41 @@ function requestsFor(d:Dataset,current:Sheet|undefined,t:PublishTarget,email:str
 // a single atomic batch. Never adopt a user tab based on its title, delete a
 // sheet or try to repair someone else's protection. Known IDs and metadata are
 // both required. A lost response is reconciled by the exact marker on both tabs.
-export async function publishSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot,fetcher:typeof fetch=fetch,verifyOnly=false,includeSampleReport=false):Promise<PublishResult>{
+export type LiveReportContext={plan:ReportPlan;previousIndexMarker?:string};
+const validateLiveReport=(target:PublishTarget,context:LiveReportContext)=>{
+  const {plan,previousIndexMarker}=context;
+  const active=plan.seasons.filter(s=>s.state==='Active');
+  const ids=[target.rosterTabId,target.dailyHoursTabId,plan.reportId,plan.indexId];
+  return plan.live===true&&plan.stable===true&&new Set(ids).size===ids.length&&ids.every(v=>id.safeParse(v).success)&&
+    plan.reportTitle==='Hours report'&&plan.indexTitle==='Read only - Seasons'&&
+    plan.seasons.length>0&&plan.seasons.length<=100&&new Set(plan.seasons.map(s=>s.label)).size===plan.seasons.length&&
+    plan.seasons.every(s=>day.safeParse(s.from).success&&day.safeParse(s.to).success&&s.from<=s.to&&
+      (s.state==='Active'||s.state==='Archived')&&s.rosterTitle===liveSeasonTitles(s.label).roster&&s.dailyTitle===liveSeasonTitles(s.label).daily)&&
+    active.length===1&&active[0]?.label===target.seasonLabel&&plan.defaultSeason===target.seasonLabel&&
+    (previousIndexMarker===undefined?target.mode==='create'&&plan.seasons.length===1:marker.safeParse(previousIndexMarker).success);
+};
+// For real recovery, the job's committed target/marker is the authority. The
+// database may have changed since the first attempt. Verify metadata only;
+// never reconstruct a changed snapshot or blindly repeat a mutation.
+export async function publishSeasonalSnapshot(credentials:string|undefined,target:PublishTarget,snapshot:SeasonalSnapshot|null,fetcher:typeof fetch=fetch,verifyOnly=false,includeSampleReport=false,liveReport?:LiveReportContext):Promise<PublishResult>{
   if(!targetSchema.safeParse(target).success||target.seasonLabel!==target.seasonLabel.trim())return 'invalid_target';
-  if(snapshot.roster.length+(target.layout==='stable-sample'?5:4)>maxGridRows||snapshot.daily.length+(target.layout==='stable-sample'?5:4)>maxGridRows)return 'snapshot_too_large';
-  if(!snapshotSchema.safeParse(snapshot).success)return 'invalid_snapshot';
-  const roster=new Set(snapshot.roster.map(r=>r.studentId)),seen=new Set<string>();
-  if(roster.size!==snapshot.roster.length)return 'invalid_snapshot';
-  for(const r of snapshot.daily){
-    const key=r.studentId+':'+r.day;
-    if(!roster.has(r.studentId)||r.day<snapshot.from||r.day>snapshot.to||seen.has(key))return 'invalid_snapshot';
-    seen.add(key);
+  if((target.layout==='live')!==!!liveReport||liveReport&&(includeSampleReport||!validateLiveReport(target,liveReport)))return 'invalid_target';
+  const active=liveReport?.plan.seasons.find(s=>s.state==='Active');
+  if(snapshot===null&&(!verifyOnly||!active))return 'invalid_snapshot';
+  if(snapshot!==null){
+    if(snapshot.roster.length+(target.layout!==undefined?5:4)>maxGridRows||snapshot.daily.length+(target.layout!==undefined?5:4)>maxGridRows)return 'snapshot_too_large';
+    if(!snapshotSchema.safeParse(snapshot).success||active&&(snapshot.from!==active.from||snapshot.to!==active.to))return 'invalid_snapshot';
+    const roster=new Set(snapshot.roster.map(r=>r.studentId)),seen=new Set<string>();
+    if(roster.size!==snapshot.roster.length)return 'invalid_snapshot';
+    for(const r of snapshot.daily){
+      const key=r.studentId+':'+r.day;
+      if(!roster.has(r.studentId)||r.day<snapshot.from||r.day>snapshot.to||seen.has(key))return 'invalid_snapshot';
+      seen.add(key);
+    }
+    if(target.marker!==snapshotMarker(target,snapshot))return 'invalid_snapshot';
   }
-  if(target.marker!==snapshotMarker(target,snapshot))return 'invalid_snapshot';
-  const ds=datasets(target,snapshot);
-  const report=includeSampleReport?sampleReportPlan(target,snapshot):null;
+  const ds=datasets(target,snapshot??{from:active!.from,to:active!.to,roster:[],daily:[]});
+  const report=liveReport?.plan??(includeSampleReport?sampleReportPlan(target,snapshot!):null);
   const index=report?reportIndex(report):null;
   const expected=report&&index?[...ds,index,{id:report.reportId,title:report.reportTitle}]:ds;
   if(ds.some(d=>d.rows.length>maxGridRows))return 'snapshot_too_large';
@@ -263,11 +284,11 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     const checked=markerResult(sheets,targets,email,value,owners);
     return checked==='verify_owner'?'write_unconfirmed_owner':checked;
   };
-  const reportState=async(sheets:Sheet[]):Promise<'missing'|'missing_report'|'ready'|UnconfirmedResult>=>{
+  const reportState=async(sheets:Sheet[],allowPrevious=false):Promise<'missing'|'missing_report'|'ready'|'previous'|UnconfirmedResult>=>{
     if(!report||!index)return 'ready';
     const reportSheet=sheets.find(s=>s.properties.sheetId===report.reportId);
     const indexSheet=find(sheets,index);
-    if(!reportSheet&&!indexSheet&&!sheets.some(s=>sameTitle(s.properties.title,report.reportTitle)||sameTitle(s.properties.title,index.title)))return 'missing';
+    if(!reportSheet&&!indexSheet&&!sheets.some(s=>sameTitle(s.properties.title,report.reportTitle)||sameTitle(s.properties.title,index.title)))return liveReport?.previousIndexMarker?'write_unconfirmed_report':'missing';
     // The staff report is deliberately editable. Do not read/write its cells,
     // but require its original project ownership tag before considering it ours.
     if(reportSheet&&(reportSheet.properties.sheetType!=='GRID'||
@@ -278,8 +299,12 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     // can restore just the missing report. Never adopt a colliding staff tab
     // or overwrite a renamed/existing report. This is not a live-report policy.
     const result=await verify(sheets,index.marker,[index]);
-    if(result!=='published')return result;
+    if(result!=='published'){
+      if(allowPrevious&&liveReport?.previousIndexMarker&&reportSheet&&await verify(sheets,liveReport.previousIndexMarker,[index])==='published')return 'previous';
+      return result;
+    }
     if(reportSheet)return 'ready';
+    if(liveReport)return 'write_unconfirmed_report';
     return sheets.some(s=>sameTitle(s.properties.title,report.reportTitle))?'write_unconfirmed_report':'missing_report';
   };
   const before=await read();
@@ -290,11 +315,12 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
     const state=await reportState(before);
     // An interrupted job created on a prior release could have no report.
     // No write is permitted during recovery. A later refresh installs it.
-    return state==='ready'||state==='missing'||state==='missing_report'?'published':state;
+    return state==='ready'||!liveReport&&(state==='missing'||state==='missing_report')?'published':state==='previous'||state==='missing'||state==='missing_report'?'write_unconfirmed_report':state;
   }
-  const state=await reportState(before);
-  if(state!=='ready'&&state!=='missing'&&state!=='missing_report')return state==='write_unconfirmed_owner'?'owner_verification_unavailable':'target_conflict';
+  const state=await reportState(before,true);
+  if(state!=='ready'&&state!=='missing'&&state!=='missing_report'&&state!=='previous')return state==='write_unconfirmed_owner'?'owner_verification_unavailable':'target_conflict';
   if(verification==='published'&&state==='ready')return 'published';
+  if(verification==='published'&&state==='previous')return 'target_conflict';
   if(target.mode==='create'){
     if(verification!=='published'&&ds.some(d=>before.some(s=>s.properties.sheetId===d.id||sameTitle(s.properties.title,d.title))))return 'target_conflict';
   }else {
@@ -306,7 +332,12 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
   if(report&&(state==='missing'||state==='missing_report'))requests.push(...starterReportRequests(report,email,state==='missing'));
   // A stable sample index is protected and refreshed together with the raw
   // data, including whenever the configuration dates change.
-  if(report?.stable&&index&&state!=='missing')requests.push(...refreshSampleIndexRequests(report));
+  if(report?.stable&&!liveReport&&index&&state!=='missing')requests.push(...refreshSampleIndexRequests(report));
+  if(liveReport&&index&&state==='previous'){
+    const current=find(before,index)!;
+    if(current.properties.gridProperties!.rowCount>maxGridRows)return 'snapshot_too_large';
+    requests.push(...refreshLiveIndexRequests(liveReport.plan,current.properties.gridProperties!.rowCount,appMetadata(current,markerKey)[0]!.metadataId));
+  }
   const body=JSON.stringify({requests,includeSpreadsheetInResponse:false});
   if(Buffer.byteLength(body)>maxRequestBytes)return 'snapshot_too_large';
   try{
@@ -323,5 +354,5 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
   const verified=await verify(after,target.marker);
   if(verified!=='published')return verified;
   const finalReport=await reportState(after);
-  return finalReport==='ready'?'published':finalReport==='missing'||finalReport==='missing_report'?'write_unconfirmed_report':finalReport;
+  return finalReport==='ready'?'published':finalReport==='missing'||finalReport==='missing_report'||finalReport==='previous'?'write_unconfirmed_report':finalReport;
 }

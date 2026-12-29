@@ -5,7 +5,8 @@ import type {SeasonalSnapshot} from './sheets-snapshot.js';
 type Value=string|number|{formula:string};
 export type ReportSeason={label:string;from:string;to:string;rosterTitle:string;dailyTitle:string;state:'Sample'|'Active'|'Archived'};
 export const sampleTabTitles={roster:'Read only - Sample roster',daily:'Read only - Sample daily hours',index:'Read only - Sample seasons',report:'Sample Hours report'};
-export type ReportPlan={stable?:boolean;reportId:number;reportTitle:string;indexId:number;indexTitle:string;ownership:string;seasons:ReportSeason[];defaultSeason:string};
+export type ReportPlan={stable?:boolean;live?:boolean;reportId:number;reportTitle:string;indexId:number;indexTitle:string;ownership:string;seasons:ReportSeason[];defaultSeason:string};
+export const liveSeasonTitles=(label:string)=>({roster:'Read only - '+label+' Roster',daily:'Read only - '+label+' Daily hours'});
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
 const serial=(day:string)=>Date.parse(day+'T00:00:00Z')/86_400_000+25569;
 const quote=(s:string)=>"'"+s.replaceAll("'","''")+"'";
@@ -26,11 +27,22 @@ export function sampleReportPlan(t:PublishTarget,s:SeasonalSnapshot):ReportPlan{
     ownership:t.seasonId+':report-v1',defaultSeason:t.seasonLabel,
     seasons:[{label:t.seasonLabel,from:s.from,to:s.to,rosterTitle:stable?sampleTabTitles.roster:t.seasonLabel+' Roster',dailyTitle:stable?sampleTabTitles.daily:t.seasonLabel+' Daily hours',state:'Sample'}]};
 }
+// The real workbook has one persistent, staff-editable report and one
+// protected season index, independent of season names and dates. A different
+// connection never adopts an existing report or archive by title.
+export function liveReportPlan(connectionId:string,seasons:ReportSeason[],defaultSeason:string):ReportPlan{
+  const makeId=(kind:string)=>(parseInt(digest('stark-live-report-v1:'+connectionId+':'+kind).slice(0,8),16)&0x7fffffff)||1;
+  const reportId=makeId('report'),indexId=makeId('index');
+  if(reportId===indexId)throw new Error('Report identity collision');
+  const ordered=[...seasons].sort((a,b)=>a.from.localeCompare(b.from)||a.label.localeCompare(b.label,'en'));
+  return {stable:true,live:true,reportId,indexId,reportTitle:'Hours report',indexTitle:'Read only - Seasons',
+    ownership:connectionId+':live-report-v1',seasons:ordered,defaultSeason};
+}
 export function reportIndex(plan:ReportPlan){
-  const rows: (string|number)[][]=[...(plan.stable?[['Read only: STARK updates season dates and tab references. Enter reporting dates on Sample Hours report.']]:[]),['Season','From','To','Roster tab','Daily hours tab','State'],
+  const rows: (string|number)[][]=[...(plan.stable?[['Read only: STARK updates season dates and tab references. Enter reporting dates on '+(plan.live?'Hours report':'Sample Hours report')+'.']]:[]),['Season','From','To','Roster tab','Daily hours tab','State'],
     ...plan.seasons.map(s=>[s.label,serial(s.from),serial(s.to),s.rosterTitle,s.dailyTitle,s.state])];
   return {id:plan.indexId,title:plan.indexTitle,ownership:plan.ownership+':index',columns:6,rows,
-    marker:digest(JSON.stringify([plan.ownership,plan.indexId,plan.indexTitle,plan.stable?'stable-sample-index-v1':rows]))};
+    marker:digest(JSON.stringify([plan.ownership,plan.indexId,plan.indexTitle,plan.stable&&!plan.live?'stable-sample-index-v1':rows]))};
 }
 const dateFormat={numberFormat:{type:'DATE',pattern:'yyyy-mm-dd'}};
 const numberFormat={numberFormat:{type:'NUMBER',pattern:'0.00'}};
@@ -49,7 +61,7 @@ const dateValidation=(id:number)=>({setDataValidation:{range:range(id,2,4,1,2),r
 export function starterReportRequests(plan:ReportPlan,email:string,includeIndex=true){
   const index=reportIndex(plan),ir=quote(index.title),id=plan.reportId;
   const firstIndexRow=plan.stable?3:2,firstDataRow=plan.stable?6:5;
-  const lookup=(column:number)=>`VLOOKUP($B$2,${ir}!$A$${firstIndexRow}:$F${plan.stable?'$'+firstIndexRow:''},${column},FALSE)`;
+  const lookup=(column:number)=>`VLOOKUP($B$2,${ir}!$A$${firstIndexRow}:$F${plan.stable&&!plan.live?'$'+firstIndexRow:''},${column},FALSE)`;
   const indirect=(column:number,ref:string)=>`INDIRECT("'"&SUBSTITUTE(${lookup(column)},"'","''")&"'!${ref}")`;
   const roster=indirect(4,`A${firstDataRow}:F`),daily=indirect(5,`A${firstDataRow}:C`),dailyDates=indirect(5,`B${firstDataRow}:B`);
   const status=`=IF(OR($B$2="",IFERROR(ISNA(${lookup(2)}),TRUE)),"Choose a listed season",IFERROR(IF(AND(ISNUMBER($B$3),ISNUMBER($B$4),$B$3=INT($B$3),$B$4=INT($B$4),$B$3<=$B$4,$B$3>=${lookup(2)},$B$4<=${lookup(3)}),"Ready","Choose valid dates within the season"),"Choose valid dates within the season"))`;
@@ -79,7 +91,7 @@ export function starterReportRequests(plan:ReportPlan,email:string,includeIndex=
     addSheet(id,plan.reportTitle,1000,7,8),
     metadata(id,'stark.season.dataset',plan.ownership+':report'),
     rowsRequest(id,reportRows),
-    {setDataValidation:{range:range(id,1,2,1,2),rule:{condition:{type:'ONE_OF_RANGE',values:[{userEnteredValue:`=${ir}!$A$${firstIndexRow}:$A${plan.stable?'$'+firstIndexRow:''}`}]},strict:true,showCustomUi:true}}},
+    {setDataValidation:{range:range(id,1,2,1,2),rule:{condition:{type:'ONE_OF_RANGE',values:[{userEnteredValue:`=${ir}!$A$${firstIndexRow}:$A${plan.stable&&!plan.live?'$'+firstIndexRow:''}`}]},strict:true,showCustomUi:true}}},
     dateValidation(id),
     format(range(id,2,4,1,2),dateFormat,'userEnteredFormat.numberFormat'),
     format(range(id,8,1000,0,1),textFormat,'userEnteredFormat.numberFormat'),
@@ -97,4 +109,17 @@ export function starterReportRequests(plan:ReportPlan,email:string,includeIndex=
 export function refreshSampleIndexRequests(plan:ReportPlan){
   const index=reportIndex(plan);
   return [rowsRequest(index.id,index.rows)];
+}
+
+// Rewrite only the owned protected lookup, clearing obsolete rows. Keep the
+// staff-authored report, selected season, dates and custom formulas untouched.
+export function refreshLiveIndexRequests(plan:ReportPlan,rowCount:number,markerMetadataId:number){
+  const index=reportIndex(plan);
+  const nextRows=Math.max(rowCount,index.rows.length);
+  return [
+    ...(nextRows!==rowCount?[{updateSheetProperties:{properties:{sheetId:index.id,gridProperties:{rowCount:nextRows}},fields:'gridProperties.rowCount'}}]:[]),
+    {updateCells:{range:range(index.id,0,nextRows,0,index.columns),rows:index.rows.map(row=>({values:row.map(cell)})),fields:'userEnteredValue'}},
+    {updateDeveloperMetadata:{dataFilters:[{developerMetadataLookup:{metadataId:markerMetadataId}}],developerMetadata:{metadataValue:index.marker},fields:'metadataValue'}},
+    format(range(index.id,2,nextRows,1,3),dateFormat,'userEnteredFormat.numberFormat'),
+  ];
 }
