@@ -33,12 +33,8 @@ function ReportsTable({rows,showLastAttended,range,maxTotalMs}:{rows:ReportRow[]
       <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Hours</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end">
-        <Flex direction="column" align="end" gap="1">
-          <Text wrap="nowrap">Total</Text>
-          {maxTotalMs!==null&&<Text color="gray" size="1" weight="regular" wrap="nowrap">Max: {formatHours(maxTotalMs)} h</Text>}
-        </Flex>
-      </Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total</Text></Table.ColumnHeaderCell>
+      {maxTotalMs!==null&&<Table.ColumnHeaderCell><Text color="gray" size="1" weight="regular" wrap="nowrap">Scale: 0–{formatHours(maxTotalMs)} h</Text></Table.ColumnHeaderCell>}
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Missed checkouts</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Actions</Table.ColumnHeaderCell>
@@ -50,10 +46,8 @@ function ReportsTable({rows,showLastAttended,range,maxTotalMs}:{rows:ReportRow[]
       </Flex>:<Text weight="bold">{row.studentName}</Text>}</Table.RowHeaderCell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>
-      <Table.Cell justify="end">{maxTotalMs!==null?<Grid columns="auto 1fr" align="center" gap="3">
-        <RelativeValueBar value={row.totalMs} max={maxTotalMs}/>
-        <Text align="right" weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text>
-      </Grid>:<Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text>}</Table.Cell>
+      <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
+      {maxTotalMs!==null&&<Table.Cell><RelativeValueBar value={row.totalMs} max={maxTotalMs}/></Table.Cell>}
       <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
       <Table.Cell><Participation row={row}/></Table.Cell>
       <Table.Cell justify="end"><AttendanceHistoryButton studentId={row.id} studentName={row.studentName} range={range}/></Table.Cell>
