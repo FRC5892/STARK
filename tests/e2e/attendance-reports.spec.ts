@@ -64,7 +64,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
-    if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Missed checkouts','Participation']);
+    if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Missed checkouts','Participation','Actions']);
     const item=width<900?'listitem':'row';
     const entry=list.getByRole(item).filter({hasText:'Avery Example'});
     await expect(entry).toContainText('2 meetings · 3 sessions');
@@ -78,6 +78,23 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     // Filtering and paging share behavior across widths; keep the flow on
     // one card and one table layout, and layout/formatting on every width.
     if(width!==390&&width!==951)return;
+    await page.route('**/api/v1/admin/attendance/reports/students/avery/history?*',route=>{
+      const p=new URL(route.request().url()).searchParams;
+      expect(p.get('from')).toBe('2026-12-01');expect(p.get('to')).toBe('2026-12-31');
+      return route.fulfill({json:{logs:[{id:'session',meetingDay:'2026-12-18',checkInAt:'2026-12-18T21:00:00Z',checkOutAt:'2026-12-18T22:00:00Z',totalMs:3600000,status:'completed'}],hasMore:p.get('page')==='1'}});
+    });
+    const history=entry.getByRole('button',{name:'Attendance history for Avery Example'});
+    await history.click();
+    const dialog=page.getByRole('dialog',{name:'Avery Example'});
+    await expect(dialog.getByText('Dec 18, 2026',{exact:true})).toBeVisible();
+    await expect(dialog.getByText('3:00 PM',{exact:true})).toBeVisible();
+    await expect(dialog.getByText('4:00 PM',{exact:true})).toBeVisible();
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/attendance-history-${width}.png`,animations:"disabled"});
+    await dialog.getByRole('button',{name:'Next'}).click();
+    await expect(dialog.getByText('Page 2')).toBeVisible();
+    await dialog.getByRole('button',{name:'Close'}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(history).toBeFocused();
     await report.getByRole('button',{name:'Next'}).click();
     await expect(report.getByText('Page 2',{exact:true})).toBeVisible();
     await expect(list.getByRole(item).filter({hasText:'Sage Example'})).toBeVisible();

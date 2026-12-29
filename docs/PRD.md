@@ -42,7 +42,7 @@ The repository implements the following workflows:
 - Student roster, CSV preview/import/export, temporary QR enrollment and enrollment review.
 - Paired kiosks, independent activation, isolated Test mode, barcode and keypad attendance, and current-day presence.
 - Prior-day missing-checkout approvals/dismissals with audit.
-- Date-range Hours reports and CSV export; System Admin-only reporting API preview.
+- Date-range Hours reports, individual attendance history and System Admin-only CSV export.
 
 The regular attendance path is available for local testing. The standard hosted build still gates official attendance and live classroom roster access; Test mode is available independently. The hosted attendance launch is a separate release decision, after hardware and school-network acceptance. This distinction matters: pairing or a green Active badge does not mean official attendance is enabled.
 
@@ -50,7 +50,7 @@ Admin and Enrollment are mobile-first with light/dark themes; Kiosk uses a high-
 
 ## Out of scope / later enhancements
 
-- [Direct Google Sheets integration](GOOGLE_SHEETS_PRD.md), named overlapping reporting periods and hour targets, checkout progress, individual session drill-down, and more advanced reports.
+- [Direct Google Sheets integration](GOOGLE_SHEETS_PRD.md), personal checkout hours and more advanced reporting in Google Sheets.
 - Team-generated IDs, bulk roster changes and school information-system integration. Current students generally have school-issued IDs.
 - General attendance corrections, forgotten check-in entry and changes to completed attendance or previous review decisions (see §7).
 - Student accounts, public attendance reporting, public QR/mobile attendance, new offline scans and a full offline sync engine.
@@ -86,7 +86,7 @@ A meeting is one calendar day in the team timezone (`America/Chicago`). A studen
 
 ## Individual checkout progress
 
-Planned, not implemented: after checkout, show only that student's approved hours, target, remaining hours and requirement-met status for selected active reporting periods. A new scan replaces the display. No public progress lookup or ranking.
+Planned: after checkout, show only the student’s own credited attendance hours. Clearly label the time range. A new scan replaces the display. No public progress lookup, targets, eligibility status or ranking.
 
 ## Physical installation
 
@@ -175,7 +175,7 @@ Mentors open named sessions (1–24 hours, default 24), share a QR or URL, repla
 
 Hours, Pending and Students are primary tabs. System Admins also have Settings, with Users, Kiosks and Sync. The visible tab is preserved on reload. Persist non-sensitive Hours dates, sorting and hour ranges and Student status/sort preferences per account. Keep student search text in the browser session only and clear it when access ends or identity/role changes. Mask student IDs in paged list views; load the complete detail only when an authorized mentor opens an individual student. Lock private Admin content after 15 minutes without identity verification. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
 
-Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. A dedicated real-time Admin presence dashboard and individual session history remain future work.
+Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. The Hours card and table row offer History for the applied date range: paged sessions, Central check-in/out times, exact credited totals rounded only for display, and status (including zero-credit missed or dismissed sessions). This is read-only. A dedicated real-time Admin presence dashboard remains future work.
 
 ## Google Sheets integration (planned)
 
@@ -195,11 +195,11 @@ Implemented:
 - Show actual elapsed hours, reviewed hours, total, pending checkout count and meeting/session participation. Export all students for the applied date range, regardless of the display filters, sort or page.
 - Pending queue and decision audit; roster change, enrollment, security and kiosk activity audits.
 
-Future: named-period reports, detailed daily/session and exception reports, source-specific audit exports and [Google Sheets reports](GOOGLE_SHEETS_PRD.md). Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the common attendance transaction retains its existing kiosk source tag. The keypad review changes do not alter source attribution; a separate source tag can be added if audit reporting needs it. No need to show device attribution in daily lists until useful.
+Custom date-range reporting and eligibility targets belong in [Google Sheets reports](GOOGLE_SHEETS_PRD.md). Admin Hours provides casual total-hours filters and read-only individual sessions. Source-specific audit exports are deferred. Capture kiosk identifiers on each attendance request. Distinct barcode/manual source attribution remains an implementation gap: the common attendance transaction retains its existing kiosk source tag. The keypad review changes do not alter source attribution; a separate source tag can be added if audit reporting needs it. No need to show device attribution in daily lists until useful.
 
 ## Reporting periods and thresholds
 
-Planned, not implemented. Let mentors define overlapping inclusive date ranges and a common optional hour target. Calculate progress from attendance; never reset or rewrite the attendance data when a period changes. Select active periods and display order for kiosk checkout progress. Report approved totals, remaining hours (at least zero) and met status, using unrounded totals. Keep historical periods accessible. Hours are a participation indicator, not the full eligibility decision. Audit period and threshold changes. Never display relative student rankings on the kiosk.
+Custom reporting periods, thresholds and eligibility calculations are school-admin responsibilities in the approved Google workbook. STARK remains the authoritative attendance source; its Hours tab supports date ranges and minimum/maximum credited-hour filters for casual checks. Do not add target configuration or eligibility judgments to STARK. Hours are a participation indicator, not the full eligibility decision. Never display relative student rankings on the kiosk.
 
 # 9. Technical architecture
 
@@ -229,7 +229,7 @@ Keep UI, request persistence, transport and attendance rules separate. Preserve 
 
 # 10. Data model (initial proposal)
 
-The model centers on permanent student identities, attendance events and sessions, immutable review decisions, users and sessions, paired devices and activations, scan requests, and enrollment sessions/submissions. Roster and security changes are audited. Test attendance is isolated. See [Architecture](ARCHITECTURE.md) for the implemented schema; named reporting periods and threshold configuration are future entities.
+The model centers on permanent student identities, attendance events and sessions, immutable review decisions, users and sessions, paired devices and activations, scan requests, and enrollment sessions/submissions. Roster and security changes are audited. Test attendance is isolated. See [Architecture](ARCHITECTURE.md) for the implemented schema.
 
 # 11. Security, privacy, and auditability
 
@@ -264,7 +264,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 - Validate network access at school, Google OAuth and handheld scanner/keypad on the actual Pi. The school network is not currently available for acceptance.
 - Confirm roster import source and retention/access policy; start fresh with no historical attendance migration. Old attendance import requires separate reconciliation if ever needed.
 - Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence.
-- Confirm future reporting periods/targets. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the integration's open decisions and school approval gates.
+- Reporting periods and targets belong in Google Sheets. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the integration's open decisions and school approval gates.
 - General attendance corrections remain deferred pending a specific operational need.
 
 # 14. Phased delivery plan
@@ -276,7 +276,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 | Enrollment | Temporary sessions, review, sharing and audit implemented. |
 | Attendance administration | Pending decisions, Hours and CSV implemented. |
 | Pilot and official launch | Hardware, school-network, restoration and local end-to-end acceptance remain. |
-| Later reporting and integration | [Google Sheets sync](GOOGLE_SHEETS_PRD.md), reporting periods, targets and checkout progress planned. |
+| Later reporting and integration | [Google Sheets sync](GOOGLE_SHEETS_PRD.md), personal checkout hours planned; targets and custom reports stay in Sheets. |
 
 # 15. Acceptance criteria
 
@@ -291,7 +291,7 @@ Use synthetic records and an isolated database unless the school explicitly appr
 - Verify identical UUID retries after lost responses commit only once; reject mismatched reuse; recover requests after reload/reconnect and never report false success. Test late old-activation requests and midnight boundaries.
 - Verify role permissions, sign-in expiry, deactivation, last-admin protection, pairing expiry, persistent tokens, independent activation and revocation. Deny anonymous attendance, disabled devices and unauthenticated report access.
 - Confirm Pi and mobile layouts, real scanner response, full-meeting reliability, independent backup operation, offline shell recovery and no camera permissions. Restore a disposable database backup and check actual release readiness.
-- Before enabling future integrations, meet the acceptance criteria in the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md). Test period calculations and checkout progress only when implemented.
+- Before enabling future integrations, meet the acceptance criteria in the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md). Test personal checkout hours when implemented; target calculations remain in Sheets.
 
 # Appendix A. Terminology
 
