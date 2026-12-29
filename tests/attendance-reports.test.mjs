@@ -65,7 +65,8 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     const result=await get(query);
     assert.equal(result.status,200,await result.clone().text());
     assert.equal(result.headers.get('cache-control'),'no-store');
-    const {students:rows}=await result.json();
+    const {students:rows,maxTotalMs}=await result.json();
+    assert.equal(maxTotalMs,7_235_801);
     const forStudent=(id)=>rows.find(row=>row.id===id);
     assert.deepEqual(forStudent(sage.id),{id:sage.id,studentName:'Sage Report Fixture',
       completedMs:35_801,approvedMs:7_200_000,pendingCount:1,totalMs:7_235_801,meetingCount:4,sessionCount:5,lastAttendedDay:'2026-12-19'});
@@ -175,11 +176,16 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     await closed(zed.id,'2026-12-18','2026-12-18T21:00:00.000Z',10_800_000);
     const defaultFirst=await filtered('');
     assert.ok(!defaultFirst.students.some(row=>row.id===zed.id));
+    assert.equal(defaultFirst.maxTotalMs,10_800_000);
     const highest=await filtered('&sort=total-desc');
     assert.deepEqual(highest.students.slice(0,3).map(row=>row.id),[zed.id,sage.id,robin.id]);
     assert.equal(highest.hasMore,true);
     const highestNext=await filtered('&sort=total-desc&page=2');
     assert.equal(highestNext.hasMore,false);
+    assert.equal(highestNext.maxTotalMs,10_800_000);
+    assert.equal((await filtered('&maxHours=2.01')).maxTotalMs,7_235_801);
+    assert.equal((await filtered('&maxHours=0')).maxTotalMs,0);
+    assert.equal((await filtered('&search=NoSuchStudent')).maxTotalMs,0);
     assert.equal(new Set([...highest.students,...highestNext.students].map(row=>row.id)).size,students.length);
     const lowest=await filtered('&sort=total-asc&page=2');
     assert.equal(lowest.students.at(-1).id,zed.id);

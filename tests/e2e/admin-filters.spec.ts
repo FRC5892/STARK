@@ -27,7 +27,7 @@ test('Admin restores the last applied filters per screen and per account',async(
   await sort.click();
   await page.getByRole('option',{name:'Graduation year',exact:true}).click();
 
-  await nav.getByRole('link',{name:'Hours',exact:true}).click();
+  await nav.getByRole('link',{name:'Attendance',exact:true}).click();
   await from.fill('2026-11-01');
   await to.fill('2026-11-30');
   const applied=page.waitForRequest(req=>new URL(req.url()).pathname.endsWith('/attendance/reports')&&new URL(req.url()).searchParams.get('to')==='2026-11-30');
@@ -44,7 +44,7 @@ test('Admin restores the last applied filters per screen and per account',async(
   await expect(search).toHaveValue('Synthetic');
   await expect(status).toHaveText('Inactive');
   await expect(sort).toHaveText('Graduation year');
-  await nav.getByRole('link',{name:'Hours',exact:true}).click();
+  await nav.getByRole('link',{name:'Attendance',exact:true}).click();
   await expect(from).toHaveValue('2026-11-01');
   await expect(to).toHaveValue('2026-11-30');
   await expect(page.getByRole('button',{name:'Apply',exact:true})).toBeDisabled();
@@ -71,7 +71,7 @@ test('Admin ignores invalid stored filters and works when saving filter settings
   await page.reload();
   await expect(page.getByRole('combobox',{name:'Status'})).toHaveText('Active');
   await expect(page.getByRole('combobox',{name:'Sort by'})).toHaveText('Last name');
-  await page.getByRole('link',{name:'Hours',exact:true}).click();
+  await page.getByRole('link',{name:'Attendance',exact:true}).click();
   await expect(page.getByLabel('From',{exact:true})).toHaveValue('2026-12-01');
 
   await page.addInitScript(()=>{

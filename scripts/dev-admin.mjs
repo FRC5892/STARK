@@ -88,7 +88,7 @@ async function installFixtures(context, origin, role) {
         const order=(a.lastAttendedDay??'').localeCompare(b.lastAttendedDay??'');
         return (sort==='date-desc'?-order:order)||a.studentName.localeCompare(b.studentName);
       });
-      return reply({students:rows,hasMore:false});
+      return reply({students:rows,hasMore:false,maxTotalMs:Math.max(0,...rows.map(row=>row.totalMs))});
     }
     if(path==='admin/enrollment/sessions/open'&&method==='GET')return reply({sessions:[],pendingReviewCount:0});
     if(path==='admin/enrollment/sessions'&&method==='GET')return reply({sessions:[],pending:[],activity:[]});
@@ -242,7 +242,7 @@ async function checkPreview(page, role) {
   await dialog.getByLabel('Last name',{exact:true}).fill('Fixture');
   await dialog.getByRole('button',{name:'Add',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Morgan Fixture (••••0777)'})).toBeVisible();
-  const reports=page.getByRole('link',{name:'Hours',exact:true});
+  const reports=page.getByRole('link',{name:'Attendance',exact:true});
   await expect(reports).toHaveAttribute('href','/admin/?view=reports');
   await reports.click();
   await expect(page.getByRole('region',{name:'Attendance hours'}).getByText('Taylor Sample',{exact:true})).toBeVisible();

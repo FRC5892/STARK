@@ -45,7 +45,8 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
       coalesce(t.pending_count,0)::text AS "pendingCount",
       coalesce(t.meeting_count,0)::text AS "meetingCount",
       coalesce(t.session_count,0)::text AS "sessionCount",
-      coalesce(t.last_attended_day,'') AS "lastAttendedDay"
+      coalesce(t.last_attended_day,'') AS "lastAttendedDay",
+      max(coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0)) OVER ()::text AS "maxTotalMs"
     FROM students u
     LEFT JOIN totals t ON t.student_id = u.id
     WHERE (u.active OR t.student_id IS NOT NULL)
@@ -72,14 +73,15 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
     LIMIT NULLIF(${page===null?0:pageSize+1},0) OFFSET ${page===null?0:(page-1)*pageSize}
   `.returnsRow({id:'pg/text@1',externalId:'pg/text@1',firstName:'pg/text@1',lastName:'pg/text@1',preferredName:'pg/text@1',
     completedMs:'pg/text@1',approvedMs:'pg/text@1',pendingCount:'pg/text@1',
-    meetingCount:'pg/text@1',sessionCount:'pg/text@1',lastAttendedDay:'pg/text@1'}).build());
+    meetingCount:'pg/text@1',sessionCount:'pg/text@1',lastAttendedDay:'pg/text@1',maxTotalMs:'pg/text@1'}).build());
   const students=(page===null?rows:rows.slice(0,pageSize)).map(row=>{
     const completedMs=Number(row.completedMs),approvedMs=Number(row.approvedMs);
     return {id:row.id,studentName:adminStudentLabel(row),completedMs,approvedMs,
       pendingCount:Number(row.pendingCount),meetingCount:Number(row.meetingCount),
       sessionCount:Number(row.sessionCount),totalMs:completedMs+approvedMs,lastAttendedDay:row.lastAttendedDay||null};
   });
-  return {students,hasMore:page!==null&&rows.length>pageSize};
+  // The window aggregate is evaluated after filters and before pagination.
+  return {students,hasMore:page!==null&&rows.length>pageSize,maxTotalMs:Number(rows[0]?.maxTotalMs??0)};
 }
 
 function attendanceHoursHandler(db:Database,clock=()=>new Date()):express.RequestHandler {

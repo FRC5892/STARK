@@ -34,11 +34,11 @@ npx playwright install chromium
 npm run dev:full-stack
 ```
 
-Keep port 3000 free. The sandbox opens independent System Admin, Mentor and unpaired kiosk browser windows. It starts the real app and a freshly migrated, disposable PostgreSQL 17 database. Pair and activate the kiosk to test regular check-in, checkout, keypad entry, enrollment review, Pending and Hours with synthetic data. Edits persist across reloads and are discarded when the sandbox stops.
+Keep port 3000 free. The sandbox opens independent System Admin, Mentor and unpaired kiosk browser windows. It starts the real app and a freshly migrated, disposable PostgreSQL 17 database. Pair and activate the kiosk to test regular check-in, checkout, keypad entry, enrollment review, Pending and Attendance with synthetic data. Edits persist across reloads and are discarded when the sandbox stops.
 
 The local harness simulates only Google's provider exchange; sessions, authorization, pairing and persistence use the real app. It binds to loopback, blocks external browser requests and doesn't use your production database or .env. Close the windows or press Ctrl+C to stop and clean up.
 
-Run `npm run dev:full-stack -- --check` for the headless attendance, roster, Pending and Hours smoke test.
+Run `npm run dev:full-stack -- --check` for the headless attendance, roster, Pending and Attendance smoke test.
 
 ### Host-run app with a dev OAuth client
 

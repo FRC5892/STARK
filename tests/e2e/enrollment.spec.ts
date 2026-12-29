@@ -359,7 +359,7 @@ test('Enrollment deep link replaces and closes a session through guarded confirm
   await expect(sessions.getByText('3 enrolled',{exact:true})).toBeVisible();
   await expect(sessions.getByRole('button',{name:'Share enrollment'})).toHaveCount(0);
   expect(closes).toBe(1);
-  await page.getByRole('link',{name:'Hours',exact:true}).click();
+  await page.getByRole('link',{name:'Attendance',exact:true}).click();
   await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(section.getByRole('radio',{name:'Roster'})).toBeChecked();
 });
