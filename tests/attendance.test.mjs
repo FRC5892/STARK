@@ -220,3 +220,53 @@ test('official manual confirmation is identity-only, scope-bound and follows the
     }finally{await cleanup.end();await db.close();}
   }
 });
+
+test('keypad review looks the same for unknown, unnamed and inactive IDs and only shows a name for named students',async()=>{
+  assert.ok(process.env.DATABASE_URL,'Use a disposable test database');
+  const {previewKioskManual,recordKioskManual}=await import('../apps/server/dist/kiosk-manual.js');
+  const db=createDatabase(process.env.DATABASE_URL), cleanup=new Pool({connectionString:process.env.DATABASE_URL});
+  const {User,KioskDevice,KioskActivation,Student}=db.orm.public;
+  const hashes=[randomUUID()], first=randomInt(1000000,9999995);
+  const [namedId,unknownId,unnamedId,inactiveId,movedId]=[0,1,2,3,4].map(n=>String(first+n));
+  const ids=[namedId,unknownId,unnamedId,inactiveId,movedId];
+  const base=new Date('2026-12-22T18:00:00Z'), at=n=>()=>new Date(base.getTime()+n*1000);
+  let actor;
+  try{
+    actor=await User.create({email:randomUUID()+'@example.test',role:'SYSTEM_ADMIN'});
+    const device=await KioskDevice.create({label:'Synthetic active',credentialHash:hashes[0],registeredById:actor.id});
+    const activation=await KioskActivation.create({deviceId:device.id,openSlot:'active',openedAt:at(-20)(),openedById:actor.id});
+    await Student.create({externalId:namedId,firstName:'Casey',lastName:'Sample',createdAt:at(-20)(),updatedAt:at(-20)()});
+    await Student.create({externalId:unnamedId,createdAt:at(-20)(),updatedAt:at(-20)()});
+    await Student.create({externalId:inactiveId,firstName:'Synthetic',lastName:'Inactive',active:false,createdAt:at(-20)(),updatedAt:at(-20)()});
+    const review=id=>previewKioskManual(db,hashes[0],{activationId:activation.id,externalId:id},true,at(0));
+    const [named,unknown,unnamed,inactive]=await Promise.all(ids.slice(0,4).map(review));
+    const shape=r=>({keys:Object.keys(r).sort(),length:r.confirmation.length,expiresAt:r.expiresAt});
+    assert.equal(named.studentName,'Casey Sample');
+    for(const r of [unknown,unnamed,inactive]){
+      assert.equal(r.studentName,null);
+      assert.deepEqual(shape(r),shape(unknown));
+    }
+    assert.deepEqual(shape(named),shape(unknown));
+    for(const r of [named,unknown,unnamed,inactive])assert.match(r.confirmation,/^v2\.[A-Za-z0-9_-]+$/);
+    // The opaque confirmation still binds the reviewed identity on the official path.
+    const commit=(id,r)=>({activationId:activation.id,externalId:id,requestId:r.requestId,confirmation:r.confirmation,capturedAt:at(1)().toISOString()});
+    assert.deepEqual(await recordKioskManual(db,hashes[0],commit(unknownId,unnamed),true,at(1)),{outcome:'manual_changed'});
+    assert.equal((await recordKioskManual(db,hashes[0],commit(unnamedId,unnamed),true,at(1))).outcome,'checked_in');
+    // A review bound to one roster record cannot be confirmed against a replacement record.
+    const again=await review(namedId);
+    await Student.where({externalId:namedId}).updateFirst({externalId:movedId});
+    await Student.create({externalId:namedId,firstName:'Casey',lastName:'Sample',createdAt:at(-20)(),updatedAt:at(-20)()});
+    assert.deepEqual(await recordKioskManual(db,hashes[0],commit(namedId,again),true,at(1)),{outcome:'manual_changed'});
+    assert.deepEqual(await recordKioskManual(db,hashes[0],commit(inactiveId,inactive),true,at(1)),{outcome:'inactive_student'});
+  }finally{
+    try{
+      await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT id FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[])))',[hashes]);
+      await cleanup.query('DELETE FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[]))',[hashes]);
+      await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id=ANY($1::text[]))',[ids]);
+      await cleanup.query('DELETE FROM students WHERE external_id=ANY($1::text[])',[ids]);
+      await cleanup.query('DELETE FROM kiosk_activations WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[]))',[hashes]);
+      await cleanup.query('DELETE FROM kiosk_devices WHERE credential_hash=ANY($1::text[])',[hashes]);
+      if(actor)await cleanup.query('DELETE FROM users WHERE id=$1',[actor.id]);
+    }finally{await cleanup.end();await db.close();}
+  }
+});
