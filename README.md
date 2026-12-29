@@ -10,7 +10,7 @@ STARK helps FIRST Robotics Competition teams track student attendance and partic
 
 - Student roster, self-enrollment and CSV import/export
 - Kiosk check-in and checkout using a barcode scanner or keypad
-- Attendance reporting and missed-checkout review
+- Attendance by student or day, marked meeting calendar, and missed-checkout review
 - Google sign-in, role-based access and audit history
 
 [Automated Google Sheets sync](docs/GOOGLE_SHEETS_PRD.md) is planned.

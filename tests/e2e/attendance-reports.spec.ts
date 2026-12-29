@@ -534,3 +534,110 @@ test('Attendance bars use a report-wide scale and appear only when room permits'
   await expect(bars).toHaveCount(1);
   await expect(bars.first().locator('rect')).toHaveCount(1);
 });
+
+
+
+for(const width of [320,1280])test('Attendance by day calendar highlights actual meeting dates at '+width+'px',async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({colorScheme:'dark'});
+  // UTC Dec 22 is still Dec 21 in Central time.
+  await page.clock.setFixedTime(new Date('2026-12-22T03:00:00Z'));
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'day-review',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN'}}}));
+  await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:1}}));
+  let totalsReads=0;
+  await page.route('**/api/v1/admin/attendance/reports?*',r=>{totalsReads++;return r.fulfill({json:{students:[avery,sage],hasMore:false,maxTotalMs:avery.totalMs}});});
+  const row=(studentId:string,studentName:string,meetingDay:string,totalMs:number,sessionCount:number,status:string,attendeeCount:number,checkedInCount:number)=>
+    ({id:meetingDay+':'+studentId,studentId,studentName,meetingDay,totalMs,sessionCount,status,attendeeCount,checkedInCount});
+  const today=[
+    row('avery','Avery Example','2026-12-21',3_600_000,2,'checked_in',3,1),
+    row('jordan','Jordan Example','2026-12-21',9_000_000,1,'recorded',3,1),
+    row('casey','Casey Example','2026-12-21',7_200_000,1,'recorded',3,1),
+  ];
+  const prior=[row('avery','Avery Example','2026-12-18',0,1,'missed_checkout',26,0),
+    ...Array.from({length:24},(_,i)=>row('example-'+i,'Example '+String(i).padStart(2,'0'),'2026-12-18',3600000,1,'recorded',26,0))];
+  const nextPage=[row('zed','Zed Example','2026-12-18',7_200_000,1,'recorded',26,0)];
+  const requests:string[][]=[];
+  await page.route('**/api/v1/admin/attendance/reports/days?*',r=>{
+    const p=new URL(r.request().url()).searchParams;
+    requests.push([p.get('from')!,p.get('to')!,p.get('page')!]);
+    expect([...p.keys()].sort()).toEqual(['from','page','to']);
+    expect(p.get('from')).toBe(p.get('to'));
+    const first=p.get('page')==='1';
+    return r.fulfill({json:{entries:p.get('from')==='2026-12-21'?today:p.get('from')==='2026-12-18'?first?prior:nextPage:[],hasMore:p.get('from')==='2026-12-18'&&first}});
+  });
+  const months:string[]=[];
+  await page.route('**/api/v1/admin/attendance/reports/days/calendar?*',r=>{
+    const p=new URL(r.request().url()).searchParams;const month=p.get('month')!;months.push(month);
+    expect([...p.keys()]).toEqual(['month']);
+    return r.fulfill({json:{days:month==='2026-12'?['2026-12-18','2026-12-21'].map(day=>({id:day,day})):[]}});
+  });
+  await page.goto('/admin/?view=reports');
+  const nav=page.getByRole('navigation',{name:'Attendance navigation'});
+  await expect(nav.getByRole('radio',{name:'Student totals'})).toBeChecked();
+  await expect(page.getByText('Sage Example',{exact:true})).toBeVisible();
+  expect(requests).toHaveLength(0);
+  const dayTab=nav.getByRole('radio',{name:'By day'});
+  await dayTab.click();
+  const report=page.getByRole('region',{name:'Attendance by day'});
+  const latest=report.getByRole('region',{name:'Dec 21, 2026'});
+  await expect(latest.getByText('3 attendees',{exact:true})).toBeVisible();
+  await expect(latest.getByText('1 checked in',{exact:true})).toBeVisible();
+  await expect(latest.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(latest.getByText('Complete',{exact:true})).toHaveCount(2);
+  await expect(report.getByText('Sage Example')).toHaveCount(0);
+  await expect(report.getByRole('button',{name:'Hours filters'})).toHaveCount(0);
+  await expect(report.getByRole('button',{name:'Today',exact:true})).toBeDisabled();
+  expect(requests).toEqual([['2026-12-21','2026-12-21','1']]);
+  expect(totalsReads).toBe(1);
+  expect(months).toHaveLength(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-attendance-days-'+width+'.png',animations:'disabled'});
+  await page.route('**/api/v1/admin/attendance/reports/students/avery/history?*',r=>{
+    const p=new URL(r.request().url()).searchParams;
+    expect(p.get('from')).toBe('2026-12-21');expect(p.get('to')).toBe('2026-12-21');
+    return r.fulfill({json:{logs:[],hasMore:false}});
+  });
+  await latest.getByRole('button',{name:'Attendance history for Avery Example'}).click();
+  const history=page.getByRole('dialog',{name:'Avery Example'});
+  await expect(history.getByText('No attendance for these dates')).toBeVisible();
+  await history.getByRole('button',{name:'Close'}).click();
+  await expect(latest.getByText('Casey Example')).toBeVisible();
+  await expect(report.getByRole('button',{name:'Next'})).toHaveCount(0);
+  const picker=report.getByRole('button',{name:/Choose date/});
+  await picker.click();
+  const calendar=page.getByRole('dialog',{name:'Choose date'});
+  const friday=calendar.getByRole('button',{name:'Friday, December 18, 2026, Attendance recorded'});
+  const monday=calendar.getByRole('button',{name:'Monday, December 21, 2026, Attendance recorded'});
+  await expect(friday).toHaveClass(/rt-variant-outline/);
+  await expect(monday).toHaveAttribute('aria-pressed','true');
+  await expect(calendar.getByRole('button',{name:'Thursday, December 17, 2026',exact:true})).toHaveClass(/rt-variant-soft/);
+  await expect(calendar.getByText('Orange dates have recorded attendance')).toBeVisible();
+  const heights=await calendar.getByRole('group',{name:'Calendar dates'}).getByRole('button').evaluateAll(buttons=>buttons.map(button=>Math.round(button.getBoundingClientRect().height)));
+  expect(new Set(heights).size).toBe(1);
+  expect(heights[0]).toBeGreaterThanOrEqual(32);
+  const box=await calendar.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-attendance-calendar-'+width+'.png',animations:'disabled'});
+  await calendar.getByRole('button',{name:'Next month'}).click();
+  await expect(calendar.getByText('January 2027')).toBeVisible();
+  await expect(calendar.getByRole('button',{name:/Attendance recorded/})).toHaveCount(0);
+  await calendar.getByRole('button',{name:'Previous month'}).click();
+  await expect(friday).toBeVisible();
+  await friday.click();
+  await expect(calendar).toHaveCount(0);
+  await expect(picker).toBeFocused();
+  await expect(report.getByRole('region',{name:'Dec 18, 2026'})).toBeVisible();
+  await expect(report.getByText('Missed checkout',{exact:true})).toBeVisible();
+  await expect(report.getByText('26 attendees',{exact:true})).toBeVisible();
+  await report.getByRole('button',{name:'Next'}).click();
+  await expect(report.getByText('Zed Example')).toBeVisible();
+  await expect(report.getByText('26 attendees')).toBeVisible();
+  await expect(report.getByText('Page 2')).toBeVisible();
+  await page.reload();
+  await expect(dayTab).toBeChecked();
+  await expect(report.getByRole('region',{name:'Dec 18, 2026'})).toBeVisible();
+  await report.getByRole('button',{name:'Today',exact:true}).click();
+  await expect(latest.getByText('3 attendees',{exact:true})).toBeVisible();
+  await nav.getByRole('radio',{name:'Student totals'}).click();
+  await expect(page.getByRole('region',{name:'Attendance hours'}).getByLabel('From',{exact:true})).toHaveValue('2026-12-01');
+  await expect(page.getByRole('button',{name:'Hours filters'})).toBeVisible();
+});

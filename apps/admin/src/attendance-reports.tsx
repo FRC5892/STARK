@@ -1,11 +1,13 @@
-import { type ReportRange, defaultRange, validDate, validStoredRange, ReportDateField } from './admin-date.js';
+import { type ReportRange, defaultRange, validDate, validStoredRange, ReportDateField, displayReportDay as displayDay,formatReportHours as formatHours } from './admin-date.js';
 import { RelativeValueBar } from '../../../packages/shared/ui/relative-value-bar.js';
 import { AttendanceHistoryButton } from './attendance-history.js';
 import { useAdminFilter } from './admin-filters.js';
-import { DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
+import { DataList, Flex, Grid, SegmentedControl, Table, Text } from '@radix-ui/themes';
 import { useState, type FormEvent } from 'react';
-import { AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminRecordCard } from './admin-controls.js';
-import { useAttendanceReportPage } from './data-provider.js';
+import { AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminRecordCard, AdminSectionNavigation } from './admin-controls.js';
+import {AttendanceCalendarPicker} from './attendance-calendar.js';
+import { AttendanceDayGroups,type DayAttendanceRow } from './attendance-days.js';
+import { useAttendanceReportPage,useAttendanceDayPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 import { isReportSort,type ReportSort } from '@stark/shared';
 import { HoursFilterMenu,HoursFilterBadges,defaultHoursBounds,validHoursBounds,validHoursSearch,hasHoursFilters,type HoursFilters } from './hours-report-filters.js';
@@ -14,10 +16,6 @@ type ReportRow={
   id:string;studentName:string;completedMs:number;approvedMs:number;pendingCount:number;
   totalMs:number;meetingCount:number;sessionCount:number;lastAttendedDay:string|null;
 };
-const dayDisplay=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
-const hours=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const formatHours=(ms:number)=>hours.format(ms/3_600_000);
-const displayDay=(iso:string)=>dayDisplay.format(new Date(iso+'T00:00:00Z'));
 
 function Participation({row}:{row:ReportRow}) {
   return <>{row.meetingCount} {row.meetingCount===1?'meeting':'meetings'} · {row.sessionCount} {row.sessionCount===1?'session':'sessions'}</>;
@@ -79,7 +77,11 @@ function ReportCards({rows,showLastAttended,range}:{rows:ReportRow[];showLastAtt
 export function AttendanceReports({accountId}:{accountId:string}) {
   const wide=useMediaQuery('(min-width: 900px)');
   const roomForBars=useMediaQuery('(min-width: 1100px)');
+  const [view,setView]=useAdminFilter<'students'|'days'>(accountId,'attendance.view',()=> 'students',
+    (value):value is 'students'|'days'=>value==='students'||value==='days');
+  const byDay=view==='days';
   const [range,setRange]=useAdminFilter(accountId,'hours.range',defaultRange,validStoredRange);
+  const [day,setDay]=useAdminFilter(accountId,'attendance.day',()=>defaultRange().to,validDate);
   const [draft,setDraft]=useState(range);
   const [search,setSearch]=useAdminFilter(accountId,'hours.search',()=>'',validHoursSearch);
   const [sort,setSort]=useAdminFilter<ReportSort>(accountId,'hours.sort',()=> 'name',isReportSort);
@@ -89,7 +91,9 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   const [page,setPage]=useState(1);
   const [dateError,setDateError]=useState('');
   const list=useAttendanceReportPage<ReportRow>({...range,search:search||undefined,sort:sort==='name'?undefined:sort,
-    minHours:bounds.min||undefined,maxHours:bounds.max||undefined},page);
+    minHours:bounds.min||undefined,maxHours:bounds.max||undefined},page,!byDay);
+  const daily=useAttendanceDayPage<DayAttendanceRow>({from:day,to:day},page,byDay);
+  const current=byDay?daily:list;
   const rows=list.data??[];
   // Older cached responses do not have a report-wide maximum. Never rescale
   // only the visible page, because bars would become misleading when paging.
@@ -103,6 +107,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     }
   }
 
+  function selectDay(value:string){setDay(value);setPage(1);}
   function apply(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!validDate(draft.from)||!validDate(draft.to)) {
@@ -117,8 +122,18 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     if(dirty){setPage(1);setRange(draft);}
   }
 
-  return <Flex asChild direction="column" gap="4"><section aria-label="Attendance hours">
-    <Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
+  return <>
+    <AdminSectionNavigation label="Attendance" value={view} onValueChange={next=>{
+      if(next==='students'||next==='days'){setView(next);setPage(1);}
+    }}>
+      <SegmentedControl.Item value="students">Student totals</SegmentedControl.Item>
+      <SegmentedControl.Item value="days">By day</SegmentedControl.Item>
+    </AdminSectionNavigation>
+    <Flex asChild direction="column" gap="4"><section aria-label={byDay?'Attendance by day':'Attendance hours'}>
+    {byDay?<Flex justify="between" align="center" gap="2" wrap="wrap">
+      <AttendanceCalendarPicker day={day} onChange={selectDay}/>
+      <AdminButton size="3" disabled={day===defaultRange().to} onClick={()=>selectDay(defaultRange().to)}>Today</AdminButton>
+    </Flex>:<Flex asChild direction="column" gap="2"><form className="attendance-report-range" aria-label="Report date range" noValidate onSubmit={apply}>
       {/* This is an inline toolbar, not a dialog footer. Keep wrapped actions close to the dates. */}
       <Flex {...adminFilterLayoutProps} gapY={adminFilterLayoutProps.gap} wrap="wrap">
         <Grid columns="repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr))"
@@ -132,17 +147,18 @@ export function AttendanceReports({accountId}:{accountId:string}) {
         </Flex>
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
-    </form></Flex>
-    <HoursFilterBadges filters={filters}/>
-    {dirty&&<AdminPageText weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</AdminPageText>}
-    {list.isPending&&!list.error?<AdminLoading page>Loading attendance hours…</AdminLoading>:
-      list.error?<AdminError page>Could not load attendance hours. Try reloading the app</AdminError>:
+    </form></Flex>}
+    {!byDay&&<HoursFilterBadges filters={filters}/>}
+    {!byDay&&dirty&&<AdminPageText weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</AdminPageText>}
+    {current.isPending&&!current.error?<AdminLoading page>Loading attendance…</AdminLoading>:
+      current.error?<AdminError page>Could not load attendance. Try reloading the app</AdminError>:
+        byDay?(daily.data?.length?<AttendanceDayGroups rows={daily.data} wide={wide}/>:<AdminEmptyState page>No attendance for these dates</AdminEmptyState>):
         rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
           wide?<ReportsTable rows={rows} showLastAttended={showLastAttended} range={range} maxTotalMs={maxTotalMs}/>:<ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
-    {(page>1||list.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
-      <AdminButton disabled={page===1||list.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
+    {(page>1||current.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
+      <AdminButton disabled={page===1||current.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
       <Text size="2">Page {page}</Text>
-      <AdminButton disabled={!list.pageInfo?.hasNextPage||list.isFetching} onClick={()=>setPage(page+1)}>Next</AdminButton>
+      <AdminButton disabled={!current.pageInfo?.hasNextPage||current.isFetching} onClick={()=>setPage(page+1)}>Next</AdminButton>
     </Flex>}
-  </section></Flex>;
+  </section></Flex></>;
 }

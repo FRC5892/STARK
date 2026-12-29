@@ -76,6 +76,36 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0,lastAttendedDay:null});
     assert.equal(forStudent(provisional.id).studentName,'ID '+provisional.externalId);
     assert.equal(forStudent(provisional.id).lastAttendedDay,null);
+    // Day view answers who attended, not who was on the roster; group
+    // multiple sessions per student and Central calendar day.
+    const dayPath='/days', dayResult=await get(dayPath+query);
+    const calendarPath='/days/calendar?month=2026-12';
+    assert.equal((await fetch(base+calendarPath)).status,401);
+    assert.equal((await get(calendarPath,'OTHER')).status,403);
+    for(const suffix of ['?month=2026-13','?month=0000-01','?month=2026-12&extra=1','?month=2026-12&month=2027-01']){
+      assert.equal((await get('/days/calendar'+suffix)).status,400);
+    }
+    const calendar=await get(calendarPath);
+    assert.equal(calendar.headers.get('cache-control'),'no-store');
+    assert.deepEqual((await calendar.json()).days.map(row=>row.day),['2026-12-15','2026-12-16','2026-12-17','2026-12-18','2026-12-19']);
+    assert.deepEqual((await (await get('/days/calendar?month=2027-01')).json()).days,[]);
+
+    assert.equal((await fetch(base+dayPath+query)).status,401);
+    assert.equal((await get(dayPath+query,'OTHER')).status,403);
+    assert.equal((await get(dayPath+query+'&search=secret')).status,400);
+    assert.equal((await get(dayPath+'?from=2026-12-20&to=2026-12-19')).status,400);
+    assert.equal(dayResult.headers.get('cache-control'),'no-store');
+    const {entries:days,hasMore:moreDays}=await dayResult.json();
+    assert.equal(moreDays,false);
+    assert.deepEqual(days.map(row=>[row.studentId,row.meetingDay,row.totalMs,row.sessionCount,row.status,row.attendeeCount,row.checkedInCount]),[
+      [sage.id,'2026-12-19',0,1,'checked_in',1,1],
+      [robin.id,'2026-12-18',46789,1,'recorded',2,0],
+      [sage.id,'2026-12-18',0,1,'missed_checkout',2,0],
+      [sage.id,'2026-12-17',7200000,1,'recorded',1,0],
+      [sage.id,'2026-12-16',35801,2,'recorded',1,0],
+    ]);
+    assert.ok(days.every(row=>!Object.hasOwn(row,'externalId')&&!Object.hasOwn(row,'checkInAt')&&!Object.hasOwn(row,'checkOutAt')));
+    assert.equal((await (await get(dayPath+'?from=2026-12-20&to=2026-12-20')).json()).entries.length,0);
     const historyPath='/students/'+sage.id+'/history';
     assert.equal((await fetch(base+historyPath+query)).status,401);
     assert.equal((await get(historyPath+query,'OTHER')).status,403);
@@ -217,6 +247,23 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     ]);
     assert.ok(!updated.roster.some(r=>r.studentId===inactive.externalId));
     assert.ok(!updated.daily.some(r=>r.studentId===inactive.externalId));
+    const updatedDays=(await (await get(dayPath+query)).json()).entries;
+    assert.ok(!updatedDays.some(row=>row.meetingDay==='2026-12-19'||row.studentId===inactive.id));
+    assert.ok(!(await (await get(calendarPath)).json()).days.some(row=>row.day==='2026-12-19'));
+    const fixedDay=updatedDays.find(row=>row.studentId===sage.id&&row.meetingDay==='2026-12-18');
+    assert.equal(fixedDay.totalMs,3600000);assert.equal(fixedDay.status,'recorded');
+    // A day may span pages; group counts refer to the entire day, not just
+    // the visible rows, and stable IDs/order prevent duplicated attendees.
+    const pageStudents=students.filter(row=>row.firstName?.startsWith('Export '));
+    for(const row of pageStudents)await closed(row.id,'2026-12-14','2026-12-14T21:00:00Z',3600000);
+    const dates='?from=2026-12-14&to=2026-12-14';
+    const firstDay=await (await get(dayPath+dates)).json();
+    const secondDay=await (await get(dayPath+dates+'&page=2')).json();
+    assert.equal(firstDay.entries.length,25);assert.equal(firstDay.hasMore,true);
+    assert.equal(secondDay.entries.length,2);assert.equal(secondDay.hasMore,false);
+    assert.equal(new Set([...firstDay.entries,...secondDay.entries].map(row=>row.id)).size,27);
+    assert.ok([...firstDay.entries,...secondDay.entries].every(row=>row.attendeeCount===27&&row.checkedInCount===0));
+
 
   } finally {
     if(server)await new Promise(resolve=>server.close(resolve));

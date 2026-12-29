@@ -1,6 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
-import {adminStudentLabel,reportSorts,reportSearchMaxLength,reportHoursPattern,reportHoursToMs,type ReportSort} from '@stark/shared';
+import {adminStudentLabel,isCalendarMonth,calendarMonthBounds,reportSorts,reportSearchMaxLength,reportHoursPattern,reportHoursToMs,type ReportSort} from '@stark/shared';
 import { meetingDay } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -104,6 +104,51 @@ export function createAttendanceReports(db:Database,clock=()=>new Date()) {
     next();
   });
   router.get('/',attendanceHoursHandler(db,clock));
+  // One student/day row, rather than one row per scan or session. The
+  // underlying official credit query excludes dismissed scans and Test mode.
+  router.get('/days/calendar',async(req,res)=>{
+    const query=z.strictObject({month:z.string().refine(isCalendarMonth)}).safeParse(req.query);
+    if(!query.success){res.status(400).json({error:'invalid_input'});return;}
+    const {from,to}=calendarMonthBounds(query.data.month);
+    const rows=await db.query(db.raw.sql`
+      SELECT DISTINCT meeting_day AS day FROM (${creditedSessions(db,from,to)}) AS credited
+      ORDER BY meeting_day
+    `.returnsRow({day:'pg/text@1'}).build());
+    res.json({days:rows.map(row=>({id:row.day,day:row.day}))});
+  });
+  router.get('/days',async(req,res)=>{
+    const query=reportQuery.safeParse(req.query);
+    if(!query.success){res.status(400).json({error:'invalid_input'});return;}
+    const {from,to,page=1}=query.data;
+    const today=meetingDay(clock());
+    const rows=await db.query(db.raw.sql`
+      WITH credited AS (${creditedSessions(db,from,to)}), daily AS (
+        SELECT student_id,meeting_day,sum(completed_ms+approved_ms) AS total_ms,
+          count(*) AS session_count,bool_or(pending) AS pending
+        FROM credited GROUP BY student_id,meeting_day
+      )
+      SELECT u.id::text AS "studentId",d.meeting_day AS "meetingDay",
+        CASE WHEN u.first_name IS NULL THEN u.external_id ELSE '' END AS "externalId",
+        coalesce(u.first_name,'') AS "firstName",coalesce(u.last_name,'') AS "lastName",
+        coalesce(u.preferred_name,'') AS "preferredName",d.total_ms::text AS "totalMs",
+        d.session_count::text AS "sessionCount",
+        count(*) OVER (PARTITION BY d.meeting_day)::text AS "attendeeCount",
+        count(*) FILTER (WHERE d.pending AND d.meeting_day=${today})
+          OVER (PARTITION BY d.meeting_day)::text AS "checkedInCount",
+        CASE WHEN d.pending AND d.meeting_day < ${today} THEN 'missed_checkout'
+          WHEN d.pending THEN 'checked_in' ELSE 'recorded' END AS status
+      FROM daily d JOIN students u ON u.id=d.student_id
+      ORDER BY d.meeting_day DESC,lower(u.last_name) NULLS LAST,
+        lower(coalesce(u.preferred_name,u.first_name)) NULLS LAST,u.external_id,u.id
+      LIMIT ${pageSize+1} OFFSET ${(page-1)*pageSize}
+    `.returnsRow({studentId:'pg/text@1',meetingDay:'pg/text@1',externalId:'pg/text@1',firstName:'pg/text@1',
+      lastName:'pg/text@1',preferredName:'pg/text@1',totalMs:'pg/text@1',sessionCount:'pg/text@1',attendeeCount:'pg/text@1',checkedInCount:'pg/text@1',status:'pg/text@1'}).build());
+    res.json({entries:rows.slice(0,pageSize).map(row=>({
+      id:row.meetingDay+':'+row.studentId,studentId:row.studentId,
+      studentName:adminStudentLabel(row),meetingDay:row.meetingDay,totalMs:Number(row.totalMs),
+      sessionCount:Number(row.sessionCount),attendeeCount:Number(row.attendeeCount),checkedInCount:Number(row.checkedInCount),status:row.status,
+    })),hasMore:rows.length>pageSize});
+  });
   router.get('/students/:id/history',async(req,res)=>{
     const id=z.uuid().safeParse(req.params.id);
     const query=reportQuery.safeParse(req.query);

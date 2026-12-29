@@ -30,7 +30,7 @@ Students scan a school ID or enter a numeric ID at a paired kiosk. Mentors maint
 | Mentor | Manages students and enrollment, pending checkouts, audits and hours reports. |
 | System Admin | All mentor access, plus users, kiosk setup, technical settings and security records. |
 | Kiosk | Paired browser credential; active devices read the live roster and submit attendance when enabled. |
-| School administrator | Future [school-approved shared reporting Sheet](GOOGLE_SHEETS_PRD.md); no STARK account needed for that view. |
+| School administrator | [School-approved shared reporting Sheet](GOOGLE_SHEETS_PRD.md); no STARK account needed for that view. |
 
 # 4. Scope
 
@@ -42,7 +42,7 @@ The repository implements the following workflows:
 - Student roster, CSV preview/import/export, temporary QR enrollment and enrollment review.
 - Paired kiosks, independent activation, isolated Test mode, barcode and keypad attendance, and current-day presence.
 - Prior-day missing-checkout approvals/dismissals with audit.
-- Date-range Hours reports, individual attendance history and System Admin-only CSV export.
+- Attendance: Student totals by date range with hour filters, By day with a calendar marking attendance dates, individual attendance history, and System Admin-only CSV export.
 
 The regular attendance path is available for local testing. The standard hosted build still gates official attendance and live classroom roster access; Test mode is available independently. The hosted attendance launch is a separate release decision, after hardware and school-network acceptance. This distinction matters: pairing or a green Active badge does not mean official attendance is enabled.
 
@@ -50,7 +50,7 @@ Admin and Enrollment are mobile-first with light/dark themes; Kiosk uses a high-
 
 ## Out of scope / later enhancements
 
-- [Direct Google Sheets integration](GOOGLE_SHEETS_PRD.md), more advanced reporting in Google Sheets.
+- Direct Google Sheets roster intake, workbook switching and advanced reporting inside STARK; custom reporting remains in [Google Sheets](GOOGLE_SHEETS_PRD.md).
 - Team-generated IDs, bulk roster changes and school information-system integration. Current students generally have school-issued IDs.
 - General attendance corrections, forgotten check-in entry and changes to completed attendance or previous review decisions (see §7).
 - Student accounts, public attendance reporting, public QR/mobile attendance, new offline scans and a full offline sync engine.
@@ -175,13 +175,13 @@ Mentors open named sessions (1–24 hours, default 24), share a QR or URL, repla
 
 Attendance, Pending and Students are primary tabs. System Admins also have Settings, with Users, Kiosks and Sync. The visible tab is preserved on reload. Persist non-sensitive Attendance dates, sorting and hour ranges and Student status/sort preferences per account. Keep student search text in the browser session only and clear it when access ends or identity/role changes. Mask student IDs in paged list views; load the complete detail only when an authorized mentor opens an individual student. Lock private Admin content after 15 minutes without identity verification. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
 
-Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. The Attendance card and table row offer History for the applied date range: paged sessions, Central check-in/out times, exact credited totals rounded only for display, and status (including zero-credit missed or dismissed sessions). This is read-only. A dedicated real-time Admin presence dashboard remains future work.
+Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. The Attendance card and table row offer History for the applied date range: paged sessions, Central check-in/out times, exact credited totals rounded only for display, and status (including zero-credit missed or dismissed sessions). This is read-only. A separate presence dashboard is not planned: the Attendance By day view answers who attended a selected Central calendar day and who is still checked in today. It defaults to today on first use, remembers the last selected date per account, and has a Today shortcut. Calendar dates with non-dismissed attendance are highlighted, including zero-credit records awaiting review. Show one row per attendee/day, exact credited total, session count, and current check-in, missed-checkout or completed status; show full-day attendee and checked-in counts across pages. Absent students are not listed: STARK does not track expected attendance. Student totals retain their independent date range and filters.
 
 ## Google Sheets integration (planned)
 
 STARK is authoritative. Publish the approved roster and daily credited hours (including zero-credit attendance days) to a protected school-owned workbook for the current robotics season once per day, with an on-demand sync. Staff can calculate date-range totals in an editable report tab without changing STARK. No granular check-in/checkout records or detailed logs in the Sheet. Reuse the approved workbook with new protected roster and daily-hours tabs per season by default; archive prior tabs and allow selecting a new approved workbook. Staff reports select the season and date range. Direct Sheets import is deferred; staff can download a roster intake CSV for reviewed import.
 
-See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, privacy and recovery requirements. The foundation adds Settings → Sync, centralizes CSV import/export and restricts bulk transfers and Google controls to System Admins at both UI and API boundaries. Mentors keep normal roster, enrollment, review and Hours access. Save a draft workbook and season in Sync; test read and write access with a temporary synthetic tab; live publishing and scheduling remain follow-on work, not an initial-release dependency.
+See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, privacy and recovery requirements. The foundation adds Settings → Sync, centralizes CSV import/export and restricts bulk transfers and Google controls to System Admins at both UI and API boundaries. Mentors keep normal roster, enrollment, review and Attendance access. Save a draft workbook and season in Sync; test read and write access with a temporary synthetic tab. The one-way publisher and daily trigger are implemented; actual student publication requires explicitly approved school workbook access, and automatic trigger verification is a launch-readiness check.
 
 ### Secure access for integrations
 
@@ -274,7 +274,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 | Foundation, authentication, roster | Implemented; production operation and recovery acceptance continue. |
 | Attendance engine and kiosk | Regular path implemented for local testing, hosted official recording gated. Paired Test mode available. |
 | Enrollment | Temporary sessions, review, sharing and audit implemented. |
-| Attendance administration | Pending decisions, Hours and CSV implemented. |
+| Attendance administration | Pending decisions, Attendance subtabs, history and CSV implemented. |
 | Pilot and official launch | Hardware, school-network, restoration and local end-to-end acceptance remain. |
 | Later reporting and integration | [Google Sheets sync](GOOGLE_SHEETS_PRD.md), personal checkout hours implemented; targets and custom reports stay in Sheets. |
 
@@ -286,7 +286,7 @@ Use synthetic records and an isolated database unless the school explicitly appr
 - Enter a numeric ID with keypad only, review then confirm; cancellation or expiry cannot create attendance. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
 - Verify alternating sessions, duplicate rejection, prior-day warning and new-day check-in.
 - Review one or many prior-day open sessions; dismiss a stray scan; preserve the original event and decision audit. Confirm no check-in earns no hours and there is no general amendment path.
-- Verify elapsed and approved totals, current-day pending exclusion, dismissed participation exclusion, inclusive Central dates, zero-hour active students and all-page CSV export.
+- Verify elapsed and approved totals, current-day pending exclusion, dismissed participation exclusion, inclusive Central dates, zero-hour active students and all-page CSV export. Verify By day groups repeat sessions by student/date, marks actual attendance days only, reports current checked-in and prior missed status, shows zero-hour attendees, preserves per-day counts across pages, and returns the selected day to History.
 - Preview/import CSV with exact ID matching, duplicates, invalid rows, stale previews and conflicts; no existing data overwritten. Test enrollment expiry, closure, link replacement, duplicate submissions and mentor exception review without public roster disclosure.
 - Verify identical UUID retries after lost responses commit only once; reject mismatched reuse; recover requests after reload/reconnect and never report false success. Test late old-activation requests and midnight boundaries.
 - Verify role permissions, sign-in expiry, deactivation, last-admin protection, pairing expiry, persistent tokens, independent activation and revocation. Deny anonymous attendance, disabled devices and unauthenticated report access.

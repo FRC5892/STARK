@@ -1,5 +1,6 @@
 import { Box } from '@radix-ui/themes';
 import { type ComponentProps } from 'react';
+import {CalendarIcon} from '../../../packages/shared/ui/month-calendar.js';
 import { AdminTextField } from './admin-controls.js';
 
 export type ReportRange={from:string;to:string};
@@ -26,11 +27,11 @@ export function validStoredRange(value:unknown):value is ReportRange {
 export function ReportDateField(props:Pick<ComponentProps<typeof AdminTextField>,'label'|'value'|'onChange'|'disabled'>) {
   return <Box position="relative" className="admin-date-field">
     <AdminTextField {...props} type="date" required/>
-    <svg className="attendance-report-date-icon" width="16" height="16" viewBox="0 0 24 24"
-      fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
-      strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <rect x="3.5" y="5" width="17" height="15.5" rx="2"/>
-      <path d="M7.5 3v4m9-4v4m-13 3h17"/>
-    </svg>
+    <CalendarIcon size={16} className="attendance-report-date-icon"/>
   </Box>;
 }
+
+const reportDayDisplay=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
+const reportHoursDisplay=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+export const displayReportDay=(iso:string)=>reportDayDisplay.format(new Date(iso+'T00:00:00Z'));
+export const formatReportHours=(ms:number)=>reportHoursDisplay.format(ms/3_600_000);
