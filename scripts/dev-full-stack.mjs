@@ -161,7 +161,7 @@ try {
     assert.equal((await (await get(kiosk, '/kiosk/status')).json()).status, 'standby');
     const knownId = '0762101', unknownId = '0762102';
     const rosterStudent = await post(mentor, '/admin/students', {
-      externalId: knownId, firstName: 'Synthetic', lastName: 'Student', preferredName: null, graduationYear: null, active: true,
+      externalId: knownId, firstName: 'Synthetic', lastName: 'Student', preferredName: null, graduationYear: new Date().getFullYear() + 1, active: true,
     });
     assert.equal(rosterStudent.status(), 201);
     assert.equal((await post(system, '/admin/kiosks/' + device.id + '/activate', { expectedActivationId: null })).status(), 200);
