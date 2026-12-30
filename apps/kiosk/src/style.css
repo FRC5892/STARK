@@ -126,7 +126,13 @@
 .kiosk-attendance-toast[data-outcome="checked_out"] svg { order:1; margin-bottom:0; margin-top:var(--kiosk-arrow-space); }
 .kiosk-attendance-toast strong,.kiosk-attendance-toast small { display:block; }
 .kiosk-attendance-toast-copy { min-width:0; overflow-wrap:break-word; }
-.kiosk-attendance-toast small { margin-top:.35em; font-size:1.25rem; font-size:clamp(1.25rem,3vw,1.75rem); }
+.kiosk-attendance-toast strong { font-weight:800; }
+.kiosk-attendance-toast small { margin-top:.35em; font-size:1.25rem; font-size:clamp(1.25rem,3vw,1.75rem); font-weight:400; }
+.kiosk-attendance-toast .kiosk-attendance-toast-status { font-weight:600; }
+.kiosk-attendance-toast small b { font-weight:700; }
+.kiosk-attendance-toast .kiosk-attendance-toast-warning {
+  margin-top:.65em; font-size:1.125rem; font-size:clamp(1.125rem,2.3vw,1.375rem); font-weight:500;
+}
 /* On wider screens, round only the corners that face into the page. */
 @media (min-width: 580px) {
   .stark-ui button.kiosk-attendance-toast {

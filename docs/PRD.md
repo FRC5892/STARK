@@ -90,7 +90,7 @@ A meeting is one calendar day in the team timezone (`America/Chicago`). A studen
 
 After a server-confirmed checkout, show only that student's credited total for the current Central meeting day, including earlier completed sessions that day. Label it Hours today (Test hours today in isolated Test mode). A new scan replaces the transient display.
 
-**Decision, December 29, 2026:** If the student still has a check-in from an earlier Central meeting day waiting for review, the checkout display adds one line, for example "Forgot to check out Dec 22 · Hours pending". With several, it names the most recent day. The line does not mention mentors. Check-in shows nothing extra. Test mode never shows it.
+**Decision, December 29, 2026:** If the student still has a check-in from an earlier Central meeting day waiting for review, the checkout display adds one line, for example "Dec 22 · Checkout missed". With several, it names the most recent day. The line does not mention mentors. Check-in shows nothing extra. Test mode never shows it.
 
 Never show targets, eligibility status, rankings or a public progress lookup. Custom reporting periods and targets belong in Google Sheets.
 

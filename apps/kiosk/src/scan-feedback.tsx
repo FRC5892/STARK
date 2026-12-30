@@ -4,7 +4,7 @@ import { refusedScanMessage,waitingScanMessage,type useScanQueue } from './scan-
 const hours=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 // A Central meeting date such as "2026-12-22"; format it as a calendar date, not a local instant.
 const meetingDate=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
-const missedCheckout=(day:string)=>'Forgot to check out '+meetingDate.format(new Date(day+'T00:00:00Z'))+' · Hours pending';
+const missedCheckout=(day:string)=>meetingDate.format(new Date(day+'T00:00:00Z'))+' · Checkout missed';
 const copy:Record<Outcome,string>={
   checked_in:'Checked in',checked_out:'Checked out',duplicate_scan:'Already scanned',
   inactive_student:'Inactive student',review_required:'Scan not recorded · Try again',
@@ -27,11 +27,10 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
           <path d="M12 4v15m-7-7 7 7 7-7"/>
         </svg>
         <span className="kiosk-attendance-toast-copy">
-          <strong>{copy[result.outcome]}</strong>
-          {result.studentLabel&&<small>{result.studentLabel}</small>}
+          {result.studentLabel?<><strong>{result.studentLabel}</strong><small className="kiosk-attendance-toast-status">{copy[result.outcome]}</small></>:<strong>{copy[result.outcome]}</strong>}
           {result.detailsPending&&<small>Details pending</small>}
-          {result.outcome==='checked_out'&&result.creditedTodayMs!==undefined&&<small>{destination.kind==='test'?'Test hours today':'Hours today'}: {hours.format(result.creditedTodayMs/3_600_000)}</small>}
-          {result.outcome==='checked_out'&&result.missedCheckoutDay&&<small>{missedCheckout(result.missedCheckoutDay)}</small>}</span>
+          {result.outcome==='checked_out'&&result.creditedTodayMs!==undefined&&<small><span>{destination.kind==='test'?'Test hours today':'Hours today'}: </span><b>{hours.format(result.creditedTodayMs/3_600_000)}</b></small>}
+          {result.outcome==='checked_out'&&result.missedCheckoutDay&&<small className="kiosk-attendance-toast-warning">{missedCheckout(result.missedCheckoutDay)}</small>}</span>
       </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
         <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p key={messageKey} className="stark-warning">{message}</p>}
