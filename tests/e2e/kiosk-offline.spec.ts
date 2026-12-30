@@ -132,13 +132,13 @@ test('localStorage fallback saves and replays the exact scan, then migrates it w
   expect(posts).toHaveLength(1);
   fail=true;
   await scan('0001235');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   const [pending]=await saved(page);
   expect(pending.payload).toMatchObject({externalId:'0001235',requestId:expect.any(String)});
   expect(pending.payload).toEqual(posts[1]);
   const beforeReload=posts.length;
   await page.reload();
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   await expect.poll(()=>posts.length).toBeGreaterThan(beforeReload);
   expect(await saved(page)).toEqual([pending]);
   // Focus and resume can retry the immutable request more than once. Close
@@ -191,7 +191,8 @@ test('a kiosk without durable storage waits for each receipt and retries the sam
   });
   await page.goto('/kiosk/');
   const panel=page.locator('.barcode-pilot');
-  await expect(page.getByText('Scan recovery is unavailable. Wait for confirmation before scanning again')).toBeVisible();
+  await expect(page.getByText('Wait for confirmation before the next scan')).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Kiosk confirmation required.png',animations:'disabled'});
   await expect(panel).toHaveAttribute('data-scan-ready','true');
   async function scan(id:string){await page.keyboard.type(id);await page.keyboard.press('Enter');}
   await scan('0001234');
@@ -211,7 +212,7 @@ test('a kiosk without durable storage waits for each receipt and retries the sam
   expect(posts.length).toBe(1); // The ignored scan was not buffered.
   fail=true;
   await scan('0001235');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   // Focus/resume can automatically retry a failed request. Count distinct
   // UUIDs, not repeat attempts of the same immutable request.
   const failed=posts[1];
@@ -225,7 +226,7 @@ test('a kiosk without durable storage waits for each receipt and retries the sam
   const confirm=await dialog;
   await confirm.dismiss();
   await click;
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   const attempts=posts.length;
   fail=false;
   // The dialog dismissal may deliver a resume before the manual click; both
@@ -254,12 +255,12 @@ test('fallback expires saved IDs and warns about an inaccessible IndexedDB queue
   let posts=0;
   await page.route('**/api/v1/kiosk/attendance/barcode',route=>{posts++;return route.fulfill({json:{outcome:'checked_in',detailsPending:true}});});
   await page.goto('/kiosk/');
-  await expect(page.getByText('Older saved scans were cleared. Ask a mentor to check their attendance')).toBeVisible();
+  await expect(page.getByText('Older scans were cleared. Ask a mentor to check attendance.')).toBeVisible();
   expect(await page.evaluate(prefix=>localStorage.getItem(prefix+'expired'),fallbackPrefix)).toBeNull();
   expect(posts).toBe(0);
   await page.evaluate(()=>localStorage.setItem('stark:kiosk:pending-idb:previously-saved','1'));
   await page.reload();
-  await expect(page.getByText('Some saved scans may not be recoverable. Ask a mentor to check attendance')).toBeVisible();
+  await expect(page.getByText('Some scans may be missing. Ask a mentor to check attendance.')).toBeVisible();
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('0001234');
   await page.keyboard.press('Enter');
@@ -298,7 +299,7 @@ test('a fallback write that does not survive readback degrades to online-only mo
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('0001234');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan recovery is unavailable. Wait for confirmation before scanning again')).toBeVisible();
+  await expect(page.getByText('Wait for confirmation before the next scan')).toBeVisible();
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   expect(posts).toBe(1);
@@ -322,7 +323,7 @@ test('failure to remove a recovery copy cannot undo a confirmed server receipt',
   await page.keyboard.type('0001234');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
-  await expect(page.getByText('Some saved scans may not be recoverable. Ask a mentor to check attendance')).toBeVisible();
+  await expect(page.getByText('Some scans may be missing. Ask a mentor to check attendance.')).toBeVisible();
   await expect(page.getByRole('button',{name:'Retry saved scan'})).toHaveCount(0);
   await expect(panel).toHaveAttribute('data-scan-ready','true');
   expect(posts).toBe(1);

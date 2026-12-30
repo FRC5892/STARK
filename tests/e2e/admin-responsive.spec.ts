@@ -438,7 +438,7 @@ test('admin sign-out icon retains the authenticated logout flow',async({page})=>
   const signOut=page.getByRole('button',{name:'Sign out',exact:true});
   await expect(signOut).toBeEnabled();
   await signOut.click();
-  await expect(page.locator('.admin-heading').getByRole('alert')).toHaveText('Could not sign out. Try again');
+  await expect(page.locator('.admin-heading').getByRole('alert')).toHaveText('Could not sign out. Try again.');
   await signOut.click();
   await expect(page.getByRole('button',{name:'Sign in with Google'})).toBeVisible();
   await expect(signOut).toHaveCount(0);

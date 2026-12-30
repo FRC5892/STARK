@@ -148,12 +148,12 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByLabel('Last name',{exact:true}).fill('Synthetic');
   const preferredName=page.getByLabel('Preferred first name (optional)',{exact:true});
   await preferredName.fill('Nickname');
-  await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
+  await expect(page.getByText('Display name: Nickname Synthetic',{exact:true})).toBeVisible();
   await expect(addStudent.getByRole('button',{name:'Add',exact:true})).toBeDisabled();
   await addStudent.getByRole('combobox',{name:'Graduation year',exact:true}).click();
   await page.getByRole('option',{name:String(nextYear),exact:true}).click();
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
-  await expect(addStudent.getByRole('alert')).toHaveText(/already belongs to a student/);
+  await expect(addStudent.getByRole('alert')).toHaveText(/belongs to another student/);
   await expect(addStudent.getByRole('alert')).toHaveAttribute('data-accent-color','red');
   if(process.env.STARK_PREVIEW_DIR)await addStudent.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students Radix form and alert.png',animations:'disabled'});
   await expect(preferredName).toHaveValue('Nickname');

@@ -46,7 +46,7 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
 
   await page.keyboard.type(firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Use a STARK test barcode · Real student IDs are off')).toBeVisible();
+  await expect(page.getByText('Use a STARK test barcode · Test mode only')).toBeVisible();
   expect(calls).toBe(0);
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
@@ -60,17 +60,17 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
     expect(calls).toBe(1);
   } finally { release(); }
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
-  await expect(page.getByText('Details pending',{exact:true})).toBeVisible();
+  await expect(page.getByText('Student details missing',{exact:true})).toBeVisible();
   await expect(page.getByText(firstId,{exact:false})).toHaveCount(0);
   await expect.poll(()=>pending(page)).toBe(0);
-  if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-in-iphone.png'});
+  if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-in-iphone.png',animations:'disabled'});
 
   await page.setViewportSize({width:1024,height:600});
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
-  if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-out-monitor.png'});
+  if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-out-monitor.png',animations:'disabled'});
 });
 
 test('attendance confirmation clears within three seconds of showing',async({page})=>{
@@ -130,21 +130,21 @@ test('scans the kiosk cannot accept say they were not recorded and are never sen
   await expect(panel).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   await expect(panel).toHaveAttribute('data-scan-ready','false');
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
   const refused=page.getByText('Scan not recorded · Try again',{exact:true});
   await expect(refused).toBeVisible();
   // The student reads one message; the saved-scan banner and Retry come back afterward.
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toHaveCount(0);
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Retry saved scan'})).toHaveCount(0);
   await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   // The refused scan is neither saved nor sent; only the first scan retries.
   expect(posts.every(post=>post.externalId===firstId)).toBe(true);
   await expect.poll(()=>pending(page)).toBe(1);
   await expect(refused).toHaveCount(0,{timeout:8000});
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
 });
 
 test('a failed response keeps its original payload across reload; standby reconciles the saved scan',async({page})=>{
@@ -172,7 +172,7 @@ test('a failed response keeps its original payload across reload; standby reconc
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
   expect(await pending(page)).toBe(1);
   expect(posts[0]).toMatchObject({externalId:secondId,activationId,requestId:expect.any(String),capturedAt:expect.any(String)});
@@ -180,7 +180,7 @@ test('a failed response keeps its original payload across reload; standby reconc
   const attemptsBeforeReload=posts.length;
   const reloaded=await page.reload();
   expect(reloaded?.fromServiceWorker()).toBe(true);
-  await expect(page.getByText('Waiting for a System Admin to activate this kiosk')).toBeVisible();
+  await expect(page.getByText('Waiting for activation')).toBeVisible();
   await expect(page.getByText('Scan a badge',{exact:true})).toHaveCount(0);
   await expect.poll(()=>posts.length).toBeGreaterThan(attemptsBeforeReload);
   await expect.poll(()=>pending(page)).toBe(0);
@@ -251,7 +251,7 @@ test('a saved scan survives unavailable status but is cleared when registration 
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(1);
   connection='unavailable';
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
@@ -260,7 +260,7 @@ test('a saved scan survives unavailable status but is cleared when registration 
   connection='unpaired';
   await page.getByRole('button',{name:'Retry connection'}).click();
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Needs setup');
-  const warning=page.getByText('Older saved scans were cleared. Ask a mentor to check their attendance');
+  const warning=page.getByText('Older scans were cleared. Ask a mentor to check attendance.');
   await expect(warning).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(0);
   expect(await page.getByText(firstId,{exact:false}).count()).toBe(0);
@@ -285,12 +285,12 @@ for(const nextStatus of ['different','unpaired'] as const){
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(1);
   const prior=posts.length;
   registration=replacementId;
   await page.reload();
-  await expect(page.getByText('Older saved scans were cleared. Ask a mentor to check their attendance')).toBeVisible();
+  await expect(page.getByText('Older scans were cleared. Ask a mentor to check attendance.')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(0);
   expect(posts.length).toBe(prior);
   if(nextStatus==='different')await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
@@ -307,12 +307,12 @@ test('an unconfirmed scan expires from browser storage without being sent again'
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan when connected')).toBeVisible();
+  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(1);
   const before=posts;
   await page.clock.fastForward(24*60*60*1000+60_000);
   await expect.poll(()=>pending(page)).toBe(0);
-  await expect(page.getByText('Older saved scans were cleared. Ask a mentor to check their attendance')).toBeVisible();
+  await expect(page.getByText('Older scans were cleared. Ask a mentor to check attendance.')).toBeVisible();
   expect(posts).toBe(before);
 });
 
@@ -352,7 +352,7 @@ test('a slow first status response cannot expire a recent saved scan before reli
   releaseClock();
   await expect.poll(()=>posts).toEqual([payload]);
   await expect.poll(()=>pending(page)).toBe(0);
-  await expect(page.getByText('Older saved scans were cleared. Ask a mentor to check their attendance')).toHaveCount(0);
+  await expect(page.getByText('Older scans were cleared. Ask a mentor to check attendance.')).toHaveCount(0);
 });
 
 test('refusing a new scan hides prior success and delays a genuine receipt until the refusal ends',async({page})=>{

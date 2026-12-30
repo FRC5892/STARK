@@ -14,8 +14,8 @@ const sortLabels:Record<ReportSort,string>={
   name:'Last name',
   'total-desc':'Total hours: high to low',
   'total-asc':'Total hours: low to high',
-  'participation-desc':'Participation: high to low',
-  'participation-asc':'Participation: low to high',
+  'participation-desc':'Meetings: most first',
+  'participation-asc':'Meetings: fewest first',
   'date-desc':'Last attended: newest first',
   'date-asc':'Last attended: oldest first',
 };
@@ -43,7 +43,7 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
     event.preventDefault();
     event.stopPropagation();
     if(!validHoursBounds(draft)){
-      setError('Enter hours of 0 or more, with up to two decimal places. Max must be at least min');
+      setError('Enter hours of 0 or more (up to 2 decimals). Max must be at least min.');
       return;
     }
     onApply({...draft,search:draft.search.trim()});

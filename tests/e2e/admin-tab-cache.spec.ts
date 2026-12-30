@@ -117,7 +117,7 @@ test('session rechecks preserve a draft during an outage, then clear the old sco
   await expect(page.getByText('cached@example.test',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'User actions menu',exact:true}).click();
   await page.getByRole('menuitem',{name:'Add user',exact:true}).click();
-  const input=page.getByLabel('Google email');
+  const input=page.getByLabel('Google account email');
   await expect(input).toBeEditable();
   await input.fill('draft@example.test');
   const resume=async()=>{

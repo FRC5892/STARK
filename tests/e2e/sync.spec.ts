@@ -66,7 +66,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(configure).toBeEnabled();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync empty phone.png',fullPage:true,animations:'disabled'});
   await configure.click();
-  const dialog=page.getByRole('dialog',{name:'Google Sheets configuration'});
+  const dialog=page.getByRole('dialog',{name:'Google Sheets setup'});
   const testConnection=dialog.getByRole('button',{name:'Test connection',exact:true});
   await expect(testConnection).toBeDisabled();
   await expect(dialog.getByText('stark-sync@fixture.iam.gserviceaccount.com',{exact:true})).toBeVisible();
@@ -101,7 +101,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     await page.keyboard.press('Escape');
     await expect(dialog).toBeVisible();
   }finally{finishFirstCheck();}
-  await expect(dialog.getByRole('status').filter({hasText:'as an Editor'})).toBeVisible();
+  await expect(dialog.getByRole('status').filter({hasText:'as Editor'})).toBeVisible();
   await testConnection.click();
   await confirm.getByRole('button',{name:'Test connection',exact:true}).click();
   const verified=dialog.getByRole('status').filter({hasText:'Read and write access confirmed'});
@@ -137,20 +137,21 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync access verified phone.png',fullPage:true,animations:'disabled'});
   const sync=page.getByRole('button',{name:'Sync',exact:true});
   await expect(sync).toBeEnabled();
-  await expect(page.getByText('Sample data only. Real student sync is off')).toBeVisible();
+  await expect(page.getByText('Sample data only. Real student sync is off.')).toBeVisible();
   await sync.click();
   const publish=page.getByRole('dialog',{name:'Sync sample data'});
-  await expect(publish.getByText(/Sample sync is manual/)).toContainText('Automatic daily sync is only for an activated season');
-  await expect(publish.getByText(/Read only - Sample roster/)).toBeVisible();
+  await expect(publish.getByText(/Sample sync is manual/)).toContainText('Daily sync requires activation');
+  await expect(publish.getByRole('list').getByRole('listitem')).toHaveText(['Read only - Sample roster','Read only - Sample daily hours','Read only - Sample seasons','Sample Hours report']);
   await expect(publish.getByText(/No real student data/)).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync sample confirmation phone.png',animations:'disabled'});
   await publish.getByRole('button',{name:'Cancel'}).click();expect(sampleRuns).toBe(0);
   await sync.click();await publish.getByRole('button',{name:'Sync',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:'The sample tabs have unexpected permitted editors'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText:'Unexpected people can edit the sample tabs'})).toBeVisible();
   await expect(configure).toBeDisabled();
   await sync.click();
   const recheck=page.getByRole('dialog',{name:'Check sample sync'});
   await expect(recheck.getByText(/No cells will be written/)).toBeVisible();
+  await expect(recheck.getByRole('list')).toHaveCount(0);
   await recheck.getByRole('button',{name:'Sync',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'Sample data synced'})).toBeVisible();
   expect(sampleRuns).toBe(2);
@@ -184,7 +185,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await page.getByRole('button',{name:'Sync actions menu'}).click();
   await page.getByRole('menuitem',{name:'History'}).click();
   const history=page.getByRole('dialog',{name:'Transfer history'});
-  await expect(history.getByText('Google Sheets configuration saved')).toBeVisible();
+  await expect(history.getByText('Google Sheets settings saved')).toBeVisible();
   await expectHistoryHeader(history,'Transfer history');
   await history.getByRole('button',{name:'Close',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sync actions menu'})).toBeFocused();
@@ -192,8 +193,8 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await page.reload();
   await expect(sync).toBeDisabled();
   await page.getByRole('button',{name:'Edit',exact:true}).click();
-  await expect(dialog.getByText(/Google service account is not set up yet/)).toBeVisible();
-  await expect(dialog.getByRole('link',{name:'server setup instructions'})).toBeVisible();
+  await expect(dialog.getByText(/Google connection is not set up/)).toBeVisible();
+  await expect(dialog.getByRole('link',{name:'setup guide'})).toBeVisible();
   await expect(dialog.getByRole('button',{name:'Copy email'})).toHaveCount(0);
   await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
   const previousReads=reads;
@@ -248,7 +249,7 @@ test('school-approved live sync reviews exact audience before activation, and ke
   });
   await page.goto('/admin/?view=sync');
   const setup=page.getByRole('region',{name:'Google Sheets setup'});
-  await expect(setup.getByText('Sample data only. Real student sync is off')).toBeVisible();
+  await expect(setup.getByText('Sample data only. Real student sync is off.')).toBeVisible();
   for(const width of [320,390,951]){
     await page.setViewportSize({width,height:844});
     await expect(setup.getByRole('button')).toHaveText(['Edit','Activate sync','Sync']);
@@ -266,11 +267,11 @@ test('school-approved live sync reviews exact audience before activation, and ke
   await expect(dialog.getByRole('alert')).toContainText('unsupported sharing');
   expect(await records.evaluate(el=>el.scrollTop)).toBe(0);
   await expect(dialog.getByRole('heading',{name:'What activation does'})).toBeVisible();
-  await expect(dialog.getByText(/Activation does not publish immediately/)).toContainText('daily sync after 1:15 AM Central');
-  await expect(dialog.getByText(/Publishes student IDs/)).toContainText('No individual check-in or checkout times');
-  await expect(dialog.getByText(/STARK maintains protected roster/)).toContainText('Spreadsheet edits never change STARK records');
-  await expect(dialog.getByText(/Pause stops future updates/)).toContainText('data already shared stays in the spreadsheet');
-  await expect(dialog.getByText(/Use only a school-approved workbook/)).toContainText('current and archived student records');
+  await expect(dialog.getByText(/Activation does not send data immediately/)).toContainText('each day after 1:15 AM Central');
+  await expect(dialog.getByText(/Shares student IDs/)).toContainText('No individual check-in or checkout times');
+  await expect(dialog.getByText(/STARK updates the read-only roster/)).toContainText('Edits in Sheets never change STARK records');
+  await expect(dialog.getByText(/Pause stops updates/)).toContainText('keeps existing spreadsheet data');
+  await expect(dialog.getByText(/Use only a school-approved spreadsheet/)).toContainText('current and archived student records');
   expect(activation).toBe(0);expect(manual).toBe(0);
   deny=false;await dialog.getByRole('button',{name:'Check access again'}).click();
   await expect(dialog.getByText(approval.ownerEmail,{exact:true})).toBeVisible();
@@ -305,7 +306,7 @@ test('school-approved live sync reviews exact audience before activation, and ke
   const publish=page.getByRole('dialog',{name:'Sync student data'});
   for(const width of [320,951]){
     await page.setViewportSize({width,height:844});
-    await expect(publish.getByText(/STARK syncs automatically each day after 1:15 AM Central/)).toContainText('immediate update');
+    await expect(publish.getByText(/STARK syncs automatically each day after 1:15 AM Central/)).toContainText('update the read-only roster and daily hours now');
     await expect(publish.getByRole('button',{name:'Sync',exact:true})).toBeInViewport();
     expect(await publish.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await publish.evaluate(el=>el.clientWidth));
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Live manual sync '+width+'.png',animations:'disabled'});

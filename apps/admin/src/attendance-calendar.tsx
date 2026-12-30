@@ -14,8 +14,8 @@ function CalendarDialog({id,selected,onDismiss,onSelect,trigger}:{id:string;sele
     <MonthCalendar month={month} selected={selected} marked={marked} onMonthChange={setMonth}
       onSelect={day=>{onSelect(day);onDismiss();}}/>
     {calendar.isPending&&!calendar.error?<AdminLoading>Loading attendance dates…</AdminLoading>:
-      calendar.error?<AdminError>Could not load attendance dates. You can still choose a date</AdminError>:
-        <Text size="2" color="gray">Orange dates have recorded attendance</Text>}
+      calendar.error?<AdminError>Could not load attendance dates. You can still choose a date.</AdminError>:
+        <Text size="2" color="gray">Orange dates have attendance</Text>}
   </AdminDialog>;
 }
 export function AttendanceCalendarPicker({day,onChange}:{day:string;onChange:(day:string)=>void}){

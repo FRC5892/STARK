@@ -13,14 +13,14 @@ type Row = {row:number;externalId:string;firstName:string;lastName:string;prefer
   graduationYear:number|null;active:boolean|null;action:'add'|'complete'|'unchanged'|'conflict'|'invalid';detail:string};
 type Preview={rows:Row[];revision:string};
 const base='/api/v1/admin/students/';
-const labels={add:'New',complete:'Missing details',unchanged:'Unchanged',conflict:'Conflict',invalid:'Invalid'} as const;
+const labels={add:'New',complete:'Missing details',unchanged:'Unchanged',conflict:'Details differ',invalid:'Needs fixing'} as const;
 const colors={add:'jade',complete:'blue',unchanged:'gray',conflict:'amber',invalid:'red'} as const;
 
 function postCsv<T>(action:string,data:unknown):Promise<T>{
   return adminJson<T>(base+'import/'+action,{method:'POST',body:data,empty:'null',errorMessage:(status,body)=>{
     if(status===401||(status===403&&body?.error==='forbidden'))return 'You no longer have permission to import the roster';
-    if(body?.error==='stale_preview')return 'The roster changed. Preview the file again before importing';
-    return body?.error==='invalid_csv'&&typeof body.message==='string'?body.message:'Could not read the CSV file. Preview it again';
+    if(body?.error==='stale_preview')return 'The roster changed. Preview the file again before importing.';
+    return body?.error==='invalid_csv'&&typeof body.message==='string'?body.message:'Could not read the CSV file. Preview it again.';
   }});
 }
 
@@ -42,7 +42,7 @@ export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
   async function download(){
     setDownloadBusy(true);setDownloadError('');
     try{await downloadAdminCsv(base+'export.csv','stark-student-roster.csv');}
-    catch{setDownloadError('Could not download the student roster. Try again');}
+    catch{setDownloadError('Could not download the student roster. Try again.');}
     finally{setDownloadBusy(false);}
   }
   async function inspect(source:string){
@@ -60,11 +60,11 @@ export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
       if(file.size>65_536)throw new AdminDisplayError('Choose a CSV file no larger than 64 KB');
       let source:string;
       try{source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());}
-      catch{throw new AdminDisplayError('Save the file as a CSV (UTF-8) and try again');}
+      catch{throw new AdminDisplayError('Save as CSV UTF-8 and try again');}
       setCsv(source);
       await inspect(source);
     }catch(cause){
-      setError(adminFailure(cause,{},'Could not read the CSV file. Try again'));
+      setError(adminFailure(cause,{},'Could not read the CSV file. Try again.'));
       setBusy(false);
     }
   }
@@ -75,9 +75,9 @@ export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
     try{
       const result=await postCsv<{added:number;completed:number;skipped:number}>('confirm',{csv,revision:preview.revision,completeProvisional:complete});
       setOpen(false);setCsv('');setPreview(null);setComplete(false);onImported();
-      showInfo(`Roster imported: ${result.added} added, ${result.completed} completed, ${result.skipped} skipped`);
+      showInfo(`Roster imported: ${result.added} added, ${result.completed} filled in, ${result.skipped} skipped`);
     }catch(cause){
-      setPreview(null);setError(adminFailure(cause,{},'Could not confirm the import. Preview the file again'));
+      setPreview(null);setError(adminFailure(cause,{},'Could not confirm the import. Preview the file again.'));
     }finally{setBusy(false);}
   }
 
@@ -89,7 +89,7 @@ export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
     </AdminCardActions>
     {downloadError&&<AdminError page>{downloadError}</AdminError>}
     {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"
-      description="Choose a CSV file with Student ID, First name, Last name and Graduation year columns. Preferred name and Active are optional"
+      description="Choose a CSV file with Student ID, First name, Last name and Graduation year columns. Preferred name and Active are optional."
       onDismiss={close} restoreFocus={restoreFocus}>
       <AdminEvenControlPanel data-reload-busy={busy} data-reload-dirty={Boolean(csv)}
         leading={<AdminButton disabled={busy} onClick={close}>Close</AdminButton>}
@@ -101,9 +101,9 @@ export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
         {error&&<AdminError>{error}</AdminError>}
         {busy&&<AdminStatusText>{preview?'Importing…':'Checking file…'}</AdminStatusText>}
         {preview&&<>
-          <AdminStatusText>{counts.add} new · {counts.complete} missing details · {counts.unchanged} unchanged · {counts.conflict} conflicts · {counts.invalid} invalid</AdminStatusText>
-          {counts.invalid>0&&<AdminError>Fix invalid rows and select the file again before importing</AdminError>}
-          {counts.conflict>0&&<Text size="2">Students with different details will be skipped. Use Edit on the roster to make changes</Text>}
+          <AdminStatusText>{counts.add} new · {counts.complete} missing details · {counts.unchanged} unchanged · {counts.conflict} differ · {counts.invalid} need fixing</AdminStatusText>
+          {counts.invalid>0&&<AdminError>Fix the marked rows and choose the file again</AdminError>}
+          {counts.conflict>0&&<Text size="2">Students with different details will be skipped. Edit them in Roster.</Text>}
           <ScrollArea type="auto" scrollbars="vertical" className="admin-import-preview">
             <Flex direction="column" gap="2" role="list" aria-label="Import preview">
               {preview.rows.map(row=><Card key={row.row} size="1" role="listitem">

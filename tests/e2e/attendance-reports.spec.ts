@@ -64,7 +64,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
-    if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Hours','Approved','Total','Missed checkouts','Participation','Actions']);
+    if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Recorded','Approved','Total','Missed checkouts','Meetings & sessions','Actions']);
     const item=width<900?'listitem':'row';
     const entry=list.getByRole(item).filter({hasText:'Avery Example'});
     await expect(entry).toContainText('2 meetings · 3 sessions');
@@ -72,6 +72,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await expect(entry.getByText('1.00',{exact:true})).toBeVisible();
     await expect(entry.getByText('1',{exact:true})).toBeVisible();
     await expect(entry.getByText(width<900?'2.42 hours':'2.42',{exact:true})).toBeVisible();
+    if(width>=900)expect(await entry.getByRole('button',{name:'Attendance history for Avery Example'}).evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length;})).toBe(1);
     expect(requests).toEqual([{from:'2026-12-01',to:'2026-12-31',page:'1'}]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reports-${width}.png`});
@@ -104,19 +105,19 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await from.fill('2026-12-18');
     await to.fill('2026-12-17');
     await report.getByRole('button',{name:'Apply',exact:true}).click();
-    await expect(report.getByRole('alert')).toHaveText('To date must be on or after the From date');
+    await expect(report.getByRole('alert')).toHaveText('To must be on or after From');
     expect(requests).toHaveLength(2);
     await to.fill('2026-12-19');
     expect(requests).toHaveLength(2);
     await report.getByRole('button',{name:'Apply',exact:true}).click();
-    await expect(report.getByText('No students to show for these dates')).toBeVisible();
+    await expect(report.getByText('No students to show for this date range')).toBeVisible();
     expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
     // Header Reload must keep the Hours route and restore the last applied filter.
     if(width===390) {
       await page.getByRole('button',{name:'Reload app',exact:true}).click();
       await expect(page).toHaveURL(/view=reports/);
       await expect(to).toHaveValue('2026-12-19');
-      await expect(report.getByText('No students to show for these dates')).toBeVisible();
+      await expect(report.getByText('No students to show for this date range')).toBeVisible();
       expect(requests.at(-1)).toEqual({from:'2026-12-18',to:'2026-12-19',page:'1'});
     }
   });
@@ -584,7 +585,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await expect(latest.getByText('3 attendees',{exact:true})).toBeVisible();
   await expect(latest.getByText('1 checked in',{exact:true})).toBeVisible();
   await expect(latest.getByText('Checked in',{exact:true})).toBeVisible();
-  await expect(latest.getByText('Complete',{exact:true})).toHaveCount(2);
+  await expect(latest.getByText('Hours recorded',{exact:true})).toHaveCount(2);
   await expect(report.getByText('Sage Example')).toHaveCount(0);
   await expect(report.getByRole('button',{name:'Hours filters'})).toHaveCount(0);
   const todayButton=report.getByRole('button',{name:'Today',exact:true});
@@ -619,7 +620,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await expect(friday).toHaveClass(/rt-variant-outline/);
   await expect(monday).toHaveAttribute('aria-pressed','true');
   await expect(calendar.getByRole('button',{name:'Thursday, December 17, 2026',exact:true})).toHaveClass(/rt-variant-soft/);
-  await expect(calendar.getByText('Orange dates have recorded attendance')).toBeVisible();
+  await expect(calendar.getByText('Orange dates have attendance')).toBeVisible();
   const dateButtons=calendar.getByRole('group',{name:'Calendar dates'}).getByRole('button');
   // Radix scales the dialog during its opening animation. Measure rendered
   // targets after that transient transform has settled, not on an arbitrary frame.

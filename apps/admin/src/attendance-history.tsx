@@ -26,7 +26,7 @@ function AttendanceHistory({studentId,range}:{studentId:string;range:ReportRange
         <AdminRecordTitle title={displayReportDay(entry.meetingDay)} aside={<Text size="2" color="gray">{status[entry.status]}</Text>}/>
         <AdminDetails compactLabels fields={[
           ['Check-in',displayTime(entry.checkInAt)],['Checkout',displayTime(entry.checkOutAt)],
-          ['Credited hours',formatReportHours(entry.totalMs)],
+          ['Total hours',formatReportHours(entry.totalMs)],
         ]}/>
       </Flex>}/>}
     </AdminHistoryContent>

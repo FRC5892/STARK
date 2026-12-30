@@ -24,20 +24,20 @@ type Submission={id:string;sessionId:string;externalId:string|null;firstName:str
   current:null|{id:string;externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;updatedAt:string;active:boolean}};
 type History={id:string;sessionId:string;sessionName:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
 type EnrollmentData={sessions:SessionWithCount[];pending:Submission[];activity:History[]};
-const reasons:Record<string,string>={new:'New student',provisional:'Student ID already has attendance but is missing student details',existing:'Changes to an existing student',
-  inactive:'Inactive student',id_conflict:'Possible reused student ID',possible_duplicate:'Possible duplicate name'};
+const reasons:Record<string,string>={new:'New student',provisional:'Attendance exists but student details are missing',existing:'Changes to an existing student',
+  inactive:'Inactive student',id_conflict:'ID may belong to a different student',possible_duplicate:'Possible duplicate name'};
 const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
-const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this request. Reload to see the decision',
-  duplicate_id:'That student ID belongs to another student. Use a different ID or reload to review the match',
-  stale_student:'The student’s details changed. Reload and review them before approving',
-  missing_current_year:'Verify the existing student and fill in their graduation year on the roster before approving',
-  active_id_conflict:'This ID belongs to an active student. Verify the student on the roster before approving',
-  matched_id_locked:'This request matches an existing student. Review the details without changing the student ID',
-  invalid_input:'Check the name, numeric student ID, and graduation year',
+const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this request. Reload to see the decision.',
+  duplicate_id:'That student ID belongs to another student. Use a different ID or reload to review the match.',
+  stale_student:'The student’s details changed. Reload and review them before approving.',
+  missing_current_year:'Check the existing student and add their graduation year before approving',
+  active_id_conflict:'This ID belongs to an active student. Verify the student on the roster before approving.',
+  matched_id_locked:'This request matches an existing student. Review the details without changing the student ID.',
+  invalid_input:'Check the names, 7-digit student ID and graduation year',
   not_found:'That session or enrollment request is no longer available',
   forbidden:'You no longer have permission to manage enrollment'};
 
-const enrollmentError=mappedAdminError(errors,'Could not complete enrollment. Try again');
+const enrollmentError=mappedAdminError(errors,'Could not complete enrollment. Try again.');
 function request<T>(path:string,body?:unknown):Promise<T>{
   return adminJson<T>(base+path,{method:body===undefined?'GET':'POST',body,empty:'object',errorMessage:enrollmentError});
 }
@@ -73,11 +73,11 @@ function ShareEnrollment({url,name,onBack}:{url:string;name:string;onBack:()=>vo
   }
   async function share(){
     try{await navigator.share({title:'STARK Enrollment',url});}
-    catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setNotice('Could not share the link. Copy it instead');}
+    catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setNotice('Could not share the link. Copy it instead.');}
   }
   return <Flex direction="column" gap="3">
     <Heading size="3">{name}</Heading>
-    <Text size="2">Share this link only with students who should enroll. Replacing the link also replaces the QR code</Text>
+    <Text size="2">Share only with students who should enroll. Replacing the link also replaces the QR code.</Text>
     <Flex justify="center"><img src={png} alt="Enrollment QR code" width="256" height="256" className="enrollment-qr"/></Flex>
     <AdminEvenControlPanel
       leading={<AdminButton onClick={()=>void copy()}>Copy link</AdminButton>}
@@ -103,8 +103,8 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
       data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}
       header={<Flex direction="column" gap="2">
         <Text>{reasons[item.reason]??'Needs mentor review'}</Text>
-        {item.possibleMatches.length>0&&<Text size="2">Possible matches: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Check the roster before adding a student</Text>}
-        {item.current&&<Text size="2">Student status: {item.current.active?'Active':'Inactive'}. {missingYear?'Verify the existing student’s graduation year on the roster before approving':reassign?(item.current.active?'Verify this ID on the roster before approving':'Approving creates a new student and keeps the previous student’s attendance separate'):'Approving updates the student’s details without changing attendance'}</Text>}
+        {item.possibleMatches.length>0&&<Text size="2">Possible matches: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Check the roster before adding a student.</Text>}
+        {item.current&&<Text size="2">Student status: {item.current.active?'Active':'Inactive'}. {missingYear?'Verify the existing student’s graduation year on the roster before approving.':reassign?(item.current.active?'Check this ID on the roster before approving.':'Approving adds a new student. The previous student keeps their attendance.'):'Approving updates details, not attendance.'}</Text>}
       </Flex>}
       leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}
       actions={<AdminSubmitActions cancelDisabled={busy} onCancel={onBack} submitDisabled={busy||missingYear||(reassign&&Boolean(item.current?.active))||!draft.graduationYear}>{busy?'Saving…':'Approve'}</AdminSubmitActions>}>
@@ -119,7 +119,7 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
 export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,string>;setTokens:Dispatch<SetStateAction<Record<string,string>>>}){
   const queryClient=useQueryClient();
   const compact=useCompactRecords();
-  const {busy,error,setError,run:runAction}=useAdminAction('enrollment',errors,'Could not confirm the enrollment change. Reload the app before trying again');
+  const {busy,error,setError,run:runAction}=useAdminAction('enrollment',errors,'Could not confirm the enrollment change. Reload the app before trying again.');
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const list=useQuery({
     queryKey:enrollmentDataKey,
@@ -175,7 +175,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
     })});
   }
   function closeSession(session:Session){
-    requestConfirmation({title:'Close '+session.name+'?',description:'Students can no longer enroll using this link. You can still review existing requests',action:'Close session',danger:true,onConfirm:()=>run(async()=>{
+    requestConfirmation({title:'Close '+session.name+'?',description:'Students can no longer enroll using this link. You can still review existing requests.',action:'Close session',danger:true,onConfirm:()=>run(async()=>{
       await request('/sessions/'+session.id+'/close',{});
       setTokens(t=>{const next={...t};delete next[session.id];return next;});
       await refresh();
@@ -216,10 +216,10 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
       <AdminMenuFlow label="Enrollment actions" menu={<AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy} menuRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>
           <EnrollmentHistory/>
         </AdminHistoryMenu>}>
-        <AdminPageText>Open a session and share its QR code so students can enroll on their phones</AdminPageText>
+        <AdminPageText>Open a session and share the QR code or link with students</AdminPageText>
       </AdminMenuFlow>
       {!dialogOpen&&error&&<AdminError page>{error}</AdminError>}
-      {list.isError&&<AdminRetryError page onRetry={()=>void list.refetch()}>Could not load enrollment. Try reloading the app</AdminRetryError>}
+      {list.isError&&<AdminRetryError page onRetry={()=>void list.refetch()}>Could not load enrollment</AdminRetryError>}
       {!data&&list.isPending&&<AdminLoading page>Loading enrollment…</AdminLoading>}
       {data&&data.pending.length>0&&<AdminPageSection label="Enrollment reviews" title="Needs review">
       {compact?
@@ -272,7 +272,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
           data-reload-dirty={!!name||hours!=='24'} data-reload-busy={busy}
           actions={<AdminSubmitActions cancelDisabled={busy} onCancel={dismiss} submitDisabled={busy}>{busy?'Opening…':'Open session'}</AdminSubmitActions>}>
           <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
-          <AdminTextField label="Expires in hours" type="number" min={1} max={24} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
+          <AdminTextField label="Link valid for (hours)" type="number" min={1} max={24} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
         </AdminEvenControlForm>:selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
           onReject={()=>decide(selected,null)} onBack={dismiss}/>:
           shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={dismiss}/>:null}

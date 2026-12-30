@@ -208,7 +208,7 @@ function AuthHome() {
       const response = await appFetch('/api/v1/auth/logout', { method:'POST', credentials:'same-origin' });
       if (!response.ok) throw new Error('Sign-out failed');
       window.dispatchEvent(new Event(adminAccessEndedEvent));
-    } catch { setError('Could not sign out. Try again'); }
+    } catch { setError('Could not sign out. Try again.'); }
     finally { logoutInProgress.current=false;setPending(false); }
   }
 

@@ -119,7 +119,9 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   expect(buttonHeight).toBe(40);
   expect(Math.abs(submitGap-fieldGap)).toBeLessThanOrEqual(1);
   await submit.click();
-  await expect(page.getByRole('heading',{name:'Enrollment received'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Details submitted'})).toBeVisible();
+  await expect(page.getByText(/Check in at a kiosk to log attendance/)).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment submitted.png',animations:'disabled'});
   expect(submitted).toBe(true);
   await expect(page.getByLabel('Student ID')).toHaveCount(0);
 });
@@ -159,7 +161,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   const sessions=management.getByRole('region',{name:'Enrollment sessions'});
   await expect(reviews).toContainText('Casey Fixture');
   const reviewTitle=reviews.getByRole('heading',{name:'Needs review'});
-  const intro=management.getByText('Open a session and share its QR code so students can enroll on their phones',{exact:true});
+  const intro=management.getByText('Open a session and share the QR code or link with students',{exact:true});
   const menuTrigger=management.getByRole('button',{name:'Enrollment actions menu'});
   await expect(intro).toBeVisible();
   await expect(intro).toHaveCSS('padding-left','16px');
@@ -413,8 +415,8 @@ test('enrollment review warns about an inactive reused ID and permits independen
   await page.goto('/admin/?view=enrollment');
   await page.getByRole('region',{name:'Enrollment reviews'}).getByRole('button',{name:'Review',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Review enrollment'});
-  await expect(dialog.getByText('Possible reused student ID',{exact:true})).toBeVisible();
-  await expect(dialog.getByText(/creates a new student and keeps the previous student’s attendance separate/)).toBeVisible();
+  await expect(dialog.getByText('ID may belong to a different student',{exact:true})).toBeVisible();
+  await expect(dialog.getByText(/adds a new student. The previous student keeps their attendance/)).toBeVisible();
   await expect(dialog.getByRole('button',{name:'Approve',exact:true})).toBeEnabled();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment reused ID phone.png',animations:'disabled'});
   await page.setViewportSize({width:951,height:844});

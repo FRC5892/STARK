@@ -218,7 +218,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
   await page.keyboard.press('Enter');
   await page.clock.resume();
   await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
-  await expect(page.getByText('Details pending',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Student details missing',{exact:true})).toHaveCount(0);
   await expect(page.getByText('00000000001234',{exact:false})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   if(preview)await page.screenshot({path:preview+'/stark-test-mode-iphone.png'});

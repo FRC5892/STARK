@@ -1,4 +1,4 @@
-import { Box, Dialog, Flex, Theme } from '@radix-ui/themes';
+import { Box, Dialog, Flex, Text, Theme } from '@radix-ui/themes';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { AdminButton, AdminCloseButton, AdminFormActions, AdminLargeActions, AdminPrimaryButton, adminFormSectionGap } from './admin-controls.js';
 
@@ -96,7 +96,7 @@ export function AdminDialog({id,title,description,onDismiss,children,light=false
   return light?<Theme appearance="light" hasBackground={false}>{content}</Theme>:content;
 }
 
-export type AdminConfirmation={title:string;description:string;action:string;danger?:boolean;onConfirm:()=>void};
+export type AdminConfirmation={title:string;description:string;items?:readonly string[];note?:string;action:string;danger?:boolean;onConfirm:()=>void};
 
 // Keep the initiating control focused after Cancel and close the confirmation
 // before starting the existing mutation, so failures remain in the parent form.
@@ -108,6 +108,10 @@ export function useAdminConfirmation(){
 export function AdminConfirmationDialog({id,confirmation,onDismiss,busy=false}:{id:string;confirmation:AdminConfirmation;onDismiss:()=>void;busy?:boolean}){
   const confirm=()=>{if(!busy){onDismiss();confirmation.onConfirm();}};
   return <AdminDialog id={id} title={confirmation.title} description={confirmation.description} onDismiss={onDismiss}>
+    {confirmation.items&&<Flex asChild direction="column" gap="1" pl="4" my="0"><ul>
+      {confirmation.items.map(item=><Text asChild size="2" key={item}><li>{item}</li></Text>)}
+    </ul></Flex>}
+    {confirmation.note&&<Text size="2">{confirmation.note}</Text>}
     <AdminFormActions>
       <AdminButton onClick={onDismiss}>Cancel</AdminButton>
       {confirmation.danger?<AdminButton color="red" variant="solid" disabled={busy} onClick={confirm}>{confirmation.action}</AdminButton>:
