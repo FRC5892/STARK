@@ -2,7 +2,7 @@
 export const studentIdLength=7;
 export const studentIdPattern='[0-9]{'+studentIdLength+'}';
 export const studentIdMaxLength=studentIdLength;
-/** Kiosk entry accepts longer scanner input so a long scan is rejected whole, never truncated. */
+/** Kiosk draft may retain invalid oversized input so it is rejected whole, never truncated. */
 export const kioskEntryMaxLength=64;
 export const studentIdMaskPrefix='••••';
 export const studentIdVisibleDigits=4;

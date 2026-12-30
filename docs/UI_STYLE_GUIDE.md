@@ -203,7 +203,7 @@ Wide Attendance tables (1100px and up) use the shared [relative value bar](../pa
 ### Kiosk
 
 - [Kiosk shell](../apps/kiosk/src/main.tsx): a single responsive screen. Refresh status and roster; Reset reloads with draft and pending-request safeguards. Keep paired device name and badge under the title. On narrow screens, wrap the device name without moving the badge onto a separate row. Active means ready for real check-in; show Check-in closed when a configured active kiosk cannot accept attendance, Disabled when it is not enabled, and Test mode or View only as applicable.
-- Keep the scanner and keypad usable without a separate device-specific page. Follow the [input contract](PRD.md#barcode-and-numeric-entry). Barcode scans are one-step; manual entry keeps the Student ID label visible, reviews identity and requires confirmation. Keep the native manual input and action buttons uniformly at least 52px high, without restricting variable instruction or identity-review content. Show **Scan or use keypad** on touchscreens and a typing hint on non-touch displays.
+- Keep the scanner and keypad usable without a separate device-specific page. Follow the [input contract](PRD.md#barcode-and-numeric-entry). Barcode scans are one-step; manual entry opens the shared native full-screen dialog with the Student ID title, seven digit boxes backed by one accessible text control, visible identity review and explicit confirmation. Keep digit boxes and actions uniformly at least 52px high, without restricting variable instruction or identity-review content. Preserve leading zeros, reject wrong-length input rather than truncating, and account for the on-screen keyboard while blocking background interaction. Show **Scan or use keypad** on touchscreens and a typing hint on non-touch displays.
 - [Roster](../apps/kiosk/src/checked-in-roster.tsx): put the orange-bordered count/scan tile first, even before the first scan. Show counts of zero only after a successful roster response; distinguish loading and unavailable counts. Use the same primary scan action with or without entries. Match the Admin slate surfaces and soft status colors while retaining the native kiosk controls. Fill each column downward before starting another. Maintain consistent row spacing. Show the same student name or masked ID in the roster and confirmation.
 - [Scan feedback](../apps/kiosk/src/scan-feedback.tsx): large green Checked in toast from the top, large red Checked out toast from the bottom. Both use a down arrow, slide in and back out, and disappear after about three seconds. Respect reduced motion; do not block rapid scanning.
 - The pre-launch active kiosk shows **Check-in isn’t open yet** without redundant title or keypad hints. Use meaningful status/recovery actions during pairing or connection failure.
@@ -214,7 +214,11 @@ Wide Attendance tables (1100px and up) use the shared [relative value bar](../pa
 
 ![Kiosk count and scan tile above compact In and Out attendance rows](screenshots/style/kiosk-roster.png)
 
+![Kiosk keypad entry with seven digit boxes](screenshots/style/kiosk-keypad-entry.png)
+
 ![Kiosk keypad identity review with the same primary and secondary actions](screenshots/style/kiosk-keypad.png)
+
+![Kiosk keypad identity review on a wide screen](screenshots/style/kiosk-keypad-wide.png)
 
 ![Green Checked in feedback with an arrow above the student name](screenshots/style/kiosk-checked-in.png) ![Red Checked out feedback with an arrow below the student name](screenshots/style/kiosk-checked-out.png)
 

@@ -2,7 +2,7 @@ import { useEffect,useEffectEvent,useLayoutEffect,useRef,useState, type FormEven
 import { reloadApp } from '../../../packages/shared/src/browser-update.js';
 import { kioskFetch,serverClockSynced,serverNow } from './server-time.js';
 import { isPilotId,isTestStudentId,pilotPrefix } from '../../../packages/shared/src/barcode-pilot.js';
-import { isStudentId } from '../../../packages/shared/src/student-identity.js';
+import { isStudentId,studentIdLength } from '../../../packages/shared/src/student-identity.js';
 import type { ManualReview,ScanPanelProps } from './scan-types.js';
 import type { useScanQueue } from './scan-queue.js';
 
@@ -15,7 +15,7 @@ function isManualReview(value:unknown):value is ManualReview{
 
 /** Shared keypad review and HID input. The queue is the only path to a committed scan. */
 export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps,queue:ReturnType<typeof useScanQueue>){
-  const {ready,enqueue,hasPendingId,notePendingScan,setMessage,setResult,refuse}=queue;
+  const {ready,enqueue,hasPendingId,notePendingScan,message,setMessage,setResult,refuse}=queue;
   const modeId=destination?.id;
   const input=useRef<HTMLInputElement>(null);
   const scan=useRef({value:'',lastKey:0,terminatorUntil:0,discard:false});
@@ -66,15 +66,15 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     return()=>clearTimeout(expiry);
   },[manual,review,digits]);
   useLayoutEffect(()=>{
-    if(manual)input.current?.focus();
+    if(manual&&input.current){input.current.focus();input.current.setSelectionRange(input.current.value.length,input.current.value.length);}
   },[manual]);
   async function submitManual(){
     if(!serverClockSynced()){refreshStatus();refuse();return;}
     if(!ready||!destination||!manualAvailable||!navigator.onLine||lookup.current)return;
     const id=input.current?.value??'';
     if(!id)return;
-    // Official entry takes seven-digit IDs; Test also accepts the sample badges.
-    if(!(destination.kind==='live'?isStudentId(id):isTestStudentId(id))){
+    // Manual entry always takes seven digits. Longer sample badges are scanner-only.
+    if(!isStudentId(id)){
       setMessage('ID must be 7 digits · Try again');
       return;
     }
@@ -132,6 +132,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   function manualInput(value:string){
     resetLookup();setMessage('');setDigits(value);
     if(/[^0-9]/.test(value))setMessage('Student IDs contain numbers only');
+    else if(value.length>studentIdLength)setMessage('ID must be 7 digits · Try again');
   }
 
   // HID scanners send key events followed by Enter. Capture the short
@@ -146,7 +147,8 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     const target=event.target instanceof Element?event.target:null;
     const editor=target?.closest('input, textarea, select, [contenteditable], [role="textbox"]');
     const frame=scan.current;
-    if(target?.closest('dialog, [role="dialog"]')||(editor&&editor!==input.current)){
+    const dialog=target?.closest('dialog, [role="dialog"]');
+    if((dialog&&dialog!==input.current?.closest('dialog'))||(editor&&editor!==input.current)){
       if(frame.value)frame.discard=true;frame.value='';return;
     }
     const now=performance.now();
@@ -235,5 +237,5 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     };
   },[deviceId,modeId,ready]);
 
-  return {input,manual,manualAvailable,digits,review,looking,beginManual,cancelManual,capture,manualInput};
+  return {input,manual,manualAvailable,digits,review,looking,message,beginManual,cancelManual,capture,manualInput};
 }
