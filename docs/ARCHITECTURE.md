@@ -54,7 +54,7 @@ Browser storage adds recovery and throughput, but is not required for online att
 1. Activation closed or no longer the open slot → `activation_closed`.
 2. `scanTimeIssue` (`attendance-scan.ts`): capture day, receipt day and decision day are not the same Central day → `meeting_day_changed`; decision time more than 60 seconds after `capturedAt`, or `capturedAt` more than 5 seconds after receipt → `scan_time`.
 3. `capturedAt` more than 5 seconds before the activation's `openedAt` → `scan_time`.
-4. Inactive student → rejected as `inactive_student` (not review).
+4. Inactive student → rejected as `inactive_student` (not review). The kiosk HTTP routes answer `{outcome:'review_required'}` for it, the same response as a flagged scan, so a kiosk cannot tell that an ID belongs to an inactive student.
 5. Last session event for the student today less than 5 seconds before the decision → rejected as `duplicate_scan` (not review).
 6. The student's latest event today is after `capturedAt`, or the student row's `updatedAt` (bumped by any roster edit, CSV completion or enrollment approval) is after `capturedAt`, or, for an ID with no roster row, `student_audit` shows a student moved off that ID after `capturedAt` → `state_changed`.
 
