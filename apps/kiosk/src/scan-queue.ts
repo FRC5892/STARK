@@ -34,6 +34,7 @@ function receipt(value:unknown,scope:'test'|'barcode'):value is Receipt{
   if(!value||typeof value!=='object')return false;
   const data=value as Partial<Receipt>;
   if(data.creditedTodayMs!==undefined&&(data.outcome!=='checked_out'||!Number.isSafeInteger(data.creditedTodayMs)||data.creditedTodayMs<0))return false;
+  if(data.missedCheckoutDay!==undefined&&(data.outcome!=='checked_out'||scope==='test'||typeof data.missedCheckoutDay!=='string'||!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(data.missedCheckoutDay)))return false;
   if(data.outcome==='checked_in'||data.outcome==='checked_out')return scope==='test'?
     data.detailsPending===undefined&&data.studentName===undefined:
     typeof data.detailsPending==='boolean'&&(data.studentName===undefined||typeof data.studentName==='string');

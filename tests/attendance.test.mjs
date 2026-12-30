@@ -144,6 +144,59 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
   }
 });
 
+test('checkout names the newest earlier-day check-in still pending review; check-in does not',async()=>{
+  assert.ok(process.env.DATABASE_URL,'Use a disposable test database');
+  const db=createDatabase(process.env.DATABASE_URL), cleanup=new Pool({connectionString:process.env.DATABASE_URL});
+  const {User,KioskDevice,KioskActivation,Student,AttendanceSession,AttendanceReview}=db.orm.public;
+  const hash=randomUUID(), externalId='0'+randomInt(10000,99999)+'7';
+  const base=new Date('2026-12-23T18:00:00Z'), at=n=>new Date(base.getTime()+n*1000);
+  let actor, now=at(0);
+  const run=(activation,seconds)=>{
+    const input={activationId:activation.id,externalId,requestId:randomUUID(),capturedAt:at(seconds).toISOString()};
+    return {input,result:recordBarcode(db,hash,input,()=>now)};
+  };
+  try{
+    actor=await User.create({email:randomUUID()+'@example.test',role:'SYSTEM_ADMIN'});
+    const device=await KioskDevice.create({label:'Synthetic active',credentialHash:hash,registeredById:actor.id});
+    const activation=await KioskActivation.create({deviceId:device.id,openSlot:'active',openedAt:at(-60),openedById:actor.id});
+    const student=await Student.create({externalId,firstName:'Synthetic',lastName:'Forgetful',createdAt:at(-60),updatedAt:at(-60)});
+    const open=day=>AttendanceSession.create({studentId:student.id,meetingDay:day,checkInAt:new Date(day+'T23:00:00Z'),openSlot:'open'});
+    const older=await open('2026-12-20'), middle=await open('2026-12-21'), reviewed=await open('2026-12-22');
+    await AttendanceReview.create({sessionId:reviewed.id,actorId:actor.id,kind:'individual',hours:2});
+
+    // Check-in is unchanged: no lookup, no extra field.
+    assert.deepEqual(await run(activation,0).result,{outcome:'checked_in',detailsPending:false,occurredAt:now,studentName:'Synthetic Forgetful'});
+    now=at(10);
+    const checkout=run(activation,10);
+    assert.deepEqual(await checkout.result,{outcome:'checked_out',detailsPending:false,occurredAt:now,
+      studentName:'Synthetic Forgetful',creditedTodayMs:10000,missedCheckoutDay:'2026-12-21'});
+    // A replay reflects reviews made since; the newest unreviewed day remains.
+    await AttendanceReview.create({sessionId:middle.id,actorId:actor.id,kind:'stray_scan',hours:0});
+    assert.equal((await recordBarcode(db,hash,checkout.input,()=>now)).missedCheckoutDay,'2026-12-20');
+    await AttendanceReview.create({sessionId:older.id,actorId:actor.id,kind:'individual',hours:1});
+    now=at(20);
+    assert.equal((await run(activation,20).result).outcome,'checked_in');
+    now=at(30);
+    const clean=await run(activation,30).result;
+    assert.equal(clean.outcome,'checked_out');
+    assert.equal('missedCheckoutDay' in clean,false);
+  }finally{
+    try{
+      await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT r.id FROM attendance_requests r JOIN kiosk_devices d ON r.device_id=d.id WHERE d.credential_hash=$1)',[hash]);
+      await cleanup.query('DELETE FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=$1)',[hash]);
+      await cleanup.query('DELETE FROM attendance_reviews WHERE session_id IN (SELECT s.id FROM attendance_sessions s JOIN students st ON st.id=s.student_id WHERE st.external_id=$1)',[externalId]);
+      await cleanup.query('DELETE FROM attendance_sessions WHERE student_id IN (SELECT id FROM students WHERE external_id=$1)',[externalId]);
+      await cleanup.query('DELETE FROM students WHERE external_id=$1',[externalId]);
+      await cleanup.query('DELETE FROM kiosk_activations WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=$1)',[hash]);
+      await cleanup.query('DELETE FROM kiosk_devices WHERE credential_hash=$1',[hash]);
+      if(actor)await cleanup.query('DELETE FROM users WHERE id=$1',[actor.id]);
+    }finally{
+      await cleanup.end();
+      await db.close();
+    }
+  }
+});
+
 test('official manual confirmation is identity-only, scope-bound and follows the barcode toggle',async()=>{
   assert.ok(process.env.DATABASE_URL,'Use a disposable test database');
   const {previewKioskManual,recordKioskManual}=await import('../apps/server/dist/kiosk-manual.js');

@@ -474,7 +474,7 @@ test('official and Test keypad review the same identity and confirm without choo
   });
   await page.route('**/api/v1/kiosk/attendance/manual/confirm',r=>{
     confirms.push(r.request().postDataJSON());
-    return r.fulfill({json:mode==='test'?{outcome:'checked_in'}:{outcome:'checked_out',detailsPending:false,studentName:'Casey Sample',creditedTodayMs:9000000}});
+    return r.fulfill({json:mode==='test'?{outcome:'checked_in'}:{outcome:'checked_out',detailsPending:false,studentName:'Casey Sample',creditedTodayMs:9000000,missedCheckoutDay:'2026-12-22'}});
   });
   for(const nextMode of ['test','live'] as const){
     mode=nextMode;
@@ -502,6 +502,8 @@ test('official and Test keypad review the same identity and confirm without choo
     await expect(page.getByText(nextMode==='test'?'Checked in':'Checked out',{exact:true})).toBeVisible();
     if(nextMode==='live'){
       await expect(page.getByText('Hours today: 2.50',{exact:true})).toBeVisible();
+      // An earlier day's open check-in is named at checkout only, by its Central date.
+      await expect(page.getByText('Forgot to check out Dec 22 · Hours pending',{exact:true})).toBeVisible();
       if(previewDir)await page.screenshot({path:previewDir+'/kiosk-checkout-hours.png',animations:'disabled'});
     }else await expect(page.getByText(/Hours today:/)).toHaveCount(0);
     await expect(input).toHaveCount(0);

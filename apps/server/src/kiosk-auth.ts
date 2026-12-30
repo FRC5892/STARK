@@ -253,7 +253,8 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
       if(result.outcome==='checked_in'||result.outcome==='checked_out'){
         if('detailsPending' in result)res.json({outcome:result.outcome,detailsPending:result.detailsPending,
           ...('studentName' in result&&typeof result.studentName==='string'?{studentName:result.studentName}:{}),
-          ...(result.creditedTodayMs===undefined?{}:{creditedTodayMs:result.creditedTodayMs})});
+          ...(result.creditedTodayMs===undefined?{}:{creditedTodayMs:result.creditedTodayMs}),
+          ...(result.missedCheckoutDay===undefined?{}:{missedCheckoutDay:result.missedCheckoutDay})});
         else res.json(result);
       }else if(legacy&&(result.outcome==='manual_expired'||result.outcome==='manual_changed')){
         res.json({outcome:'test_'+result.outcome});
@@ -279,7 +280,8 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
         case 'checked_in':
         case 'checked_out': res.json({outcome:result.outcome,detailsPending:result.detailsPending,
           ...(liveAttendance&&result.studentName?{studentName:result.studentName}:{}),
-          ...(result.creditedTodayMs===undefined?{}:{creditedTodayMs:result.creditedTodayMs})});return;
+          ...(result.creditedTodayMs===undefined?{}:{creditedTodayMs:result.creditedTodayMs}),
+          ...(result.missedCheckoutDay===undefined?{}:{missedCheckoutDay:result.missedCheckoutDay})});return;
         default: res.json({outcome:result.outcome});
       }
     },
