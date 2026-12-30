@@ -69,35 +69,13 @@
 .kiosk-shell .barcode-pilot-title { margin:0 0 var(--stark-space-3); font-size:1.75rem; font-size:clamp(1.75rem, 4.5vw, 2.5rem); }
 
 .barcode-pilot-form small { display:block; margin-top:var(--stark-space-2); }
-.barcode-pilot-form .barcode-manual-hint { margin:var(--stark-space-3) 0; }
+.barcode-pilot-form .barcode-manual-hint { margin:0; }
 .barcode-manual-legend { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; }
 .barcode-manual-legend > span { display:inline-flex; align-items:center; white-space:nowrap; margin:0 var(--stark-space-2); }
 .barcode-manual-legend strong { font-weight:700; color:var(--stark-fg); margin-right:var(--stark-space-1); }
 .barcode-manual-legend .barcode-manual-symbol {
   display:block; width:.95em; height:.95em; flex:none;
   margin-right:var(--stark-space-1); color:var(--stark-fg);
-}
-.barcode-student-id-label { display:block; text-align:left; font-size:.875rem; font-weight:500; margin-bottom:var(--stark-space-1); }
-/* Manual entry uses uniformly sized native controls; retain larger touch
-   targets and allow the instruction/review content to expand between rows. */
-.stark-ui .barcode-pilot-form input.barcode-pilot-input,
-.stark-ui .barcode-manual-actions button {
-  min-height:3.25rem;
-  min-height:max(var(--stark-control-height),3.25rem);
-}
-/* The visible text input is reserved for manual entry. */
-.stark-ui .barcode-pilot-form input.barcode-pilot-input {
-  display:block; width:100%; text-align:center;
-  color:var(--stark-fg);
-  -webkit-text-fill-color:var(--stark-fg);
-  caret-color:var(--stark-fg);
-  font-size:1.375rem;
-  font-variant-numeric:tabular-nums;
-  letter-spacing:.04em;
-  border-color:var(--stark-accent);
-}
-.barcode-pilot-form .barcode-pilot-input::selection {
-  background:var(--stark-primary-fill); color:var(--stark-primary-text);
 }
 .barcode-manual-start { display:block; width:100%; }
 .kiosk-shell .barcode-scan-instruction { margin:0; line-height:1.15; font-weight:700; }
@@ -114,11 +92,11 @@
   }
   .barcode-manual-start:focus + .barcode-keypad-hint,.kiosk-workspace-with-roster .barcode-manual-start + .barcode-keypad-hint { display:none; }
 }
-.barcode-manual-review { margin:var(--stark-space-3) 0 0; color:var(--stark-muted); }
-.barcode-manual-review:empty { margin:0; }
+.barcode-manual-review { color:var(--stark-muted); }
+.barcode-manual-review:empty { display:none; }
 .barcode-manual-review strong, .barcode-manual-review span { display:block; }
 .barcode-manual-review strong { color:var(--stark-fg); font-size:1.125rem; }
-.barcode-manual-actions { margin-top:var(--stark-space-6); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-gap:var(--stark-space-6); }
+.barcode-pilot-form p { margin:0; }
 .barcode-pilot-feedback { min-height:6.25rem; padding-top:var(--stark-space-4); }
 .barcode-pilot-feedback .barcode-pilot-result { display:block; padding:var(--stark-space-3); }
 .barcode-pilot-result strong { display:block; font-size:1.35rem; }

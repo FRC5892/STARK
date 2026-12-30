@@ -2,6 +2,10 @@
 
 Plain-language notes for mentors using Admin. The [PRD](PRD.md) is the authoritative product description.
 
+## Student IDs
+
+Student IDs must contain exactly seven digits, including any leading zeros. Scan the school badge or use the kiosk keypad to enter all seven digits, review the student, then confirm. The manual-entry dialog blocks other screen controls until it is confirmed or cancelled. Longer printed sample badges work by scanner in Test mode only.
+
 ## Scans not recorded
 
 Sometimes a kiosk scan reaches STARK but is not recorded as attendance. STARK does this when it can't apply the scan safely, rather than guess. These scans earn **no hours**, and nothing in Admin can turn them into attendance.
