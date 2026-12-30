@@ -34,8 +34,8 @@ function parse(source:string) {
 export function parseRosterCsv(source:string){
   const rows=parse(source.replace(/^\uFEFF/u,''));
   const header=rows.shift()?.map(cell=>cell.trim().toLowerCase())??[];
-  if(header.length<3||new Set(header).size!==header.length||header.some(h=>!names.some(n=>n.toLowerCase()===h))||
-    names.slice(0,3).some(n=>!header.includes(n.toLowerCase())))throw new RosterCsvValidationError('Use Student ID, First name, Last name, and optionally Preferred name, Graduation year, Active as headers');
+  if(header.length<4||new Set(header).size!==header.length||header.some(h=>!names.some(n=>n.toLowerCase()===h))||
+    [...names.slice(0,3),'Graduation year'].some(n=>!header.includes(n.toLowerCase())))throw new RosterCsvValidationError('Use Student ID, First name, Last name and Graduation year as headers. Preferred name and Active are optional');
   if(!rows.length||rows.length>MAX_ROWS)throw new RosterCsvValidationError('Use between 1 and 250 student rows');
   return rows.map((row,index)=>{
     const get=(column:typeof names[number])=>row[header.indexOf(column.toLowerCase())]?.trim()??'';

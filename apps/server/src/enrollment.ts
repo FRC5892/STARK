@@ -1,3 +1,4 @@
+import {potentialIdReuse,similarStudentName} from '@stark/shared';
 import { historyPage, historyPageSize, pageResult } from './history-pagination.js';
 import express from 'express';
 import {createHash,randomBytes} from 'node:crypto';
@@ -25,7 +26,7 @@ const approve=details.extend({externalId,decision:z.literal('approve'),
 const review=z.discriminatedUnion('decision',[approve,z.strictObject({decision:z.literal('reject')})]);
 type Fields=z.infer<typeof details>;
 type Identity=Omit<Fields,'externalId'|'firstName'|'lastName'|'graduationYear'>&{graduationYear:number|null;
-  id:string;externalId:string;firstName:string|null;lastName:string|null;active:boolean;updatedAt:Date;
+  id:string;externalId:string;idSlot:string|null;firstName:string|null;lastName:string|null;active:boolean;updatedAt:Date;
 };
 function hash(value:string){return createHash('sha256').update(value).digest('hex');}
 function visible(t:{id:string;name:string;createdAt:Date;expiresAt:Date;closedAt:Date|null}){
@@ -33,16 +34,10 @@ function visible(t:{id:string;name:string;createdAt:Date;expiresAt:Date;closedAt
 }
 function snapshot(s:Identity){
   const {externalId,firstName,lastName,preferredName,graduationYear,active}=s;
-  return {externalId,firstName,lastName,preferredName,graduationYear,active};
+  return {externalId,firstName,lastName,preferredName,graduationYear,active,idSlot:s.idSlot};
 }
 function verifiedActor(tx:Transaction,actor:HumanPrincipal){
   return loadHumanPrincipal(tx,actor.id).then(current=>hasPermission(current,'enrollment.manage'));
-}
-function normalize(value:string){return value.trim().normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g,' ');}
-function similar(a:Pick<Fields,'firstName'|'lastName'|'preferredName'>,b:Identity){
-  if(!b.lastName||normalize(a.lastName)!==normalize(b.lastName))return false;
-  const names=[a.firstName,a.preferredName].filter((v):v is string=>v!==null).map(normalize);
-  return [b.firstName,b.preferredName].some(v=>v!==null&&names.includes(normalize(v)));
 }
 function same(a:Fields,b:Identity) {
   return b.active&&(Object.keys(a) as (keyof Fields)[]).every(k=>a[k]===b[k]);
@@ -101,14 +96,15 @@ export function createPublicEnrollment(db:DB,origin:string){
         WHERE session_id=${session.id}::uuid`.returnsRow({count:'pg/text@1'}).build());
       if(Number(count?.count??0)>=maximumSubmissionsPerSession)return false;
       const students=tx.orm.public.Student;
-      const match=await students.where({externalId:data.externalId}).first();
+      const match=await students.where({externalId:data.externalId,idSlot:'assigned'}).first();
       const studentId=match?.id??null;
       let status='pending',reason='new';
       if(match){
         if(same(data,match)){status='unchanged';reason='unchanged';}
         else if(!match.firstName||!match.lastName)reason='provisional';
+        else if(potentialIdReuse(data,match)||(match.firstName&&match.lastName&&match.graduationYear===null&&!similarStudentName(data,match)))reason='id_conflict';
         else reason=match.active?'existing':'inactive';
-      }else if((await students.all()).some(student=>similar(data,student))){reason='possible_duplicate';}
+      }else if((await students.all()).some(student=>similarStudentName(data,student))){reason='possible_duplicate';}
       // A possession-only enrollment link cannot prove a student's identity.
       // New identities stay pending until a signed-in mentor approves them.
       await submissions.create({...data,sessionId:session.id,requestId,studentId,status,reason});
@@ -180,8 +176,8 @@ export function createEnrollmentAdmin(db:DB,origin:string){
       id,sessionId,firstName,lastName,status,reason,submittedAt,reviewedAt,
     })),pending:pending.map(({id,sessionId,externalId,firstName,lastName,preferredName,graduationYear,reason,submittedAt,studentId})=>{
       const input={firstName,lastName,preferredName};
-      const current=students.find(s=>s.id===studentId)??students.find(s=>s.externalId===externalId);
-      const possibleMatches=current?[]:students.filter(s=>similar(input,s)).slice(0,5).map(s=>({firstName:s.firstName,lastName:s.lastName,externalId:s.externalId}));
+      const current=students.find(s=>s.id===studentId)??students.find(s=>s.externalId===externalId&&s.idSlot==='assigned');
+      const possibleMatches=current?[]:students.filter(s=>similarStudentName(input,s)).slice(0,5).map(s=>({firstName:s.firstName,lastName:s.lastName,externalId:s.externalId}));
       return {id,sessionId,...input,externalId,graduationYear,reason,submittedAt,possibleMatches,
         current:current?{id:current.id,...snapshot(current),updatedAt:current.updatedAt}:null};
     })});
@@ -250,15 +246,26 @@ export function createEnrollmentAdmin(db:DB,origin:string){
       const {expectedStudentId,expectedUpdatedAt,externalId,firstName,lastName,preferredName,graduationYear}=data;
       const fields={externalId,firstName,lastName,preferredName,graduationYear};
       const students=tx.orm.public.Student;
-      const previous=await students.where({externalId:fields.externalId}).first();
+      const previous=await students.where({externalId:fields.externalId,idSlot:'assigned'}).first();
       if(item.studentId&&item.studentId!==previous?.id)return {status:409,error:'matched_id_locked'};
       if(expectedStudentId!==(previous?.id??null))return {status:409,error:previous?'duplicate_id':'stale_student'};
       if(expectedUpdatedAt!==(previous?.updatedAt.toISOString()??null))return {status:409,error:'stale_student'};
       const values={...fields,active:true};
-      const student=previous?await students.where({id:previous.id}).updateFirst(values):await students.create(values);
+      if(previous?.firstName&&previous.lastName&&previous.graduationYear===null&&!similarStudentName(fields,previous))return {status:409,error:'missing_current_year'};
+      const transfer=previous&&potentialIdReuse(fields,previous);
+      if(transfer&&previous.active)return {status:409,error:'active_id_conflict'};
+      if(transfer){
+        // An approved enrollment assigns an inactive former student's ID to
+        // a fresh immutable record. Both writes and audits are atomic.
+        const released=await students.where({id:previous.id}).updateFirst({idSlot:null});
+        if(!released)throw new Error('Roster changed unexpectedly');
+        await tx.orm.public.StudentAudit.create({studentId:previous.id,actorId:actor.id,action:'ID_RELEASED',
+          before:snapshot(previous),after:snapshot(released)});
+      }
+      const student=previous&&!transfer?await students.where({id:previous.id}).updateFirst(values):await students.create(values);
       if(!student)throw new Error('Roster changed unexpectedly');
       await tx.orm.public.StudentAudit.create({studentId:student.id,actorId:actor.id,
-        action:previous?'ENROLLMENT_UPDATED':'ENROLLMENT_APPROVED',before:previous?snapshot(previous):null,after:snapshot(student)});
+        action:previous&&!transfer?'ENROLLMENT_UPDATED':'ENROLLMENT_APPROVED',before:previous&&!transfer?snapshot(previous):null,after:snapshot(student)});
       await submissions.where({id:item.id}).updateFirst({...audit,status:'approved',studentId:student.id});
       return {status:200};
     });

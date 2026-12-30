@@ -5,7 +5,7 @@ import { HistoryPagination } from './admin-audit.js';
 import { useKioskScanReviewPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
 
-type ScanReason='activation_closed'|'scan_time'|'meeting_day_changed'|'state_changed';
+type ScanReason='activation_closed'|'scan_time'|'meeting_day_changed'|'state_changed'|'id_retired';
 type ScanReviewRow={
   id:string;
   studentName:string;
@@ -20,6 +20,7 @@ const reasons:Record<ScanReason,string>={
   scan_time:'Arrived late or clock wrong',
   meeting_day_changed:'Crossed midnight',
   state_changed:'Changed while sending',
+  id_retired:'Student ID no longer assigned',
 };
 const scannedFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'});
 

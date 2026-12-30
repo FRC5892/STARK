@@ -37,3 +37,16 @@ export function maskStudentId(id:string) {
 export function kioskStudentLabel(name:string|null|undefined,masked:unknown) {
   return name??(typeof masked==='string'&&maskedId.test(masked)?'ID '+masked:'Name pending');
 }
+
+// A graduation year is a verification clue, not an identity by itself.
+// Compare official/preferred names conservatively, without case or spacing.
+const normalizeName=(value:string)=>value.trim().normalize('NFKC').toLocaleLowerCase('en-US').replace(/\s+/g,' ');
+export function similarStudentName(a:NameFields,b:NameFields){
+  if(!a.lastName||!b.lastName||normalizeName(a.lastName)!==normalizeName(b.lastName))return false;
+  const names=[a.firstName,a.preferredName].filter((v):v is string=>Boolean(v?.trim())).map(normalizeName);
+  return [b.firstName,b.preferredName].some(v=>Boolean(v?.trim())&&names.includes(normalizeName(v!)));
+}
+export function potentialIdReuse(a:NameFields&{graduationYear:number|null},b:NameFields&{graduationYear:number|null}){
+  return Boolean(a.firstName&&a.lastName&&b.firstName&&b.lastName&&a.graduationYear!==null&&b.graduationYear!==null&&
+    a.graduationYear!==b.graduationYear&&!similarStudentName(a,b));
+}

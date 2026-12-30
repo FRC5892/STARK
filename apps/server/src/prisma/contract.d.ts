@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'19d4e8fc233e689d22e03c04b8a9f1874db9df1e3dcdc23d477754e055eff4e8'>;
+  StorageHashBase<'22b249532f93fbc3a38534d6118c608b6fd00761be5b67b67e4e1e66ade7cfb9'>;
 export type ExecutionHash =
   ExecutionHashBase<'612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef'>;
 export type ProfileHash =
@@ -578,6 +578,7 @@ export namespace Models {
     firstName: FieldOutputTypes['public']['Student']['firstName'];
     graduationYear: FieldOutputTypes['public']['Student']['graduationYear'];
     id: FieldOutputTypes['public']['Student']['id'];
+    idSlot: FieldOutputTypes['public']['Student']['idSlot'];
     lastName: FieldOutputTypes['public']['Student']['lastName'];
     preferredName: FieldOutputTypes['public']['Student']['preferredName'];
     updatedAt: FieldOutputTypes['public']['Student']['updatedAt'];
@@ -2584,6 +2585,16 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly id_slot: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'assigned'>;
+                  };
+                  readonly many: false;
+                };
                 readonly last_name: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -2605,7 +2616,7 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [{ readonly columns: readonly ['external_id'] }];
+              uniques: readonly [{ readonly columns: readonly ['external_id', 'id_slot'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
             };
@@ -4325,6 +4336,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly idSlot: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly lastName: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -4387,6 +4402,7 @@ type ContractBase = Omit<
                 readonly firstName: { readonly column: 'first_name' };
                 readonly graduationYear: { readonly column: 'graduation_year' };
                 readonly id: { readonly column: 'id' };
+                readonly idSlot: { readonly column: 'id_slot' };
                 readonly lastName: { readonly column: 'last_name' };
                 readonly preferredName: { readonly column: 'preferred_name' };
                 readonly updatedAt: { readonly column: 'updated_at' };

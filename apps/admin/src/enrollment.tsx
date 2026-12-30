@@ -11,7 +11,7 @@ import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
 import {AdminHistoryMenu,AuditRecordDetails,HistoryPagination,AdminHistoryContent,AdminHistoryList,useAdminHistoryPage,type HistoryPage} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
-import {officialStudentName} from '../../../packages/shared/src/student-identity.js';
+import {officialStudentName,potentialIdReuse,similarStudentName} from '../../../packages/shared/src/student-identity.js';
 
 const base='/api/v1/admin/enrollment';
 type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:string|null};
@@ -26,11 +26,13 @@ type Submission={id:string;sessionId:string;externalId:string|null;firstName:str
 type History={id:string;sessionId:string;sessionName:string;firstName:string;lastName:string;status:string;submittedAt:string;reviewedAt:string|null};
 type EnrollmentData={sessions:SessionWithCount[];pending:Submission[];activity:History[]};
 const reasons:Record<string,string>={new:'New student',provisional:'Student ID already has attendance but is missing student details',existing:'Changes to an existing student',
-  inactive:'Inactive student',possible_duplicate:'Possible duplicate name'};
+  inactive:'Inactive student',id_conflict:'Possible reused student ID',possible_duplicate:'Possible duplicate name'};
 const statuses:Record<string,string>={pending:'Needs review',enrolled:'Enrolled',unchanged:'No change',approved:'Approved',rejected:'Rejected'};
 const errors:Record<string,string>={already_reviewed:'Another mentor already reviewed this request. Reload to see the decision',
   duplicate_id:'That student ID belongs to another student. Use a different ID or reload to review the match',
   stale_student:'The student’s details changed. Reload and review them before approving',
+  missing_current_year:'Verify the existing student and fill in their graduation year on the roster before approving',
+  active_id_conflict:'This ID belongs to an active student. Verify the student on the roster before approving',
   matched_id_locked:'This request matches an existing student. Review the details without changing the student ID',
   invalid_input:'Check the name, numeric student ID, and graduation year',
   not_found:'That session or enrollment request is no longer available',
@@ -96,15 +98,17 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
     const value=item.current[key];
     return 'Current: '+(value==null||value===''?'Not set':String(value));
   };
-  return <AdminEvenControlForm onSubmit={e=>{e.preventDefault();onApprove(draft);}}
+  const missingYear=Boolean(item.current?.firstName&&item.current.lastName&&item.current.graduationYear===null&&!similarStudentName(draft,item.current));
+  const reassign=Boolean(item.current&&potentialIdReuse({...draft,graduationYear:draft.graduationYear?Number(draft.graduationYear):null},item.current));
+  return <AdminEvenControlForm onSubmit={e=>{e.preventDefault();if(!missingYear&&(!reassign||!item.current?.active))onApprove(draft);}}
       data-reload-dirty={JSON.stringify(draft)!==JSON.stringify(draftFor(item))}
       header={<Flex direction="column" gap="2">
         <Text>{reasons[item.reason]??'Needs mentor review'}</Text>
         {item.possibleMatches.length>0&&<Text size="2">Possible matches: {item.possibleMatches.map(s=>officialStudentName(s)+' (ID '+s.externalId+')').join(', ')}. Check the roster before adding a student</Text>}
-        {item.current&&<Text size="2">Student status: {item.current.active?'Active':'Inactive'}. Approving updates the student’s details without changing attendance</Text>}
+        {item.current&&<Text size="2">Student status: {item.current.active?'Active':'Inactive'}. {missingYear?'Verify the existing student’s graduation year on the roster before approving':reassign?(item.current.active?'Verify this ID on the roster before approving':'Approving creates a new student and keeps the previous student’s attendance separate'):'Approving updates the student’s details without changing attendance'}</Text>}
       </Flex>}
       leading={<AdminButton color="red" disabled={busy} onClick={onReject}>Reject</AdminButton>}
-      actions={<AdminSubmitActions cancelDisabled={busy} onCancel={onBack} submitDisabled={busy}>{busy?'Saving…':'Approve'}</AdminSubmitActions>}>
+      actions={<AdminSubmitActions cancelDisabled={busy} onCancel={onBack} submitDisabled={busy||missingYear||(reassign&&Boolean(item.current?.active))||!draft.graduationYear}>{busy?'Saving…':'Approve'}</AdminSubmitActions>}>
       {studentIdentityFields.map(key=><StudentIdentityTextField key={key} field={key} labelDetail={currentDetail(key)} value={draft[key]} onChange={e=>setDraft(v=>({...v,[key]:e.target.value}))}
         readOnly={key==='externalId'&&Boolean(item.current)} disabled={busy}/>)}
       <FormGraduationYearField labelDetail={currentDetail('graduationYear')} required allowPast existingYears={[item.graduationYear,item.current?.graduationYear]}

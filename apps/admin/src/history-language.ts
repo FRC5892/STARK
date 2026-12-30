@@ -1,6 +1,7 @@
 import {adminRoleLabels,type AdminRole} from './role-labels.js';
 
 const actions:Record<string,string>={
+  ID_RELEASED:'Student ID reassigned',ENROLLMENT_APPROVED:'Student enrolled',ENROLLMENT_UPDATED:'Enrollment details updated',
   CREATED:'Student added',UPDATED:'Student details updated',REACTIVATED:'Student activated',DEACTIVATED:'Student made inactive',
   USER_REACTIVATED:'User activated',USER_DEACTIVATED:'User disabled',
   GOOGLE_IDENTITY_BOUND:'First Google sign-in',INITIAL_ADMIN_BOOTSTRAPPED:'First System Admin added',

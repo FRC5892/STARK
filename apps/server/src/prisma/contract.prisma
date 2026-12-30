@@ -2,7 +2,8 @@
 
 model Student {
   id             Uuid     @id @onCreate(uuid())
-  externalId     String   @unique @map("external_id")
+  externalId     String   @map("external_id")
+  idSlot         String?  @default("assigned") @map("id_slot")
   firstName      String?  @map("first_name")
   lastName       String?  @map("last_name")
   preferredName  String?  @map("preferred_name")
@@ -15,6 +16,8 @@ model Student {
   enrollmentSubmissions EnrollmentSubmission[]
   attendanceSessions AttendanceSession[]
 
+  @@unique([externalId, idSlot])
+  @@check(expression: sql`(id_slot IS NULL AND NOT active) OR (id_slot IS NOT NULL AND id_slot = 'assigned')`, name: "students_id_assignment")
   @@check(expression: sql`external_id ~ '^[0-9]+$'`, name: "students_external_id_numeric")
   @@check(expression: sql`(first_name IS NULL AND last_name IS NULL AND preferred_name IS NULL AND graduation_year IS NULL) OR (first_name IS NOT NULL AND last_name IS NOT NULL AND length(btrim(first_name)) > 0 AND length(btrim(last_name)) > 0)`, name: "students_roster_details_consistent")
   @@map("students")

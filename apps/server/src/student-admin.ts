@@ -17,20 +17,20 @@ const fields = z.strictObject({
   firstName: z.string().trim().min(1).max(100),
   lastName: z.string().trim().min(1).max(100),
   preferredName: z.string().trim().min(1).max(100).nullable(),
-  graduationYear: z.number().int().min(1900).max(2200).nullable(),
+  graduationYear: z.number().int().min(1900).max(2200),
   active: z.boolean(),
 });
 const edit = fields.extend({ expectedUpdatedAt: z.iso.datetime() });
 type Fields = z.infer<typeof fields>;
-type StudentFieldsForList=Omit<Fields,'firstName'|'lastName'>&{id:string;firstName:string|null;lastName:string|null};
-function snapshot(student: Omit<Fields,'firstName'|'lastName'> & {firstName:string|null;lastName:string|null}) {
+type StudentFieldsForList=Omit<Fields,'firstName'|'lastName'|'graduationYear'>&{id:string;firstName:string|null;lastName:string|null;graduationYear:number|null;idSlot:string|null};
+function snapshot(student: Omit<Fields,'firstName'|'lastName'|'graduationYear'> & {firstName:string|null;lastName:string|null;graduationYear:number|null;idSlot?:string|null}) {
   const {externalId,firstName,lastName,preferredName,graduationYear,active}=student;
-  return {externalId,firstName,lastName,preferredName,graduationYear,active};
+  return {externalId,firstName,lastName,preferredName,graduationYear,active,idSlot:student.idSlot===undefined?'assigned':student.idSlot};
 }
 
 type ImportAction = 'add'|'complete'|'unchanged'|'conflict'|'invalid';
 function rosterPlan(csv:string, inputs:ReturnType<typeof parseRosterCsv>, students:RosterStudent[]) {
-  const byId=new Map(students.map(s=>[s.externalId,s]));
+  const byId=new Map(students.filter(s=>s.idSlot==='assigned').map(s=>[s.externalId,s]));
   const counts=new Map<string,number>();
   for(const {data:{externalId}} of inputs)counts.set(externalId,(counts.get(externalId)??0)+1);
   // Excel strips leading zeros, so a short all-digit ID may be a known ID. Name it in the row.
@@ -50,7 +50,7 @@ function rosterPlan(csv:string, inputs:ReturnType<typeof parseRosterCsv>, studen
     else if((counts.get(data.externalId)??0)>1){action='invalid';detail='Duplicate student ID in this file';}
     else if(blankProvisional){action='unchanged';detail='Student details are missing';}
     else if(!parsed.success){action='invalid';const match=strippedMatch(data.externalId);
-      detail=match?`Check Student ID (7 digits) · Use ${match}`:'Check Student ID (7 digits), names, Graduation year (1900–2200) and Active (true or false)';}
+      detail=match?`Check Student ID (7 digits) · Use ${match}`:'Check Student ID (7 digits), names, required Graduation year (1900–2200) and Active (true or false)';}
     else if(!previous){action='add';detail='Add new student';}
     else if(JSON.stringify(snapshot(previous))===JSON.stringify(snapshot(parsed.data))){action='unchanged';detail='Matches existing student';}
     else if(previous.active&&parsed.data.active&&previous.firstName===null&&previous.lastName===null&&previous.preferredName===null&&previous.graduationYear===null){action='complete';detail='Fill in missing student details and keep existing attendance';}
@@ -81,7 +81,7 @@ export function createStudentAdmin(db: Database, origin: string) {
   // POST, not GET: the export writes a transfer audit row, and the router's
   // Origin check on non-GET requests keeps cross-site links from triggering it.
   router.post('/export.csv',requireTransfer,async (req,res)=>{
-    const students=await db.orm.public.Student.select('externalId','firstName','lastName','preferredName','graduationYear','active').orderBy(s=>s.externalId.asc()).all();
+    const students=await db.orm.public.Student.where({idSlot:'assigned'}).select('externalId','firstName','lastName','preferredName','graduationYear','active').orderBy(s=>s.externalId.asc()).all();
     await db.orm.public.DataTransferAudit.create({actorId:(req.user as HumanPrincipal).id,action:'ROSTER_CSV_EXPORT',rowCount:students.length});
     res.set('Cache-Control','no-store').attachment('stark-student-roster.csv').type('text/csv; charset=utf-8').send(rosterCsv(students));
   });
@@ -145,7 +145,7 @@ export function createStudentAdmin(db: Database, origin: string) {
     // and keep the query and counts in one database snapshot.
     const [row]=await db.query(db.raw.sql`
       WITH matched AS (
-        SELECT id,external_id,first_name,last_name,preferred_name,graduation_year,active
+        SELECT id,external_id,first_name,last_name,preferred_name,graduation_year,active,id_slot
         FROM students
         WHERE (${status}='all' OR active=(${status}='active')) AND
           (${search}='' OR strpos(lower(external_id),lower(${search}))>0 OR
@@ -165,7 +165,7 @@ export function createStudentAdmin(db: Database, origin: string) {
       SELECT jsonb_build_object('total',(SELECT count(*) FROM students),'matched',(SELECT count(*) FROM matched),
         'students',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'externalId',external_id,
           'firstName',first_name,'lastName',last_name,'preferredName',preferred_name,
-          'graduationYear',graduation_year,'active',active) ORDER BY position) FROM chunk),'[]'::jsonb))::text AS result
+          'graduationYear',graduation_year,'active',active,'idSlot',id_slot) ORDER BY position) FROM chunk),'[]'::jsonb))::text AS result
     `.returnsRow({result:'pg/text@1'}).build());
     const value=JSON.parse(row!.result) as {total:number;matched:number;students:Array<StudentFieldsForList>};
     res.json({...value,hasMore:page*pageSize<value.matched,students:value.students.map(s=>({...s,externalId:maskStudentId(s.externalId)}))});
@@ -209,11 +209,14 @@ export function createStudentAdmin(db: Database, origin: string) {
       if(id&&!previous) return {status:404,error:'not_found'};
       if(previous&&previous.updatedAt.toISOString()!==expectedUpdatedAt) return {status:409,error:'stale_student'};
       if(previous?.firstName===null&&previous.externalId!==data.externalId) return {status:409,error:'provisional_id_locked'};
-      const duplicate=await students.where({externalId:data.externalId}).first();
+      const keepsReleased=previous?.idSlot===null&&previous.externalId===data.externalId;
+      if(keepsReleased&&data.active)return {status:409,error:'id_released'};
+      const duplicate=keepsReleased?null:await students.where({externalId:data.externalId,idSlot:'assigned'}).first();
       if(duplicate&&duplicate.id!==id) return {status:409,error:'duplicate_id'};
+      const values={...data,idSlot:keepsReleased?null:'assigned'};
       const before=previous?snapshot(previous):null;
-      if(previous&&JSON.stringify(before)===JSON.stringify(snapshot(data))) return {status:200,student:previous};
-      const student=id?await students.where({id}).updateFirst(data):await students.create(data);
+      if(previous&&JSON.stringify(before)===JSON.stringify(snapshot(values))) return {status:200,student:previous};
+      const student=id?await students.where({id}).updateFirst(values):await students.create(values);
       if(!student) throw new Error('Roster changed unexpectedly');
       await tx.orm.public.StudentAudit.create({studentId:student.id,actorId,
         action:!previous?'CREATED':previous.active!==student.active?(student.active?'REACTIVATED':'DEACTIVATED'):'UPDATED',

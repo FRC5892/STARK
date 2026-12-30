@@ -75,12 +75,34 @@ test('barcode attendance is atomic, device-bound, repeat safe and retains provis
     assert.deepEqual(await run(checkout,hashes[1]),{outcome:'checked_out',detailsPending:true,occurredAt:at(9),studentName:'Synthetic Completed',creditedTodayMs:9000});
     assert.equal((await Student.where({externalId:newId}).all()).length,1);
 
-    const rename=await Student.create({externalId:renamedId,firstName:'Synthetic',lastName:'Renamed'});
-    await Student.where({id:rename.id}).updateFirst({externalId:replacementId});
-    await StudentAudit.create({studentId:rename.id,actorId:owner.id,action:'UPDATED',occurredAt:at(9),before:{externalId:renamedId},after:{externalId:replacementId}});
-    const beforeEdit=scan(renamedId,7);
+    // Rotate the school ID while the student is checked in. The new ID
+    // toggles the same permanent student/session; the old ID cannot silently
+    // create another identity, even on a fresh scan after the rename.
+    const rename=await Student.create({externalId:renamedId,firstName:'Synthetic',lastName:'Renamed',createdAt:at(0),updatedAt:at(0)});
+    now=at(23);
+    const oldCheckin=scan(renamedId,23);
+    assert.equal((await run(oldCheckin)).outcome,'checked_in');
+    await Student.where({id:rename.id}).updateFirst({externalId:replacementId,updatedAt:at(24)});
+    await StudentAudit.create({studentId:rename.id,actorId:owner.id,action:'UPDATED',occurredAt:at(24),before:{externalId:renamedId},after:{externalId:replacementId}});
+    now=at(32);
+    const beforeEdit=scan(renamedId,23);
     assert.deepEqual(await run(beforeEdit),{outcome:'review_required',reason:'state_changed'});
+    const retired=scan(renamedId,32);
+    assert.deepEqual(await run(retired),{outcome:'review_required',reason:'id_retired'});
     assert.equal(await Student.where({externalId:renamedId}).first(),null);
+    assert.deepEqual(await run(scan(replacementId,32)),{outcome:'checked_out',detailsPending:false,occurredAt:now,studentName:'Synthetic Renamed',creditedTodayMs:9000});
+    const originalSessions=await AttendanceSession.where({studentId:rename.id}).all();
+    assert.equal(originalSessions.length,1);
+    assert.equal(originalSessions[0].creditedMs,9000n);
+    // After an authorized explicit roster assignment to another person,
+    // the old ID can be used by the new person without moving old hours.
+    const successor=await Student.create({externalId:renamedId,firstName:'New',lastName:'Student',createdAt:at(33),updatedAt:at(33)});
+    now=at(40);
+    assert.equal((await run(scan(renamedId,40))).studentName,'New Student');
+    assert.equal((await run(oldCheckin)).studentName,undefined);
+    assert.deepEqual(await run(retired),{outcome:'review_required',reason:'id_retired'});
+    assert.equal((await AttendanceSession.where({studentId:successor.id}).all()).length,1);
+    assert.equal((await AttendanceSession.where({studentId:rename.id}).all())[0].creditedMs,9000n);
 
     now=at(110);
     assert.equal((await run(scan(overnightId,110))).outcome,'checked_in');
@@ -311,6 +333,8 @@ test('keypad review looks the same for unknown, unnamed and inactive IDs and onl
     await Student.create({externalId:namedId,firstName:'Casey',lastName:'Sample',createdAt:at(-20)(),updatedAt:at(-20)()});
     assert.deepEqual(await recordKioskManual(db,hashes[0],commit(namedId,again),true,at(1)),{outcome:'manual_changed'});
     assert.deepEqual(await recordKioskManual(db,hashes[0],commit(inactiveId,inactive),true,at(1)),{outcome:'inactive_student'});
+    await Student.create({externalId:unknownId,firstName:'New',lastName:'Student',createdAt:at(0)(),updatedAt:at(0)()});
+    assert.deepEqual(await recordKioskManual(db,hashes[0],commit(unknownId,unknown),true,at(1)),{outcome:'manual_changed'});
   }finally{
     try{
       await cleanup.query('DELETE FROM attendance_events WHERE request_id IN (SELECT id FROM attendance_requests WHERE device_id IN (SELECT id FROM kiosk_devices WHERE credential_hash=ANY($1::text[])))',[hashes]);

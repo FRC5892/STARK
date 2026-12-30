@@ -269,7 +269,14 @@ async function checkPreview(page, role) {
   await dialog.getByLabel('Student ID',{exact:true}).fill('0000777');
   await dialog.getByLabel('First name',{exact:true}).fill('Morgan');
   await dialog.getByLabel('Last name',{exact:true}).fill('Fixture');
-  await dialog.getByRole('button',{name:'Add',exact:true}).click();
+  const add=dialog.getByRole('button',{name:'Add',exact:true});
+  await expect(add).toBeDisabled();
+  const graduationYear=dialog.getByRole('combobox',{name:'Graduation year',exact:true});
+  await graduationYear.click();
+  const year=String(new Date().getFullYear()+1);
+  await page.getByRole('option',{name:year,exact:true}).click();
+  await expect(graduationYear).toHaveText(year);
+  await add.click();
   await expect(page.getByRole('button',{name:'Edit Morgan Fixture (••••0777)'})).toBeVisible();
   const reports=page.getByRole('link',{name:'Attendance',exact:true});
   await expect(reports).toHaveAttribute('href','/admin/?view=reports');

@@ -42,7 +42,7 @@ export async function previewKioskManual(db:DB,credentialHash:string,input:unkno
     if(current)return {error:'test_mode_active'} as const;
     const active=await KioskActivation.where({id:scope.activationId,deviceId:device.id,openSlot:'active'}).first();
     if(!active||active.closedAt)return {error:'activation_mismatch'} as const;
-    const student=await Student.where({externalId:scope.externalId,active:true}).first();
+    const student=await Student.where({externalId:scope.externalId,idSlot:'assigned',active:true}).first();
     const studentName=student?displayStudentName(student)||null:null;
     return {...makeManualProof({...identity,activationId:scope.activationId,expiresAt:now.getTime()+reviewLifetime,
       identityRef:student?studentIdentityRef(student.id,key):null},key),studentName};

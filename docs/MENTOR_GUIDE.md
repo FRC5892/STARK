@@ -33,16 +33,18 @@ Select **History** on a student's Total hours row/card for the applied range, or
 
 ## Students and enrollment
 
-Under **Students → Roster**, search by name or ID, filter by active status, and sort by name, student ID or graduation year. Use the kebab menu → **Add student** to create a known student. To correct details or change active status, open **Edit**; use History there to inspect changes. If a new check-in created a student with details missing, complete that existing record rather than adding a second student. The preferred first name replaces the first name in the displayed name, not the last name.
+Under **Students → Roster**, search by name or ID, filter by active status, and sort by name, student ID or graduation year. Use the kebab menu → **Add student** to create a known student. To correct details or change active status, open **Edit**; use History there to inspect changes. If a new check-in created a student with details missing, complete that existing record rather than adding a second student. The preferred first name replaces the first name in the displayed name, not the last name. Graduation year is required when adding or completing a student. Correct a changed school ID on the existing record to retain attendance. Graduation year helps verify identity but does not automatically expire a student ID.
 
 Use exactly seven digits in roster and enrollment forms. If pasting an ID, compare the displayed value to the original; the browser limits the field to seven characters and can truncate an oversized paste. The kiosk and submitted-value/CSV validation reject wrong lengths.
 
 To enroll a group:
 
 1. Open **Students → Enrollment → ⋮ → Add session**. Name the session, choose its expiry (1–24 hours), then select **Open session**.
-2. Share the enrollment link or QR code. Students open it on a phone without sign-in, enter their seven-digit ID, first/last name, optional preferred first name and graduation year, then submit.
+2. Share the enrollment link or QR code. Students open it on a phone without sign-in, enter their seven-digit ID, first/last name, optional preferred first name and required graduation year, then submit.
 3. Use **Needs review** to review new students or changed details, including a provisional record. Compare submitted and current values and approve the correct identity. Existing attendance stays with the student. Enrollment itself never grants hours.
 4. **Close session** ends submissions; **Replace link** invalidates the old QR/link, not earlier submissions. Pending reviews remain available after closure or expiry. Enrollment History retains the submission decisions.
+
+If enrollment shows a possible reused student ID, verify the names and graduation years against the school roster. If both differ and the existing student is inactive, approving creates a new student without changing the previous student's attendance. An active ID conflict cannot be approved; verify the old record first. No IDs expire automatically.
 
 ## Missed checkouts
 
@@ -95,6 +97,6 @@ A **missed checkout** is a real check-in from an earlier day that never got a ch
 
 - **Settings → Users**: approve exact Google addresses with the Mentor or System Admin role, edit the role or activate/disable access, and inspect User history. The approved user must sign in with that account; this is not an emailed invitation.
 - **Settings → Kiosks → ⋮ → Add kiosk**: enter the pairing code from the kiosk and a name. After it claims approval, use Edit to activate/disable it. The hosted validation release shows Check-in closed even after activation; a local regular-attendance rehearsal shows Active. Devices are independent. Test mode is controlled on the kiosk card; revoke a lost or retired device and pair again if needed.
-- **Settings → Sync**: export the student roster or all attendance totals for an explicit date range as CSV, or preview and confirm a roster import. These are restricted to System Admins for student privacy. Preserve Student ID as text in spreadsheets; opening CSV directly in Excel can drop leading zeros. Invalid short IDs are rejected and the preview suggests a matching padded ID where it can; do not silently fix or import conflicts.
+- **Settings → Sync**: export the student roster or all attendance totals for an explicit date range as CSV, or preview and confirm a roster import. These are restricted to System Admins for student privacy. Roster import requires graduation year; roster CSV contains current ID assignments, not records whose IDs were released. Those students and their attendance history remain in STARK. Preserve Student ID as text in spreadsheets; opening CSV directly in Excel can drop leading zeros. Invalid short IDs are rejected and the preview suggests a matching padded ID where it can; do not silently fix or import conflicts.
 - **Google Sheets** under Sync: Edit saves a draft spreadsheet/season; Test connection verifies access with synthetic data; Sync before activation writes only the stable sample tabs. Real publication requires a school-approved workbook and exact audience plus **Activate sync**. After activation, Sync and the daily trigger publish only approved roster and daily totals. Use Pause to stop future syncs and Review access/Resume after checking sharing; prepare the next season in the same workbook. Never edit the managed read-only tabs, broaden workbook sharing or activate a personal test sheet. See [setup and operations](DEPLOYMENT.md#google-sheets-connection-test) and the [sync requirements](GOOGLE_SHEETS_PRD.md).
 - Transfer History shows CSV and sync activity. It is not a complete database backup; use the approved [recovery procedure](PILOT_CHECKLIST.md#3-backup-and-independent-restore).

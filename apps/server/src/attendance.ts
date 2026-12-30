@@ -16,7 +16,7 @@ const scanInput = z.strictObject({
 });
 
 type Action = 'checked_in' | 'checked_out';
-type ReviewReason = 'activation_closed' | 'scan_time' | 'meeting_day_changed' | 'state_changed';
+type ReviewReason = 'activation_closed' | 'scan_time' | 'meeting_day_changed' | 'state_changed' | 'id_retired';
 type Rejection = 'duplicate_scan' | 'inactive_student';
 type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date; studentName?:string; creditedTodayMs?:number; missedCheckoutDay?:string} |
   {outcome:'review_required'; reason:string} | {outcome:Rejection};
@@ -82,7 +82,7 @@ export async function recordBarcode(
         const active=await KioskActivation.where({id:activationId,deviceId:device.id,openSlot:'active'}).first();
         const session=active&&!active.closedAt&&!(device.testId&&device.testExpiresAt&&device.testExpiresAt>receivedAt)?
           await AttendanceSession.where({id:event.sessionId}).first():null;
-        const student=session?await Student.where({id:session.studentId,active:true}).first():null;
+        const student=session?await Student.where({id:session.studentId,externalId:existing.externalId,idSlot:'assigned',active:true}).first():null;
         const studentName=student?displayStudentName(student):'';
         const creditedTodayMs=existing.outcome==='checked_out'&&student&&session&&session.meetingDay===meetingDay(receivedAt)?
           await checkoutCredit(tx,student.id,session.meetingDay,event.occurredAt):undefined;
@@ -101,12 +101,12 @@ export async function recordBarcode(
     const activation = await KioskActivation.where({id:activationId,deviceId:device.id}).first();
     if(!activation) return {outcome:'activation_mismatch'};
     const now=clock(), day=meetingDay(now);
-    let student = await Student.where({externalId}).first();
+    let student = await Student.where({externalId,idSlot: 'assigned'}).first();
     if(manual){
       const verified=verifyManualProof(manual,{deviceId:device.id,activationId,externalId,requestId},now,day);
       if('error' in verified)return {outcome:verified.error};
       const proof=verified.proof;
-      if(!('activationId' in proof)||(proof.identityRef!==null&&(!student||studentIdentityRef(student.id,manual.key)!==proof.identityRef)))
+      if(!('activationId' in proof)||proof.identityRef!==(student?.active?studentIdentityRef(student.id,manual.key):null))
         return {outcome:'manual_changed'};
     }
     const request = {id:requestId,deviceId:device.id,activationId,externalId,capturedAt,receivedAt};
@@ -131,14 +131,19 @@ export async function recordBarcode(
     if(decision==='duplicate_scan')return reject(decision);
     if(decision==='state_changed'||(student&&student.updatedAt>capturedAt))return review('state_changed');
 
-    // An ID renamed after capture is not a new identity just because it no
-    // longer matches the roster. Check this uncommon path only on a miss.
+    // Do not silently create a new identity from a retired badge. A known
+    // former ID must be explicitly assigned to a student in the roster first.
+    // A scan captured before the change remains an intervening-state review.
     if(!student){
-      const changed=await tx.query(tx.raw.sql`
-        SELECT id::text AS id FROM student_audit
-        WHERE occurred_at > ${capturedAt.toISOString()}::timestamptz AND "before"->>'externalId' = ${externalId} LIMIT 1
-      `.returnsRow({id:'pg/text@1'}).build());
-      if(changed.length) return review('state_changed');
+      const [changed]=await tx.query(tx.raw.sql`
+        SELECT CASE WHEN occurred_at > ${capturedAt.toISOString()}::timestamptz
+          THEN 'state_changed' ELSE 'id_retired' END AS reason
+        FROM student_audit
+        WHERE "before"->>'externalId' = ${externalId}
+          AND (("before"->>'externalId') IS DISTINCT FROM ("after"->>'externalId') OR action='ID_RELEASED')
+        ORDER BY occurred_at DESC,id LIMIT 1
+      `.returnsRow({reason:'pg/text@1'}).build());
+      if(changed) return review(changed.reason==='state_changed'?'state_changed':'id_retired');
       student = await Student.create({externalId,createdAt:now,updatedAt:now});
     }
 

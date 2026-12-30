@@ -36,11 +36,12 @@ const targetSchema=z.strictObject({
   previousMarker:marker.optional(),marker,publishedAt:z.iso.datetime(),layout:z.enum(['stable-sample','live']).optional(),
 }).refine(v=>v.rosterTabId!==v.dailyHoursTabId&&
   (v.mode==='refresh' ? v.previousMarker!==undefined : v.previousMarker===undefined));
+const recordKey=z.string().regex(/^[0-9a-f]{32}$/);
 const snapshotSchema=z.strictObject({
   from:day,to:day,
-  roster:z.array(z.strictObject({studentId:z.string().regex(/^\d+$/),firstName:z.string(),lastName:z.string(),
+  roster:z.array(z.strictObject({studentId:z.string().regex(/^\d+$/),recordKey:recordKey.optional(),firstName:z.string(),lastName:z.string(),
     preferredName:z.string(),graduationYear:z.number().int().nullable(),active:z.boolean()})),
-  daily:z.array(z.strictObject({studentId:z.string().regex(/^\d+$/),day,totalMs:z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)})),
+  daily:z.array(z.strictObject({studentId:z.string().regex(/^\d+$/),recordKey:recordKey.optional(),day,totalMs:z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)})),
 }).refine(v=>v.from<=v.to);
 
 type Cell=string|number|null;
@@ -48,7 +49,7 @@ type Dataset={
   id:number; title:string; ownership:string; columns:number; rows:Cell[][];
 };
 function datasets(t:Omit<PublishTarget,'marker'>,s:SeasonalSnapshot):Dataset[]{
-  const stable=t.layout!==undefined;
+  const stable=t.layout!==undefined,live=t.layout==='live';
   const titles=t.layout==='live'?liveSeasonTitles(t.seasonLabel):stable?sampleTabTitles:{roster:t.seasonLabel+' Roster',daily:t.seasonLabel+' Daily hours'};
   const prefix=(headers:Cell[],description:string):Cell[][]=>[
     ...(stable?[[description]]:[]),
@@ -59,12 +60,12 @@ function datasets(t:Omit<PublishTarget,'marker'>,s:SeasonalSnapshot):Dataset[]{
   // Daily dates are real serial-number dates and hours retain raw numeric precision.
   const dateSerial=(date:string)=>Date.parse(date+'T00:00:00Z')/86_400_000+25569;
   return [
-    {id:t.rosterTabId,title:titles.roster,ownership:t.seasonId+':roster',columns:6,
-      rows:[...prefix(['Student ID','First name','Last name','Preferred name','Graduation year','Status'],'Read only: STARK updates this roster. Make student changes in STARK Admin.'),
-        ...s.roster.map(r=>[r.studentId,r.firstName,r.lastName,r.preferredName,r.graduationYear,r.active?'Active':'Inactive'])]},
-    {id:t.dailyHoursTabId,title:titles.daily,ownership:t.seasonId+':daily',columns:3,
-      rows:[...prefix(['Student ID','Date','Total hours'],'Read only: STARK updates daily totals. Use '+(t.layout==='live'?'Hours report':'Sample Hours report')+' to choose dates.'),
-        ...s.daily.map(r=>[r.studentId,dateSerial(r.day),r.totalMs/3_600_000])]},
+    {id:t.rosterTabId,title:titles.roster,ownership:t.seasonId+':roster',columns:live?7:6,
+      rows:[...prefix(['Student ID','First name','Last name','Preferred name','Graduation year','Status',...(live?['STARK record key']:[])],'Read only: STARK updates this roster. Make student changes in STARK Admin.'),
+        ...s.roster.map(r=>[r.studentId,r.firstName,r.lastName,r.preferredName,r.graduationYear,r.active?'Active':'Inactive',...(live?[r.recordKey??'']:[])])]},
+    {id:t.dailyHoursTabId,title:titles.daily,ownership:t.seasonId+':daily',columns:live?4:3,
+      rows:[...prefix(['Student ID','Date','Total hours',...(live?['STARK record key']:[])],'Read only: STARK updates daily totals. Use '+(t.layout==='live'?'Hours report':'Sample Hours report')+' to choose dates.'),
+        ...s.daily.map(r=>[r.studentId,dateSerial(r.day),r.totalMs/3_600_000,...(live?[r.recordKey??'']:[])])]},
   ];
 }
 // Bind the marker to the data, destination and timestamp. A retry cannot
@@ -228,11 +229,13 @@ export async function publishSeasonalSnapshot(credentials:string|undefined,targe
   if(snapshot!==null){
     if(snapshot.roster.length+(target.layout!==undefined?5:4)>maxGridRows||snapshot.daily.length+(target.layout!==undefined?5:4)>maxGridRows)return 'snapshot_too_large';
     if(!snapshotSchema.safeParse(snapshot).success||active&&(snapshot.from!==active.from||snapshot.to!==active.to))return 'invalid_snapshot';
-    const roster=new Set(snapshot.roster.map(r=>r.studentId)),seen=new Set<string>();
-    if(roster.size!==snapshot.roster.length)return 'invalid_snapshot';
+    const live=target.layout==='live';
+    const identity=(r:{studentId:string;recordKey?:string})=>live?r.recordKey:r.studentId;
+    const roster=new Map(snapshot.roster.map(r=>[identity(r),r.studentId])),seen=new Set<string>();
+    if(roster.has(undefined)||roster.size!==snapshot.roster.length)return 'invalid_snapshot';
     for(const r of snapshot.daily){
-      const key=r.studentId+':'+r.day;
-      if(!roster.has(r.studentId)||r.day<snapshot.from||r.day>snapshot.to||seen.has(key))return 'invalid_snapshot';
+      const studentKey=identity(r),key=studentKey+':'+r.day;
+      if(!studentKey||roster.get(studentKey)!==r.studentId||r.day<snapshot.from||r.day>snapshot.to||seen.has(key))return 'invalid_snapshot';
       seen.add(key);
     }
     if(target.marker!==snapshotMarker(target,snapshot))return 'invalid_snapshot';

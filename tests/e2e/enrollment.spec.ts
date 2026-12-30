@@ -145,7 +145,7 @@ test('closed enrollment with pending review stays visible and history opens in a
     activity:[{id:item.id,sessionId:item.sessionId,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}]}}));
   await page.route('**/api/v1/admin/enrollment/history?*',r=>r.fulfill({json:{logs:[{id:item.id,sessionId:item.sessionId,sessionName:session.name,firstName:item.firstName,lastName:item.lastName,status:reviewed?'approved':'pending',submittedAt:item.submittedAt,reviewedAt:reviewed?now.toISOString():null}],hasMore:false}}));
   await page.route('**/api/v1/admin/enrollment/submissions/review-demo/review',r=>{
-    expect(r.request().postDataJSON()).toMatchObject({decision:'approve',graduationYear:2017,externalId:'0007401',expectedStudentId:'existing-fixture',expectedUpdatedAt:now.toISOString()});reviewed=true;return r.fulfill({json:{reviewed:true}});
+    expect(r.request().postDataJSON()).toMatchObject({decision:'approve',graduationYear:2016,externalId:'0007401',expectedStudentId:'existing-fixture',expectedUpdatedAt:now.toISOString()});reviewed=true;return r.fulfill({json:{reviewed:true}});
   });
   await page.goto('/admin/?view=students');
   const nav=page.getByRole('radiogroup',{name:'Students section'});
@@ -276,8 +276,9 @@ test('closed enrollment with pending review stays visible and history opens in a
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   const year=review.getByRole('combobox',{name:'Graduation year',exact:true});
   await expect(year).toHaveText('2017');
-  await year.click();await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();
-  await page.getByRole('option',{name:'2017',exact:true}).click();
+  await expect(review.getByRole('button',{name:'Approve',exact:true})).toBeDisabled();
+  await year.click();await expect(page.getByRole('option',{name:'2016',exact:true})).toBeVisible();
+  await page.getByRole('option',{name:'2016',exact:true}).click();
   const reject=review.getByRole('button',{name:'Reject',exact:true});
   await reject.click();
   const rejection=page.getByRole('dialog',{name:'Reject this enrollment request?'});
@@ -285,7 +286,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expectLargeActions(rejection);
   await rejection.getByRole('button',{name:'Cancel'}).click();
   await expect(reject).toBeFocused();
-  await expect(year).toHaveText('2017');
+  await expect(year).toHaveText('2016');
   expect(reviewed).toBe(false);
   await review.getByRole('button',{name:'Approve',exact:true}).click();
   await expect(reviews).toHaveCount(0);
@@ -397,4 +398,26 @@ test('review labels wrap long current values and omit comparisons for unmatched 
   await expect(dialog.getByLabel('Student ID',{exact:true})).not.toHaveJSProperty('readOnly',true);
   await expect(dialog.getByText(/^Current:/)).toHaveCount(0);
   await expect(dialog.getByText(/Possible matches:/)).toBeVisible();
+});
+
+test('enrollment review warns about an inactive reused ID and permits independent enrollment',async({page})=>{
+  const now='2026-12-22T18:00:00Z';
+  const session={id:'reuse-session',name:'Roster registration',createdAt:now,expiresAt:now,closedAt:now,enrolledCount:0};
+  const item={id:'reuse-item',sessionId:session.id,externalId:'0001234',firstName:'New',lastName:'Student',preferredName:null,graduationYear:2030,reason:'id_conflict',submittedAt:now,possibleMatches:[],
+    current:{id:'old-record',externalId:'0001234',firstName:'Former',lastName:'Student',preferredName:null,graduationYear:2024,updatedAt:now,active:false}};
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:[],pendingReviewCount:1}}));
+  await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[session],pending:[item],activity:[]}}));
+  await page.goto('/admin/?view=enrollment');
+  await page.getByRole('region',{name:'Enrollment reviews'}).getByRole('button',{name:'Review',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Review enrollment'});
+  await expect(dialog.getByText('Possible reused student ID',{exact:true})).toBeVisible();
+  await expect(dialog.getByText(/creates a new student and keeps the previous student’s attendance separate/)).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Approve',exact:true})).toBeEnabled();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment reused ID phone.png',animations:'disabled'});
+  await page.setViewportSize({width:951,height:844});
+  await expect(dialog.getByRole('button',{name:'Approve',exact:true})).toBeEnabled();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment reused ID wide.png',animations:'disabled'});
 });

@@ -88,7 +88,7 @@ export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
     </Flex>
     {downloadError&&<AdminError page>{downloadError}</AdminError>}
     {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"
-      description="Choose a CSV file with Student ID, First name and Last name columns. Preferred name, Graduation year and Active are optional"
+      description="Choose a CSV file with Student ID, First name, Last name and Graduation year columns. Preferred name and Active are optional"
       onDismiss={close} restoreFocus={restoreFocus}>
       <AdminEvenControlPanel data-reload-busy={busy} data-reload-dirty={Boolean(csv)}
         leading={<AdminButton disabled={busy} onClick={close}>Close</AdminButton>}

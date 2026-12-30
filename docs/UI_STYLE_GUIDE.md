@@ -198,6 +198,12 @@ Wide Attendance tables (1100px and up) use the shared [relative value bar](../pa
 
 ![Narrow review enrollment where the complete current value wraps together](screenshots/style/admin-enrollment-review-narrow.png)
 
+Enrollment verifies name and graduation year together. Approving a possible reused ID only after its previous owner is inactive retains the old attendance and creates a new record. Use the existing review dialog with explicit outcome copy, not a separate transfer screen.
+
+![Reused ID review on a phone](screenshots/style/admin-enrollment-reused-id-phone.png)
+
+![Reused ID review on a wide screen](screenshots/style/admin-enrollment-reused-id-wide.png)
+
 ![Enrollment form with evenly spaced Radix fields and a full-width Submit button](screenshots/style/enrollment-form.png)
 
 ### Kiosk
