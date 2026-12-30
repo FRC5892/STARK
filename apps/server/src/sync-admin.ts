@@ -1,5 +1,6 @@
 import express from 'express';
 import {z} from 'zod';
+import {googleSheetWorkbookId as workbookId} from '@stark/shared';
 import type {createDatabase} from './database.js';
 import {hasPermission,type HumanPrincipal} from './human-identity.js';
 import {historyPage,historyPageSize,pageResult} from './history-pagination.js';
@@ -10,13 +11,6 @@ import {createLiveAdmin,liveStatus,type LiveAdminOptions} from './sheets-live-ad
 import {sampleStatus,runSampleSync,syncLock,draftHasUnresolvedSample,sampleTransport,type SampleTransport} from './sheets-sample-job.js';
 
 type Database=ReturnType<typeof createDatabase>;
-const workbookId=(value:string):string|null=>{
-  try{
-    const url=new URL(value);
-    if(url.origin!=='https://docs.google.com'||url.username||url.password)return null;
-    return /^\/spreadsheets\/d\/([A-Za-z0-9_-]{1,200})(?:\/edit)?\/?$/.exec(url.pathname)?.[1]??null;
-  }catch{return null;}
-};
 const draftBody=z.strictObject({
   workbookUrl:z.string().trim().max(2048).refine(value=>workbookId(value)!==null),
   seasonLabel:z.string().trim().min(1).max(60).refine(value=>!/[\x00-\x1f:\\\/?*\[\]]/.test(value)),
@@ -78,25 +72,30 @@ export function createSyncAdmin(db:Database,origin:string,credentials?:string,ch
     if(result.status!==200){res.status(result.status).json({error:result.error});return;}
     res.json({draft:result.draft,...await availability(),serviceAccountEmail,sample:await sampleStatus(db,result.saved!,result.connection!,clock)});
   });
-  // Connectivity check for the saved draft only. An explicit write test uses a synthetic tab. Never accept a URL,
-  // key or token from a browser; never publish data or mark a season active.
+  // Test a proposed workbook link without saving. Accept only a validated Google Sheets ID and the
+  // current draft revision (or null for first setup). Older clients can still test their saved draft.
+  // The write probe is synthetic only; never accept credentials, publish student data or activate a season.
   router.post('/test-connection',rateLimit({windowMs:60_000,limit:6,keyGenerator:req=>String((req.user as HumanPrincipal).id),standardHeaders:'draft-8',legacyHeaders:false,message:{error:'test_rate_limited'}}),async(req,res)=>{
-    const body=z.strictObject({expectedRevision:z.number().int().positive(),testWrite:z.literal(true).optional()}).safeParse(req.body);
+    const body=z.union([
+      z.strictObject({workbookUrl:z.string().trim().max(2048).refine(value=>workbookId(value)!==null),expectedRevision:z.number().int().positive().nullable(),testWrite:z.literal(true)}),
+      z.strictObject({expectedRevision:z.number().int().positive(),testWrite:z.literal(true).optional()}),
+    ]).safeParse(req.body);
     if(!body.success){res.status(400).json({error:'invalid_input'});return;}
     const actorId=(req.user as HumanPrincipal).id;
     const actor=await db.orm.public.User.where({id:actorId}).first();
     if(!actor?.active||!actor.googleSubject||actor.role!=='SYSTEM_ADMIN'){res.status(403).json({error:'forbidden'});return;}
     const draft=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
-    if(!draft||draft.revision!==body.data.expectedRevision){res.status(409).json({error:'stale_configuration'});return;}
-    const connection=await db.orm.public.SheetSyncConnection.where({id:draft.connectionId}).first();
-    if(!connection){res.status(409).json({error:'stale_configuration'});return;}
-    const result=await (body.data.testWrite?checkWrite:checkAccess)(credentials,connection.workbookId);
-    // Ignore a response from a draft changed while the Google request was in flight.
+    if((draft?.revision??null)!==body.data.expectedRevision){res.status(409).json({error:'stale_configuration'});return;}
+    const id='workbookUrl' in body.data?workbookId(body.data.workbookUrl):
+      draft?(await db.orm.public.SheetSyncConnection.where({id:draft.connectionId}).first())?.workbookId:null;
+    if(!id){res.status(409).json({error:'stale_configuration'});return;}
+    const result=await (body.data.testWrite?checkWrite:checkAccess)(credentials,id);
+    // Ignore a result if another administrator created, changed or activated the draft.
     const current=await db.orm.public.SheetSyncSeason.where({slot:'draft'}).first();
     const latestActor=await db.orm.public.User.where({id:actorId}).first();
     if(!latestActor?.active||!latestActor.googleSubject||latestActor.role!=='SYSTEM_ADMIN'){res.status(403).json({error:'forbidden'});return;}
-    if(current?.id!==draft.id||current.revision!==draft.revision){res.status(409).json({error:'stale_configuration'});return;}
-    res.json({result,revision:draft.revision});
+    if(current?.id!==draft?.id||current?.revision!==draft?.revision){res.status(409).json({error:'stale_configuration'});return;}
+    res.json({result,revision:draft?.revision??null});
   });
   // A separately authorized sample run writes ONLY synthetic constants to
   // clearly labeled tabs. Real publication stays unavailable.
