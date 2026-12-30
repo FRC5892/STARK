@@ -18,7 +18,7 @@ const scanInput = z.strictObject({
 type Action = 'checked_in' | 'checked_out';
 type ReviewReason = 'activation_closed' | 'scan_time' | 'meeting_day_changed' | 'state_changed';
 type Rejection = 'duplicate_scan' | 'inactive_student';
-type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date; studentName?:string; creditedTodayMs?:number} |
+type Outcome = {outcome:Action; detailsPending:boolean; occurredAt:Date; studentName?:string; creditedTodayMs?:number; missedCheckoutDay?:string} |
   {outcome:'review_required'; reason:string} | {outcome:Rejection};
 type AttendanceResult = Outcome | {outcome:'invalid_input'|'not_authenticated'|'activation_mismatch'|'request_mismatch'|'test_mode_active'|'manual_expired'|'manual_changed'};
 
@@ -33,6 +33,19 @@ async function checkoutCredit(tx:Transaction,studentId:string,day:string,through
       AND check_out_at <= ${through.toISOString()}::timestamptz
   `.returnsRow({total:'pg/text@1'}).build());
   return Number(row?.total??0);
+}
+
+// The newest earlier-day check-in still waiting for review (Pending's missed
+// checkouts). Checkout shows it so the student knows hours are pending;
+// check-in stays as fast as before.
+async function missedCheckoutDay(tx:Transaction,studentId:string,day:string){
+  const [row]=await tx.query(tx.raw.sql`
+    SELECT max(s.meeting_day) AS day
+    FROM attendance_sessions s
+    WHERE s.student_id=${studentId}::uuid AND s.open_slot='open' AND s.meeting_day < ${day}
+      AND NOT EXISTS (SELECT 1 FROM attendance_reviews r WHERE r.session_id = s.id)
+  `.returnsRow({day:{codecId:'pg/text@1',nullable:true}}).build());
+  return row?.day??undefined;
 }
 
 /**
@@ -73,8 +86,10 @@ export async function recordBarcode(
         const studentName=student?displayStudentName(student):'';
         const creditedTodayMs=existing.outcome==='checked_out'&&student&&session&&session.meetingDay===meetingDay(receivedAt)?
           await checkoutCredit(tx,student.id,session.meetingDay,event.occurredAt):undefined;
+        const missedDay=creditedTodayMs!==undefined&&student&&session?await missedCheckoutDay(tx,student.id,session.meetingDay):undefined;
         return {outcome:existing.outcome,detailsPending:existing.detailsPending,occurredAt:event.occurredAt,
-          ...(studentName?{studentName}:{}),...(creditedTodayMs===undefined?{}:{creditedTodayMs})};
+          ...(studentName?{studentName}:{}),...(creditedTodayMs===undefined?{}:{creditedTodayMs}),
+          ...(missedDay===undefined?{}:{missedCheckoutDay:missedDay})};
       }
       if(existing.outcome==='review_required'&&existing.reviewReason!==null)
         return {outcome:'review_required',reason:existing.reviewReason};
@@ -145,7 +160,8 @@ export async function recordBarcode(
     await AttendanceEvent.create({requestId,sessionId,action:outcome,occurredAt:now,source:'kiosk_barcode'});
     const studentName=displayStudentName(student);
     const creditedTodayMs=outcome==='checked_out'?await checkoutCredit(tx,student.id,day,now):undefined;
+    const missedDay=outcome==='checked_out'?await missedCheckoutDay(tx,student.id,day):undefined;
     return {outcome,detailsPending,occurredAt:now,...(studentName?{studentName}:{}),
-      ...(creditedTodayMs===undefined?{}:{creditedTodayMs})};
+      ...(creditedTodayMs===undefined?{}:{creditedTodayMs}),...(missedDay===undefined?{}:{missedCheckoutDay:missedDay})};
   });
 }

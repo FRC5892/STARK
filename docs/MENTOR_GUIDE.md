@@ -44,4 +44,4 @@ Ask the student to scan again while they're still at the meeting. The new scan w
 
 ### How this differs from a missed checkout
 
-A **missed checkout** is a real check-in from an earlier day that never got a checkout. You can approve hours for it in Pending. A **scan not recorded** never became attendance at all, so there is nothing to approve. The list is there so you know to ask the student to scan again.
+A **missed checkout** is a real check-in from an earlier day that never got a checkout. You can approve hours for it in Pending. Until you do, the student sees "Dec 22 · Checkout missed" (with that day's date) each time they check out. A **scan not recorded** never became attendance at all, so there is nothing to approve. The list is there so you know to ask the student to scan again.

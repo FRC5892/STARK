@@ -55,9 +55,24 @@ test(`attendance receipts distinguish check-in and checkout at ${width}px`,async
     await page.keyboard.press('Enter');
     const toast=page.locator('.kiosk-attendance-toast').filter({hasText:label});
     await expect(toast).toHaveAttribute('data-outcome',outcome);
-    await expect(toast.getByText('Casey Sample',{exact:true})).toBeVisible();
-    if(outcome==='checked_out')await expect(toast.getByText('Test hours today: 2.25',{exact:true})).toBeVisible();
-    else await expect(toast.getByText(/hours today/i)).toHaveCount(0);
+    const name=toast.getByText('Casey Sample',{exact:true});
+    await expect(name).toBeVisible();
+    const typography=await toast.evaluate(element=>{
+      const style=(selector:string)=>{
+        const css=getComputedStyle(element.querySelector(selector)!);
+        return {size:parseFloat(css.fontSize),weight:parseInt(css.fontWeight)};
+      };
+      return {name:style('strong'),status:style('.kiosk-attendance-toast-status'),
+        ...(element.querySelector('small b')?{amount:style('small b'),label:style('small span')}:{})};
+    });
+    expect(typography.name.size).toBeGreaterThan(typography.status.size);
+    expect(typography.name.weight).toBeGreaterThan(typography.status.weight);
+    if(outcome==='checked_out'){
+      await expect(toast.getByText('Test hours today: 2.25',{exact:true})).toBeVisible();
+      expect(typography.amount!.weight).toBeGreaterThan(typography.label!.weight);
+      expect(typography.name.weight).toBeGreaterThan(typography.amount!.weight);
+      expect(typography.name.size).toBeGreaterThan(typography.amount!.size);
+    }else await expect(toast.getByText(/hours today/i)).toHaveCount(0);
     await expect(toast).toHaveCSS('background-color',color);
     await expect(toast).not.toHaveCSS('animation-name','none');
     // Measure the stable, user-visible receipt instead of mutating the DOM
@@ -202,6 +217,10 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   const {previewBodies,confirmations}=await setup(page);
   const manualButton=page.getByRole('button',{name:'Scan or use keypad'});
   await expect(manualButton).toBeVisible();
+  await expect(page.locator('.kiosk-scan-tile')).toHaveCSS('border-top-width','0px');
+  await expect(page.locator('.kiosk-scan-tile')).toHaveCSS('padding-left','0px');
+  await expect(manualButton).toHaveCSS('border-top-color','rgb(183, 72, 0)');
+  await expect(manualButton).toHaveCSS('outline-style','none');
   await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
   await expect(page.getByText('Scan a badge or type your student ID',{exact:true})).not.toBeVisible();
   expect(await manualButton.evaluate(button=>{
@@ -438,6 +457,8 @@ test.describe('non-touch keypad kiosk',()=>{
     expect(confirmations).toHaveLength(1);
     await manualButton.focus();
     await expect(manualButton).toHaveCSS('position','static');
+    await expect(manualButton).toHaveCSS('outline-style','solid');
+    await expect(manualButton).toHaveCSS('outline-color','rgb(241, 245, 250)');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('textbox',{name:'Student ID'})).toBeFocused();
   });
@@ -474,7 +495,7 @@ test('official and Test keypad review the same identity and confirm without choo
   });
   await page.route('**/api/v1/kiosk/attendance/manual/confirm',r=>{
     confirms.push(r.request().postDataJSON());
-    return r.fulfill({json:mode==='test'?{outcome:'checked_in'}:{outcome:'checked_out',detailsPending:false,studentName:'Casey Sample',creditedTodayMs:9000000}});
+    return r.fulfill({json:mode==='test'?{outcome:'checked_in'}:{outcome:'checked_out',detailsPending:false,studentName:'Casey Sample',creditedTodayMs:9000000,missedCheckoutDay:'2026-12-22'}});
   });
   for(const nextMode of ['test','live'] as const){
     mode=nextMode;
@@ -502,7 +523,20 @@ test('official and Test keypad review the same identity and confirm without choo
     await expect(page.getByText(nextMode==='test'?'Checked in':'Checked out',{exact:true})).toBeVisible();
     if(nextMode==='live'){
       await expect(page.getByText('Hours today: 2.50',{exact:true})).toBeVisible();
+      // An earlier day's open check-in is named at checkout only, by its Central date.
+      const warning=page.getByText('Dec 22 · Checkout missed',{exact:true});
+      await expect(warning).toBeVisible();
       if(previewDir)await page.screenshot({path:previewDir+'/kiosk-checkout-hours.png',animations:'disabled'});
+      for(const [width,height] of [[320,568],[1024,600]]){
+        await page.setViewportSize({width,height});
+        const lines=await warning.evaluate(element=>{
+          const range=document.createRange();range.selectNodeContents(element);
+          return range.getClientRects().length;
+        });
+        expect(lines).toBe(1);
+        if(previewDir)await page.screenshot({path:previewDir+'/kiosk-checkout-hours-'+width+'.png',animations:'disabled'});
+      }
+      await page.setViewportSize({width:390,height:844});
     }else await expect(page.getByText(/Hours today:/)).toHaveCount(0);
     await expect(input).toHaveCount(0);
     // An unknown ID uses the same masked identity and never records on cancel.
