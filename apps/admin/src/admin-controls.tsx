@@ -1,10 +1,15 @@
 import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Box, Button, Card, Checkbox, DropdownMenu, Flex, Grid, IconButton, SegmentedControl, Spinner, Switch, Table, Text } from '@radix-ui/themes';
+import { Badge, Box, Button, Card, Checkbox, DataList, DropdownMenu, Flex, Grid, Heading, IconButton, SegmentedControl, Spinner, Switch, Table, Text } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
-import { FormPrimaryButton, FormEvenControlForm, FormEvenControlPanel, formSectionGap, formControlHeight } from '../../../packages/shared/ui/radix-form.js';
+import { adminFailure } from './admin-api.js';
+import { FormErrorText, FormPrimaryButton, FormEvenControlForm, FormEvenControlPanel, FormWrapText, formSectionGap, formControlHeight } from '../../../packages/shared/ui/radix-form.js';
 
-export { FormTextField as AdminTextField, FormSelectField as AdminSelectField } from '../../../packages/shared/ui/radix-form.js';
+export { FormTextField as AdminTextField, FormSelectField as AdminSelectField, FormWrapText as AdminWrapText } from '../../../packages/shared/ui/radix-form.js';
+
+// Record lists switch between phone cards and tables at these widths.
+export const useCompactRecords=()=>useMediaQuery('(max-width: 699px)');
+export const useWideRecords=()=>useMediaQuery('(min-width: 900px)');
 
 // Tab-level actions and dialog actions share the stock large Radix size.
 const largeActionSize = '3';
@@ -24,7 +29,7 @@ export function AdminSectionNavigation({label,value,onValueChange,children}:{lab
   return <Flex asChild direction="column" mb="5"><nav aria-label={label+' navigation'}>
     <Box width={{initial:'100%',sm:'max-content'}}>
       <SegmentedControl.Root aria-label={label+' section'} size="3" value={value} variant="surface"
-        onValueChange={onValueChange} style={{width:'100%'}}>{children}</SegmentedControl.Root>
+        onValueChange={onValueChange} className="admin-section-navigation-control">{children}</SegmentedControl.Root>
     </Box>
   </nav></Flex>;
 }
@@ -59,7 +64,7 @@ export function AdminFileField({label,accept,disabled,onChange}:{label:string;ac
     <input ref={input} hidden type="file" aria-label={label} accept={accept} disabled={disabled} onChange={event=>{
       setName(event.currentTarget.files?.[0]?.name??'');onChange(event);
     }}/>
-    <Text as="div" size="2" color="gray" id={nameId} style={{overflowWrap:'anywhere',maxWidth:'100%'}}>{name||'No file selected'}</Text>
+    <FormWrapText as="div" size="2" color="gray" id={nameId}>{name||'No file selected'}</FormWrapText>
     <AdminButton size="3" aria-describedby={nameId} disabled={disabled} onClick={()=>input.current?.click()}>Choose {label}</AdminButton>
   </Flex>;
 }
@@ -93,9 +98,14 @@ const statusBadgeProps={
   revoked:{label:'Revoked',color:'red',variant:'outline'},
 } as const;
 
+// Status and state pills share the full radius; callers choose the color.
+export function AdminBadge(props:Omit<ComponentProps<typeof Badge>,'radius'>) {
+  return <Badge {...props} radius="full"/>;
+}
+
 export function AdminStatusBadge({state}:{state:keyof typeof statusBadgeProps}) {
   const {label,...props}=statusBadgeProps[state];
-  return <Badge {...props} size="1" radius="full">{label}</Badge>;
+  return <AdminBadge {...props} size="1">{label}</AdminBadge>;
 }
 
 export function AdminAvailabilityField(props:Pick<ComponentProps<typeof AdminBinaryControl>,'label'|'checked'|'disabled'|'onCheckedChange'>) {
@@ -126,6 +136,11 @@ export function AdminButton({type='button',variant,color,highContrast,size,...pr
   const defaultSize=useContext(AdminActionSizeContext);
   return <Button {...props} size={size??defaultSize} type={type} variant={variant??(type==='submit'?'solid':'soft')}
     color={color??(type==='submit'?'orange':'gray')} highContrast={highContrast??(type==='submit')}/>;
+}
+
+// Confirm a destructive action, after the user chose it.
+export function AdminDangerButton(props:Omit<ComponentProps<typeof Button>,'color'|'variant'>) {
+  return <AdminButton {...props} color="red" variant="solid"/>;
 }
 
 export function AdminPrimaryButton({size,...props}:ComponentProps<typeof Button>) {
@@ -195,14 +210,14 @@ export function AdminMenuFlow({label,menu,children}:{label:string;menu:ReactNode
 }
 
 // Informational data pills share the same orange outline as applied filters.
-export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'variant'|'size'|'radius'>) {
-  return <Badge {...props} color="orange" variant="outline" radius="full" size="2" highContrast/>;
+export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'variant'|'size'|'radius'|'className'>) {
+  return <Badge {...props} className="admin-data-badge" color="orange" variant="outline" radius="full" size="2" highContrast/>;
 }
 
 export function AdminResultBadge({children}:{children:ReactNode}) {
   const menuSize=useTabActionSize();
   return <Flex align="center" minHeight={menuSize==="2"?"32px":"40px"} minWidth="0">
-    <AdminDataBadge style={{maxWidth:"100%"}}><Text size="1" style={{whiteSpace:"normal",overflowWrap:"anywhere"}}>{children}</Text></AdminDataBadge>
+    <AdminDataBadge><FormWrapText size="1" wrap="wrap">{children}</FormWrapText></AdminDataBadge>
   </Flex>;
 }
 
@@ -216,9 +231,96 @@ export function AdminEmptyState({children,page=false}:{children:ReactNode;page?:
 }
 
 export function AdminError({page=false,className,...props}:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>&{page?:boolean}) {
-  return <Text as="p" role="alert" color="red" highContrast
-    className={page?["admin-page-copy",className].filter(Boolean).join(" "):className}
+  return <FormErrorText className={page?["admin-page-copy",className].filter(Boolean).join(" "):className}
     m={page?"0":undefined} {...props}/>;
+}
+
+// Runs one write at a time and keeps its plain-English failure next to the
+// area (add, edit or list) that started it.
+export function useAdminAction<Area extends string>(initialArea:Area,messages:Record<string,string>,fallback:string) {
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [area,setArea]=useState<Area>(initialArea);
+  async function run(action:()=>Promise<void>,nextArea:Area=initialArea) {
+    setArea(nextArea);setBusy(true);setError('');
+    try{await action();}
+    catch(cause){setError(adminFailure(cause,messages,fallback));}
+    finally{setBusy(false);}
+  }
+  const feedback=(target:Area,page=false)=>area===target&&error?<AdminError page={page}>{error}</AdminError>:null;
+  return {busy,error,setError,area,run,feedback};
+}
+
+// A failed load with a safe retry.
+export function AdminRetryError({children,page=false,onRetry}:{children:ReactNode;page?:boolean;onRetry:()=>void}) {
+  return <Flex direction="column" gap="2" align="start">
+    <AdminError page={page}>{children}</AdminError>
+    <AdminButton onClick={onRetry}>Retry</AdminButton>
+  </Flex>;
+}
+
+export function AdminStatusText({color,children}:{color?:ComponentProps<typeof Text>['color'];children:ReactNode}) {
+  return <Text size="2" color={color} role="status">{children}</Text>;
+}
+
+// One Admin tab: a visually hidden heading (the active tab names it) and
+// the tab's content in the standard vertical rhythm.
+export function AdminTabPage({title,children,...props}:Omit<ComponentProps<'section'>,'title'>&{title:string}) {
+  return <Flex asChild direction="column" gap="4"><section {...props}>
+    <h2 className="admin-section-heading">{title}</h2>
+    {children}
+  </section></Flex>;
+}
+
+// A titled group of cards or a table within a tab, aligned with page copy.
+export function AdminPageSection({label,title,children}:{label:string;title:ReactNode;children:ReactNode}) {
+  return <Flex asChild direction="column" gap="3"><section aria-label={label}>
+    <Heading as="h3" size="3" className="admin-page-copy">{title}</Heading>
+    {children}
+  </section></Flex>;
+}
+
+// A settings card with a heading, optional status pill and short description.
+export function AdminSectionCard({label,title,status,description,children}:{label:string;title:string;status?:ReactNode;description?:ReactNode;children:ReactNode}) {
+  const heading=<Heading as="h3" size="3">{title}</Heading>;
+  return <Card size="2" variant="surface" role="region" aria-label={label}><Flex direction="column" gap="3">
+    {status?<Flex align="center" justify="between" gap="2" wrap="wrap">{heading}{status}</Flex>:heading}
+    {description&&<Text size="2">{description}</Text>}
+    {children}
+  </Flex></Card>;
+}
+
+// Actions at the bottom right of a card, a table cell or a toolbar.
+export function AdminCardActions({children,className}:{children:ReactNode;className?:string}) {
+  return <Flex className={className} justify="end" gap="2" wrap="wrap">{children}</Flex>;
+}
+
+export type AdminDetail=readonly [label:string,value:ReactNode,key?:string];
+// Label and value pairs. Falsy entries are skipped, so optional details can
+// be written inline. Give a key when labels repeat. Compact labels drop the
+// stock minimum label width.
+export function AdminDetails({fields,size='1',orientation,compactLabels=false,className}:{
+  fields:ReadonlyArray<AdminDetail|false|null|undefined>;size?:'1'|'2'|'3';
+  orientation?:ComponentProps<typeof DataList.Root>['orientation'];compactLabels?:boolean;className?:string;
+}) {
+  return <DataList.Root size={size} orientation={orientation} className={className}>
+    {fields.map(field=>field&&<DataList.Item key={field[2]??field[0]}>
+      <DataList.Label minWidth={compactLabels?'0':undefined}>{field[0]}</DataList.Label><DataList.Value>{field[1]}</DataList.Value>
+    </DataList.Item>)}
+  </DataList.Root>;
+}
+
+// A record's bold title with one item (a total, status or badge) at the right.
+export function AdminRecordTitle({title,aside,align='baseline'}:{title:ReactNode;aside:ReactNode;align?:'baseline'|'start'}) {
+  return <Flex align={align} justify="between" gap="2" wrap="wrap"><Text weight="bold">{title}</Text>{aside}</Flex>;
+}
+
+// A record's name with secondary detail lines. Falsy details are skipped.
+export function AdminRecordIdentity({name,details=[],heading=false,className}:{name:ReactNode;details?:ReactNode[];heading?:boolean;className?:string}) {
+  return <Flex direction="column" gap="1" minWidth="0" className={['stark-wrap-anywhere',className].filter(Boolean).join(' ')}>
+    {heading?<Heading as="h3" size="3">{name}</Heading>:<Text weight="medium">{name}</Text>}
+    {details.map((detail,index)=>detail&&<Text key={index} size="2" color="gray">{detail}</Text>)}
+  </Flex>;
 }
 
 

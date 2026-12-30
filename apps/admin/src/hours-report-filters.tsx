@@ -103,7 +103,7 @@ export function HoursFilterBadges({filters}:{filters:HoursFilters}){
   const bounds=min&&max?min+'–'+max+' h':min?min+' h or more':max?max+' h or less':null;
   return <Flex wrap="wrap" align="center" gap="2" role="group" aria-label="Applied Hours filters">
     <AdminDataBadge>Sort: {sortLabels[sort]}</AdminDataBadge>
-    {search&&<Box maxWidth="100%" minWidth="0"><AdminDataBadge style={{maxWidth:'100%'}} title={'Search: '+search}><Text truncate>Search: {search}</Text></AdminDataBadge></Box>}
+    {search&&<Box maxWidth="100%" minWidth="0"><AdminDataBadge title={'Search: '+search}><Text truncate>Search: {search}</Text></AdminDataBadge></Box>}
     {bounds&&<AdminDataBadge>Total: {bounds}</AdminDataBadge>}
   </Flex>;
 }

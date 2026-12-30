@@ -1,9 +1,9 @@
-import { Badge, Flex, Heading, Table, Text } from '@radix-ui/themes';
+import { Flex, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
-import { AdminButton, AdminDataTable, AdminError, AdminLoading, AdminPageText, AdminRecordCard, AdminRecordList, AdminTableRow } from './admin-controls.js';
+import { AdminBadge, AdminDataTable, AdminLoading, AdminPageSection, AdminPageText, AdminRecordCard, AdminRecordList, AdminRetryError, AdminTableRow, useWideRecords } from './admin-controls.js';
 import { HistoryPagination } from './admin-audit.js';
 import { useKioskScanReviewPage } from './data-provider.js';
-import { useMediaQuery } from './use-media-query.js';
+import { CentralTime } from './admin-format.js';
 
 type ScanReason='activation_closed'|'scan_time'|'meeting_day_changed'|'state_changed'|'id_retired';
 type ScanReviewRow={
@@ -22,13 +22,11 @@ const reasons:Record<ScanReason,string>={
   state_changed:'Changed while sending',
   id_retired:'Student ID no longer assigned',
 };
-const scannedFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'});
-
 function Scanned({row}:{row:ScanReviewRow}) {
-  return <time dateTime={row.capturedAt}>{scannedFormat.format(new Date(row.capturedAt))}</time>;
+  return <CentralTime value={row.capturedAt} withDate/>;
 }
 function DayStatus({row}:{row:ScanReviewRow}) {
-  return <Badge color={row.attendedThatDay===null?'gray':row.attendedThatDay?'jade':'amber'} radius="full">{row.attendedThatDay===null?'Unknown':row.attendedThatDay?'Attended':'No attendance'}</Badge>;
+  return <AdminBadge color={row.attendedThatDay===null?'gray':row.attendedThatDay?'jade':'amber'}>{row.attendedThatDay===null?'Unknown':row.attendedThatDay?'Attended':'No attendance'}</AdminBadge>;
 }
 const reasonText=(row:ScanReviewRow)=>reasons[row.reason]??'Needs review';
 
@@ -38,20 +36,16 @@ const reasonText=(row:ScanReviewRow)=>reasons[row.reason]??'Needs review';
  * v1 has no administrative attendance creation; this only makes them visible.
  */
 export function KioskScanReviews() {
-  const wide=useMediaQuery('(min-width: 900px)');
+  const wide=useWideRecords();
   const [page,setPage]=useState(1);
   const list=useKioskScanReviewPage<ScanReviewRow>(page);
   const rows=list.data??[];
   const total=typeof list.meta?.total==='number'?list.meta.total:rows.length;
   const days=typeof list.meta?.windowDays==='number'?list.meta.windowDays:14;
   if(list.isPending&&!list.error)return <AdminLoading page>Loading scans…</AdminLoading>;
-  if(list.error)return <Flex direction="column" gap="2" align="start">
-    <AdminError page>Could not load scans</AdminError>
-    <AdminButton size="2" onClick={()=>void list.refetch()}>Retry</AdminButton>
-  </Flex>;
+  if(list.error)return <AdminRetryError page onRetry={()=>void list.refetch()}>Could not load scans</AdminRetryError>;
   if(!rows.length&&page===1)return null;
-  return <Flex asChild direction="column" gap="3"><section aria-label="Scans not recorded">
-    <Heading as="h3" size="3" className="admin-page-copy">Scans not recorded · {total}</Heading>
+  return <AdminPageSection label="Scans not recorded" title={'Scans not recorded · '+total}>
     <AdminPageText color="gray" size="2">Last {days} days. No hours. Ask the student to scan again</AdminPageText>
     {wide?<AdminDataTable caption="Scans not recorded">
       <Table.Header><Table.Row>
@@ -79,5 +73,5 @@ export function KioskScanReviews() {
       </AdminRecordCard>)}
     </AdminRecordList>}
     <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage} onPage={setPage}/>
-  </section></Flex>;
+  </AdminPageSection>;
 }

@@ -1,9 +1,9 @@
 import { StudentIdentityTextField, type StudentIdentityField } from '../../../packages/shared/ui/student-fields.js';
 import { historyActionLabel,studentHistoryValue } from './history-language.js';
 import { useAdminFilter } from './admin-filters.js';
-import { DataList, Flex, Grid, Table, Text } from '@radix-ui/themes';
+import { Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminIdentityActionCard, AdminStatusBadge, AdminSubmitActions } from './admin-controls.js';
+import { AdminDetails, AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminRecordIdentity, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminIdentityActionCard, AdminStatusBadge, AdminSubmitActions, useCompactRecords } from './admin-controls.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -13,7 +13,6 @@ import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson,adminFailure } from './admin-api.js';
 import { FormGraduationYearField, FormFieldHint } from '../../../packages/shared/ui/radix-form.js';
 import {displayStudentName as name} from '../../../packages/shared/src/student-identity.js';
-import { useMediaQuery } from './use-media-query.js';
 import './students.css';
 
 type StudentFields = {externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;active:boolean};
@@ -42,7 +41,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const total=typeof meta?.total==='number'?meta.total:0,matched=typeof meta?.matched==='number'?meta.matched:0;
   const [error,setError]=useState('');
   const showInfo=useAdminInfo();
-  const compact=useMediaQuery('(max-width: 699px)');
+  const compact=useCompactRecords();
   const editorTrigger=useRef<HTMLElement|null>(null);
   const addMenu=useRef<HTMLButtonElement>(null);
   const baseline=editing?toDraft(editing):empty;
@@ -93,7 +92,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
       {field('lastName')}
       <Flex direction="column">
         {field('preferredName')}
-        <FormFieldHint>{draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}</FormFieldHint>
+        <FormFieldHint>{draft.preferredName.trim()&&<small className="stark-wrap-anywhere">Displayed full name: <strong>{name(draft)}</strong></small>}</FormFieldHint>
         <FormGraduationYearField required allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
       </Flex>
       <AdminBinaryControl label="Student status" layout="field" onLabel="Active" offLabel="Inactive" checked={draft.active} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
@@ -101,11 +100,10 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const query=search.trim().toLocaleLowerCase();
   const visible=students;
   const status=(s:Student)=><AdminStatusBadge state={s.active?"active":"inactive"}/>;
-  const identity=(s:Student)=><Flex direction="column" gap="1" minWidth="0">
-    <Text weight="medium">{name(s)||"Details pending"}</Text>
-    {s.preferredName&&s.preferredName!==s.firstName&&<Text size="2" color="gray">Official name: {s.firstName} {s.lastName}</Text>}
-    {compact&&<Text size="2" color="gray">{s.idSlot===null?'Previous ID: ':'ID: '}{s.externalId}{s.graduationYear?" · Class of "+s.graduationYear:""}</Text>}
-  </Flex>;
+  const identity=(s:Student)=><AdminRecordIdentity name={name(s)||"Details pending"} details={[
+    s.preferredName&&s.preferredName!==s.firstName&&<>Official name: {s.firstName} {s.lastName}</>,
+    compact&&<>{s.idSlot===null?'Previous ID: ':'ID: '}{s.externalId}{s.graduationYear?" · Class of "+s.graduationYear:""}</>,
+  ]}/>;
   const editButton=(s:Student)=><AdminEditButton target={(name(s)||"Details pending")+" ("+s.externalId+")"} disabled={saving||opening||accessDenied} onClick={()=>void openExisting(s)}/>;
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
@@ -150,7 +148,8 @@ function StudentHistory({studentId}:{studentId:string}){
   const {history:audit,page,setPage}=useAdminHistoryPage(['admin','student-history',studentId],
     (page,signal)=>adminJson<HistoryPage<Audit>>('/api/v1/admin/students/'+studentId+'/audit?page='+page,{signal}));
   const content=<AdminHistoryContent history={audit} subject="student">
-    {entries=><AdminHistoryList entries={entries} label="Student change history" native separate={false} renderEntry={a=><><strong>{historyActionLabel(a.action)}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><DataList.Root size="2" orientation="vertical">{fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=><DataList.Item key={k}><DataList.Label>{label}</DataList.Label><DataList.Value>{a.before&&<>{studentHistoryValue(k,a.before[k])} → </>}{studentHistoryValue(k,a.after[k])}</DataList.Value></DataList.Item>)}</DataList.Root></>}/>}
+    {entries=><AdminHistoryList entries={entries} label="Student change history" native separate={false} renderEntry={a=><><strong>{historyActionLabel(a.action)}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><AdminDetails size="2" orientation="vertical" fields={fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=>
+      [label,<>{a.before&&<>{studentHistoryValue(k,a.before[k])} → </>}{studentHistoryValue(k,a.after[k])}</>] as const)}/></>}/>}
   </AdminHistoryContent>;
 
   return <>{content}<HistoryPagination page={page} busy={audit.isFetching} hasNext={audit.data?.hasMore} onPage={setPage}/></>;

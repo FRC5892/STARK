@@ -1,7 +1,7 @@
-import { Badge, Card, DataList, Flex, Heading, Link, Text } from '@radix-ui/themes';
+import { Flex, Link, Text } from '@radix-ui/themes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import { AdminButton, AdminError, AdminLoading, AdminPrimaryButton, AdminEvenControlForm, AdminTextField, AdminMenuFlow, AdminPageText, AdminTimestamp, AdminSubmitActions } from './admin-controls.js';
+import { AdminBadge, AdminButton, AdminCardActions, AdminDetails, AdminError, AdminLoading, AdminPrimaryButton, AdminEvenControlForm, AdminTextField, AdminMenuFlow, AdminPageText, AdminSectionCard, AdminStatusText, AdminTabPage, AdminTimestamp, AdminSubmitActions, AdminWrapText } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { adminJson, adminFailure } from './admin-api.js';
@@ -10,7 +10,8 @@ import { RosterCsvTransfer } from './student-roster-csv.js';
 import { useAdminFilter } from './admin-filters.js';
 import { defaultRange, validDate, validStoredRange, ReportDateField, type ReportRange } from './admin-date.js';
 import { studentsResource } from './data-provider.js';
-import {AudienceReview,LiveSyncCard,type LiveSyncStatus,type SyncSeason} from './live-sync.js';
+import {AudienceReview,LiveSyncCard,SpreadsheetLink,type LiveSyncStatus,type SyncSeason} from './live-sync.js';
+import { displayDayRange } from './admin-format.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 
 type SyncDraft=SyncSeason;
@@ -33,7 +34,6 @@ const verificationDetails:Record<string,string>={
   write_unconfirmed_report:'The sample report or season lookup could not be confirmed',
   write_unconfirmed_owner:'Could not verify the workbook owner. Check that Google Drive API is enabled',
 };
-const formatDay=(day:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(day+'T00:00:00Z'));
 
 function GoogleConfiguration(){
   const queryClient=useQueryClient();
@@ -110,25 +110,23 @@ function GoogleConfiguration(){
     }catch(cause){setError(adminFailure(cause,errorMessages,'Could not confirm the configuration. Reload before trying again'));}
     finally{setBusy(false);}
   }
-  return <>{live&&<LiveSyncCard live={live} serviceAccountEmail={serviceAccountEmail??null} onChanged={liveChanged}/>}<Card size="2" variant="surface" role="region" aria-label={live?'Next season setup':'Google Sheets setup'}><Flex direction="column" gap="3">
-    <Flex align="center" justify="between" gap="2" wrap="wrap">
-      <Heading as="h3" size="3">{live?'Next season setup':'Google Sheets'}</Heading><Badge color={sampleBusy?'gray':sampleUnconfirmed?'orange':sample?.state==='failed'?'red':verified||sample?.state==='succeeded'?'green':'gray'} radius="full">{sampleBusy?'Syncing sample':sampleUnconfirmed?'Check sample sync':sample?.state==='failed'?'Sample failed':access?.result==='write_access_verified'?'Read and write access verified':verified?'Read access verified':sample?.state==='succeeded'?'Sample synced':live?'Not configured':'Not connected'}</Badge>
-    </Flex>
-    <Text size="2">{live?'Prepare the next season in the same spreadsheet':'Publish the roster and daily hours to an approved Google Sheet'}</Text>
+  return <>{live&&<LiveSyncCard live={live} serviceAccountEmail={serviceAccountEmail??null} onChanged={liveChanged}/>}<AdminSectionCard label={live?'Next season setup':'Google Sheets setup'} title={live?'Next season setup':'Google Sheets'}
+    status={<AdminBadge color={sampleBusy?'gray':sampleUnconfirmed?'orange':sample?.state==='failed'?'red':verified||sample?.state==='succeeded'?'green':'gray'}>{sampleBusy?'Syncing sample':sampleUnconfirmed?'Check sample sync':sample?.state==='failed'?'Sample failed':access?.result==='write_access_verified'?'Read and write access verified':verified?'Read access verified':sample?.state==='succeeded'?'Sample synced':live?'Not configured':'Not connected'}</AdminBadge>}
+    description={live?'Prepare the next season in the same spreadsheet':'Publish the roster and daily hours to an approved Google Sheet'}>
     {config.isPending?<AdminLoading>Loading configuration…</AdminLoading>:config.isError?<AdminError>Could not load sync configuration. Try reloading the app</AdminError>:current?
-      <DataList.Root size="2" orientation={{initial:"vertical",sm:"horizontal"}}>
-        <DataList.Item><DataList.Label>Spreadsheet</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}><Link href={current.workbookUrl} target="_blank" rel="noopener noreferrer">{current.workbookUrl}</Link></Text></DataList.Value></DataList.Item>
-        <DataList.Item><DataList.Label>Season</DataList.Label><DataList.Value>{current.seasonLabel}</DataList.Value></DataList.Item>
-        <DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{formatDay(current.from)} – {formatDay(current.to)}</DataList.Value></DataList.Item>
-        <DataList.Item><DataList.Label>Last sample sync</DataList.Label><DataList.Value>{sample?.lastSuccessfulAt?<AdminTimestamp value={sample.lastSuccessfulAt}/>: 'Never'}</DataList.Value></DataList.Item>
-      </DataList.Root>:<Text size="2" color="gray">{live?'No next season configured. Select Edit to prepare it':'No configuration saved. Select Edit for setup instructions'}</Text>}
+      <AdminDetails size="2" orientation={{initial:'vertical',sm:'horizontal'}} fields={[
+        ['Spreadsheet',<SpreadsheetLink url={current.workbookUrl}/>],
+        ['Season',current.seasonLabel],
+        ['Dates',displayDayRange(current.from,current.to)],
+        ['Last sample sync',sample?.lastSuccessfulAt?<AdminTimestamp value={sample.lastSuccessfulAt}/>:'Never'],
+      ]}/>:<Text size="2" color="gray">{live?'No next season configured. Select Edit to prepare it':'No configuration saved. Select Edit for setup instructions'}</Text>}
     {(!live||current)&&<Text size="2" color="gray">{live?'Changes here do not affect the active season':'Sample data only. Real student sync is off'}</Text>}
-    {sample?.state==='succeeded'&&<Text size="2" color="green" role="status">Sample data synced</Text>}
-    {sampleBusy&&<Text size="2" color="gray" role="status">Sample sync in progress…</Text>}
-    {sample?.error&&!sampleBusy&&<Text size="2" color="red" role="status">{sampleErrors[sample.error]??(verificationDetails[sample.error]?verificationDetails[sample.error]+'. Select Sync to check again without writing':'Sample sync failed. Try again')}</Text>}
+    {sample?.state==='succeeded'&&<AdminStatusText color="green">Sample data synced</AdminStatusText>}
+    {sampleBusy&&<AdminStatusText color="gray">Sample sync in progress…</AdminStatusText>}
+    {sample?.error&&!sampleBusy&&<AdminStatusText color="red">{sampleErrors[sample.error]??(verificationDetails[sample.error]?verificationDetails[sample.error]+'. Select Sync to check again without writing':'Sample sync failed. Try again')}</AdminStatusText>}
     {syncError&&<AdminError>{syncError}</AdminError>}
-    {access&&<Text size="2" color={verified?'green':'red'} role="status">{accessMessages[access.result]??access.result}</Text>}
-    <Flex justify="end" gap="2" wrap="wrap">
+    {access&&<AdminStatusText color={verified?'green':'red'}>{accessMessages[access.result]??access.result}</AdminStatusText>}
+    <AdminCardActions>
       <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking||sampleBusy||sampleUnconfirmed} onClick={open}>Edit</AdminButton>
       {(!live||current)&&<><AdminButton size="3" disabled={!current||config.isError||checking||sampleBusy} onClick={()=>requestConfirmation({title:'Test Google Sheets connection',description:'Create a temporary hidden tab in the saved spreadsheet, write and verify a sample cell, then remove the tab. No student data or existing tabs will be changed',action:'Test connection',onConfirm:()=>{void checkConnection();}})}>{checking?'Testing…':'Test connection'}</AdminButton>
       <AdminPrimaryButton size="3" disabled={!current||!sample||!serviceAccountEmail||config.isError||checking||sampleBusy}
@@ -137,15 +135,15 @@ function GoogleConfiguration(){
             `Write 3 sample students and 2 daily totals to protected tabs in the saved disposable spreadsheet, and reuse the editable Sample Hours report and protected season lookup: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
           action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':live?'Sync sample':'Sync'}</AdminPrimaryButton></>}
       {liveAvailable&&current?.seasonId&&<AdminButton size="3" ref={activateTrigger} disabled={!serviceAccountEmail||checking||sampleBusy||sampleUnconfirmed||live?.state==='running'||live?.state==='unconfirmed'} onClick={()=>{if(canLeaveDraft()&&current.seasonId)setReview({...current,seasonId:current.seasonId});}}>{live?'Activate next season':'Activate sync'}</AdminButton>}
-    </Flex>
+    </AdminCardActions>
     {review&&<AudienceReview selection={{kind:'draft',season:review,previous:live}} serviceAccountEmail={serviceAccountEmail??null} onChanged={liveChanged} onDismiss={()=>setReview(null)} restoreFocus={()=>activateTrigger.current}/>}
     {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}
     {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout keyboardSafe onDismiss={close} restoreFocus={()=>trigger.current}>
       <Flex direction="column" gap="2" mb="5" role="region" aria-label="Spreadsheet setup instructions">
         <Text size="2">1. Use a school-approved Google Sheet with General access set to Restricted</Text>
         <Text size="2">2. In Share, add STARK as Editor</Text>
-        {serviceAccountEmail?<><Text size="2" weight="medium" style={{overflowWrap:'anywhere',userSelect:'text'}}>{serviceAccountEmail}</Text>
-          <Flex align="center" justify="end" gap="2" wrap="wrap">{copyNotice&&<Text size="2" role="status">{copyNotice}</Text>}<AdminButton onClick={()=>void copyEmail()}>Copy email</AdminButton></Flex></>:<Text size="2" color="gray">The Google service account is not set up yet. Follow the <Link href="https://github.com/FRC5892/STARK/blob/main/docs/DEPLOYMENT.md#google-sheets-connection-test" target="_blank" rel="noopener noreferrer">server setup instructions</Link> before testing the connection</Text>}
+        {serviceAccountEmail?<><AdminWrapText size="2" weight="medium">{serviceAccountEmail}</AdminWrapText>
+          <Flex align="center" justify="end" gap="2" wrap="wrap">{copyNotice&&<AdminStatusText>{copyNotice}</AdminStatusText>}<AdminButton onClick={()=>void copyEmail()}>Copy email</AdminButton></Flex></>:<Text size="2" color="gray">The Google service account is not set up yet. Follow the <Link href="https://github.com/FRC5892/STARK/blob/main/docs/DEPLOYMENT.md#google-sheets-connection-test" target="_blank" rel="noopener noreferrer">server setup instructions</Link> before testing the connection</Text>}
         <Text size="2">3. Paste the link and enter the season name and dates. Save, then Test connection</Text>
         <Text size="2" color="gray">For testing, use a disposable spreadsheet with no student data</Text>
       </Flex>
@@ -158,7 +156,7 @@ function GoogleConfiguration(){
         <ReportDateField label="Season end" disabled={busy} value={draft.to} onChange={event=>{setError('');setDraft({...draft,to:event.target.value});}}/>
       </AdminEvenControlForm>
     </AdminDialog>}
-  </Flex></Card></>;
+  </AdminSectionCard></>;
 }
 
 function HoursCsvTransfer({accountId}:{accountId:string}){
@@ -180,9 +178,8 @@ function HoursCsvTransfer({accountId}:{accountId:string}){
     }catch{setError('Could not export attendance hours. Try again');}
     finally{setBusy(false);}
   }
-  return <Flex direction="column" gap="3">
-    <Text size="2">Export hours for all students in the selected date range</Text>
-    <Flex justify="end"><AdminButton size="3" ref={trigger} onClick={()=>{if(canLeaveDraft()){setDraft(range);setError('');setOpen(true);}}}>Export CSV</AdminButton></Flex>
+  return <>
+    <AdminCardActions><AdminButton size="3" ref={trigger} onClick={()=>{if(canLeaveDraft()){setDraft(range);setError('');setOpen(true);}}}>Export CSV</AdminButton></AdminCardActions>
     {open&&<AdminDialog id="hours-export-dialog" title="Export attendance hours" formLayout onDismiss={close} restoreFocus={()=>trigger.current}>
       <AdminEvenControlForm onSubmit={download} data-reload-busy={busy} data-reload-dirty={draft.from!==range.from||draft.to!==range.to} beforeActions={error&&<AdminError>{error}</AdminError>}
         actions={<AdminSubmitActions cancelDisabled={busy} onCancel={close} submitDisabled={busy}>{busy?'Exporting…':'Export CSV'}</AdminSubmitActions>}>
@@ -190,7 +187,7 @@ function HoursCsvTransfer({accountId}:{accountId:string}){
         <ReportDateField label="To" disabled={busy} value={draft.to} onChange={event=>{setError('');setDraft({...draft,to:event.target.value});}}/>
       </AdminEvenControlForm>
     </AdminDialog>}
-  </Flex>;
+  </>;
 }
 
 type TransferHistoryEntry={id:string;actor:string;action:string;occurredAt:string;rowCount:number|null;from:string|null;to:string|null};
@@ -200,33 +197,29 @@ function SyncHistory(){
     (page,signal)=>adminJson<HistoryPage<TransferHistoryEntry>>(base+'/history?page='+page,{signal}),true);
   return <><Flex direction="column" gap="3" role="region" aria-label="Data transfers">
     <AdminHistoryContent history={history} subject="transfer" loading="Loading history…" empty="No transfers yet" error="Could not load transfer history. Try reopening the dialog" retry={false}>
-      {entries=><AdminHistoryList entries={entries} label="Transfer history" renderEntry={entry=><DataList.Root size="2" orientation="vertical">
-          <DataList.Item><DataList.Label>Action</DataList.Label><DataList.Value>{labels[entry.action]??'Data transfer'}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Performed by</DataList.Label><DataList.Value>{entry.actor}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Date</DataList.Label><DataList.Value><AdminTimestamp value={entry.occurredAt}/></DataList.Value></DataList.Item>
-          {entry.rowCount!==null&&<DataList.Item><DataList.Label>Records</DataList.Label><DataList.Value>{entry.rowCount}</DataList.Value></DataList.Item>}
-          {entry.from&&entry.to&&<DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{formatDay(entry.from)} – {formatDay(entry.to)}</DataList.Value></DataList.Item>}
-        </DataList.Root>}/>}
+      {entries=><AdminHistoryList entries={entries} label="Transfer history" renderEntry={entry=><AdminDetails size="2" orientation="vertical" fields={[
+          ['Action',labels[entry.action]??'Data transfer'],
+          ['Performed by',entry.actor],
+          ['Date',<AdminTimestamp value={entry.occurredAt}/>],
+          entry.rowCount!==null&&['Records',entry.rowCount],
+          !!entry.from&&!!entry.to&&['Dates',displayDayRange(entry.from,entry.to)],
+        ]}/>}/>}
     </AdminHistoryContent>
   </Flex><HistoryPagination page={page} busy={history.isFetching} hasNext={!!history.data?.hasMore} onPage={setPage}/></>;
 }
 
 export function SyncManagement({accountId}:{accountId:string}){
   const queryClient=useQueryClient();
-  return <Flex asChild direction="column" gap="4"><section aria-label="Sync management">
-    <h2 className="admin-section-heading">Sync</h2>
+  return <AdminTabPage title="Sync" aria-label="Sync management">
     <AdminMenuFlow label="Sync actions" menu={<AdminHistoryMenu label="Sync actions menu" title="Transfer history"><SyncHistory/></AdminHistoryMenu>}>
       <AdminPageText>Manage bulk data transfers and the Google Sheets connection</AdminPageText>
     </AdminMenuFlow>
     <GoogleConfiguration/>
-    <Card size="2" variant="surface" role="region" aria-label="Student roster CSV"><Flex direction="column" gap="3">
-      <Heading as="h3" size="3">Student roster</Heading>
-      <Text size="2">Import new students or download the roster as a CSV file</Text>
+    <AdminSectionCard label="Student roster CSV" title="Student roster" description="Import new students or download the roster as a CSV file">
       <RosterCsvTransfer onImported={()=>{void queryClient.invalidateQueries({queryKey:[studentsResource]});void queryClient.invalidateQueries({queryKey:['dataTransferHistory']});}}/>
-    </Flex></Card>
-    <Card size="2" variant="surface" role="region" aria-label="Attendance hours CSV"><Flex direction="column" gap="3">
-      <Heading as="h3" size="3">Attendance hours</Heading>
+    </AdminSectionCard>
+    <AdminSectionCard label="Attendance hours CSV" title="Attendance hours" description="Export hours for all students in the selected date range">
       <HoursCsvTransfer accountId={accountId}/>
-    </Flex></Card>
-  </section></Flex>;
+    </AdminSectionCard>
+  </AdminTabPage>;
 }

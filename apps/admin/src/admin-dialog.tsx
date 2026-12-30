@@ -1,6 +1,6 @@
 import { Box, Dialog, Flex, Theme } from '@radix-ui/themes';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AdminButton, AdminCloseButton, AdminFormActions, AdminLargeActions, AdminPrimaryButton, adminFormSectionGap } from './admin-controls.js';
+import { AdminButton, AdminCloseButton, AdminDangerButton, AdminFormActions, AdminLargeActions, AdminPrimaryButton, adminFormSectionGap } from './admin-controls.js';
 
 // Mobile Safari can preserve the layout viewport when the keyboard opens,
 // and can report stale VisualViewport dimensions during a fold/resize.
@@ -51,14 +51,9 @@ function useKeyboardDialogViewport(enabled:boolean,dialog:RefObject<HTMLDivEleme
       document.removeEventListener('focusin',sync);
     };
   },[enabled,dialog]);
+  // Measured at runtime from the visual viewport, so the offset stays inline.
   return enabled&&visible?{maxHeight:'calc('+visible.height+'px - var(--space-6) - var(--space-6))',marginTop:visible.top}:null;
 }
-
-// Radix's dialog overlay supplies top/bottom gutters; subtract those and
-// its own content padding from the inner flex layout. The header stays
-// outside the scrolling records region, without overriding library CSS.
-const historyLayoutHeight=(unit:'vh'|'dvh')=>
-  `max(8rem, calc(100${unit} - var(--space-6) - max(var(--space-6), 6${unit}) - var(--dialog-content-padding) - var(--dialog-content-padding)))`;
 
 export function AdminDialog({id,title,description,onDismiss,children,light=false,restoreFocus,titleActions,closeButtonLabel,keyboardSafe=false,formLayout=false,fixedHeader=false}:{id:string;title:string;description?:string;onDismiss:()=>void;children:ReactNode;light?:boolean;restoreFocus?:()=>HTMLElement|null|undefined;titleActions?:ReactNode;closeButtonLabel?:string;keyboardSafe?:boolean;formLayout?:boolean;fixedHeader?:boolean}){
   const trigger=useRef(document.activeElement);
@@ -70,10 +65,12 @@ export function AdminDialog({id,title,description,onDismiss,children,light=false
   // A title menu alone does not opt a guarded form into outside dismissal.
   const closeButton=closeButtonLabel?<AdminCloseButton label={closeButtonLabel} onClick={onDismiss}/>:null;
   const headerActions=titleActions&&closeButton?<Flex gap="2">{titleActions}{closeButton}</Flex>:titleActions||closeButton;
+  const titleText=<Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb={headerActions?'0':headerGap}>{title}</Dialog.Title>;
   const heading=<>
-    {headerActions?<Flex align="center" justify="between" gap="2" mb={headerGap}><Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb="0">{title}</Dialog.Title>{headerActions}</Flex>:<Dialog.Title id={id+'-title'} ref={titleRef} tabIndex={keyboardSafe?-1:undefined} mb={headerGap}>{title}</Dialog.Title>}
+    {headerActions?<Flex align="center" justify="between" gap="2" mb={headerGap}>{titleText}{headerActions}</Flex>:titleText}
     {description&&<Dialog.Description id={id+'-description'} size="2" mb={fixedHeader?'0':formLayout?adminFormSectionGap:'4'}>{description}</Dialog.Description>}
   </>;
+  const body=<AdminLargeActions><Flex direction="column" gap="3">{children}</Flex></AdminLargeActions>;
   const content=<Dialog.Root open onOpenChange={open=>{if(!open)onDismiss();}}>
     <Dialog.Content ref={dialogRef} id={id} data-stark-radix maxWidth="520px" size={keyboardSafe?{initial:'2',xs:'3'}:undefined} align={keyboardSafe?'start':'center'} maxHeight={viewport?.maxHeight} style={viewport?{marginTop:viewport.marginTop}:undefined} aria-labelledby={id+'-title'}
       aria-describedby={description?id+'-description':undefined}
@@ -88,12 +85,12 @@ export function AdminDialog({id,title,description,onDismiss,children,light=false
         const previous=restoreFocus?.()??trigger.current;
         if(previous instanceof HTMLElement&&previous.isConnected)previous.focus({preventScroll:true});
       }}>
-      {fixedHeader?<Flex direction="column" gap="3" maxHeight={historyLayoutHeight('vh')} style={{maxHeight:historyLayoutHeight('dvh')}}>
+      {fixedHeader?<Flex direction="column" gap="3" className="admin-dialog-fixed-layout">
         <Box flexShrink="0">{heading}</Box>
         <Box role="region" aria-label={title+' records'} tabIndex={0} minHeight="0" flexShrink="1" overflowY="auto">
-          <AdminLargeActions><Flex direction="column" gap="3">{children}</Flex></AdminLargeActions>
+          {body}
         </Box>
-      </Flex>:<>{heading}<AdminLargeActions><Flex direction="column" gap="3">{children}</Flex></AdminLargeActions></>}
+      </Flex>:<>{heading}{body}</>}
     </Dialog.Content>
   </Dialog.Root>;
   return light?<Theme appearance="light" hasBackground={false}>{content}</Theme>:content;
@@ -113,7 +110,7 @@ export function AdminConfirmationDialog({id,confirmation,onDismiss,busy=false}:{
   return <AdminDialog id={id} title={confirmation.title} description={confirmation.description} onDismiss={onDismiss}>
     <AdminFormActions>
       <AdminButton onClick={onDismiss}>Cancel</AdminButton>
-      {confirmation.danger?<AdminButton color="red" variant="solid" disabled={busy} onClick={confirm}>{confirmation.action}</AdminButton>:
+      {confirmation.danger?<AdminDangerButton disabled={busy} onClick={confirm}>{confirmation.action}</AdminDangerButton>:
         <AdminPrimaryButton disabled={busy} onClick={confirm}>{confirmation.action}</AdminPrimaryButton>}
     </AdminFormActions>
   </AdminDialog>;

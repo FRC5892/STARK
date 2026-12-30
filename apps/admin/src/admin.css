@@ -158,4 +158,15 @@ body:has([role="dialog"][data-state="open"]) .admin-notification-slot { visibili
 }
 
 .admin-history-list { list-style:none; padding:0; margin:0; }
-.admin-record-identity { overflow-wrap:anywhere; }
+/* Layout only: fill the navigation row, keep pills within their row, and
+   size dialog regions. Radix still owns each control's appearance. */
+.admin-section-navigation-control { width:100%; }
+.admin-data-badge { max-width:100%; }
+.admin-import-preview { max-height:min(35vh, 20rem); }
+/* Radix's dialog overlay supplies top/bottom gutters; subtract those and its
+   own content padding so only the records region scrolls. dvh where supported. */
+.admin-dialog-fixed-layout {
+  --admin-dialog-chrome:calc(var(--space-6) + var(--dialog-content-padding) + var(--dialog-content-padding));
+  max-height:max(8rem, calc(100vh - var(--admin-dialog-chrome) - max(var(--space-6), 6vh)));
+  max-height:max(8rem, calc(100dvh - var(--admin-dialog-chrome) - max(var(--space-6), 6dvh)));
+}

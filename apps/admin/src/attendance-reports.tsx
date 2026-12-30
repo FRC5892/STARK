@@ -1,10 +1,12 @@
-import { type ReportRange, defaultRange, validDate, validStoredRange, ReportDateField, displayReportDay as displayDay,formatReportHours as formatHours } from './admin-date.js';
+import { type ReportRange, defaultRange, validDate, validStoredRange, ReportDateField } from './admin-date.js';
+import { countLabel, displayDayRange, displayReportDay as displayDay, formatReportHours as formatHours } from './admin-format.js';
 import { RelativeValueBar } from '../../../packages/shared/ui/relative-value-bar.js';
 import { AttendanceHistoryButton } from './attendance-history.js';
 import { useAdminFilter } from './admin-filters.js';
-import { DataList, Flex, Grid, SegmentedControl, Table, Text } from '@radix-ui/themes';
+import { Flex, Grid, SegmentedControl, Table, Text } from '@radix-ui/themes';
 import { useState, type FormEvent } from 'react';
-import { AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminRecordCard, AdminSectionNavigation } from './admin-controls.js';
+import { AdminCardActions, AdminDetails, AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminRecordTitle, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminRecordCard, AdminSectionNavigation, useWideRecords } from './admin-controls.js';
+import { HistoryPagination } from './admin-audit.js';
 import {AttendanceCalendarPicker} from './attendance-calendar.js';
 import { AttendanceDayGroups,type DayAttendanceRow } from './attendance-days.js';
 import { useAttendanceReportPage,useAttendanceDayPage } from './data-provider.js';
@@ -18,7 +20,7 @@ type ReportRow={
 };
 
 function Participation({row}:{row:ReportRow}) {
-  return <>{row.meetingCount} {row.meetingCount===1?'meeting':'meetings'} · {row.sessionCount} {row.sessionCount===1?'session':'sessions'}</>;
+  return <>{countLabel(row.meetingCount,'meeting')} · {countLabel(row.sessionCount,'session')}</>;
 }
 
 // Use the Central calendar day supplied by the report, never a device-local
@@ -57,25 +59,22 @@ function ReportCards({rows,showLastAttended,range}:{rows:ReportRow[];showLastAtt
   return <AdminRecordList label="Attendance totals by student">
     {rows.map(row=><AdminRecordCard key={row.id} aria-label={row.studentName}>
       <Flex direction="column" gap="3">
-        <Flex align="baseline" justify="between" gap="2" wrap="wrap">
-          <Text weight="bold">{row.studentName}</Text>
-          <Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)} hours</Text>
-        </Flex>
-        <DataList.Root size="1" orientation="horizontal">
-          <DataList.Item><DataList.Label>Hours</DataList.Label><DataList.Value>{formatHours(row.completedMs)}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Approved</DataList.Label><DataList.Value>{formatHours(row.approvedMs)}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Missed checkouts</DataList.Label><DataList.Value>{row.pendingCount}</DataList.Value></DataList.Item>
-          <DataList.Item><DataList.Label>Participation</DataList.Label><DataList.Value><Participation row={row}/></DataList.Value></DataList.Item>
-          {showLastAttended&&<DataList.Item><DataList.Label>Last attended</DataList.Label><DataList.Value>{lastAttendedLabel(row)}</DataList.Value></DataList.Item>}
-        </DataList.Root>
-        <Flex justify="end"><AttendanceHistoryButton studentId={row.id} studentName={row.studentName} range={range}/></Flex>
+        <AdminRecordTitle title={row.studentName} aside={<Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)} hours</Text>}/>
+        <AdminDetails orientation="horizontal" fields={[
+          ['Hours',formatHours(row.completedMs)],
+          ['Approved',formatHours(row.approvedMs)],
+          ['Missed checkouts',row.pendingCount],
+          ['Participation',<Participation row={row}/>],
+          showLastAttended&&['Last attended',lastAttendedLabel(row)],
+        ]}/>
+        <AdminCardActions><AttendanceHistoryButton studentId={row.id} studentName={row.studentName} range={range}/></AdminCardActions>
       </Flex>
     </AdminRecordCard>)}
   </AdminRecordList>;
 }
 
 export function AttendanceReports({accountId}:{accountId:string}) {
-  const wide=useMediaQuery('(min-width: 900px)');
+  const wide=useWideRecords();
   const roomForBars=useMediaQuery('(min-width: 1100px)');
   const [view,setView]=useAdminFilter<'students'|'days'>(accountId,'attendance.view',()=> 'students',
     (value):value is 'students'|'days'=>value==='students'||value==='days');
@@ -149,16 +148,12 @@ export function AttendanceReports({accountId}:{accountId:string}) {
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>}
     {!byDay&&<HoursFilterBadges filters={filters}/>}
-    {!byDay&&dirty&&<AdminPageText weight="medium">Showing {displayDay(range.from)} – {displayDay(range.to)}</AdminPageText>}
+    {!byDay&&dirty&&<AdminPageText weight="medium">Showing {displayDayRange(range.from,range.to)}</AdminPageText>}
     {current.isPending&&!current.error?<AdminLoading page>Loading attendance…</AdminLoading>:
       current.error?<AdminError page>Could not load attendance. Try reloading the app</AdminError>:
         byDay?(daily.data?.length?<AttendanceDayGroups rows={daily.data} wide={wide}/>:<AdminEmptyState page>No attendance for these dates</AdminEmptyState>):
         rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
           wide?<ReportsTable rows={rows} showLastAttended={showLastAttended} range={range} maxTotalMs={maxTotalMs}/>:<ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
-    {(page>1||current.pageInfo?.hasNextPage)&&<Flex justify="between" align="center" gap="2">
-      <AdminButton disabled={page===1||current.isFetching} onClick={()=>setPage(page-1)}>Previous</AdminButton>
-      <Text size="2">Page {page}</Text>
-      <AdminButton disabled={!current.pageInfo?.hasNextPage||current.isFetching} onClick={()=>setPage(page+1)}>Next</AdminButton>
-    </Flex>}
+    <HistoryPagination page={page} busy={current.isFetching} hasNext={current.pageInfo?.hasNextPage} onPage={setPage}/>
   </section></Flex></>;
 }

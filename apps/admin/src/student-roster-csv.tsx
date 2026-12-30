@@ -3,7 +3,8 @@ import { Badge, Card, Flex, ScrollArea, Text } from '@radix-ui/themes';
 import { useState, useRef, type ChangeEvent } from 'react';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson,adminFailure,AdminDisplayError } from './admin-api.js';
-import { AdminButton, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminPrimaryButton } from './admin-controls.js';
+import { AdminButton, AdminCardActions, AdminCheckbox, AdminError, AdminFileField, AdminEvenControlPanel, AdminPrimaryButton, AdminStatusText } from './admin-controls.js';
+import { countLabel } from './admin-format.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useAdminInfo } from './admin-notifications.js';
@@ -82,10 +83,10 @@ export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
 
   const restoreFocus=()=>importTrigger.current;
   return <Flex direction="column" gap="3" data-reload-busy={busy||downloadBusy}>
-    <Flex justify="end" gap="2" wrap="wrap">
+    <AdminCardActions>
       <AdminButton size="3" ref={importTrigger} disabled={busy} onClick={()=>{if(canLeaveDraft()){setDownloadError('');setOpen(true);}}}>Import CSV</AdminButton>
       <AdminButton size="3" disabled={downloadBusy||busy} onClick={()=>void download()}>Export CSV</AdminButton>
-    </Flex>
+    </AdminCardActions>
     {downloadError&&<AdminError page>{downloadError}</AdminError>}
     {open&&<AdminDialog formLayout id="student-import-dialog" title="Import student roster"
       description="Choose a CSV file with Student ID, First name, Last name and Graduation year columns. Preferred name and Active are optional"
@@ -94,16 +95,16 @@ export function RosterCsvTransfer({onImported}:{onImported:()=>void}){
         leading={<AdminButton disabled={busy} onClick={close}>Close</AdminButton>}
         actions={<>{!preview&&csv&&<AdminButton disabled={busy} onClick={()=>void inspect(csv)}>Preview again</AdminButton>}
           <AdminPrimaryButton disabled={busy||!preview||!writeCount||counts.invalid>0} onClick={()=>void commit()}>
-            {writeCount?`Import ${writeCount} ${writeCount===1?'student':'students'}`:'Import'}
+            {writeCount?'Import '+countLabel(writeCount,'student'):'Import'}
           </AdminPrimaryButton></>}
         beforeActions={error||busy||preview?<Flex direction="column" gap="3">
         {error&&<AdminError>{error}</AdminError>}
-        {busy&&<Text size="2" role="status">{preview?'Importing…':'Checking file…'}</Text>}
+        {busy&&<AdminStatusText>{preview?'Importing…':'Checking file…'}</AdminStatusText>}
         {preview&&<>
-          <Text size="2" role="status">{counts.add} new · {counts.complete} missing details · {counts.unchanged} unchanged · {counts.conflict} conflicts · {counts.invalid} invalid</Text>
+          <AdminStatusText>{counts.add} new · {counts.complete} missing details · {counts.unchanged} unchanged · {counts.conflict} conflicts · {counts.invalid} invalid</AdminStatusText>
           {counts.invalid>0&&<AdminError>Fix invalid rows and select the file again before importing</AdminError>}
           {counts.conflict>0&&<Text size="2">Students with different details will be skipped. Use Edit on the roster to make changes</Text>}
-          <ScrollArea type="auto" scrollbars="vertical" style={{maxHeight:'min(35vh, 20rem)'}}>
+          <ScrollArea type="auto" scrollbars="vertical" className="admin-import-preview">
             <Flex direction="column" gap="2" role="list" aria-label="Import preview">
               {preview.rows.map(row=><Card key={row.row} size="1" role="listitem">
                 <Flex direction="column" gap="1">

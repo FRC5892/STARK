@@ -1,18 +1,17 @@
-import {Badge,DataList,Flex,Table,Text} from '@radix-ui/themes';
-import {AdminDataBadge,AdminDataTable,AdminRecordCard,AdminRecordList,AdminTableRow} from './admin-controls.js';
+import {Flex,Table,Text} from '@radix-ui/themes';
+import {AdminBadge,AdminCardActions,AdminDataBadge,AdminDataTable,AdminDetails,AdminRecordCard,AdminRecordList,AdminRecordTitle,AdminTableRow} from './admin-controls.js';
 import {AttendanceHistoryButton} from './attendance-history.js';
-import {displayReportDay,formatReportHours} from './admin-date.js';
+import {countLabel,displayReportDay,formatReportHours} from './admin-format.js';
 
 type DayStatus='checked_in'|'missed_checkout'|'recorded';
 export type DayAttendanceRow={id:string;studentId:string;studentName:string;meetingDay:string;totalMs:number;sessionCount:number;attendeeCount:number;checkedInCount:number;status:DayStatus};
+const dayStatus={
+  checked_in:{label:'Checked in',color:'jade'},
+  missed_checkout:{label:'Missed checkout',color:'amber'},
+  recorded:{label:'Complete',color:'gray'},
+} as const;
 function AttendanceDayStatus({status}:{status:DayStatus}){
-  const detail={
-    checked_in:{label:'Checked in',color:'jade'},
-    missed_checkout:{label:'Missed checkout',color:'amber'},
-    recorded:{label:'Complete',color:'gray'},
-  } as const;
-  const item=detail[status];
-  return <Badge color={item.color} radius="full">{item.label}</Badge>;
+  return <AdminBadge color={dayStatus[status].color}>{dayStatus[status].label}</AdminBadge>;
 }
 const history=(row:DayAttendanceRow)=><AttendanceHistoryButton studentId={row.studentId} studentName={row.studentName} range={{from:row.meetingDay,to:row.meetingDay}}/>;
 
@@ -37,14 +36,12 @@ function DayTable({rows,label}:{rows:DayAttendanceRow[];label:string}){
 function DayCards({rows,label}:{rows:DayAttendanceRow[];label:string}){
   return <AdminRecordList label={label}>{rows.map(row=><AdminRecordCard key={row.id} aria-label={row.studentName}>
     <Flex direction="column" gap="3">
-      <Flex align="baseline" justify="between" gap="2" wrap="wrap">
-        <Text weight="bold">{row.studentName}</Text><Text weight="bold" wrap="nowrap">{formatReportHours(row.totalMs)} hours</Text>
-      </Flex>
-      <DataList.Root size="1" orientation="horizontal">
-        <DataList.Item><DataList.Label>Status</DataList.Label><DataList.Value><AttendanceDayStatus status={row.status}/></DataList.Value></DataList.Item>
-        <DataList.Item><DataList.Label>Sessions</DataList.Label><DataList.Value>{row.sessionCount}</DataList.Value></DataList.Item>
-      </DataList.Root>
-      <Flex justify="end">{history(row)}</Flex>
+      <AdminRecordTitle title={row.studentName} aside={<Text weight="bold" wrap="nowrap">{formatReportHours(row.totalMs)} hours</Text>}/>
+      <AdminDetails orientation="horizontal" fields={[
+        ['Status',<AttendanceDayStatus status={row.status}/>],
+        ['Sessions',row.sessionCount],
+      ]}/>
+      <AdminCardActions>{history(row)}</AdminCardActions>
     </Flex>
   </AdminRecordCard>)}</AdminRecordList>;
 }
@@ -58,7 +55,7 @@ export function AttendanceDayGroups({rows,wide}:{rows:DayAttendanceRow[];wide:bo
     const label=displayReportDay(date);
     return <Flex asChild direction="column" gap="3" key={date}><section aria-label={label}>
       <Flex align="center" gap="3" wrap="wrap" px="4">
-        <AdminDataBadge>{entries[0].attendeeCount} {entries[0].attendeeCount===1?'attendee':'attendees'}</AdminDataBadge>
+        <AdminDataBadge>{countLabel(entries[0].attendeeCount,'attendee')}</AdminDataBadge>
         {entries[0].checkedInCount>0&&<AdminDataBadge>{entries[0].checkedInCount} checked in</AdminDataBadge>}
       </Flex>
       {wide?<DayTable rows={entries} label={'Attendees on '+label}/>:<DayCards rows={entries} label={'Attendees on '+label}/>}

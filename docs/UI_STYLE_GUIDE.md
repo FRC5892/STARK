@@ -13,7 +13,11 @@ Prefer existing components before adding a new pattern; fix shared behavior in o
 - Admin record listings use `AdminRecordList`, `AdminRecordCard`, `AdminIdentityActionCard` (identity with status and action) and `AdminDataTable` with `AdminTableRow`. Keep their record-specific content and accessible labels in each feature.
 - Use `AdminSubmitActions` inside the shared evenly spaced dialog form for the Cancel and submit pair. Use `admin-date`'s `ReportDateField` for native date fields and date validation.
 - For paged history, reuse `useAdminHistoryPage`, `AdminHistoryContent`, `AdminHistoryList` and `HistoryPagination` within the shared fixed-header dialog. Keep feature-specific record details, error language and permission rules.
-- Share layout styles (such as `stark-heading-grid` and `admin-history-list`) and existing brand tokens; use stock Radix props for sizing and spacing. Only create a new abstraction when the pattern is genuinely shared.
+- Admin tabs use `AdminTabPage` (hidden tab heading and standard rhythm), `AdminPageSection` for titled groups within a tab, and `AdminSectionCard` for Settings cards with a heading, status pill and description. Put card and row actions in `AdminCardActions`.
+- Show label and value pairs with `AdminDetails` (records, histories and settings), record names with `AdminRecordIdentity`, and a record's title with its total or status with `AdminRecordTitle`. Use `AdminBadge` for status pills, `AdminStatusText` for status lines and `AdminRetryError` for a failed load with Retry. `useAdminAction` runs one write at a time and keeps its error beside the add, edit or list area that started it.
+- Format meeting days, day ranges, hours, Central times and counts with `admin-format` (`displayReportDay`, `displayDayRange`, `formatReportHours`, `CentralTime`, `countLabel`), not new `Intl` formatters.
+- Long emails, links and names use `AdminWrapText`/`FormWrapText` (the shared `stark-wrap-anywhere` class); dialogs render outside the page and do not inherit its wrapping. Enrollment uses `FormErrorText` and `FormSecondaryButton`; the native Kiosk uses `StarkPending` for status lines with a spinner.
+- Share layout styles (such as `stark-heading-grid` and `admin-history-list`) and existing brand tokens; use stock Radix props for sizing and spacing. Only create a new abstraction when the pattern is genuinely shared. Inline `style` is reserved for values measured at runtime, such as the keyboard-safe dialog offset.
 
 ## Units and vertical rhythm
 

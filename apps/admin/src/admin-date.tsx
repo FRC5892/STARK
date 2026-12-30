@@ -30,8 +30,3 @@ export function ReportDateField(props:Pick<ComponentProps<typeof AdminTextField>
     <CalendarIcon size={16} className="attendance-report-date-icon"/>
   </Box>;
 }
-
-const reportDayDisplay=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'});
-const reportHoursDisplay=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-export const displayReportDay=(iso:string)=>reportDayDisplay.format(new Date(iso+'T00:00:00Z'));
-export const formatReportHours=(ms:number)=>reportHoursDisplay.format(ms/3_600_000);
