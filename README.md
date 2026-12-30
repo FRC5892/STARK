@@ -8,12 +8,13 @@ STARK helps FIRST Robotics Competition teams track student attendance and partic
 
 ## Features
 
-- Student roster, self-enrollment and CSV import/export
-- Kiosk check-in and checkout using a barcode scanner or keypad
-- Attendance by student or day, marked meeting calendar, and missed-checkout review
-- Google sign-in, role-based access and audit history
+- Student roster, temporary QR self-enrollment and review
+- Paired kiosks with barcode or seven-digit keypad check-in/checkout, current-day presence and isolated Test mode
+- Attendance totals, day view, marked meeting calendar, individual history and missed-checkout review
+- Google sign-in, role-based access and paged audit history
+- System Admin-only CSV import/export and one-way seasonal Google Sheets reporting
 
-[Automated Google Sheets sync](docs/GOOGLE_SHEETS_PRD.md) is planned.
+**Release status (December 29, 2026):** The attendance workflows and [Google Sheets sync](docs/GOOGLE_SHEETS_PRD.md) are implemented. The hosted validation release does not record official attendance; Test mode is isolated. Real Sheets publication requires a separate approved workbook and explicit activation. The [pilot checklist](docs/PILOT_CHECKLIST.md) tracks what still needs acceptance before using real student data.
 
 ## Screenshots
 
@@ -46,9 +47,9 @@ This opens Admin and Kiosk with a disposable database and synthetic accounts. No
 ## Documentation
 
 - [Product requirements](docs/PRD.md) — what STARK should do
-- [Google Sheets sync PRD](docs/GOOGLE_SHEETS_PRD.md) — planned one-way roster and daily hours publishing
-- [Architecture and API](docs/ARCHITECTURE.md) — how it works
-- [Mentor guide](docs/MENTOR_GUIDE.md) — using Admin, including kiosk scans that weren't recorded
+- [Google Sheets sync PRD](docs/GOOGLE_SHEETS_PRD.md) — implemented one-way roster and daily hours publishing; school approval pending
+- [Architecture and internal API](docs/ARCHITECTURE.md) — how it works
+- [Mentor guide](docs/MENTOR_GUIDE.md) — using kiosk, Attendance, Students, Pending and optional System Admin transfers
 - [Attendance CSV export](docs/attendance-integration-api.md) — authenticated manual reporting
 - [UI style guide](docs/UI_STYLE_GUIDE.md) — shared design patterns
 - [Deployment](docs/DEPLOYMENT.md) — hosting, production variables, domain, releases and recovery

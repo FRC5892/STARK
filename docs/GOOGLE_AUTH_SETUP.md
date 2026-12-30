@@ -26,13 +26,13 @@ Composer declares these inputs in `module.mjs`. Local Node additionally requires
 - Only verified Gmail or Google Workspace addresses Google is authoritative for can bind. Externally hosted email addresses linked to Google are rejected. There is no self-registration.
 - Human sessions use host-only, HttpOnly, SameSite=Lax cookies; production adds Secure. Sessions rotate on login and last 24 hours, or seven days with **Keep me signed in**. Activity doesn't extend them. Rotating the session secret invalidates old cookies.
 - Each request checks the account's current active status and permission. State-changing Admin requests require the exact origin. Kiosk device access and enrollment links have separate policies.
-- Per-instance OAuth rate limits don't rely on client-supplied forwarded IP addresses. Review provider protections before use with real data.
+- Per-instance OAuth starts share a public budget of 80 per minute; callbacks have a separate per-session budget. They don't rely on client-supplied forwarded IP addresses. Review provider protections before use with real data.
 - CI uses synthetic provider responses, not actual Google credentials. Test real OAuth, cookies and restart separately, including school-network access.
 
 ## First live sign-in and additional staff
 
 Manage approved Google addresses and roles in **Settings → Users**. The System Admin role manages technical settings and user accounts; Mentor manages roster and attendance. Add the intended users in Google's test-user list as well if the app is External / Testing.
 
-Access is not an email invitation. Bound email/Google subject cannot be replaced in Admin. Keep at least two authorized System Admins, and confirm the new account works before disabling another. STARK protects the last active System Admin. A total loss of approved Google accounts requires a separately reviewed recovery procedure; never delete the bootstrap marker or edit identity rows by hand.
+Access is not an email invitation. Bound email/Google subject cannot be replaced in Admin. Keep at least two authorized System Admins, and confirm the new account works before disabling another. STARK protects the last active Google-bound System Admin. A total loss of approved Google accounts requires a separately reviewed recovery procedure; never delete the bootstrap marker or edit identity rows by hand.
 
 References: [Google OAuth web server flow](https://developers.google.com/identity/protocols/oauth2/web-server), [Google identity verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), [Prisma Composer deployment](https://www.prisma.io/docs/composer/deploying).
