@@ -63,7 +63,7 @@ export function FormTextField({label,labelDetail,inlineLabel=false,className,id,
   </TextField.Root>;
   return <Flex direction="column" gap="1" className={className}>
     {!inlineLabel&&<FormFieldLabel id={inputId} label={label} detail={labelDetail} detailId={detailId}/>}
-    {trailingAction?<Grid columns="minmax(0,1fr) auto" gap="2" align="center">{field}{trailingAction}</Grid>:field}
+    {trailingAction?<Grid columns={{initial:"1",sm:"minmax(0,1fr) auto"}} gap="2" align="center">{field}<Flex justify="end">{trailingAction}</Flex></Grid>:field}
     {feedback}
   </Flex>;
 }

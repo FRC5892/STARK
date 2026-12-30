@@ -1,12 +1,16 @@
 import {expect,test,type Locator} from '@playwright/test';
 import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 
-async function expectInlineConnectionAction(dialog:Locator){
+async function expectConnectionActionLayout(dialog:Locator,wide:boolean){
   const field=dialog.getByLabel('Spreadsheet link').locator('..');
+  const season=dialog.getByLabel('Season name').locator('..');
   const action=dialog.getByRole('button',{name:'Test connection',exact:true});
   await expect.poll(async()=>{
-    const [input,button]=await Promise.all([field.boundingBox(),action.boundingBox()]);
-    return !!input&&!!button&&input.width>=80&&Math.abs(input.y-button.y)<=1&&Math.abs(input.height-button.height)<=1&&button.x>=input.x+input.width;
+    const [input,button,seasonField]=await Promise.all([field.boundingBox(),action.boundingBox(),season.boundingBox()]);
+    if(!input||!button||!seasonField||Math.abs(input.height-button.height)>1)return false;
+    if(wide)return input.width>=80&&Math.abs(input.y-button.y)<=1&&button.x>=input.x+input.width;
+    return Math.abs(input.width-seasonField.width)<=1&&Math.abs(input.x+input.width-button.x-button.width)<=1&&
+      Math.abs(button.y-input.y-input.height-8)<=1&&Math.abs(seasonField.y-button.y-button.height-48)<=1;
   }).toBe(true);
 }
 
@@ -74,8 +78,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('stark-sync@fixture.iam.gserviceaccount.com');
   await expectStandardFields(dialog,4);
   await expectLargeActions(dialog);
-  await expectEvenControlRows(dialog,4);
-  await expectInlineConnectionAction(dialog);
+  await expectConnectionActionLayout(dialog,false);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions phone.png',animations:'disabled'});
   await dialog.getByLabel('Spreadsheet link').fill('https://example.test/not-a-spreadsheet');
   await expect(testConnection).toBeDisabled();
@@ -168,7 +171,8 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     await expect(dialog.getByRole('region',{name:'Spreadsheet setup instructions'})).toBeVisible();
     expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
     await expect(testConnection).toBeEnabled();
-    await expectInlineConnectionAction(dialog);
+    await expectConnectionActionLayout(dialog,width>=768);
+    if(width>=768)await expectEvenControlRows(dialog,4);
     if(process.env.STARK_PREVIEW_DIR){
       if(width===320)await page.setViewportSize({width,height:1024});
       await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions '+width+'.png',animations:'disabled'});
