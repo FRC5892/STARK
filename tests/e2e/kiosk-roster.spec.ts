@@ -300,11 +300,8 @@ test.describe('touch kiosk with a short roster',()=>{
       const tileButton=tile.getByRole('button',{name:'Scan or use keypad'});
       await expect(tileButton).toBeVisible();
       await expect(tileButton).toHaveCSS('background-color','rgb(183, 72, 0)');
-      expect(await tile.evaluate(el=>{
-        const style=getComputedStyle(el);
-        const logo=document.querySelector('.stark-brand')!;
-        return style.borderTopColor===getComputedStyle(logo).color;
-      })).toBe(true);
+      await expect(tile).toHaveCSS('border-top-color','rgb(52, 59, 68)');
+      await expect(tileButton).toHaveCSS('border-top-color','rgb(183, 72, 0)');
       const [m,h,card,firstStudent]=await Promise.all([
         tileButton.boundingBox(),summary.boundingBox(),tile.boundingBox(),roster.locator('li[data-state]').first().boundingBox(),
       ]);

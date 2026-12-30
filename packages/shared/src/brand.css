@@ -168,7 +168,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 .stark-ui button[type=submit]:where(:not([data-stark-radix] *)), .stark-ui .stark-primary {
   background: var(--stark-primary-fill);
   color: var(--stark-primary-text);
-  border-color: var(--stark-accent);
+  border-color: var(--stark-primary-fill);
 }
 .stark-ui .stark-danger { color:var(--stark-error); border-color:var(--stark-error); }
 .stark-ui button:disabled:where(:not([data-stark-radix] *)), .stark-ui input:disabled:where(:not([data-stark-radix] *)), .stark-ui select:disabled:where(:not([data-stark-radix] *)) {
@@ -193,6 +193,10 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 .stark-ui button:focus:where(:not([data-stark-radix] *)), .stark-ui input:focus:where(:not([data-stark-radix] *)), .stark-ui select:focus:where(:not([data-stark-radix] *)), .stark-ui a:focus:where(:not([data-stark-radix] *)) {
   outline: 3px solid var(--stark-accent);
   outline-offset: 2px;
+}
+/* A solid primary button needs a contrasting focus ring, not another orange border. */
+.stark-ui button[type=submit]:focus:where(:not([data-stark-radix] *)), .stark-ui .stark-primary:focus {
+  outline-color:var(--stark-fg);
 }
 @supports selector(:focus-visible) {
   .stark-ui button:focus:not(:focus-visible):where(:not([data-stark-radix] *)), .stark-ui input:focus:not(:focus-visible):where(:not([data-stark-radix] *)),

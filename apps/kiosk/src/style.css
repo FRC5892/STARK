@@ -175,8 +175,9 @@
   display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
   padding:0; border:0;
 }
-.kiosk-roster[data-has-panel="true"] .kiosk-scan-tile {
-  padding:var(--stark-space-2); border:1px solid var(--stark-accent);
+/* Only a roster summary needs a panel; a standalone scan action is already a control. */
+.kiosk-roster[data-has-scope="true"] .kiosk-scan-tile {
+  padding:var(--stark-space-2); border:1px solid var(--stark-divider);
   border-radius:var(--stark-panel-radius); background:var(--stark-surface);
   margin-bottom:var(--stark-space-3);
 }

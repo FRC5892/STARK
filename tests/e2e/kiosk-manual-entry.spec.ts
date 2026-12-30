@@ -217,6 +217,10 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   const {previewBodies,confirmations}=await setup(page);
   const manualButton=page.getByRole('button',{name:'Scan or use keypad'});
   await expect(manualButton).toBeVisible();
+  await expect(page.locator('.kiosk-scan-tile')).toHaveCSS('border-top-width','0px');
+  await expect(page.locator('.kiosk-scan-tile')).toHaveCSS('padding-left','0px');
+  await expect(manualButton).toHaveCSS('border-top-color','rgb(183, 72, 0)');
+  await expect(manualButton).toHaveCSS('outline-style','none');
   await expect(page.getByRole('heading',{name:'Scan a badge'})).toHaveCount(0);
   await expect(page.getByText('Scan a badge or type your student ID',{exact:true})).not.toBeVisible();
   expect(await manualButton.evaluate(button=>{
@@ -453,6 +457,8 @@ test.describe('non-touch keypad kiosk',()=>{
     expect(confirmations).toHaveLength(1);
     await manualButton.focus();
     await expect(manualButton).toHaveCSS('position','static');
+    await expect(manualButton).toHaveCSS('outline-style','solid');
+    await expect(manualButton).toHaveCSS('outline-color','rgb(241, 245, 250)');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('textbox',{name:'Student ID'})).toBeFocused();
   });
