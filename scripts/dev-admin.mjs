@@ -259,8 +259,13 @@ async function checkPreview(page, role) {
   await expect(page.getByText('5:44 PM',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Dismiss',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true}).click();
-  await expect(page.getByText('No missed checkouts to review')).toBeVisible();
-  await expect(page.getByRole('region',{name:'Scans not recorded'}).getByText('Arrived late or clock wrong')).toBeVisible();
+  // The dismissal removes the actionable review without removing the separate unrecorded scan.
+  await expect(page.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
+  const scan=page.getByRole('region',{name:'Scans not recorded'}).getByRole('row',{name:'ID 000125 scan'});
+  await expect(scan).toBeVisible();
+  await expect(scan.getByText('Main kiosk',{exact:true})).toBeVisible();
+  await expect(scan.getByText('No attendance',{exact:true})).toBeVisible();
+  await expect(scan.getByRole('button')).toHaveCount(0);
   await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Student roster operations',exact:true}).click();
@@ -313,8 +318,9 @@ async function checkPreview(page, role) {
   await kioskEdit.getByRole('button',{name:'Save',exact:true}).click();
   await expect(page.getByText('Workshop fixture',{exact:true})).toBeVisible();
   await page.getByRole('radio',{name:'Sync',exact:true}).click();
-  await expect(page.getByText('Not connected',{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Sync',exact:true})).toBeDisabled();
+  const syncSetup=page.getByRole('region',{name:'Google Sheets setup'});
+  await expect(syncSetup.getByRole('button',{name:'Edit',exact:true})).toBeEnabled();
+  await expect(syncSetup.getByRole('button',{name:'Sync',exact:true})).toBeDisabled();
   await expect(page.getByRole('region',{name:'Student roster CSV'})).toBeVisible();
 }
 

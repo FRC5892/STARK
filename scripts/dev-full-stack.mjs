@@ -206,8 +206,10 @@ try {
     await kioskPage.keyboard.press('NumpadEnter');
     const manualReceipt = await confirmed;
     assert.equal(manualReceipt.status(), 200);
-    assert.equal((await manualReceipt.json()).outcome, 'checked_in');
-    await expect(kioskPage.getByText('Details pending', { exact: true })).toBeVisible();
+    const manualResult = await manualReceipt.json();
+    assert.equal(manualResult.outcome, 'checked_in');
+    assert.equal(manualResult.detailsPending, true);
+    await expect(kioskPage.locator('.kiosk-attendance-toast[data-outcome="checked_in"]')).toBeVisible();
     const provisional = await Student.where({ externalId: unknownId }).first();
     assert.ok(provisional && provisional.firstName === null);
     assert.equal((await AttendanceSession.where({ studentId: provisional.id }).all()).length, 1);
@@ -237,7 +239,7 @@ try {
     const reviewDialog = mentorPage.getByRole('dialog', { name: 'Approve hours' });
     await expect(reviewDialog).toBeVisible();
     await reviewDialog.getByRole('button', { name: 'Approve 1 hour', exact: true }).click();
-    await expect(mentorPage.getByText('No missed checkouts to review')).toBeVisible();
+    await expect(review).toHaveCount(0);
     const afterReview = await get(mentor, '/admin/attendance/reports?from=' + meetingDay(yesterday) + '&to=' + meetingDay(new Date()));
     assert.equal(afterReview.status(), 200);
     const credited = (await afterReview.json()).students.find(row => row.id === known.id);
