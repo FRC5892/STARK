@@ -65,6 +65,10 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     // Student IDs are exactly seven digits, so an Excel-stripped leading zero or an extra digit is invalid.
     const wrongLength=await admin('/import/preview',{csv:header+ids[0].slice(1)+',Short,Fixture,,2030,true\r\n'+ids[0]+'9,Long,Fixture,,2030,true\r\n'});
     assert.deepEqual(wrongLength.value.rows.map(r=>r.action),['invalid','invalid']);
+    assert.match(wrongLength.value.rows[0].detail,/^Check Student ID \(7 digits\)/);
+    // A stripped ID that matches another row in the same file names that ID.
+    const sameFile=await admin('/import/preview',{csv:header+fresh+ids[0].replace(/^0+/,'')+',Short,Fixture,,2030,true\r\n'});
+    assert.deepEqual(sameFile.value.rows.map(r=>[r.action,r.detail]),[['add','Add new student'],['invalid','Check Student ID (7 digits) · Use '+ids[0]]]);
     const payload={csv,revision:preview.revision,completeProvisional:true};
     assert.equal((await admin('/import/confirm',{...payload,csv:csv.replace('Fixture','Changed')})).status,409);
     const concurrent=await Promise.all([admin('/import/confirm',payload),admin('/import/confirm',payload)]);
@@ -88,11 +92,11 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     const roundTrip=await admin('/import/preview',{csv:exported.value});
     assert.deepEqual(roundTrip.value.rows.filter(row=>ids.includes(row.externalId)).map(row=>row.action),['unchanged','unchanged','unchanged']);
     // Opening the export in Excel and saving it strips leading zeros. Those IDs
-    // are too short, so the rows are invalid and no student is added beside the originals.
+    // are too short, so the rows are invalid, name the roster ID they match, and add no student.
     const stripped=ids.map(id=>id.replace(/^0+/,''));
     const excel=header+stripped[0]+',"Casey, Junior",Sample,,2030,true\r\n'+stripped[2]+',Existing,Student,,,false\r\n';
     const excelPreview=(await admin('/import/preview',{csv:excel})).value;
-    assert.deepEqual(excelPreview.rows.map(r=>r.action),['invalid','invalid']);
+    assert.deepEqual(excelPreview.rows.map(r=>[r.action,r.detail]),[['invalid','Check Student ID (7 digits) · Use '+ids[0]],['invalid','Check Student ID (7 digits) · Use '+ids[2]]]);
     assert.equal((await admin('/import/confirm',{csv:excel,revision:excelPreview.revision,completeProvisional:false})).status,400);
     assert.equal(await db.orm.public.Student.where({externalId:stripped[0]}).first(),null);
     // The normal mentor roster is a bounded view, not a bulk transfer.

@@ -5,15 +5,6 @@ const MAX_ROWS=250;
 
 export class RosterCsvValidationError extends Error {}
 
-/**
- * Comparison key for IDs that differ only by leading zeros. Spreadsheet apps
- * such as Excel turn 001234 into 1234 when a roster export is opened and saved.
- * Identity still uses the exact string; this only flags likely accidents.
- */
-export function leadingZeroKey(id:string){
-  return id.replace(/^0+(?=[0-9])/u,'');
-}
-
 // Strict comma-separated quoting, LF/CRLF, optional UTF-8 BOM.
 function parse(source:string) {
   const rows:string[][]=[];
