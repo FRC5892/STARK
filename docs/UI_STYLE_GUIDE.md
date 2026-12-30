@@ -46,13 +46,13 @@ Use established Grid, Flexbox and CSS columns, with ordinary gaps/margins where 
 - Use orange STARK followed by the neutral app name. Use one page heading and meaningful subordinate headings.
 - Dialog Add, enabled Save, Apply, Approve and Update use the shared brand orange. Secondary actions use neutral, soft backgrounds. Confirm destructive actions in red with a clear label. Keep icon buttons square, and use visible labels for Sign out and Reset.
 - Use stock Radix Switch controls: jade for Active, amber for Test mode. Show the state in text as well as color. Admin badges use Active, Disabled, Pending (first sign-in) or Revoked; student records use Active or Inactive. Kiosk uses the same jade, amber, gray and red meanings, with a distinct readiness label when check-in is closed, view-only or in Test mode.
-- Use clear verbs, plain English and concise copy. Omit the final period in UI labels, hints, empty states and messages; use punctuation between sentences. Use Users, Mentor, System Admin and Settings consistently.
+- Use clear verbs, plain English and concise copy. Omit final periods in short labels and standalone messages. Use normal punctuation, including final periods, for multi-sentence copy. Use Users, Mentor, System Admin and Settings consistently.
 - Use shared AdminLoading, AdminError and AdminEmptyState for loading, errors and empty lists/history. Distinguish an empty roster from no filter matches, no reviews from no audit history, and no data from failed loading. Explain what to do next if a screen is unavailable.
 - Keep contrast high, focus visible and motion optional. Don't rely on color alone. Announce real state changes, not background polling.
 
 ## Plain-English terminology
 
-Write for a student or mentor, not a developer. Use sentence case and short, direct sentences; omit the final period, but keep punctuation between sentences. Preserve exact data formats in instructions when required (CSV column names, numeric student IDs, dates).
+Write for the person on that screen. Kiosk and public enrollment copy should be immediately readable by students; mentor copy should give a clear next action. System Admin setup can use exact Google/CSV labels where needed, with technical troubleshooting in the setup guide. Use sentence case and short, direct sentences. Omit periods in standalone labels and short messages; punctuate multi-sentence copy normally, including its final period. Use bulleted lists for multiple names or steps when these are easier to scan. Preserve exact data formats in instructions when required (CSV column names, numeric student IDs, dates). Use recorded hours for scan-based hours, approved hours for mentor-approved hours and total hours for their sum; distinguish meetings from sessions. Avoid repeating the visible title or status in explanatory text. Explicitly describe what a confirmation changes, what it leaves unchanged, and whether data is sent.
 
 | Concept | Use | Avoid |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ The cropped screenshots below show the actual app rendered locally with syntheti
 
 ### Admin navigation and filters
 
-- [Sync](GOOGLE_SHEETS_PRD.md): System Admin-only Sync is the third Settings sub-tab. Group Google Sheets setup, roster CSV and Hours CSV in separate action cards. Before activation, Sync writes only the explicitly confirmed sample data; Test connection is a separate synthetic test. Keep the primary Sync action last, after Edit and Activate sync (or Activate next season). Active connections have a live status card with Sync, Pause and Review access (Resume when paused), and a separate next-season setup card. The manual Sync confirmation explains automatic daily sync after 1:15 AM Central and offers an immediate update; the sample confirmation states that samples are manual only. Activation requires the exact school-approved workbook audience, and the fixed-header confirmation explains what data is published, when, to whom, and the effect of pausing. Use shared dialogs for date range, configuration and roster import. The Google Sheets configuration dialog explains restricted sharing, shows the configured service account email for copying, and uses the shared text-field trailing action for Test connection beside the spreadsheet link on wide screens and immediately below a full-width link on mobile, with feedback below the group. Test the entered workbook before saving; feedback is bound to that workbook. Save closes the dialog. The transfer history menu stays at the right, and bulk transfer permissions are enforced by the API.
+- [Sync](GOOGLE_SHEETS_PRD.md): System Admin-only Sync is the third Settings sub-tab. Group Google Sheets setup, roster CSV and Hours CSV in separate action cards. Before activation, Sync writes only the explicitly confirmed sample data; Test connection is a separate synthetic test. Keep the primary Sync action last, after Edit and Activate sync (or Activate next season). Active connections have a live status card with Sync, Pause and Review access (Resume when paused), and a separate next-season setup card. The manual Sync confirmation explains automatic daily sync after 1:15 AM Central and offers an immediate update; the sample confirmation states that samples are manual only. Activation requires the exact school-approved workbook audience, and the fixed-header confirmation explains what data is published, when, to whom, and the effect of pausing. Use shared dialogs for date range, configuration and roster import. The Google Sheets setup dialog explains restricted sharing, shows the configured service account email for copying, and uses the shared text-field trailing action for Test connection beside the spreadsheet link on wide screens and immediately below a full-width link on mobile, with feedback below the group. Test the entered workbook before saving; feedback is bound to that workbook. Save closes the dialog. The transfer history menu stays at the right, and bulk transfer permissions are enforced by the API.
 
 - [Admin shell](../apps/admin/src/main.tsx): Attendance, Pending, Students; System Admins also see Settings with Users, Kiosks and Sync. Use Radix Tab Nav underline, divider and shell stickiness for the primary tabs. Within Attendance, Settings and Students, use the shared stock size-3 Radix SegmentedControl for Total hours/By day, Users/Kiosks/Sync and Roster/Enrollment, full-width on phones and natural width on wider screens; keep the existing deep-link routes and draft guard. Preserve routes on reload. Don't duplicate tab headings or add separate tab refresh controls.
 - Use the shared size-3 surface Radix fields for filters and forms alike. Attendance From, To and Apply share a row when space allows. Stacked date inputs and student-filter fields retain the standard vertical pitch. The Attendance date-range toolbar is an exception to the dialog footer rule: when Apply and Filters wrap below the dates, leave only 12px between the last date field and the action row. Keep Attendance search, sort and total-hours bounds in a stock Radix filter popover on desktop. Use the shared dialog on narrow or touch-first screens, aligned at the top. Constrain its scrollable content only when a focused editable field has a plausible keyboard-reduced visual viewport; fall back to the native modal when a device reports stale or collapsed viewport metrics. Focus its heading rather than opening the keyboard automatically. Show applied criteria in orange outlined pills; show a last-attended date within the selected range on rows/cards only when sorting by it. Apply filters commits and Reset restores defaults. Close with the top-right X to discard unapplied changes; use the same close control in the mobile dialog and desktop popover. Persist applied filters per account, clearing sensitive searches when access ends.
@@ -120,6 +120,8 @@ Wide Attendance tables (1100px and up) use the shared [relative value bar](../pa
 ![An inset Attendance empty state leaves the date toolbar unchanged](screenshots/style/admin-hours-empty.png)
 
 ![Pending review summary shares its row with the History menu](screenshots/style/admin-pending-flow.png)
+
+![Unrecorded scans explain that past scans earned no hours and only today’s scans can be retried](screenshots/style/admin-scans-not-recorded.png)
 
 ![Users description wraps alongside and beneath the floating menu](screenshots/style/admin-users-flow.png)
 
@@ -156,7 +158,7 @@ Wide Attendance tables (1100px and up) use the shared [relative value bar](../pa
 
 ![System Admin Sync sub-tab with disconnected Google Sheets and CSV transfers](screenshots/style/admin-sync-phone.png)
 
-![Google Sheets configuration draft with the shared form layout](screenshots/style/admin-sync-configuration.png)
+![Google Sheets setup draft with the shared form layout](screenshots/style/admin-sync-configuration.png)
 
 ![Spreadsheet sharing and setup instructions on a narrow phone](screenshots/style/admin-sync-setup-narrow.png)
 
@@ -218,6 +220,8 @@ Enrollment verifies name and graduation year together. Approving a possible reus
 
 ![Enrollment form with evenly spaced Radix fields and a full-width Submit button](screenshots/style/enrollment-form.png)
 
+![Confirmation tells students to check in to log attendance](screenshots/style/enrollment-submitted.png)
+
 ### Kiosk
 
 - [Kiosk shell](../apps/kiosk/src/main.tsx): a single responsive screen. Refresh status and roster; Reset reloads with draft and pending-request safeguards. Keep paired device name and badge under the title. On narrow screens, wrap the device name without moving the badge onto a separate row. Active means ready for real check-in; show Check-in closed when a configured active kiosk cannot accept attendance, Disabled when it is not enabled, and Test mode or View only as applicable.
@@ -230,6 +234,8 @@ Enrollment verifies name and graduation year together. Approving a possible reus
 
 ![Kiosk scan panel before the first scan with confirmed zero counts](screenshots/style/kiosk-empty.png)
 
+![When saved-scan recovery is unavailable, students wait for confirmation before scanning again](screenshots/style/kiosk-scan-confirmation-required.png)
+
 ![Kiosk count and scan tile above compact attendance rows](screenshots/style/kiosk-roster.png)
 
 ![Kiosk keypad entry with seven digit boxes](screenshots/style/kiosk-keypad-entry.png)
@@ -237,6 +243,8 @@ Enrollment verifies name and graduation year together. Approving a possible reus
 ![Kiosk keypad identity review with the same primary and secondary actions](screenshots/style/kiosk-keypad.png)
 
 ![Kiosk keypad identity review on a wide screen](screenshots/style/kiosk-keypad-wide.png)
+
+![Confirmed check-in with missing student details](screenshots/style/kiosk-student-details-missing.png)
 
 ![Green Checked in feedback with an arrow above the student name](screenshots/style/kiosk-checked-in.png) ![Red Checked out feedback with an arrow below the student name](screenshots/style/kiosk-checked-out.png)
 

@@ -8,7 +8,7 @@ export type DayAttendanceRow={id:string;studentId:string;studentName:string;meet
 const dayStatus={
   checked_in:{label:'Checked in',color:'jade'},
   missed_checkout:{label:'Missed checkout',color:'amber'},
-  recorded:{label:'Complete',color:'gray'},
+  recorded:{label:'Hours recorded',color:'gray'},
 } as const;
 function AttendanceDayStatus({status}:{status:DayStatus}){
   return <AdminBadge color={dayStatus[status].color}>{dayStatus[status].label}</AdminBadge>;

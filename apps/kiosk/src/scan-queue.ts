@@ -169,7 +169,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
           headers:{'Content-Type':'application/json'},body:JSON.stringify(next!.payload),signal:controller.signal,
         });
         if(response.status===401){
-          if(alive.current){autoRetry.current=false;setUnconfirmed('This saved scan can only be retried with the original kiosk setup');refreshStatus();}
+          if(alive.current){autoRetry.current=false;setUnconfirmed('Only the original kiosk setup can retry this scan');refreshStatus();}
           return;
         }
         if(!response.ok){
@@ -225,7 +225,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       }catch{
         if(alive.current){
           autoRetry.current=true;
-          setUnconfirmed('confirmation' in next!.payload?'Attendance not confirmed · Retry saved scan when connected':'Scan not confirmed · Retry saved scan when connected');
+          setUnconfirmed('confirmation' in next!.payload?'Attendance not confirmed · Retry saved scan':'Scan not confirmed · Retry saved scan');
         }
       }finally{
         clearTimeout(timeout);if(inFlight.current===controller)inFlight.current=null;
@@ -267,7 +267,7 @@ export function useScanQueue({deviceId,confirmedDeviceId,destination,online,refr
       return;
     }
     if(local.length+reservations.current.size>=maximumPending){
-      setMessage('Wait for saved scans to finish before trying again');return;
+      setMessage('Wait for saved scans to finish');return;
     }
     reservations.current.add(id);
     clearTimeout(refusalTimer.current);refusalActive.current=false;deferredFeedback.current=null;

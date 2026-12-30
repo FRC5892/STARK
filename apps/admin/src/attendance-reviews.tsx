@@ -177,9 +177,9 @@ export function AttendanceReviews() {
       notify(draft.kind==='stray_scan'?'Check-in dismissed':count===1?'Hours approved':`Hours approved for ${count} sessions`,{type:'success'});
     } catch (cause) {
       if(cause instanceof HttpError&&cause.status===409){
-        setDraft(null);clearSelection();setError('A selected check-in no longer needs review. Check the updated list');
+        setDraft(null);clearSelection();setError('A check-in no longer needs review. Check the updated list.');
         await refresh();
-      } else setError('Could not confirm the decision. Reload the app before trying again');
+      } else setError('Decision not confirmed. Reload before trying again.');
     } finally { setBusy(false); }
   }
   const entries=rows.map(row=>({
@@ -190,7 +190,7 @@ export function AttendanceReviews() {
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reviews" data-reload-busy={busy} data-reload-dirty={draft!==null}>
     <AdminMenuFlow label="Review actions" menu={<AdminHistoryMenu label="Review actions menu" title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryMenu>}>
       {list.isPending&&!list.error?<AdminLoading page>Loading reviews…</AdminLoading>:
-        list.error?<AdminError page>Could not load reviews. Try reloading the app</AdminError>:
+        list.error?<AdminError page>Could not load reviews. Try reloading the app.</AdminError>:
         rows.length===0?<AdminEmptyState page>No missed checkouts to review</AdminEmptyState>:
           <AdminResultBadge>{countLabel(rows.length,'pending review')}{page>1||list.pageInfo?.hasNextPage?' on this page':''}</AdminResultBadge>}
     </AdminMenuFlow>
@@ -207,8 +207,8 @@ export function AttendanceReviews() {
     <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
       onPage={next=>{setPage(next);clearSelection();}}/>
     <KioskScanReviews/>
-    {draft&&<AdminDialog formLayout={draft.kind!=='stray_scan'} id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}
-      description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive zero hours. The original scan stays in History`:
+    {draft&&<AdminDialog formLayout={draft.kind!=='stray_scan'} id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected check-ins':'Approve hours'}
+      description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive no hours for this check-in. It stays in History.`:
         draft.kind==='bulk'?`Apply the same hours to ${countLabel(draft.rows.length,'session')} for ${countLabel(new Set(draft.rows.map(row=>row.studentId)).size,'student')}`:
         `Approve hours for ${draft.rows[0]?.studentName}. The original check-in stays unchanged`}
       onDismiss={()=>{if(!busy){setDraft(null);setError('');}}}>

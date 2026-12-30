@@ -16,17 +16,17 @@ type AdminAccount = {id:string; email:string; displayName:string|null; role:Role
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
 
 const messages:Record<string,string> = {
-  already_exists:'A user account with this email already exists',
+  already_exists:'This email already belongs to a user',
   last_admin:'Keep at least one active System Admin who has signed in',
   invalid_input:'Check the email address and role',
   forbidden:'You no longer have access to manage users',
-  not_authenticated:'Your sign-in expired. Sign in again',
+  not_authenticated:'Your sign-in expired. Sign in again.',
   not_found:'This user account was not found',
 };
 
 function readSecurityAudit(page:number,signal:AbortSignal):Promise<HistoryPage<Audit>> {
   return adminJson<HistoryPage<Audit>>('/api/v1/admin/security-logs?page='+page,{
-    signal,errorMessage:mappedAdminError(messages,'Could not complete the action. Try again'),
+    signal,errorMessage:mappedAdminError(messages,'Could not complete the action. Try again.'),
   });
 }
 
@@ -60,7 +60,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const editDirty=!!draft&&(draft.role!==draft.original.role||draft.active!==draft.original.active);
   const [email,setEmail] = useState('');
   const [role,setRole] = useState<Role>('MENTOR');
-  const {busy:actionBusy,error,setError,area:feedbackArea,run,feedback}=useAdminAction<'approve'|'edit'>('approve',messages,'Could not confirm the change. Reload the app before trying again');
+  const {busy:actionBusy,error,setError,area:feedbackArea,run,feedback}=useAdminAction<'approve'|'edit'>('approve',messages,'Could not confirm the change. Reload the app before trying again.');
   const changingData=actionBusy||createState.isPending||updateState.isPending;
   const busy=isFetching||changingData||accessDenied;
   const showInfo=useAdminInfo();
@@ -79,7 +79,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       setEmail('');setRole('MENTOR');
       await refreshAudit();
       setShowAdd(false);
-      showInfo('User added','They can sign in once their Google account allows access');
+      showInfo('User added','They can sign in with this email if their Google account allows access');
     },'approve');
   }
   function edit(user:AdminAccount){
@@ -122,10 +122,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               ['Account',name(log.targetUserId)],
             ]}/>
           }/>}>
-          <AdminPageText>Mentors manage students and attendance. System Admins also manage users, kiosks and data transfers</AdminPageText>
+          <AdminPageText>Mentors manage students and attendance. System Admins also manage users, kiosks and Sync.</AdminPageText>
         </AdminMenuFlow>
       <section aria-label="User accounts">
-        {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to users':'Could not load users. Try reloading the app'}</AdminError>}
+        {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to users':'Could not load users. Try reloading the app.'}</AdminError>}
         {!loaded?(!listError&&(isFetching?<AdminLoading page>Loading users…</AdminLoading>:<AdminError page>Could not load users</AdminError>)):
           users.length===0?<AdminEmptyState page>No users yet</AdminEmptyState>:
           compact?<AdminRecordList label="User accounts">
@@ -143,10 +143,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
             </AdminTableRow>)}</Table.Body>
           </AdminDataTable>}
       </section>
-      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Enter a Google email and choose a role. No invitation email is sent" onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
+      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Enter a Google account email and choose a role. No invitation email is sent." onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
         <AdminEvenControlForm onSubmit={add} aria-labelledby="admin-add-dialog-title" feedback={feedback('approve')}
           actions={<AdminSubmitActions cancelDisabled={busy} onCancel={closeAdd} submitDisabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminSubmitActions>}>
-          <AdminTextField label="Google email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
+          <AdminTextField label="Google account email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />
           <AdminRoleField value={role} disabled={busy} onValueChange={value=>setRole(value as Role)}/>
         </AdminEvenControlForm>
       </AdminDialog>}

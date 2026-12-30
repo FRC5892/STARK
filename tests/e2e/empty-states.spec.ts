@@ -24,7 +24,7 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
     await expect(text).toHaveCSS('padding-right','16px');
     if(preview)await page.screenshot({path:preview+'/'+filename+'.png'});
   }
-  await show('reports','No students to show for these dates','empty-hours');
+  await show('reports','No students to show for this date range','empty-hours');
   await show('reviews','No missed checkouts to review','empty-pending');
   await expect(page.getByRole('region',{name:'Scans not recorded'})).toHaveCount(0);
   await page.getByRole('button',{name:'Review actions menu',exact:true}).click();
@@ -52,7 +52,7 @@ test('empty Admin lists and histories give distinct, plain-English messages',asy
   await expect(emptySessions).toHaveCSS('padding-right','16px');
   if(preview)await page.screenshot({path:preview+'/empty-enrollment-management.png',animations:'disabled'});
   await page.goto('/enrollment/');
-  await expect(page.getByRole('heading',{name:'You need an enrollment link'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Enrollment link needed'})).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-enrollment-public.png'});
 });
 

@@ -56,6 +56,8 @@ for(const width of [320,1100]){
     // Scans the server sent to review have no session, so they are listed separately and read-only.
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
     await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
+    await expect(notRecorded).toContainText('For today’s scans, ask the student to scan again');
+    if(process.env.STARK_PREVIEW_DIR) await notRecorded.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Scans not recorded '+width+'.png',animations:'disabled'});
     const scan=notRecorded.getByRole(width===320?'listitem':'row',{name:'Jordan Example scan'});
     await expect(scan.getByText('Kiosk turned off',{exact:true})).toBeVisible();
     await expect(scan.getByText('Attended',{exact:true})).toBeVisible();
@@ -85,7 +87,7 @@ for(const width of [320,1100]){
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});
     await sage.getByRole('button',{name:'Dismiss'}).click();
-    await expect(page.getByRole('dialog')).toContainText('will receive zero hours');
+    await expect(page.getByRole('dialog')).toContainText('will receive no hours for this check-in');
     await expectLargeActions(page.getByRole('dialog'));
     await expect(page.getByRole('dialog').getByRole('button',{name:'Dismiss',exact:true})).toHaveAttribute('data-accent-color','red');
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.getByRole('dialog').screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss-dialog.png`,animations:'disabled'});

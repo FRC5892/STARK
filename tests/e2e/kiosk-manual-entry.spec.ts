@@ -347,14 +347,14 @@ test('a lost manual receipt retries the same saved request after reload',async({
   await input.press('Enter');
   await expect(page.getByText('Confirm student',{exact:true})).toBeVisible();
   await input.press('Enter');
-  await expect(page.getByText('Attendance not confirmed · Retry saved scan when connected',{exact:true})).toBeVisible();
+  await expect(page.getByText('Attendance not confirmed · Retry saved scan',{exact:true})).toBeVisible();
   expect(sent.length).toBeGreaterThanOrEqual(1);
   // Standby after reload still reconciles the persisted body with the original UUID and proof.
   reloaded=true;
   await page.reload();
   await expect.poll(()=>sent.length).toBeGreaterThanOrEqual(2);
   for(const body of sent)expect(body).toEqual(sent[0]);
-  await expect(page.getByText('Saved scans are waiting for this kiosk to reconnect',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Saved scans will send when this kiosk reconnects',{exact:true})).toHaveCount(0);
 });
 
 test('full keyboard Backspace erases a digit and invalidates the review',async({page})=>{

@@ -31,12 +31,12 @@ function ReportsTable({rows,showLastAttended,range,maxTotalMs}:{rows:ReportRow[]
   return <AdminDataTable caption="Attendance totals by student">
     <Table.Header><Table.Row>
       <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Hours</Text></Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Recorded</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved</Text></Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total</Text></Table.ColumnHeaderCell>
       {maxTotalMs!==null&&<Table.ColumnHeaderCell><Text color="gray" size="1" weight="regular" wrap="nowrap">Scale: 0–{formatHours(maxTotalMs)} h</Text></Table.ColumnHeaderCell>}
       <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Missed checkouts</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell>Participation</Table.ColumnHeaderCell>
+      <Table.ColumnHeaderCell>Meetings &amp; sessions</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Actions</Table.ColumnHeaderCell>
     </Table.Row></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
@@ -61,10 +61,10 @@ function ReportCards({rows,showLastAttended,range}:{rows:ReportRow[];showLastAtt
       <Flex direction="column" gap="3">
         <AdminRecordTitle title={row.studentName} aside={<Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)} hours</Text>}/>
         <AdminDetails orientation="horizontal" fields={[
-          ['Hours',formatHours(row.completedMs)],
-          ['Approved',formatHours(row.approvedMs)],
+          ['Recorded hours',formatHours(row.completedMs)],
+          ['Approved hours',formatHours(row.approvedMs)],
           ['Missed checkouts',row.pendingCount],
-          ['Participation',<Participation row={row}/>],
+          ['Meetings & sessions',<Participation row={row}/>],
           showLastAttended&&['Last attended',lastAttendedLabel(row)],
         ]}/>
         <AdminCardActions><AttendanceHistoryButton studentId={row.id} studentName={row.studentName} range={range}/></AdminCardActions>
@@ -110,11 +110,11 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   function apply(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!validDate(draft.from)||!validDate(draft.to)) {
-      setDateError('Enter valid From and To dates');
+      setDateError('Choose valid From and To dates');
       return;
     }
     if(draft.from>draft.to) {
-      setDateError('To date must be on or after the From date');
+      setDateError('To must be on or after From');
       return;
     }
     setDateError('');
@@ -150,9 +150,9 @@ export function AttendanceReports({accountId}:{accountId:string}) {
     {!byDay&&<HoursFilterBadges filters={filters}/>}
     {!byDay&&dirty&&<AdminPageText weight="medium">Showing {displayDayRange(range.from,range.to)}</AdminPageText>}
     {current.isPending&&!current.error?<AdminLoading page>Loading attendance…</AdminLoading>:
-      current.error?<AdminError page>Could not load attendance. Try reloading the app</AdminError>:
-        byDay?(daily.data?.length?<AttendanceDayGroups rows={daily.data} wide={wide}/>:<AdminEmptyState page>No attendance for these dates</AdminEmptyState>):
-        rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for these dates'}</AdminEmptyState>:
+      current.error?<AdminError page>Could not load attendance. Try reloading the app.</AdminError>:
+        byDay?(daily.data?.length?<AttendanceDayGroups rows={daily.data} wide={wide}/>:<AdminEmptyState page>No attendance on this date</AdminEmptyState>):
+        rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for this date range'}</AdminEmptyState>:
           wide?<ReportsTable rows={rows} showLastAttended={showLastAttended} range={range} maxTotalMs={maxTotalMs}/>:<ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
     <HistoryPagination page={page} busy={current.isFetching} hasNext={current.pageInfo?.hasNextPage} onPage={setPage}/>
   </section></Flex></>;

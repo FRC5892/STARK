@@ -24,7 +24,7 @@ const fields: [keyof StudentFields,string][]=[['externalId','Student ID'],['firs
 function toDraft(s:Student):Draft {
   return {externalId:s.externalId,firstName:s.firstName??'',lastName:s.lastName??'',preferredName:s.preferredName??'',graduationYear:s.graduationYear?.toString()??'',active:s.active};
 }
-const messages:Record<string,string>={duplicate_id:'That student ID already belongs to a student. Edit that student instead',id_released:'Enter a different student ID before activating this student',stale_student:'This student’s details changed. Cancel and reload before editing again',provisional_id_locked:'Fill in the student’s details without changing the student ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your sign-in expired. Sign in again'};
+const messages:Record<string,string>={duplicate_id:'This ID belongs to another student. Edit that student instead.',id_released:'Enter a different student ID before activating this student',stale_student:'This student’s details changed. Cancel and reload before editing again.',provisional_id_locked:'Fill in the student’s details without changing the student ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your sign-in expired. Sign in again.'};
 
 export function StudentManagement({accountId}:{accountId:string}) {
   const queryClient=useQueryClient();
@@ -60,7 +60,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
       const {student:detail}=await adminJson<{student:Student}>('/api/v1/admin/students/'+encodeURIComponent(student.id));
       editorTrigger.current=trigger;
       setEditing(detail);setDraft(toDraft(detail));
-    }catch(cause){setError(adminFailure(cause,messages,'Could not load student details. Try again'));}
+    }catch(cause){setError(adminFailure(cause,messages,'Could not load student details. Try again.'));}
     finally{setOpening(false);}
   }
   async function save(e:FormEvent) {
@@ -77,7 +77,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
       await queryClient.invalidateQueries({queryKey:[studentsResource]});
       showInfo(editing?'Student updated':'Student added');
     }catch(cause){
-      setError(adminFailure(cause,messages,'Could not confirm the save. Reload the app before trying again'));
+      setError(adminFailure(cause,messages,'Could not confirm the save. Reload the app before trying again.'));
     }finally{setSaving(false);}
   }
   function field(key:StudentIdentityField) {
@@ -85,14 +85,14 @@ export function StudentManagement({accountId}:{accountId:string}) {
         disabled={saving||(key==='externalId'&&editing?.firstName===null)} autoComplete="off"/>;
   }
   const submitLabel=editing?(saving?'Saving…':'Save'):(saving?'Adding…':'Add');
-  const rosterForm = <AdminEvenControlForm onSubmit={save} header={editing?.idSlot===null?<Text size="2">This student’s ID was reassigned. Enter a new ID to reactivate</Text>:undefined} beforeActions={error&&<AdminError>{error}</AdminError>}
+  const rosterForm = <AdminEvenControlForm onSubmit={save} header={editing?.idSlot===null?<Text size="2">This ID now belongs to another student. Enter a new ID to reactivate.</Text>:undefined} beforeActions={error&&<AdminError>{error}</AdminError>}
       actions={<AdminSubmitActions cancelDisabled={saving} onCancel={()=>open(undefined)} submitDisabled={saving||isFetching||accessDenied||!draft.graduationYear||(!dirty&&!!editing)}>{submitLabel}</AdminSubmitActions>}>
       {field('externalId')}
       {field('firstName')}
       {field('lastName')}
       <Flex direction="column">
         {field('preferredName')}
-        <FormFieldHint>{draft.preferredName.trim()&&<small className="stark-wrap-anywhere">Displayed full name: <strong>{name(draft)}</strong></small>}</FormFieldHint>
+        <FormFieldHint>{draft.preferredName.trim()&&<small className="stark-wrap-anywhere">Display name: <strong>{name(draft)}</strong></small>}</FormFieldHint>
         <FormGraduationYearField required allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
       </Flex>
       <AdminBinaryControl label="Student status" layout="field" onLabel="Active" offLabel="Inactive" checked={draft.active} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
@@ -100,11 +100,11 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const query=search.trim().toLocaleLowerCase();
   const visible=students;
   const status=(s:Student)=><AdminStatusBadge state={s.active?"active":"inactive"}/>;
-  const identity=(s:Student)=><AdminRecordIdentity name={name(s)||"Details pending"} details={[
+  const identity=(s:Student)=><AdminRecordIdentity name={name(s)||"Student details missing"} details={[
     s.preferredName&&s.preferredName!==s.firstName&&<>Official name: {s.firstName} {s.lastName}</>,
     compact&&<>{s.idSlot===null?'Previous ID: ':'ID: '}{s.externalId}{s.graduationYear?" · Class of "+s.graduationYear:""}</>,
   ]}/>;
-  const editButton=(s:Student)=><AdminEditButton target={(name(s)||"Details pending")+" ("+s.externalId+")"} disabled={saving||opening||accessDenied} onClick={()=>void openExisting(s)}/>;
+  const editButton=(s:Student)=><AdminEditButton target={(name(s)||"Student details missing")+" ("+s.externalId+")"} disabled={saving||opening||accessDenied} onClick={()=>void openExisting(s)}/>;
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">
@@ -116,7 +116,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
         <AdminMenuFlow label="Student actions" menu={<AdminOperationsMenu label="Student roster operations" triggerRef={addMenu} addAction={{label:"Add student",disabled:saving||accessDenied,onSelect:()=>open(null)}}>{null}</AdminOperationsMenu>}>
           {loading?<AdminLoading page>Loading students…</AdminLoading>:<AdminResultBadge>{matched+" of "+total+" students"}</AdminResultBadge>}
         </AdminMenuFlow>
-        {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app'}</AdminError>}
+        {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
         {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page>{total===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
         {visible.length>0&&(compact?<AdminRecordList label="Students">
           {visible.map(s=><AdminIdentityActionCard key={s.id} identity={identity(s)} status={status(s)} action={editButton(s)}/>)}
@@ -136,7 +136,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
       </Grid>
     {!accessDenied&&editing!==undefined&&<AdminDialog formLayout id={editing?"student-edit-dialog":"student-add-dialog"} title={editing?"Edit student":"Add student"} onDismiss={()=>open(undefined)}
       restoreFocus={()=>editorTrigger.current?.isConnected?editorTrigger.current:document.getElementById("student-status-filter")}
-      titleActions={editing?<AdminHistoryMenu key={editing.id} label="Student actions menu" title="Student history" description={name(editing)||"Details pending"} disabled={saving}>
+      titleActions={editing?<AdminHistoryMenu key={editing.id} label="Student actions menu" title="Student history" description={name(editing)||"Student details missing"} disabled={saving}>
           <StudentHistory studentId={editing.id}/>
         </AdminHistoryMenu>:undefined}>
       {rosterForm}

@@ -17,10 +17,10 @@ type ScanReviewRow={
 };
 const reasons:Record<ScanReason,string>={
   activation_closed:'Kiosk turned off',
-  scan_time:'Arrived late or clock wrong',
+  scan_time:'Scan arrived late or clock was wrong',
   meeting_day_changed:'Crossed midnight',
-  state_changed:'Changed while sending',
-  id_retired:'Student ID no longer assigned',
+  state_changed:'Attendance changed before saving',
+  id_retired:'Student ID no longer in use',
 };
 function Scanned({row}:{row:ScanReviewRow}) {
   return <CentralTime value={row.capturedAt} withDate/>;
@@ -46,14 +46,14 @@ export function KioskScanReviews() {
   if(list.error)return <AdminRetryError page onRetry={()=>void list.refetch()}>Could not load scans</AdminRetryError>;
   if(!rows.length&&page===1)return null;
   return <AdminPageSection label="Scans not recorded" title={'Scans not recorded · '+total}>
-    <AdminPageText color="gray" size="2">Last {days} days. No hours. Ask the student to scan again</AdminPageText>
+    <AdminPageText color="gray" size="2">Last {days} days. These scans earned no hours. For today’s scans, ask the student to scan again.</AdminPageText>
     {wide?<AdminDataTable caption="Scans not recorded">
       <Table.Header><Table.Row>
         <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Scanned</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Kiosk</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
-        <Table.ColumnHeaderCell>That day</Table.ColumnHeaderCell>
+        <Table.ColumnHeaderCell>Attendance that day</Table.ColumnHeaderCell>
       </Table.Row></Table.Header>
       <Table.Body>{rows.map(row=><AdminTableRow key={row.id} aria-label={row.studentName+' scan'}>
         <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>

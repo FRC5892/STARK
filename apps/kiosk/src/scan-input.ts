@@ -80,7 +80,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
     }
     if(review){
       if(Date.parse(review.expiresAt)<=serverNow()){
-        resetLookup();setMessage('Confirmation expired · Review the ID again');return;
+        resetLookup();setMessage('Confirmation expired · Review again');return;
       }
       cancelManual();
       await enqueue(id,review);
@@ -106,7 +106,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       if(!isManualReview(data)||Date.parse(data.expiresAt)<=serverNow())throw new Error('Invalid or expired review');
       setReview(data);
     }catch{
-      if(lookup.current===controller)setMessage('Could not review the ID · Press Enter to retry');
+      if(lookup.current===controller)setMessage('Could not check student ID · Press Enter to retry');
     }finally{
       clearTimeout(timeout);
       if(lookup.current===controller){lookup.current=null;setLooking(false);}
@@ -120,7 +120,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
       if(manual)cancelManual();
       void enqueue(id);
     }else{
-      setResult(null);setMessage(manualAvailable?'Badge not recognized · Try again':'Use a STARK test barcode · Real student IDs are off');
+      setResult(null);setMessage(manualAvailable?'Badge not recognized · Try again':'Use a STARK test barcode · Test mode only');
     }
   }
   function capture(event:FormEvent<HTMLFormElement>){
@@ -131,7 +131,7 @@ export function useScanInput({deviceId,destination,refreshStatus}:ScanPanelProps
   }
   function manualInput(value:string){
     resetLookup();setMessage('');setDigits(value);
-    if(/[^0-9]/.test(value))setMessage('Student IDs contain numbers only');
+    if(/[^0-9]/.test(value))setMessage('Use digits only');
     else if(value.length>studentIdLength)setMessage('ID must be 7 digits · Try again');
   }
 
