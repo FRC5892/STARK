@@ -5,3 +5,9 @@
   --accent-10:var(--stark-primary-fill);
   --accent-contrast:var(--stark-primary-text);
 }
+
+/* Long emails, links and names may break anywhere rather than widen a row.
+   Dialogs render outside .stark-ui, so they do not inherit its wrapping. */
+.stark-wrap-anywhere { overflow-wrap:anywhere; max-width:100%; }
+/* Keep a label's read-only detail on one line when it fits the field width. */
+.stark-form-label-detail { flex:0 0 auto; width:max-content; max-width:100%; overflow-wrap:anywhere; }

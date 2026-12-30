@@ -1,4 +1,4 @@
-import { StarkPageTitle, RefreshIcon } from '../../../packages/shared/ui/brand-components.js';
+import { StarkPageTitle, StarkPending, RefreshIcon } from '../../../packages/shared/ui/brand-components.js';
 import { useCallback,useEffect,useRef,useState,useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { currentUpdate,subscribeToUpdate,onResume,reloadApp } from '../../../packages/shared/src/browser-update.js';
@@ -246,17 +246,17 @@ function Kiosk(){
     <div data-scanner={!!destination} className={displayOnly?'kiosk-workspace kiosk-workspace-view-only':rosterScope?'kiosk-workspace kiosk-workspace-with-roster':'kiosk-workspace'}>
     <CheckedInRoster scope={rosterScope} revision={rosterRevision} onAuthorizationChange={refresh} viewOnly={displayOnly} scanner={connection==='online'&&!!destination}>
     <section>{connection==='online'&&!displayOnly&&!destination&&!showPrelaunchMessage&&<h2 className="kiosk-task-title">Attendance kiosk</h2>}
-      {connection==='checking'?<p role="status" className="stark-pending"><span className="stark-spinner" aria-hidden="true"/>Checking kiosk status…</p>:connection!=='online'?<>
+      {connection==='checking'?<StarkPending>Checking kiosk status…</StarkPending>:connection!=='online'?<>
         {connection==='unavailable'&&<p className="stark-error">STARK isn’t available right now</p>}
-        <p className="stark-pending stark-muted" role="status"><span className="stark-spinner" aria-hidden="true"/>Trying to reconnect</p>
+        <StarkPending className="stark-muted">Trying to reconnect</StarkPending>
         <button ref={keypadAction} className="stark-primary" disabled={busy||!navigator.onLine} onClick={()=>void refresh()}>Retry connection</button>
       </>:status?.status==='active'||status?.status==='standby'?<>
-        {status.status==='standby'&&!test&&<p role="status" className="stark-warning stark-pending"><span className="stark-spinner" aria-hidden="true"/>Waiting for a System Admin to activate this kiosk</p>}
+        {status.status==='standby'&&!test&&<StarkPending className="stark-warning">Waiting for a System Admin to activate this kiosk</StarkPending>}
         {!displayOnly&&!destination&&(status.status==='active'?<p>Check-in isn’t open yet</p>:<p>Ask a System Admin to activate this kiosk. This screen updates automatically</p>)}
       </>:<>
         {status?.status==='unpaired'&&<>
           <p>Ask a System Admin to set up this kiosk. You don’t need to sign in here</p>
-          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><p className="stark-pending stark-warning" role="status"><span className="stark-spinner" aria-hidden="true"/>{error?'Trying to check approval again':'Waiting for approval'}</p><small>A System Admin can activate this kiosk after pairing</small></div>}
+          {pair&&<div className="pair-code stark-panel"><p>Pairing code</p><strong>{pair.code}</strong><small>Expires at {new Date(pair.expiresAt).toLocaleTimeString()}</small><StarkPending className="stark-warning">{error?'Trying to check approval again':'Waiting for approval'}</StarkPending><small>A System Admin can activate this kiosk after pairing</small></div>}
           <div className="pair-actions">{pair?<button ref={keypadAction} disabled={busy} onClick={()=>void refresh()}>Check approval</button>:<button ref={keypadAction} className="stark-primary" disabled={busy} onClick={()=>void run(async(signal)=>rememberPair(await api('pair/start',signal,isPair,'POST')))}>Generate pairing code</button>}</div>
         </>}
         {!status&&<button className="stark-primary" disabled={busy} onClick={()=>void refresh()}>Retry connection</button>}

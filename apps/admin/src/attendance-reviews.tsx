@@ -1,11 +1,11 @@
-import { Badge, Card, Checkbox, DataList, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
+import { Card, Checkbox, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminSelectField, AdminTableRow, AdminDataTable } from './admin-controls.js';
-import { AdminHistoryMenu, HistoryPagination, AuditRecordDetails } from './admin-audit.js';
+import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminDataTable, useWideRecords } from './admin-controls.js';
+import { AdminHistoryMenu, HistoryPagination } from './admin-audit.js';
+import { CentralTime, countLabel, displayReportDay } from './admin-format.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, attendanceReportsResource, kioskScanReviewsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
-import { useMediaQuery } from './use-media-query.js';
 import { KioskScanReviews } from './kiosk-scan-reviews.js';
 
 export const reviewCountKey=['attendance-review-count'] as const;
@@ -20,18 +20,13 @@ type ReviewRow={
   decision:{hours:number;kind:ApprovalKind;reviewedAt:string;actor:string}|null;
 };
 type Draft={rows:ReviewRow[];kind:ApprovalKind};
-const zone='America/Chicago';
-const dateFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
-const timeFormat=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:zone});
-const reviewFormat=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:zone});
-const studentsLabel=(count:number)=>count===1?'1 student':count+' students';
-const hoursLabel=(hours:number)=>hours===1?'1 hour':hours+' hours';
+const hoursLabel=(hours:number)=>countLabel(hours,'hour');
 
 type RowProps={
   row:ReviewRow;selected:boolean;onSelection:(checked:boolean)=>void;onReview:()=>void;onDismiss:()=>void;
 };
 
-const meetingDate=(row:ReviewRow)=>dateFormat.format(new Date(row.meetingDay+'T00:00:00Z'));
+const meetingDate=(row:ReviewRow)=>displayReportDay(row.meetingDay);
 
 function ReviewIdentity({row,selected,onSelection,showDate=false}:Pick<RowProps,'row'|'selected'|'onSelection'>&{showDate?:boolean}) {
   const name=<Text weight="bold">{row.studentName}</Text>;
@@ -47,14 +42,12 @@ function ReviewIdentity({row,selected,onSelection,showDate=false}:Pick<RowProps,
 
 function ReviewStatus({row}:{row:ReviewRow}) {
   const resolved=row.decision;
-  return <Badge color={resolved?.hours?'jade':resolved?'gray':'amber'} radius="full">
+  return <AdminBadge color={resolved?.hours?'jade':resolved?'gray':'amber'}>
     {resolved?(resolved.hours?hoursLabel(resolved.hours)+' approved':'Dismissed'):'Missed checkout'}
-  </Badge>;
+  </AdminBadge>;
 }
 
-function ReviewTime({value}:{value:string}) {
-  return <time dateTime={value}>{timeFormat.format(new Date(value))}</time>;
-}
+const ReviewTime=CentralTime;
 
 function EarlierSessions({row,compact=false}:{row:ReviewRow;compact?:boolean}) {
   if(!row.earlier.length) return <Text color="gray">{compact?'None':'No earlier checkouts'}</Text>;
@@ -65,14 +58,14 @@ function EarlierSessions({row,compact=false}:{row:ReviewRow;compact?:boolean}) {
 
 function ReviewAudit({decision}:{decision:NonNullable<ReviewRow['decision']>}) {
   return <Flex direction="column" gap="1"><Text>{decision.actor}{decision.kind==='bulk'?' · Bulk approval':''}</Text>
-    <Text size="1" color="gray">{reviewFormat.format(new Date(decision.reviewedAt))}</Text></Flex>;
+    <Text size="1" color="gray"><CentralTime value={decision.reviewedAt} withDate/></Text></Flex>;
 }
 
 function ReviewActions({onDismiss,onReview}:Pick<RowProps,'onDismiss'|'onReview'>) {
-  return <Flex justify="end" gap="2" wrap="wrap">
+  return <AdminCardActions>
     <AdminButton size="2" onClick={onDismiss}>Dismiss</AdminButton>
     <AdminButton size="2" onClick={onReview}>Approve</AdminButton>
-  </Flex>;
+  </AdminCardActions>;
 }
 
 function ReviewCard(props:RowProps) {
@@ -83,16 +76,10 @@ function ReviewCard(props:RowProps) {
         <ReviewIdentity {...props} showDate/><ReviewStatus row={row}/>
       </Grid>
       <Separator size="4" />
-      <DataList.Root size="1" orientation={{initial:'vertical',sm:'horizontal'}}>
-        <DataList.Item>
-          <DataList.Label>Check-in</DataList.Label>
-          <DataList.Value><Text weight="bold"><ReviewTime value={row.checkInAt}/></Text></DataList.Value>
-        </DataList.Item>
-        <DataList.Item>
-          <DataList.Label>Earlier that day</DataList.Label>
-          <DataList.Value><EarlierSessions row={row}/></DataList.Value>
-        </DataList.Item>
-      </DataList.Root>
+      <AdminDetails orientation={{initial:'vertical',sm:'horizontal'}} fields={[
+        ['Check-in',<Text weight="bold"><ReviewTime value={row.checkInAt}/></Text>],
+        ['Earlier that day',<EarlierSessions row={row}/>],
+      ]}/>
       <ReviewActions {...props}/>
     </Flex>
   </article></Card>;
@@ -137,21 +124,16 @@ function ReviewHistory() {
   const rows=list.data??[];
   return <Flex asChild direction="column" gap="3"><section aria-label="Review history entries">
     {list.isPending&&!list.error?<AdminLoading>Loading review history…</AdminLoading>:
-      list.error?<Flex align="start" direction="column" gap="2">
-        <AdminError>Could not load review history</AdminError>
-        <AdminButton size="2" onClick={()=>void list.refetch()}>Retry</AdminButton>
-      </Flex>:
+      list.error?<AdminRetryError onRetry={()=>void list.refetch()}>Could not load review history</AdminRetryError>:
       rows.length===0?<AdminEmptyState>No reviews yet</AdminEmptyState>:
       rows.map((row,index)=>row.decision&&<Flex key={row.id} direction="column" gap="3">
         {index>0&&<Separator size="4"/>}
         <Flex asChild direction="column" gap="2"><article aria-label={row.studentName+' on '+row.meetingDay}>
-          <Flex align="start" justify="between" gap="2" wrap="wrap">
-            <Text weight="bold">{row.studentName}</Text><ReviewStatus row={row}/>
-          </Flex>
-          <AuditRecordDetails fields={[
+          <AdminRecordTitle align="start" title={row.studentName} aside={<ReviewStatus row={row}/>}/>
+          <AdminDetails compactLabels fields={[
             ['Meeting date',meetingDate(row)],
             ['Check-in',<ReviewTime value={row.checkInAt}/>],
-            ...(row.earlier.length?[['Earlier that day',<EarlierSessions row={row}/>] as const]:[]),
+            row.earlier.length>0&&['Earlier that day',<EarlierSessions row={row}/>],
             ['Reviewed by',<ReviewAudit decision={row.decision}/>],
           ]}/>
         </article></Flex>
@@ -161,7 +143,7 @@ function ReviewHistory() {
 }
 
 export function AttendanceReviews() {
-  const wide=useMediaQuery('(min-width: 900px)');
+  const wide=useWideRecords();
   const [page,setPage]=useState(1);
   // Bulk selections are scoped to this tab and never persisted.
   const [selected,{select,toggle,clearSelection}]=useRecordSelection<ReviewRow>({resource:pendingReviewsResource,disableSyncWithStore:true});
@@ -210,7 +192,7 @@ export function AttendanceReviews() {
       {list.isPending&&!list.error?<AdminLoading page>Loading reviews…</AdminLoading>:
         list.error?<AdminError page>Could not load reviews. Try reloading the app</AdminError>:
         rows.length===0?<AdminEmptyState page>No missed checkouts to review</AdminEmptyState>:
-          <AdminResultBadge>{rows.length} pending {rows.length===1?'review':'reviews'}{page>1||list.pageInfo?.hasNextPage?' on this page':''}</AdminResultBadge>}
+          <AdminResultBadge>{countLabel(rows.length,'pending review')}{page>1||list.pageInfo?.hasNextPage?' on this page':''}</AdminResultBadge>}
     </AdminMenuFlow>
     {chosen.length>0&&<Card size="1"><Flex align="center" justify="between" gap="2" wrap="wrap">
       <Text size="2">{chosen.length} selected</Text>
@@ -227,7 +209,7 @@ export function AttendanceReviews() {
     <KioskScanReviews/>
     {draft&&<AdminDialog formLayout={draft.kind!=='stray_scan'} id="attendance-review-decision" title={draft.kind==='stray_scan'?'Dismiss this check-in?':draft.kind==='bulk'?'Approve selected sessions':'Approve hours'}
       description={draft.kind==='stray_scan'?`${draft.rows[0]?.studentName} will receive zero hours. The original scan stays in History`:
-        draft.kind==='bulk'?`Apply the same hours to ${draft.rows.length} ${draft.rows.length===1?'session':'sessions'} for ${studentsLabel(new Set(draft.rows.map(row=>row.studentId)).size)}`:
+        draft.kind==='bulk'?`Apply the same hours to ${countLabel(draft.rows.length,'session')} for ${countLabel(new Set(draft.rows.map(row=>row.studentId)).size,'student')}`:
         `Approve hours for ${draft.rows[0]?.studentName}. The original check-in stays unchanged`}
       onDismiss={()=>{if(!busy){setDraft(null);setError('');}}}>
       {draft.kind==='stray_scan'?<>

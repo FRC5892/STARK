@@ -1,22 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { DataList, Flex, Separator, Text } from '@radix-ui/themes';
+import { Flex, Separator, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminOperationItem, AdminOperationsMenu, type AdminAddAction } from './admin-controls.js';
-
+import { AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminOperationItem, AdminOperationsMenu, AdminRetryError, type AdminAddAction } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 
 export const auditKeys={kiosk:['admin','kiosk-audit'],security:['admin','security-audit']} as const;
 type Kind=keyof typeof auditKeys;
 export type HistoryPage<T>={logs:T[];hasMore?:boolean};
 type Props<T>={kind:Kind;read:(page:number,signal:AbortSignal)=>Promise<HistoryPage<T>>;renderEntry:(entry:T)=>ReactNode};
-
-export function AuditRecordDetails({fields}:{fields:ReadonlyArray<readonly [string,ReactNode]>}){
-  return <DataList.Root size="1">
-    {fields.map(([label,value])=><DataList.Item key={label}>
-      <DataList.Label minWidth="0">{label}</DataList.Label><DataList.Value>{value}</DataList.Value>
-    </DataList.Item>)}
-  </DataList.Root>;
-}
 
 export function HistoryPagination({page,busy,hasNext,onPage}:{
   page:number;busy:boolean;hasNext?:boolean;onPage:(page:number)=>void;
@@ -46,8 +37,8 @@ export function AdminHistoryContent<T>({history,subject,empty,children,loading,r
 }) {
   if(history.isPending||(refreshLoading&&history.isFetching))return <AdminLoading>{loading??'Loading '+subject+' history…'}</AdminLoading>;
   if(history.isError){
-    const message=<AdminError>{error??'Could not load '+subject+' history'}</AdminError>;
-    return retry?<Flex direction="column" gap="2" align="start">{message}<AdminButton onClick={()=>void history.refetch()}>Retry</AdminButton></Flex>:message;
+    const message=error??'Could not load '+subject+' history';
+    return retry?<AdminRetryError onRetry={()=>void history.refetch()}>{message}</AdminRetryError>:<AdminError>{message}</AdminError>;
   }
   return history.data.logs.length?children(history.data.logs):<AdminEmptyState>{empty??'No '+subject+' history yet'}</AdminEmptyState>;
 }

@@ -1,6 +1,7 @@
-import {Badge,Card,DataList,Flex,Heading,Link,Text} from '@radix-ui/themes';
+import {Flex,Heading,Link,Text} from '@radix-ui/themes';
 import {useEffect,useRef,useState} from 'react';
-import {AdminButton,AdminCheckbox,AdminError,AdminFormActions,AdminLoading,AdminPrimaryButton,AdminTimestamp} from './admin-controls.js';
+import {AdminBadge,AdminButton,AdminCardActions,AdminCheckbox,AdminDetails,AdminError,AdminFormActions,AdminLoading,AdminPrimaryButton,AdminSectionCard,AdminStatusText,AdminTimestamp} from './admin-controls.js';
+import {displayDayRange} from './admin-format.js';
 import {AdminConfirmationDialog,AdminDialog,useAdminConfirmation} from './admin-dialog.js';
 import {adminFailure,adminJson} from './admin-api.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
@@ -10,7 +11,10 @@ export type LiveSyncStatus=SyncSeason&{seasonId:string;enabled:boolean;state:'id
 type Audience={workbookId:string;ownerEmail:string;members:{email:string;role:'reader'|'commenter'|'writer'}[]};
 type AudienceSelection={kind:'draft'|'active';season:SyncSeason&{seasonId:string};previous?:LiveSyncStatus|null};
 const base='/api/v1/admin/sync/live';
-export const syncDay=(day:string)=>new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).format(new Date(day+'T00:00:00Z'));
+const memberRoles={writer:'Editor',commenter:'Commenter',reader:'Viewer'} as const;
+export function SpreadsheetLink({url}:{url:string}){
+  return <Link href={url} target="_blank" rel="noopener noreferrer">{url}</Link>;
+}
 const errors:Record<string,string>={
   audience_unverified:'Could not verify who can access the spreadsheet. Check the service account, Google Drive API and sharing settings',
   audience_mismatch:'Spreadsheet access has changed or includes unsupported sharing. Share only with approved individual accounts',
@@ -67,17 +71,17 @@ export function AudienceReview({selection,serviceAccountEmail,onDismiss,onChange
   return <AdminDialog id="sheet-audience-review" title={kind==='draft'?'Activate Google Sheets sync':'Review spreadsheet access'}
     fixedHeader closeButtonLabel="Close" onDismiss={()=>{if(!saving)onDismiss();}} restoreFocus={restoreFocus}>
     <Text size="2">Real student IDs, roster and daily hours will be published to this spreadsheet. Do not use a personal or test workbook</Text>
-    <DataList.Root size="2" orientation="vertical">
-      <DataList.Item><DataList.Label>Spreadsheet</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}><Link href={season.workbookUrl} target="_blank" rel="noopener noreferrer">{season.workbookUrl}</Link></Text></DataList.Value></DataList.Item>
-      <DataList.Item><DataList.Label>Season</DataList.Label><DataList.Value>{season.seasonLabel} · {syncDay(season.from)} – {syncDay(season.to)}</DataList.Value></DataList.Item>
-    </DataList.Root>
+    <AdminDetails size="2" orientation="vertical" fields={[
+      ['Spreadsheet',<SpreadsheetLink url={season.workbookUrl}/>],
+      ['Season',season.seasonLabel+' · '+displayDayRange(season.from,season.to)],
+    ]}/>
     {loading?<AdminLoading>Checking spreadsheet access…</AdminLoading>:audience?<Flex direction="column" gap="3">
       <Heading as="h3" size="3">People with access</Heading>
-      <DataList.Root size="2" orientation="vertical">
-        <DataList.Item><DataList.Label>Owner</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}>{audience.ownerEmail}</Text></DataList.Value></DataList.Item>
-        {serviceAccountEmail&&<DataList.Item><DataList.Label>STARK · Editor</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}>{serviceAccountEmail}</Text></DataList.Value></DataList.Item>}
-        {audience.members.map(member=><DataList.Item key={member.email}><DataList.Label>{member.role==='writer'?'Editor':member.role==='commenter'?'Commenter':'Viewer'}</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}>{member.email}</Text></DataList.Value></DataList.Item>)}
-      </DataList.Root>
+      <AdminDetails size="2" orientation="vertical" fields={[
+        ['Owner',audience.ownerEmail],
+        !!serviceAccountEmail&&['STARK · Editor',serviceAccountEmail],
+        ...audience.members.map(member=>[memberRoles[member.role],member.email,member.email] as const),
+      ]}/>
       {rollover&&<Text size="2">The previous season’s tabs stay in this workbook. Sync and confirm its final totals before starting the next season</Text>}
       <AdminCheckbox label="The school has approved this workbook and everyone listed may access current and archived student records" checked={approved} disabled={saving} onCheckedChange={setApproved}/>
       {rollover&&<AdminCheckbox label="I have verified the previous season’s final totals" checked={final} disabled={saving} onCheckedChange={setFinal}/>}
@@ -103,29 +107,26 @@ export function LiveSyncCard({live,serviceAccountEmail,onChanged}:{live:LiveSync
     catch(cause){setError(liveError(cause));}
     finally{await onChanged();setBusy(false);}
   }
-  return <Card size="2" variant="surface" role="region" aria-label="Live Google Sheets sync"><Flex direction="column" gap="3">
-    <Flex align="center" justify="between" gap="2" wrap="wrap">
-      <Heading as="h3" size="3">Google Sheets</Heading>
-      <Badge radius="full" color={!live.enabled?'gray':running?'gray':uncertain||overdue?'orange':failed?'red':'green'}>{!live.enabled?'Paused':running?'Syncing':uncertain?'Check sync':failed?'Sync failed':overdue?'Sync overdue':live.state==='succeeded'?'Synced':'Active'}</Badge>
-    </Flex>
-    <Text size="2">Publish the real roster and daily hours to your approved spreadsheet once per day, or select Sync at any time</Text>
-    <DataList.Root size="2" orientation={{initial:'vertical',sm:'horizontal'}}>
-      <DataList.Item><DataList.Label>Spreadsheet</DataList.Label><DataList.Value><Text style={{overflowWrap:'anywhere'}}><Link href={live.workbookUrl} target="_blank" rel="noopener noreferrer">{live.workbookUrl}</Link></Text></DataList.Value></DataList.Item>
-      <DataList.Item><DataList.Label>Season</DataList.Label><DataList.Value>{live.seasonLabel}</DataList.Value></DataList.Item>
-      <DataList.Item><DataList.Label>Dates</DataList.Label><DataList.Value>{syncDay(live.from)} – {syncDay(live.to)}</DataList.Value></DataList.Item>
-      <DataList.Item><DataList.Label>Last sync</DataList.Label><DataList.Value>{live.lastSuccessfulAt?<AdminTimestamp value={live.lastSuccessfulAt}/>: 'Never'}</DataList.Value></DataList.Item>
-    </DataList.Root>
-    {uncertain&&!running&&<Text size="2" role="status" color="orange">Could not confirm the previous sync. Select Sync to check its result without writing again</Text>}
-    {failed&&!running&&!uncertain&&<Text size="2" role="status" color="red">{errors[live.error??'']??'Sync failed. Check the spreadsheet and try again'}</Text>}
-    {overdue&&!running&&!uncertain&&!failed&&<Text size="2" color="orange" role="status">Daily sync is overdue. Select Sync and check the scheduled workflow</Text>}
-    {live.state==='succeeded'&&live.enabled&&!running&&!overdue&&<Text size="2" color="green" role="status">Student data synced</Text>}
+  return <AdminSectionCard label="Live Google Sheets sync" title="Google Sheets"
+    status={<AdminBadge color={!live.enabled?'gray':running?'gray':uncertain||overdue?'orange':failed?'red':'green'}>{!live.enabled?'Paused':running?'Syncing':uncertain?'Check sync':failed?'Sync failed':overdue?'Sync overdue':live.state==='succeeded'?'Synced':'Active'}</AdminBadge>}
+    description="Publish the real roster and daily hours to your approved spreadsheet once per day, or select Sync at any time">
+    <AdminDetails size="2" orientation={{initial:'vertical',sm:'horizontal'}} fields={[
+      ['Spreadsheet',<SpreadsheetLink url={live.workbookUrl}/>],
+      ['Season',live.seasonLabel],
+      ['Dates',displayDayRange(live.from,live.to)],
+      ['Last sync',live.lastSuccessfulAt?<AdminTimestamp value={live.lastSuccessfulAt}/>:'Never'],
+    ]}/>
+    {uncertain&&!running&&<AdminStatusText color="orange">Could not confirm the previous sync. Select Sync to check its result without writing again</AdminStatusText>}
+    {failed&&!running&&!uncertain&&<AdminStatusText color="red">{errors[live.error??'']??'Sync failed. Check the spreadsheet and try again'}</AdminStatusText>}
+    {overdue&&!running&&!uncertain&&!failed&&<AdminStatusText color="orange">Daily sync is overdue. Select Sync and check the scheduled workflow</AdminStatusText>}
+    {live.state==='succeeded'&&live.enabled&&!running&&!overdue&&<AdminStatusText color="green">Student data synced</AdminStatusText>}
     {error&&<AdminError>{error}</AdminError>}
-    <Flex justify="end" gap="2" wrap="wrap">
+    <AdminCardActions>
       <AdminButton size="3" ref={reviewTrigger} disabled={!serviceAccountEmail||running||uncertain} onClick={()=>{if(canLeaveDraft())setReview({kind:'active',season:live});}}>{live.enabled?'Review access':'Resume'}</AdminButton>
       {live.enabled&&<AdminButton size="3" disabled={running||uncertain} onClick={()=>requestConfirmation({title:'Pause Google Sheets sync',description:'Stop further syncs. Existing spreadsheet data will remain available',action:'Pause',onConfirm:()=>void action('pause')})}>Pause</AdminButton>}
       <AdminPrimaryButton size="3" disabled={!live.enabled||!serviceAccountEmail||running} onClick={()=>requestConfirmation({title:uncertain?'Check sync':'Sync student data',description:uncertain?'Check the previous result without writing again':'Update the protected roster and daily hours tabs in your approved spreadsheet',action:'Sync',onConfirm:()=>void action('sync')})}>{running?'Syncing…':'Sync'}</AdminPrimaryButton>
-    </Flex>
+    </AdminCardActions>
     {confirmation&&<AdminConfirmationDialog id="live-sync-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}
     {review&&<AudienceReview selection={review} serviceAccountEmail={serviceAccountEmail} onDismiss={()=>setReview(null)} onChanged={onChanged} restoreFocus={()=>reviewTrigger.current}/>}
-  </Flex></Card>;
+  </AdminSectionCard>;
 }

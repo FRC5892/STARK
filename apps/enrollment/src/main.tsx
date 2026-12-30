@@ -2,9 +2,9 @@ import { StarkRadixTheme } from '../../../packages/shared/ui/stark-radix-theme.j
 import { StarkPageTitle } from '../../../packages/shared/ui/brand-components.js';
 import {useEffect,useState,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Button,Text} from '@radix-ui/themes';
+import {Button} from '@radix-ui/themes';
 import '@radix-ui/themes/styles.css';
-import {FormEvenControlForm,FormPrimaryButton,FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
+import {FormErrorText,FormEvenControlForm,FormPrimaryButton,FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
 import {EnrollmentIdentityTextField,studentIdentityFields} from '../../../packages/shared/ui/student-fields.js';
 import './style.css';
@@ -85,7 +85,7 @@ function Enrollment(){
         <p>A mentor will review new students and changed details. You still need to check in at a kiosk</p></>:
       <><h2>{session?.name}</h2><p>Enter your details for the team roster</p>
         <FormEvenControlForm onSubmit={send}
-          beforeActions={error&&<Text as="p" role="alert" color="red" highContrast>{error}</Text>}
+          beforeActions={error&&<FormErrorText>{error}</FormErrorText>}
           actions={<FormPrimaryButton type="submit" size="3" disabled={saving}>{saving?'Submitting…':'Submit enrollment'}</FormPrimaryButton>}>
           {studentIdentityFields.map(field=><EnrollmentIdentityTextField key={field} field={field}
             value={draft[field]} disabled={saving} onChange={e=>update(field,e.target.value)}/>)}

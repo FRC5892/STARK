@@ -3,7 +3,7 @@ import {Flex,Text} from '@radix-ui/themes';
 import {CalendarIcon,MonthCalendar} from '../../../packages/shared/ui/month-calendar.js';
 import {AdminButton,AdminError,AdminLoading} from './admin-controls.js';
 import {AdminDialog} from './admin-dialog.js';
-import {displayReportDay} from './admin-date.js';
+import {displayReportDay} from './admin-format.js';
 import {useAttendanceCalendar} from './data-provider.js';
 
 function CalendarDialog({id,selected,onDismiss,onSelect,trigger}:{id:string;selected:string;onDismiss:()=>void;onSelect:(day:string)=>void;trigger:()=>HTMLElement|null}){

@@ -48,7 +48,7 @@ export function FormFieldHint({children}:{children?:ReactNode}) {
 function FormFieldLabel({id,label,detail,detailId}:{id:string;label:string;detail?:string;detailId?:string}){
   const text=<Text as="label" size="2" weight="medium" htmlFor={id}>{label}</Text>;
   return detail===undefined?text:<Flex align="baseline" wrap="wrap" gapX="2" gapY="0" minWidth="0">
-    {text}<Text size="2" color="gray" id={detailId} style={{flex:'0 0 auto',width:'max-content',maxWidth:'100%',overflowWrap:'anywhere'}}>{detail}</Text>
+    {text}<Text size="2" color="gray" id={detailId} className="stark-form-label-detail">{detail}</Text>
   </Flex>;
 }
 
@@ -98,4 +98,13 @@ export function FormGraduationYearField({value,onValueChange,disabled,labelDetai
 
 export function FormPrimaryButton({type='button',...props}:ComponentProps<typeof Button>) {
   return <Button {...props} type={type} variant="solid" color="orange" highContrast={false} data-brand-primary />;
+}
+
+export function FormErrorText(props:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'|'m'>) {
+  return <Text {...props} as="p" role="alert" color="red" highContrast/>;
+}
+
+// Long values (emails, links, names) wrap within their container.
+export function FormWrapText({className,...props}:ComponentProps<typeof Text>) {
+  return <Text {...props} className={['stark-wrap-anywhere',className].filter(Boolean).join(' ')}/>;
 }

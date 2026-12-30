@@ -1,17 +1,16 @@
-import { Flex, Table, Text } from '@radix-ui/themes';
-import { useMediaQuery } from './use-media-query.js';
+import { Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { historyActionLabel } from './history-language.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminEditButton, AdminStatusBadge, AdminError, AdminSelectField, AdminTextField, AdminTableRow, AdminDataTable, AdminRecordList, AdminIdentityActionCard, AdminSubmitActions } from './admin-controls.js';
-import { AdminAudit, AuditRecordDetails, auditKeys, type HistoryPage } from './admin-audit.js';
+import { AdminDetails, AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminError, AdminSelectField, AdminTabPage, AdminTextField, AdminTableRow, AdminDataTable, AdminRecordList, AdminIdentityActionCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
+import { AdminAudit, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCreate, useUpdate } from 'ra-core';
 import { adminAccountsResource, useAdminList } from './data-provider.js';
 import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
-import { adminJson, mappedAdminError,adminFailure,AdminDisplayError } from './admin-api.js';
+import { adminJson, mappedAdminError,AdminDisplayError } from './admin-api.js';
 
 type AdminAccount = {id:string; email:string; displayName:string|null; role:Role; active:boolean; bound:boolean};
 type Audit = {id:string; actorId:string; targetUserId:string; action:string; occurredAt:string};
@@ -41,14 +40,11 @@ function AdminRoleField({value,disabled,onValueChange}:{value:Role;disabled:bool
   </AdminSelectField>;
 }
 function AdminAccountIdentity({user,showRole=false}:{user:AdminAccount;showRole?:boolean}) {
-  return <Flex direction="column" gap="1" className="staff-identity admin-record-identity">
-    <Text weight="medium">{user.displayName || user.email}</Text>
-    {user.displayName&&<Text size="2" color="gray">{user.email}</Text>}
-    {showRole&&<Text size="2" color="gray">{adminRoleLabels[user.role]}</Text>}
-  </Flex>;
+  return <AdminRecordIdentity className="staff-identity" name={user.displayName || user.email}
+    details={[user.displayName&&user.email,showRole&&adminRoleLabels[user.role]]}/>;
 }
 export function AdminAccountsManagement({ownId}:{ownId:string}) {
-  const compact=useMediaQuery('(max-width: 699px)');
+  const compact=useCompactRecords();
   const {records:accounts,isFetching,error:listError,accessDenied}=useAdminList<AdminAccount>(adminAccountsResource);
   const [createAccount,createState]=useCreate<Pick<AdminAccount,'email'|'role'>,Error,AdminAccount>(
     adminAccountsResource,{}, {mutationMode:'pessimistic'},
@@ -64,20 +60,12 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const editDirty=!!draft&&(draft.role!==draft.original.role||draft.active!==draft.original.active);
   const [email,setEmail] = useState('');
   const [role,setRole] = useState<Role>('MENTOR');
-  const [actionBusy,setActionBusy] = useState(false);
+  const {busy:actionBusy,error,setError,area:feedbackArea,run,feedback}=useAdminAction<'approve'|'edit'>('approve',messages,'Could not confirm the change. Reload the app before trying again');
   const changingData=actionBusy||createState.isPending||updateState.isPending;
   const busy=isFetching||changingData||accessDenied;
-  const [error,setError] = useState('');
   const showInfo=useAdminInfo();
-  const [feedbackArea,setFeedbackArea] = useState<'approve'|'edit'>('approve');
   async function refreshAudit() {
     await queryClient.invalidateQueries({queryKey:auditKeys.security});
-  }
-  async function run(area:typeof feedbackArea, action:()=>Promise<void>) {
-    setFeedbackArea(area);setActionBusy(true);setError('');
-    try {await action();}
-    catch(e){setError(adminFailure(e,messages,'Could not confirm the change. Reload the app before trying again'));}
-    finally{setActionBusy(false);}
   }
   function closeAdd() {
     if(!canLeaveDraft())return;
@@ -86,13 +74,13 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   }
   function add(e:FormEvent) {
     e.preventDefault();
-    void run('approve',async()=>{
+    void run(async()=>{
       await createAccount(adminAccountsResource,{data:{email,role}},{returnPromise:true});
       setEmail('');setRole('MENTOR');
       await refreshAudit();
       setShowAdd(false);
       showInfo('User added','They can sign in once their Google account allows access');
-    });
+    },'approve');
   }
   function edit(user:AdminAccount){
     setError('');
@@ -111,27 +99,23 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   function saveConfirmed(){
     if(!draft||busy||!editDirty)return;
     const {original,role,active}=draft;
-    void run('edit',async()=>{
+    void run(async()=>{
       const previousData=users.find(user=>user.id===original.id);
       if(!previousData)throw new AdminDisplayError('This user account was not found');
       await updateAccount(adminAccountsResource,{id:original.id,previousData,data:{role,active}},{returnPromise:true});
       if(original.id===ownId){location.reload();return;}
       setDraft(null);
       showInfo('Access updated');await refreshAudit();
-    });
+    },'edit');
   }
-  const feedback=(area:typeof feedbackArea)=>feedbackArea===area && error && <AdminError>{error}</AdminError>;
   const name=(id:string)=>users.find(u=>u.id===id)?.email || id;
   function editButton(user:AdminAccount){
     return <AdminEditButton target={user.email} aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
       disabled={busy} onClick={()=>edit(user)}/>;
   }
-  return <Flex asChild direction="column" gap="4">
-    <section data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty || !!confirmation}>
-      <Flex asChild direction="column" gap="4"><header>
-        <h2 className="admin-section-heading">Users</h2>
+  return <AdminTabPage title="Users" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty || !!confirmation}>
         <AdminMenuFlow label="User actions" menu={!accessDenied&&<AdminAudit kind="security" menuRef={addMenu} addAction={{label:"Add user",disabled:busy,onSelect:()=>setShowAdd(true)}} read={readSecurityAudit} renderEntry={log=>
-            <AuditRecordDetails fields={[
+            <AdminDetails compactLabels fields={[
               ['Time',new Date(log.occurredAt).toLocaleString()],
               ['Action',historyActionLabel(log.action)],
               ['Changed by',name(log.actorId)],
@@ -140,7 +124,6 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           }/>}>
           <AdminPageText>Mentors manage students and attendance. System Admins also manage users, kiosks and data transfers</AdminPageText>
         </AdminMenuFlow>
-      </header></Flex>
       <section aria-label="User accounts">
         {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to users':'Could not load users. Try reloading the app'}</AdminError>}
         {!loaded?(!listError&&(isFetching?<AdminLoading page>Loading users…</AdminLoading>:<AdminError page>Could not load users</AdminError>)):
@@ -176,6 +159,5 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
         </AdminEvenControlForm>
       </AdminDialog>}
       {confirmation&&<AdminConfirmationDialog id="user-access-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}
-    </section>
-  </Flex>;
+  </AdminTabPage>;
 }
