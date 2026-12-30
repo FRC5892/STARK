@@ -254,7 +254,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
         if('detailsPending' in result)res.json({outcome:result.outcome,detailsPending:result.detailsPending,
           ...('studentName' in result&&typeof result.studentName==='string'?{studentName:result.studentName}:{}),
           ...(result.creditedTodayMs===undefined?{}:{creditedTodayMs:result.creditedTodayMs}),
-          ...(result.missedCheckoutDay===undefined?{}:{missedCheckoutDay:result.missedCheckoutDay})});
+          ...('missedCheckoutDay' in result&&typeof result.missedCheckoutDay==='string'?{missedCheckoutDay:result.missedCheckoutDay}:{})});
         else res.json(result);
       }else if(legacy&&(result.outcome==='manual_expired'||result.outcome==='manual_changed')){
         res.json({outcome:'test_'+result.outcome});
