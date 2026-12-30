@@ -42,7 +42,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
   const publicCall=(path,body)=>call('/enrollment'+path,{body});
   const drafts=[{externalId:ids[0],firstName:'First',lastName:'Synthetic',preferredName:null,graduationYear:2030},
     {externalId:ids[1],firstName:'Casey',lastName:'Fixture',preferredName:'C',graduationYear:2029}];
-  let sessionId;
+  let sessionId,reuseSessionId;
   try{
     assert.equal((await call('/admin/enrollment/sessions')).status,401);
     assert.equal((await call('/admin/enrollment/sessions/open')).status,401);
@@ -117,6 +117,40 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     assert.equal((await admin('/sessions')).value.sessions.find(s=>s.id===sessionId).enrolledCount,2,'Approved distinct students count; rejected submissions do not');
     assert.equal((await admin('/sessions/open')).value.pendingReviewCount,pendingBaseline);
     assert.equal((await db.orm.public.Student.where({externalId:ids[0]}).all()).length,1);
+    // Reused school ID: distinct name and class, explicit mentor approval,
+    // active owner must first be made inactive. Prior attendance stays put.
+    const original=await db.orm.public.Student.where({externalId:ids[0],idSlot:'assigned'}).first();
+    const originalSession=await db.orm.public.AttendanceSession.create({studentId:original.id,meetingDay:'2027-01-02',
+      checkInAt:new Date('2027-01-02T18:00:00Z'),checkOutAt:new Date('2027-01-02T19:00:00Z'),creditedMs:3600000n});
+    const reuse=await admin('/sessions',{name:'Synthetic ID reuse',expiresInHours:24});
+    reuseSessionId=reuse.value.session.id;
+    const successor={externalId:ids[0],firstName:'Different',lastName:'Student',preferredName:null,graduationYear:2035};
+    assert.equal((await publicCall('/submit',{...successor,graduationYear:null,token:reuse.value.token,requestId:randomUUID()})).status,400);
+    assert.equal((await publicCall('/submit',{...successor,token:reuse.value.token,requestId:randomUUID()})).status,202);
+    let collision=(await admin('/sessions')).value.pending.find(s=>s.sessionId===reuseSessionId);
+    assert.equal(collision.reason,'id_conflict');
+    const approve=()=>({decision:'approve',...successor,expectedStudentId:original.id,expectedUpdatedAt:collision.current.updatedAt});
+    assert.equal((await admin('/submissions/'+collision.id+'/review',approve())).value.error,'active_id_conflict');
+    assert.equal((await db.orm.public.Student.where({externalId:ids[0]}).all()).length,1);
+    await db.orm.public.Student.where({id:original.id}).updateFirst({active:false});
+    assert.equal((await admin('/submissions/'+collision.id+'/review',approve())).value.error,'stale_student');
+    collision=(await admin('/sessions')).value.pending.find(s=>s.sessionId===reuseSessionId);
+    assert.equal((await admin('/submissions/'+collision.id+'/review',approve())).status,200);
+    const old=await db.orm.public.Student.where({id:original.id}).first();
+    const newStudent=await db.orm.public.Student.where({externalId:ids[0],idSlot:'assigned'}).first();
+    assert.equal(old.idSlot,null);assert.equal(old.active,false);assert.equal(old.firstName,drafts[0].firstName);
+    assert.notEqual(newStudent.id,old.id);assert.equal(newStudent.graduationYear,2035);
+    assert.equal((await db.orm.public.AttendanceSession.where({id:originalSession.id}).first()).studentId,original.id);
+    assert.equal((await db.orm.public.AttendanceSession.where({studentId:newStudent.id}).all()).length,0);
+    assert.ok(await db.orm.public.StudentAudit.where({studentId:old.id,action:'ID_RELEASED'}).first());
+    assert.ok(await db.orm.public.StudentAudit.where({studentId:newStudent.id,action:'ENROLLMENT_APPROVED'}).first());
+    const {loadSeasonalSnapshot}=await import('../apps/server/dist/sheets-snapshot.js');
+    const seasonal=await loadSeasonalSnapshot(db,'2027-01-01','2027-02-01');
+    const pair=seasonal.roster.filter(s=>s.studentId===ids[0]);assert.equal(pair.length,2);
+    assert.notEqual(pair[0].recordKey,pair[1].recordKey);
+    assert.equal(seasonal.daily.find(d=>d.studentId===ids[0]).recordKey,pair.find(s=>!s.active).recordKey);
+    await admin('/sessions/'+reuseSessionId+'/close',{});
+
     assert.equal((await call('/admin/enrollment/history?page=1')).status,401);
     assert.equal((await admin('/history?page=100001')).status,400);
     // Older pages extend beyond the old 150-record cap, retaining the
@@ -146,13 +180,16 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
   }finally{
     await new Promise(resolve=>server.close(resolve));
     try{
-      if(sessionId){
-        await db.orm.public.EnrollmentSubmission.where({sessionId}).deleteAll();
-        await db.orm.public.EnrollmentSession.where({id:sessionId}).deleteFirst();
+      for(const id of [sessionId,reuseSessionId].filter(Boolean)){
+        await db.orm.public.EnrollmentSubmission.where({sessionId:id}).deleteAll();
+        await db.orm.public.EnrollmentSession.where({id}).deleteFirst();
       }
       for(const externalId of ids){
-        const student=await db.orm.public.Student.where({externalId}).first();
-        if(student){await db.orm.public.StudentAudit.where({studentId:student.id}).deleteAll();await db.orm.public.Student.where({id:student.id}).deleteFirst();}
+        for(const student of await db.orm.public.Student.where({externalId}).all()){
+          await db.orm.public.AttendanceSession.where({studentId:student.id}).deleteAll();
+          await db.orm.public.StudentAudit.where({studentId:student.id}).deleteAll();
+          await db.orm.public.Student.where({id:student.id}).deleteFirst();
+        }
       }
       await db.orm.public.User.where({id:who.id}).deleteFirst();
     }finally{await db.close();}

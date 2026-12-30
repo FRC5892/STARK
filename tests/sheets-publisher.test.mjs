@@ -12,9 +12,11 @@ const snapshot={from:'2027-01-01',to:'2027-06-01',roster:[
   {studentId:'00001234',firstName:'=Casey',lastName:'Sample',preferredName:'',graduationYear:2027,active:true},
   {studentId:'00001235',firstName:'Jordan',lastName:'Sample',preferredName:'Jay',graduationYear:null,active:false},
 ],daily:[{studentId:'00001234',day:'2027-01-02',totalMs:12345},{studentId:'00001235',day:'2027-01-03',totalMs:0}]};
+const keys=['1'.repeat(32),'2'.repeat(32)];
+const liveSnapshot={...snapshot,roster:snapshot.roster.map((r,i)=>({...r,recordKey:keys[i]})),daily:snapshot.daily.map((r,i)=>({...r,recordKey:keys[i]}))};
 const base={workbookId,seasonId:'bb3bde76-63f3-45c2-b01e-01eb0901cb22',seasonLabel:'2027',rosterTabId:10,dailyHoursTabId:20,
   mode:'create',publishedAt:'2027-01-04T07:00:00.000Z'};
-const target=(changes={},data=snapshot)=>{const t={...base,...changes};return {...t,marker:snapshotMarker(t,data)};};
+const target=(changes={},data=snapshot)=>{const t={...base,...changes};return {...t,marker:snapshotMarker(t,data===snapshot&&t.layout==='live'?liveSnapshot:data)};};
 const other={properties:{sheetId:1,title:'Staff report',sheetType:'GRID',gridProperties:{rowCount:100,columnCount:15}}};
 const never=()=>assert.fail('unexpected network request');
 
@@ -487,7 +489,7 @@ test('real publication requires verified school owner and exact approved individ
     label:'2027',from:snapshot.from,to:snapshot.to,rosterTitle:liveSeasonTitles('2027').roster,dailyTitle:liveSeasonTitles('2027').daily,state:'Active',
   }],'2027');
   const liveGoogle=google();
-  assert.equal(await publishApprovedSeasonalSnapshot(credentials,live,snapshot,approval,audienceFetch(liveGoogle),false,{plan}),'published');
+  assert.equal(await publishApprovedSeasonalSnapshot(credentials,live,liveSnapshot,approval,audienceFetch(liveGoogle),false,{plan}),'published');
   assert.equal(await publishApprovedSeasonalSnapshot(credentials,live,null,approval,audienceFetch(liveGoogle),true,{plan}),'published');
   assert.equal(await publishApprovedSeasonalSnapshot(credentials,live,null,undefined,never,true,{plan}),'audience_not_approved');
   assert.equal(liveGoogle.writes,1);
@@ -499,18 +501,18 @@ test('live report remains one editable tab across seasons, alongside a protected
   const first=season('2027',snapshot.from,snapshot.to,'Active');
   const plan=liveReportPlan(connection,[first],first.label);
   const t=target({layout:'live'});
-  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,false,{plan}),'published');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,liveSnapshot,g.fetcher,false,false,{plan}),'published');
   assert.deepEqual(g.sheets.slice(1).map(s=>s.properties.title),['Read only - 2027 Roster','Read only - 2027 Daily hours','Read only - Seasons','Hours report']);
   const rows=g.cellWrites.get(plan.reportId);
   assert.match(rows[8].values[0].userEnteredValue.formulaValue,/\$A\$3:\$F,/);
   rows[2].values[1].userEnteredValue={numberValue:46389};
   const saved=structuredClone(rows);
-  const refreshedData={...snapshot,daily:snapshot.daily.map(row=>({...row,totalMs:row.totalMs+1000}))};
+  const refreshedData={...liveSnapshot,daily:liveSnapshot.daily.map(row=>({...row,totalMs:row.totalMs+1000}))};
   const refresh=target({layout:'live',mode:'refresh',previousMarker:t.marker,publishedAt:'2027-01-05T07:00:00.000Z'},refreshedData);
   assert.equal(await publishSeasonalSnapshot(credentials,refresh,refreshedData,g.fetcher,false,false,{plan,previousIndexMarker:reportIndex(plan).marker}),'published');
   assert.equal(g.writes,2);assert.deepEqual(g.cellWrites.get(plan.reportId),saved);
   const archived=structuredClone(g.sheets.slice(1,3));
-  const nextSnapshot={...snapshot,from:'2028-01-01',to:'2028-06-01',daily:[]};
+  const nextSnapshot={...liveSnapshot,from:'2028-01-01',to:'2028-06-01',daily:[]};
   const next=season('2028',nextSnapshot.from,nextSnapshot.to,'Active');
   const nextPlan=liveReportPlan(connection,[{...first,state:'Archived'},next],next.label);
   assert.equal(nextPlan.reportId,plan.reportId);assert.equal(nextPlan.indexId,plan.indexId);
@@ -542,16 +544,32 @@ test('live report remains one editable tab across seasons, alongside a protected
 test('live transport refuses unverified previous lookup and cannot write without an active-season plan',async()=>{
   const first={label:'2027',from:snapshot.from,to:snapshot.to,rosterTitle:liveSeasonTitles('2027').roster,dailyTitle:liveSeasonTitles('2027').daily,state:'Active'};
   const plan=liveReportPlan('266cd78b-12de-4cbb-9b84-6ca04052e494',[first],first.label),t=target({layout:'live'});
-  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,never),'invalid_target');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,liveSnapshot,never),'invalid_target');
   const conflict=google({sheets:[{...other,properties:{...other.properties,title:'Hours report'}}]});
-  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,conflict.fetcher,false,false,{plan}),'target_conflict');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,liveSnapshot,conflict.fetcher,false,false,{plan}),'target_conflict');
   assert.equal(conflict.writes,0);
   const g=google({failure:'lost-after'});
-  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,false,{plan}),'published');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,liveSnapshot,g.fetcher,false,false,{plan}),'published');
   assert.equal(await publishSeasonalSnapshot(credentials,t,null,g.fetcher,true,false,{plan}),'published');
   const index=g.sheets.find(s=>s.properties.sheetId===plan.indexId);
   index.developerMetadata.find(m=>m.metadataKey==='stark.snapshot').metadataValue='f'.repeat(64);
   assert.equal(await publishSeasonalSnapshot(credentials,t,null,g.fetcher,true,false,{plan}),'write_unconfirmed_marker');
-  assert.equal(await publishSeasonalSnapshot(credentials,t,snapshot,g.fetcher,false,false,{plan}),'target_conflict');
+  assert.equal(await publishSeasonalSnapshot(credentials,t,liveSnapshot,g.fetcher,false,false,{plan}),'target_conflict');
   assert.equal(g.writes,1);
+});
+
+test('live publisher separates reused IDs with a season record key',async()=>{
+  const data={...liveSnapshot,roster:liveSnapshot.roster.map(r=>({...r,studentId:'00001234'})),
+    daily:liveSnapshot.daily.map(r=>({...r,studentId:'00001234',day:'2027-01-02'}))};
+  const plan=liveReportPlan('266cd78b-12de-4cbb-9b84-6ca04052e494',[{
+    label:'2027',from:data.from,to:data.to,rosterTitle:liveSeasonTitles('2027').roster,dailyTitle:liveSeasonTitles('2027').daily,state:'Active',
+  }],'2027');
+  const g=google(),t=target({layout:'live'},data);
+  assert.equal(await publishSeasonalSnapshot(credentials,t,data,g.fetcher,false,false,{plan}),'published');
+  const roster=g.cellWrites.get(t.rosterTabId),daily=g.cellWrites.get(t.dailyHoursTabId),report=g.cellWrites.get(plan.reportId);
+  assert.deepEqual(roster.slice(5).map(r=>r.values[6].userEnteredValue.stringValue),keys);
+  assert.deepEqual(daily.slice(5).map(r=>r.values[3].userEnteredValue.stringValue),keys);
+  assert.match(report[8].values[0].userEnteredValue.formulaValue,/studentIDs,INDEX\(selectedRoster,0,7\),dailyIDs,INDEX\(dailyRows,0,4\)/);
+  const invalid={...data,daily:data.daily.map(r=>({...r,recordKey:keys[0]}))};
+  assert.equal(await publishSeasonalSnapshot(credentials,target({layout:'live'},invalid),invalid,never,false,false,{plan}),'invalid_snapshot');
 });

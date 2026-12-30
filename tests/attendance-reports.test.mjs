@@ -129,16 +129,19 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     // The publisher reads the same official credit in one seasonal snapshot,
     // without returning internal student/session IDs or detailed event data.
     const snapshot=await loadSeasonalSnapshot(db,'2026-12-16','2026-12-19');
+    const sageKey=snapshot.roster.find(r=>r.studentId===sage.externalId).recordKey;
+    const robinKey=snapshot.roster.find(r=>r.studentId===robin.externalId).recordKey;
+    assert.match(sageKey,/^[a-f0-9]{32}$/);assert.notEqual(sageKey,robinKey);
     assert.deepEqual(snapshot.roster.find(r=>r.studentId===sage.externalId),{
-      studentId:sage.externalId,firstName:'Sage',lastName:'Report Fixture',preferredName:'',graduationYear:null,active:true});
+      studentId:sage.externalId,recordKey:sageKey,firstName:'Sage',lastName:'Report Fixture',preferredName:'',graduationYear:null,active:true});
     assert.deepEqual(snapshot.daily.filter(r=>r.studentId===sage.externalId),[
-      {studentId:sage.externalId,day:'2026-12-16',totalMs:35801},
-      {studentId:sage.externalId,day:'2026-12-17',totalMs:7200000},
-      {studentId:sage.externalId,day:'2026-12-18',totalMs:0},
-      {studentId:sage.externalId,day:'2026-12-19',totalMs:0},
+      {studentId:sage.externalId,recordKey:sageKey,day:'2026-12-16',totalMs:35801},
+      {studentId:sage.externalId,recordKey:sageKey,day:'2026-12-17',totalMs:7200000},
+      {studentId:sage.externalId,recordKey:sageKey,day:'2026-12-18',totalMs:0},
+      {studentId:sage.externalId,recordKey:sageKey,day:'2026-12-19',totalMs:0},
     ]);
     assert.deepEqual(snapshot.daily.filter(r=>r.studentId===robin.externalId),[
-      {studentId:robin.externalId,day:'2026-12-18',totalMs:46789},
+      {studentId:robin.externalId,recordKey:robinKey,day:'2026-12-18',totalMs:46789},
     ]);
     for(const row of rows){
       const student=students.find(s=>s.id===row.id);
@@ -255,9 +258,9 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     await AttendanceReview.create({sessionId:todayOpen.id,actorId:actor.id,kind:'stray_scan',hours:0});
     const updated=await loadSeasonalSnapshot(db,'2026-12-16','2026-12-19');
     assert.deepEqual(updated.daily.filter(r=>r.studentId===sage.externalId),[
-      {studentId:sage.externalId,day:'2026-12-16',totalMs:35801},
-      {studentId:sage.externalId,day:'2026-12-17',totalMs:7200000},
-      {studentId:sage.externalId,day:'2026-12-18',totalMs:3600000},
+      {studentId:sage.externalId,recordKey:sageKey,day:'2026-12-16',totalMs:35801},
+      {studentId:sage.externalId,recordKey:sageKey,day:'2026-12-17',totalMs:7200000},
+      {studentId:sage.externalId,recordKey:sageKey,day:'2026-12-18',totalMs:3600000},
     ]);
     assert.ok(!updated.roster.some(r=>r.studentId===inactive.externalId));
     assert.ok(!updated.daily.some(r=>r.studentId===inactive.externalId));

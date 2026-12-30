@@ -2580,6 +2580,13 @@
                   "kind": "scalar"
                 }
               },
+              "idSlot": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "lastName": {
                 "nullable": true,
                 "type": {
@@ -2671,6 +2678,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "idSlot": {
+                  "column": "id_slot"
                 },
                 "lastName": {
                   "column": "last_name"
@@ -5624,6 +5634,11 @@
                   "prefix": "students_external_id_numeric"
                 },
                 {
+                  "expression": "(id_slot IS NULL AND NOT active) OR (id_slot IS NOT NULL AND id_slot = 'assigned')",
+                  "name": "students_id_assignment_fcc4e37e",
+                  "prefix": "students_id_assignment"
+                },
+                {
                   "expression": "(first_name IS NULL AND last_name IS NULL AND preferred_name IS NULL AND graduation_year IS NULL) OR (first_name IS NOT NULL AND last_name IS NOT NULL AND length(btrim(first_name)) > 0 AND length(btrim(last_name)) > 0)",
                   "name": "students_roster_details_consistent_b1d315ed",
                   "prefix": "students_roster_details_consistent"
@@ -5671,6 +5686,15 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "id_slot": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "assigned"
+                  },
+                  "nullable": true
+                },
                 "last_name": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -5700,7 +5724,8 @@
               "uniques": [
                 {
                   "columns": [
-                    "external_id"
+                    "external_id",
+                    "id_slot"
                   ]
                 }
               ]
@@ -5800,7 +5825,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "19d4e8fc233e689d22e03c04b8a9f1874db9df1e3dcdc23d477754e055eff4e8"
+    "storageHash": "22b249532f93fbc3a38534d6118c608b6fd00761be5b67b67e4e1e66ade7cfb9"
   },
   "execution": {
     "executionHash": "612950c0aae7f6b4b1f98a9a5c17cd9cf6ad0fa1f4e296aa9f92bef8c94f11ef",

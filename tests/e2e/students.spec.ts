@@ -52,13 +52,11 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await search.fill('0000123');
   await page.getByRole('button',{name:'Edit Test Student (••••0123)'}).click();
   await page.getByLabel('First name',{exact:true}).fill('Corrected');
-  const yearField=page.getByRole('combobox',{name:'Graduation year (optional)',exact:true});
+  const yearField=page.getByRole('combobox',{name:'Graduation year',exact:true});
   await expect(yearField).toHaveText('2017');
   await yearField.click();
   await expect(page.getByRole('option',{name:'2017',exact:true})).toBeVisible();
-  await page.getByRole('option',{name:'Not set',exact:true}).click();
-  await expect(yearField).toHaveText('Not set');
-  await yearField.click();
+  await expect(page.getByRole('option',{name:'Not set',exact:true})).toHaveCount(0);
   await page.getByRole('option',{name:String(nextYear),exact:true}).click();
   const editStudent=page.getByRole('dialog',{name:'Edit student'});
   await expect(editStudent).toBeVisible();
@@ -151,6 +149,9 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const preferredName=page.getByLabel('Preferred first name (optional)',{exact:true});
   await preferredName.fill('Nickname');
   await expect(page.getByText('Displayed full name: Nickname Synthetic',{exact:true})).toBeVisible();
+  await expect(addStudent.getByRole('button',{name:'Add',exact:true})).toBeDisabled();
+  await addStudent.getByRole('combobox',{name:'Graduation year',exact:true}).click();
+  await page.getByRole('option',{name:String(nextYear),exact:true}).click();
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent.getByRole('alert')).toHaveText(/already belongs to a student/);
   await expect(addStudent.getByRole('alert')).toHaveAttribute('data-accent-color','red');

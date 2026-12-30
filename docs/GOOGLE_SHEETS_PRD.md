@@ -59,19 +59,20 @@ A workbook is shared only with approved readers/editors. Each season's **Roster*
 
 ### Roster (protected)
 
-Use the same student identity and roster fields approved for the school. Include school-issued Student ID as a literal text value (preserve leading zeros), First name, Last name, Preferred name (optional), Graduation year and Active/Inactive status. Use the same naming conventions as STARK. Export active students and inactive students with non-dismissed attendance in the current season. Omit inactive students without current-season attendance. Always include the student referenced by each published daily row.
+Use the same student identity and roster fields approved for the school. Include school-issued Student ID as a literal text value (preserve leading zeros), First name, Last name, Preferred name (optional), Graduation year and Active/Inactive status. Use the same naming conventions as STARK. Export active students and inactive students with non-dismissed attendance in the current season. Omit inactive students without current-season attendance. Always include the student referenced by each published daily row. The live roster and daily tabs include an opaque season-scoped STARK record key for joins, not the internal student UUID. A school ID can be reused; the report matches daily rows by this key rather than by school ID, so historical and new students never share totals. The sample fixture retains unique synthetic IDs and its existing tab layout.
 
 The roster is a current snapshot, not an editable roster master. Student names, IDs and status are updated from STARK at the next successful sync. Do not expose email accounts, internal audit records, tokens or unrelated student metadata.
 
 ### Daily hours (protected)
 
-One row per student per Central calendar meeting date, with the following minimal columns:
+One row per permanent student record per Central calendar meeting date, with the following minimal columns:
 
 | Column | Meaning |
 | --- | --- |
 | Student ID | Same text identifier as Roster, preserving leading zeros |
 | Date | Central meeting date; an actual spreadsheet date, displayed consistently |
 | Total hours | Numeric total credited hours for that student/date from STARK |
+| STARK record key | Opaque season-specific key linking the daily row to the correct roster record (live tabs) |
 
 Sum official credited durations in STARK using exact milliseconds, then convert to a numeric hours value without rounding individual sessions or daily values before aggregation. Display hours to two decimal places; the underlying value must retain sufficient precision so a Sheet range total agrees with Admin Attendance at the same displayed precision. Export no granular timestamps, session keys, raw scan data, kiosk details, separate review records or approval actors. If more detailed information is needed, use STARK Admin (individual session reporting remains a separate core feature).
 

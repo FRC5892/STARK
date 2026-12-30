@@ -137,6 +137,7 @@ test('kiosk scans sent to review are listed read-only for 14 days with their rea
       before:{externalId:String(BigInt('0x'+randomUUID().replaceAll('-','')))},after:{externalId:reassignedId}});
     await AttendanceSession.create({studentId:replacement.id,meetingDay:'2031-01-14',checkInAt:at('14','22:00'),openSlot:'open'});
     const reassigned=await request(reassignedId,at('14','23:50'),at('15','00:30'),'review_required','state_changed');
+    const retired=await request(reassignedId,at('15','00:01'),at('15','00:15'),'review_required','id_retired');
     // A later successful check-in creates the first provisional student for
     // the same ID. A creation audit is not an ID reassignment.
     const recoveredId=String(BigInt('0x'+randomUUID().replaceAll('-','')));
@@ -159,11 +160,11 @@ test('kiosk scans sent to review are listed read-only for 14 days with their rea
     const response=await fetch(base+'/scans');
     assert.equal(response.status,200);
     const list=await response.json();
-    assert.equal(list.total,5);
+    assert.equal(list.total,6);
     assert.equal(list.windowDays,14);
     assert.equal(list.hasMore,false);
-    assert.deepEqual(list.scans.map(scan=>scan.id),[closed,reassigned,stray,stale,recoveredScan]);
-    assert.deepEqual(list.scans[3],{id:stale,reason:'scan_time',kiosk:'Synthetic main kiosk',
+    assert.deepEqual(list.scans.map(scan=>scan.id),[closed,reassigned,stray,retired,stale,recoveredScan]);
+    assert.deepEqual(list.scans[4],{id:stale,reason:'scan_time',kiosk:'Synthetic main kiosk',
       capturedAt:at('14','23:50').toISOString(),receivedAt:at('15','00:10').toISOString(),
       attendedThatDay:true,studentName:'Sage Example'});
     // An ID with no roster record is shown to mentors in full, like other Pending rows.
@@ -173,8 +174,10 @@ test('kiosk scans sent to review are listed read-only for 14 days with their rea
     assert.equal(list.scans[1].attendedThatDay,null);
     assert.equal(list.scans[2].studentName,'Dismissed Sample');
     assert.equal(list.scans[2].attendedThatDay,false);
-    assert.equal(list.scans[4].studentName,'ID '+recoveredId);
-    assert.equal(list.scans[4].attendedThatDay,true);
+    assert.equal(list.scans[3].studentName,'ID '+reassignedId);
+    assert.equal(list.scans[3].attendedThatDay,null);
+    assert.equal(list.scans[5].studentName,'ID '+recoveredId);
+    assert.equal(list.scans[5].attendedThatDay,true);
     assert.equal((await fetch(base+'/scans?page=0')).status,400);
     // Read-only: no write route exists, and the permission check still applies.
     assert.equal((await fetch(base+'/scans',{method:'POST',headers:{origin:'https://stark.example.test'}})).status,404);

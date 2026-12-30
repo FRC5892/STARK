@@ -17,7 +17,7 @@ import { useMediaQuery } from './use-media-query.js';
 import './students.css';
 
 type StudentFields = {externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;active:boolean};
-type Student = StudentFields & {id:string;updatedAt:string};
+type Student = StudentFields & {id:string;updatedAt:string;idSlot?:string|null};
 type Draft = Omit<StudentFields,'firstName'|'lastName'|'preferredName'|'graduationYear'> & {firstName:string;lastName:string;preferredName:string;graduationYear:string};
 type Audit = {id:string;action:string;occurredAt:string;actor:string;before:StudentFields|null;after:StudentFields};
 const empty:Draft={externalId:'',firstName:'',lastName:'',preferredName:'',graduationYear:'',active:true};
@@ -25,7 +25,7 @@ const fields: [keyof StudentFields,string][]=[['externalId','Student ID'],['firs
 function toDraft(s:Student):Draft {
   return {externalId:s.externalId,firstName:s.firstName??'',lastName:s.lastName??'',preferredName:s.preferredName??'',graduationYear:s.graduationYear?.toString()??'',active:s.active};
 }
-const messages:Record<string,string>={duplicate_id:'That student ID already belongs to a student. Edit that student instead',stale_student:'This student’s details changed. Cancel and reload before editing again',provisional_id_locked:'Fill in the student’s details without changing the student ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your sign-in expired. Sign in again'};
+const messages:Record<string,string>={duplicate_id:'That student ID already belongs to a student. Edit that student instead',id_released:'Enter a different student ID before activating this student',stale_student:'This student’s details changed. Cancel and reload before editing again',provisional_id_locked:'Fill in the student’s details without changing the student ID',invalid_input:'Check the student ID, names and graduation year',forbidden:'You no longer have permission to manage students',not_authenticated:'Your sign-in expired. Sign in again'};
 
 export function StudentManagement({accountId}:{accountId:string}) {
   const queryClient=useQueryClient();
@@ -66,10 +66,10 @@ export function StudentManagement({accountId}:{accountId:string}) {
   }
   async function save(e:FormEvent) {
     e.preventDefault();
-    if(saving||isFetching||accessDenied)return;
+    if(saving||isFetching||accessDenied||!draft.graduationYear)return;
     setError('');setSaving(true);
     try {
-      const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:draft.graduationYear?Number(draft.graduationYear):null};
+      const payload={...draft,preferredName:draft.preferredName.trim()||null,graduationYear:Number(draft.graduationYear)};
       const editPayload={...payload,expectedUpdatedAt:editing?.updatedAt};
       // Wait for STARK to confirm the audit-backed write; do not apply optimistic edits.
       const {student}=await adminJson<{student:Student}>(editing?'/api/v1/admin/students/'+encodeURIComponent(editing.id):'/api/v1/admin/students',{method:editing?'PATCH':'POST',body:editing?editPayload:payload});
@@ -86,15 +86,15 @@ export function StudentManagement({accountId}:{accountId:string}) {
         disabled={saving||(key==='externalId'&&editing?.firstName===null)} autoComplete="off"/>;
   }
   const submitLabel=editing?(saving?'Saving…':'Save'):(saving?'Adding…':'Add');
-  const rosterForm = <AdminEvenControlForm onSubmit={save} beforeActions={error&&<AdminError>{error}</AdminError>}
-      actions={<AdminSubmitActions cancelDisabled={saving} onCancel={()=>open(undefined)} submitDisabled={saving||isFetching||accessDenied||(!dirty&&!!editing)}>{submitLabel}</AdminSubmitActions>}>
+  const rosterForm = <AdminEvenControlForm onSubmit={save} header={editing?.idSlot===null?<Text size="2">This student’s ID was reassigned. Enter a new ID to reactivate</Text>:undefined} beforeActions={error&&<AdminError>{error}</AdminError>}
+      actions={<AdminSubmitActions cancelDisabled={saving} onCancel={()=>open(undefined)} submitDisabled={saving||isFetching||accessDenied||!draft.graduationYear||(!dirty&&!!editing)}>{submitLabel}</AdminSubmitActions>}>
       {field('externalId')}
       {field('firstName')}
       {field('lastName')}
       <Flex direction="column">
         {field('preferredName')}
         <FormFieldHint>{draft.preferredName.trim()&&<small className="student-name-preview">Displayed full name: <strong>{name(draft)}</strong></small>}</FormFieldHint>
-        <FormGraduationYearField allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
+        <FormGraduationYearField required allowPast existingYears={[editing?.graduationYear,...students.map(s=>s.graduationYear)]} value={draft.graduationYear} disabled={saving} onValueChange={year=>setDraft(d=>({...d,graduationYear:year}))}/>
       </Flex>
       <AdminBinaryControl label="Student status" layout="field" onLabel="Active" offLabel="Inactive" checked={draft.active} disabled={saving} onCheckedChange={active=>setDraft(d=>({...d,active}))} />
     </AdminEvenControlForm>;
@@ -104,7 +104,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const identity=(s:Student)=><Flex direction="column" gap="1" minWidth="0">
     <Text weight="medium">{name(s)||"Details pending"}</Text>
     {s.preferredName&&s.preferredName!==s.firstName&&<Text size="2" color="gray">Official name: {s.firstName} {s.lastName}</Text>}
-    {compact&&<Text size="2" color="gray">ID: {s.externalId}{s.graduationYear?" · Class of "+s.graduationYear:""}</Text>}
+    {compact&&<Text size="2" color="gray">{s.idSlot===null?'Previous ID: ':'ID: '}{s.externalId}{s.graduationYear?" · Class of "+s.graduationYear:""}</Text>}
   </Flex>;
   const editButton=(s:Student)=><AdminEditButton target={(name(s)||"Details pending")+" ("+s.externalId+")"} disabled={saving||opening||accessDenied} onClick={()=>void openExisting(s)}/>;
   return <Grid asChild gap="6"><section className="students" data-reload-busy={saving} data-reload-dirty={dirty} aria-label="Student roster">
@@ -126,7 +126,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
           <Table.Header><Table.Row><Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Student ID</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Graduation year</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
           <Table.Body>{visible.map(s=><AdminTableRow key={s.id}>
             <Table.RowHeaderCell>{identity(s)}</Table.RowHeaderCell>
-            <Table.Cell>{s.externalId}</Table.Cell>
+            <Table.Cell>{s.externalId}{s.idSlot===null&&<Text as="div" size="1" color="gray">Previous ID</Text>}</Table.Cell>
             <Table.Cell>{s.graduationYear??"—"}</Table.Cell>
             <Table.Cell>{status(s)}</Table.Cell>
             <Table.Cell justify="end">{editButton(s)}</Table.Cell>

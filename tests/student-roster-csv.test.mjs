@@ -54,7 +54,16 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.equal((await call(root,{role:'mentor'})).status,200);
     assert.equal((await call(root+'/import/preview',{role:'admin',body:{csv},requestOrigin:'https://wrong.test'})).status,403);
     const provisional=await db.orm.public.Student.create({externalId:ids[1],firstName:null,lastName:null,preferredName:null,graduationYear:null,active:true});
-    const existing=await db.orm.public.Student.create({externalId:ids[2],firstName:'Existing',lastName:'Student',preferredName:null,graduationYear:null,active:false});
+    const existing=await db.orm.public.Student.create({externalId:ids[2],firstName:'Existing',lastName:'Student',preferredName:null,graduationYear:2028,active:false});
+    const missingYear=await admin('/import/preview',{csv:header+ids[0]+',Missing,Year,,,true\r\n'});
+    assert.equal(missingYear.value.rows[0].action,'invalid');
+    assert.match(missingYear.value.rows[0].detail,/required Graduation year/);
+    assert.equal((await admin('/import/confirm',{csv:header+ids[0]+',Missing,Year,,,true\r\n',revision:missingYear.value.revision,completeProvisional:true})).status,400);
+    assert.equal((await admin('/import/preview',{csv:'Student ID,First name,Last name\r\n'+ids[0]+',Missing,Year\r\n'})).status,400);
+    const form={externalId:ids[0],firstName:'Missing',lastName:'Year',preferredName:null,active:true};
+    assert.equal((await admin('',{...form,graduationYear:null})).status,400);
+    assert.equal((await admin('',form)).status,400);
+    assert.equal(await db.orm.public.Student.where({externalId:ids[0]}).first(),null);
     const preview=(await admin('/import/preview',{csv})).value;
     assert.deepEqual(preview.rows.map(r=>r.action),['add','complete','conflict']);
     assert.equal(await db.orm.public.Student.where({externalId:ids[0]}).first(),null);
@@ -82,8 +91,13 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.equal(updated.firstName,'Provisional');
     assert.equal((await db.orm.public.Student.where({id:existing.id}).first()).firstName,'Existing');
     assert.equal((await db.orm.public.StudentAudit.where({actorId:who.id}).all()).length,2);
+    const archived=await db.orm.public.Student.create({externalId:ids[0],idSlot:null,firstName:'Former',lastName:'Student',graduationYear:2020,active:false});
+    const oldEdit={externalId:ids[0],firstName:'Former',lastName:'Student',preferredName:null,graduationYear:2020,active:true,expectedUpdatedAt:archived.updatedAt.toISOString()};
+    assert.equal((await call(root+'/'+archived.id,{role:'admin',method:'PATCH',body:oldEdit})).value.error,'id_released');
+    assert.equal((await call(root+'/search',{role:'mentor',body:{search:ids[0],status:'all'}})).value.matched,2);
     const exported=await call(root+'/export.csv',{role:'admin',method:'POST'});
     assert.equal(exported.status,200);
+    assert.ok(!exported.value.includes('Former'));
     const audit=await db.orm.public.DataTransferAudit.where({actorId:who.id}).all();
     assert.ok(audit.some(a=>a.action==='ROSTER_CSV_EXPORT'));
     assert.equal(audit.filter(a=>a.action==='ROSTER_CSV_IMPORT').length,1);
@@ -122,8 +136,9 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     await new Promise(resolve=>server.close(resolve));
     try{
       for(const externalId of ids){
-        const student=await db.orm.public.Student.where({externalId}).first();
-        if(student){await db.orm.public.StudentAudit.where({studentId:student.id}).deleteAll();await db.orm.public.Student.where({id:student.id}).deleteFirst();}
+        for(const student of await db.orm.public.Student.where({externalId}).all()){
+          await db.orm.public.StudentAudit.where({studentId:student.id}).deleteAll();await db.orm.public.Student.where({id:student.id}).deleteFirst();
+        }
       }
       await db.orm.public.DataTransferAudit.where({actorId:who.id}).deleteAll();
       await db.orm.public.User.where({id:who.id}).deleteFirst();

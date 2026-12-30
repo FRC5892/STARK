@@ -1,0 +1,207 @@
+[
+  {
+    "id": "dropConstraint.students.students_external_id_key",
+    "label": "Drop constraint \"students_external_id_key\" on \"students\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "students_external_id_key",
+        "table": "students"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"students_external_id_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "students_external_id_key",
+          "public",
+          "\"public\".\"students\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"students_external_id_key\" on \"students\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop constraint \"students_external_id_key\"",
+        "sql": "ALTER TABLE \"public\".\"students\" DROP CONSTRAINT \"students_external_id_key\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"students_external_id_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "students_external_id_key",
+          "public",
+          "\"public\".\"students\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"students_external_id_key\" on \"students\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.students.id_slot",
+    "label": "Add column \"id_slot\" to \"students\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "id_slot",
+        "table": "students"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"id_slot\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "students",
+          "id_slot"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"id_slot\" on \"students\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"id_slot\"",
+        "sql": "ALTER TABLE \"public\".\"students\" ADD COLUMN \"id_slot\" text DEFAULT 'assigned'"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"id_slot\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "students",
+          "id_slot"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"id_slot\" on \"students\""
+        }
+      },
+      {
+        "description": "verify column \"id_slot\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "students",
+          "id_slot",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.students.students_id_assignment_fcc4e37e",
+    "label": "Add check constraint \"students_id_assignment_fcc4e37e\" on \"students\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "students_id_assignment_fcc4e37e",
+        "table": "students"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"students_id_assignment_fcc4e37e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "students_id_assignment_fcc4e37e",
+          "public",
+          "\"public\".\"students\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"students_id_assignment_fcc4e37e\" on \"students\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"students_id_assignment_fcc4e37e\"",
+        "sql": "ALTER TABLE \"public\".\"students\" ADD CONSTRAINT \"students_id_assignment_fcc4e37e\" CHECK ((id_slot IS NULL AND NOT active) OR (id_slot IS NOT NULL AND id_slot = 'assigned'))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"students_id_assignment_fcc4e37e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "students_id_assignment_fcc4e37e",
+          "public",
+          "\"public\".\"students\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.students.students_external_id_id_slot_key",
+    "label": "Add unique constraint on \"students\" (external_id, id_slot)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "students_external_id_id_slot_key",
+        "table": "students"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"students_external_id_id_slot_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "students_external_id_id_slot_key",
+          "public",
+          "\"public\".\"students\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"students_external_id_id_slot_key\" on \"students\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"students_external_id_id_slot_key\"",
+        "sql": "ALTER TABLE \"public\".\"students\" ADD CONSTRAINT \"students_external_id_id_slot_key\" UNIQUE (\"external_id\", \"id_slot\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"students_external_id_id_slot_key\" exists on (external_id, id_slot)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "students_external_id_id_slot_key",
+          "public",
+          "\"public\".\"students\"",
+          "u",
+          "[\"external_id\",\"id_slot\"]"
+        ]
+      }
+    ]
+  }
+]
