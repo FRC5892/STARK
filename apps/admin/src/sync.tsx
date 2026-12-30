@@ -150,7 +150,7 @@ function GoogleConfiguration(){
       {(!live||current)&&<AdminPrimaryButton size="3" disabled={!current||!sample||!serviceAccountEmail||config.isError||checking||sampleBusy}
         onClick={()=>requestConfirmation({title:sampleUnconfirmed?'Check sample sync':'Sync sample data',
           description:sampleUnconfirmed?'Check whether the previous sample completed. No cells will be written':
-            `Write 3 sample students and 2 daily totals to protected tabs in the saved disposable spreadsheet, and reuse the editable Sample Hours report and protected season lookup: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
+            `Sample sync is manual. Automatic daily sync is only for an activated season. Write 3 sample students and 2 daily totals to protected tabs in the saved disposable spreadsheet, and reuse the editable Sample Hours report and protected season lookup: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
           action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':live?'Sync sample':'Sync'}</AdminPrimaryButton>}
     </AdminCardActions>
     {review&&<AudienceReview selection={{kind:'draft',season:review,previous:live}} serviceAccountEmail={serviceAccountEmail??null} onChanged={liveChanged} onDismiss={()=>setReview(null)} restoreFocus={()=>activateTrigger.current}/>}

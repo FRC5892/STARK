@@ -140,6 +140,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expect(page.getByText('Sample data only. Real student sync is off')).toBeVisible();
   await sync.click();
   const publish=page.getByRole('dialog',{name:'Sync sample data'});
+  await expect(publish.getByText(/Sample sync is manual/)).toContainText('Automatic daily sync is only for an activated season');
   await expect(publish.getByText(/Read only - Sample roster/)).toBeVisible();
   await expect(publish.getByText(/No real student data/)).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync sample confirmation phone.png',animations:'disabled'});
@@ -300,7 +301,19 @@ test('school-approved live sync reviews exact audience before activation, and ke
   expect(activation).toBe(1);expect(manual).toBe(0);
   await expect(page.getByRole('region',{name:'Next season setup'})).toBeVisible();
   const sync=real.getByRole('button',{name:'Sync',exact:true});
-  await sync.click();await page.getByRole('dialog',{name:'Sync student data'}).getByRole('button',{name:'Sync',exact:true}).click();
+  await sync.click();
+  const publish=page.getByRole('dialog',{name:'Sync student data'});
+  for(const width of [320,951]){
+    await page.setViewportSize({width,height:844});
+    await expect(publish.getByText(/STARK syncs automatically each day after 1:15 AM Central/)).toContainText('immediate update');
+    await expect(publish.getByRole('button',{name:'Sync',exact:true})).toBeInViewport();
+    expect(await publish.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await publish.evaluate(el=>el.clientWidth));
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Live manual sync '+width+'.png',animations:'disabled'});
+  }
+  expect(manual).toBe(0);
+  await publish.getByRole('button',{name:'Cancel'}).click();
+  await expect(publish).toHaveCount(0);await expect(sync).toBeFocused();expect(manual).toBe(0);
+  await sync.click();await publish.getByRole('button',{name:'Sync',exact:true}).click();
   await expect(real.getByText('Check sync',{exact:true})).toBeVisible();
   await expect(real.getByRole('button',{name:'Pause'})).toBeDisabled();
   await sync.click();const check=page.getByRole('dialog',{name:'Check sync'});await expect(check).toContainText('without writing again');
