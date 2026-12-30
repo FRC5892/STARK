@@ -4,7 +4,6 @@ import { createAttendanceReviews } from './attendance-reviews.js';
 import { Router, type RequestHandler } from 'express';
 import session from 'express-session';
 import { rateLimit } from 'express-rate-limit';
-import { clientRateKey, clientRateValidation } from './client-rate-key.js';
 import connectPgSimple from 'connect-pg-simple';
 import passport from 'passport';
 import { Strategy as GoogleStrategy, type Profile } from 'passport-google-oauth20';
@@ -71,7 +70,6 @@ export function googleIdentityFromProfile(profile: Profile): GoogleIdentity | nu
   return { subject: profile.id, email, emailVerified: true, displayName: profile.displayName };
 }
 
-export const signInStartAggregateLimit=300;
 
 export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectionString: string, config: HumanAuthConfig) {
   const checked = configSchema.safeParse(config);
@@ -120,15 +118,11 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
     }
     next();
   });
-  // New OAuth starts have a bounded budget per client address, so one client
-  // cannot lock out every mentor. Callback verification has a separate
-  // session-scoped budget so unrelated starts cannot block a browser that
-  // already has a server-side OAuth state.
-  const startLimit=rateLimit({windowMs:60_000,limit:80,keyGenerator:req=>'human-oauth-start:'+clientRateKey(req),
-    validate:clientRateValidation,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'authentication_rate_limited'}});
-  // A generous aggregate ceiling still bounds session writes from many addresses.
-  const startAllLimit=rateLimit({windowMs:60_000,limit:signInStartAggregateLimit,keyGenerator:()=>'human-oauth-start-all',
-    validate:clientRateValidation,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'authentication_rate_limited'}});
+  // New OAuth starts have one shared public budget. Callback verification
+  // has a separate session-scoped budget so unrelated starts cannot block a
+  // browser that already has a server-side OAuth state.
+  const startLimit=rateLimit({windowMs:60_000,limit:80,keyGenerator:()=>'human-oauth-start',
+    standardHeaders:'draft-8',legacyHeaders:false,message:{error:'authentication_rate_limited'}});
   const callbackLimit=rateLimit({windowMs:60_000,limit:12,keyGenerator:req=>typeof req.session.rememberHumanSignIn==='boolean'?req.sessionID:'no-state',
     standardHeaders:'draft-8',legacyHeaders:false,message:{error:'authentication_rate_limited'}});
   router.use(['/auth','/admin'], session({
@@ -157,8 +151,8 @@ export function createHumanAuth(db: ReturnType<typeof createDatabase>, connectio
   };
   const redirectToGoogle = auth.authenticate('google', { scope: ['openid', 'email', 'profile'] });
   router.route('/auth/google')
-    .get(startLimit,startAllLimit,startGoogleSignIn, redirectToGoogle)
-    .post(startLimit,startAllLimit,startGoogleSignIn, redirectToGoogle);
+    .get(startLimit,startGoogleSignIn, redirectToGoogle)
+    .post(startLimit,startGoogleSignIn, redirectToGoogle);
   router.get('/auth/google/callback',callbackLimit,
     (req, res, next) => {
       // Carry the server-side preference through Passport's session rotation.

@@ -10,6 +10,9 @@ export const test=base.extend<{kioskClockFixture:void}>({
       await route.fulfill({json:{version:'local'},headers:{'x-stark-time':String(time)}});
     });
     await use();
+    // A clock probe can still be awaiting the page when the test ends. Let it
+    // finish quietly instead of failing an unrelated test on teardown.
+    await context.unrouteAll({behavior:'ignoreErrors'});
   },{auto:true}],
 });
 export {expect};
