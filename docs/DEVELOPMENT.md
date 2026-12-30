@@ -84,7 +84,7 @@ The integration suite requires a fresh disposable PostgreSQL database without ex
 
 ## Human OAuth and session testing
 
-Compose alone supplies the database and port, not OAuth variables. The host Node app uses all five settings in .env.example or none. Local sign-in must use `http://localhost:3000`. Use verified Gmail or Google Workspace identities; external-email Google accounts are rejected.
+Compose alone supplies the database and port, not OAuth variables. The host Node app uses all five human-auth settings in .env.example or none. The optional Sheets key is separate and only for a disposable test workbook; leave it disabled for ordinary tests. Local sign-in must use `http://localhost:3000`. Use verified Gmail or Google Workspace identities; external-email Google accounts are rejected.
 
 Sessions use signed HttpOnly, SameSite=Lax cookies and a migrated PostgreSQL store. They last 24 hours by default or seven days with **Keep me signed in**; activity doesn't extend the deadline. Production cookies are Secure. The app does not persist provider tokens or create session tables automatically.
 
@@ -94,10 +94,12 @@ Integration tests simulate Google token and userinfo responses to verify PKCE, s
 
 1. Open `/kiosk/` on the target browser and generate its pairing code.
 2. In Admin as System Admin, open Settings → Kiosks → ⋮ → Add kiosk. Enter the code and device name.
-3. The original browser claims approval and shows Standby; use **Check approval** if needed.
-4. Open Edit, turn on Kiosk status (Active), save and confirm Activate. The kiosk becomes Active. Use Refresh status and roster or wait for its automatic status check.
+3. The original browser claims approval and shows **Disabled**; use **Check approval** if needed.
+4. Open Edit, turn on Kiosk status (Active), save and confirm Activate. The kiosk becomes **Active** in the full-stack sandbox with official attendance enabled. Without that local flag, it shows **Check-in closed**. Use Refresh or wait for the automatic status check.
 5. Register another device the same way. Active kiosks can coexist without switching in Admin. Edit also allows renaming, disabling or revoking a device; revocation requires pairing again.
 
-Test mode is isolated from official attendance. See [local attendance flags](DEPLOYMENT.md#classroom-kiosk-roster) for a disposable regular-attendance rehearsal. Physical scanner, keypad, reconnect and browser credential persistence checks remain [pilot acceptance steps](PILOT_CHECKLIST.md).
+Test mode is isolated from official attendance, and works independently of kiosk activation. Test barcodes are the two longer scanner-only samples; enter an invented seven-digit ID for manual tests. Confirm the seven digit boxes, identity review, name-first receipt, numeric hours and missed-checkout reminder in the appropriate mode. See [local attendance flags](DEPLOYMENT.md#classroom-kiosk-roster) for a disposable regular-attendance rehearsal. Physical scanner, keypad, reconnect and browser credential persistence checks remain [pilot acceptance steps](PILOT_CHECKLIST.md).
+
+For reproducible documentation previews, set `STARK_PREVIEW_DIR` to a local directory and run the relevant Playwright specs on the current build using synthetic fixtures. Only commit screenshots that represent the current UI; never capture real accounts, student records or keys.
 
 CI checks tracked files for high-confidence credential patterns and fails on high or critical npm vulnerability advisories. Keep service-account JSON, private keys and all student exports outside the repository and Docker context; use the approved secret store. The scan is a safeguard, not proof that every credential format is detected.

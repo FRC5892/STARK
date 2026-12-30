@@ -1,7 +1,7 @@
 # STARK product requirements
 
 **Student Time and Attendance Record Keeping (STARK)**  
-Version 2.4 · December 27, 2026
+Version 2.5 · December 29, 2026
 
 This document describes the product, agreed rules and remaining work. For the current implementation, see [Architecture](ARCHITECTURE.md). For launch checks, see the [pilot checklist](PILOT_CHECKLIST.md). The [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) covers the separate integration project.
 
@@ -18,7 +18,7 @@ Students scan a school ID or enter their seven-digit student ID at a paired kios
 - Let students scan and move on quickly, including long lines at the start of meetings.
 - Use existing school IDs and keyboard-emulating barcode scanners; support numeric keypad entry.
 - Keep the kiosk installation and ongoing maintenance simple.
-- Let mentors manage the roster, review exceptions and export reliable hours without a desktop computer.
+- Let mentors manage the roster, review exceptions and inspect reliable hours without a desktop computer; reserve bulk CSV transfers for System Admins.
 - Preserve the original attendance and approval history.
 - Keep student information private. A public code repository does not make attendance data public.
 
@@ -28,7 +28,7 @@ Students scan a school ID or enter their seven-digit student ID at a paired kios
 | --- | --- |
 | Student | Checks in or out at a paired kiosk; completes temporary enrollment on a phone. No account required. |
 | Mentor | Manages students and enrollment, pending checkouts, audits and hours reports. |
-| System Admin | All mentor access, plus users, kiosk setup, technical settings and security records. |
+| System Admin | All mentor access, plus users, kiosk setup, security records and Settings → Sync (CSV transfers and Google Sheets). |
 | Kiosk | Paired browser credential; active devices read the live roster and submit attendance when enabled. |
 | School administrator | [School-approved shared reporting Sheet](GOOGLE_SHEETS_PRD.md); no STARK account needed for that view. |
 
@@ -41,17 +41,18 @@ The repository implements the following workflows:
 - Google sign-in, Mentor and System Admin roles, user management and access audit.
 - Student roster, CSV preview/import/export, temporary QR enrollment and enrollment review.
 - Paired kiosks, independent activation, isolated Test mode, barcode and keypad attendance, and current-day presence.
-- Prior-day missing-checkout approvals/dismissals with audit.
+- Prior-day missing-checkout approvals/dismissals with audit, checkout reminders, and read-only Scans not recorded.
 - Attendance: Total hours by date range with hour filters, By day with a calendar marking attendance dates, individual attendance history, and System Admin-only CSV export.
 - **Decision, December 29, 2026:** The Hours CSV includes a Student ID column (right after Student) with every student's full seven-digit ID as text, so same-named students can be told apart and the file matched back to the roster or school records. It stays System Admin-only, like the roster export, which already contains full IDs.
+- One-way, audience-verified Google Sheets publication: seasonal roster and daily hours, editable date-range report, stable sample tabs, activation, pause/resume, rollover and scheduled/manual sync. See the [separate PRD](GOOGLE_SHEETS_PRD.md); real publication remains off until school approval.
 
-The regular attendance path is available for local testing. The standard hosted build still gates official attendance and live classroom roster access; Test mode is available independently. The hosted attendance launch is a separate release decision, after hardware and school-network acceptance. This distinction matters: pairing or a green Active badge does not mean official attendance is enabled.
+The regular attendance path is available for local testing. The standard hosted build still gates official attendance and live classroom roster access; Test mode is available independently. The hosted attendance launch is a separate release decision, after hardware and school-network acceptance. This distinction matters: pairing or the green Active badge in Admin does not mean official attendance is enabled.
 
 Admin and Enrollment are mobile-first with light/dark themes; Kiosk uses a high-contrast dark theme. Use shared Radix components and responsive layouts. No special kiosk application installation.
 
 ## Out of scope / later enhancements
 
-- Direct Google Sheets roster intake, workbook switching and advanced reporting inside STARK; custom reporting remains in [Google Sheets](GOOGLE_SHEETS_PRD.md).
+- Direct Google Sheets roster intake, replacing/disconnecting an active workbook, and advanced reporting inside STARK; custom reporting remains in [Google Sheets](GOOGLE_SHEETS_PRD.md).
 - Team-generated IDs, bulk roster changes and school information-system integration. Current students generally have school-issued IDs.
 - General attendance corrections, forgotten check-in entry and changes to completed attendance or previous review decisions (see §7).
 - Student accounts, public attendance reporting, public QR/mobile attendance, new offline scans and a full offline sync engine.
@@ -80,17 +81,17 @@ A meeting is one calendar day in the team timezone (`America/Chicago`). A studen
 - Use USB HID keyboard scanners with an Enter suffix. Keep IDs as strings so leading zeros survive. No camera, webcam, special driver or custom keypad.
 - After entering the setup URL, a local numeric keypad should be enough. In manual entry, Enter reviews then confirms, minus erases a digit, multiply or decimal cancels; plus reloads. Touch and regular keyboards also work. Do not let held Enter or an ambiguous scanner frame accidentally confirm an entry.
 - A successful scan needs no acknowledgement button. With durable recovery storage, keep accepting the next student's scan while previous requests are processed. Without it, wait for the current server receipt before accepting another scan.
-- Show large, obvious success feedback: green Checked In from the top, red Checked Out from the bottom. Include the student's displayed name or masked ID, not a full unknown ID. A newer scan can replace the feedback; it clears after three seconds. Respect reduced motion.
-- **Decision, December 29, 2026:** Student IDs are always exactly seven digits. Reject any other length, including an ID that lost a leading zero in a spreadsheet, at the kiosk (before any server request), on the server, in roster CSV import, in enrollment and in Admin edits. Keypad review shows only the name or masked ID; it does not say whether an ID is on the roster, because that would disclose roster membership. The two printed sample badges stay longer than seven digits so they can never match a student; they work only in Test mode and the legacy synthetic pilot.
+- Show large, obvious success feedback: green Checked in from the top, red Checked out from the bottom. Put the student's displayed name or masked ID first in the largest and boldest type, followed by the outcome; never show a full unknown ID. A newer scan can replace the feedback; it clears after three seconds. Respect reduced motion.
+- **Decision, December 29, 2026:** Student IDs are always exactly seven digits. Reject any other length, including an ID that lost a leading zero in a spreadsheet, at the kiosk (before any server request), on the server, in roster CSV import and for submitted enrollment and Admin edits. The Admin/enrollment text fields limit entry to seven characters; oversized pasted values can be truncated by the browser. Rejecting the whole paste there remains a separate validation fix (the kiosk already rejects it). Compare pasted IDs with their source until that fix lands. Keypad review shows only the name or masked ID; it does not say whether an ID is on the roster, because that would disclose roster membership. The two printed sample badges stay longer than seven digits so they can never match a student; they work only in Test mode and the legacy synthetic pilot.
 - A valid unknown ID can create a provisional student record with no name in official attendance. The same ID can check out. Mentors can reconcile the record later. Do not silently reactivate inactive students.
 - Use the same keypad identity review and confirmation in Test mode and official attendance. Show a known name or masked ID; do not ask the student to choose or predict check-in versus checkout. The server determines the action exactly as a barcode scan does at commit, with the same duplicate and freshness checks. A cancelled or unconfirmed entry must never record attendance.
 - Show current checked-in count and today's participation. Fill roster columns down before wrapping into a new column; keep the scan control and counts together. Never show rankings, comparative hours or student records beyond the current-day roster.
 
 ## Individual checkout progress
 
-After a server-confirmed checkout, show only that student's credited total for the current Central meeting day, including earlier completed sessions that day. Label it Hours today (Test hours today in isolated Test mode). A new scan replaces the transient display.
+After a server-confirmed checkout, show only that student's credited total for the current Central meeting day, including earlier completed sessions that day. Label it Hours today (Test hours today in isolated Test mode), with the numeric amount bolder than the label. A new scan replaces the transient display.
 
-**Decision, December 29, 2026:** If the student still has a check-in from an earlier Central meeting day waiting for review, the checkout display adds one line, for example "Dec 22 · Checkout missed". With several, it names the most recent day. The line does not mention mentors. Check-in shows nothing extra. Test mode never shows it.
+**Decision, December 29, 2026:** If the student still has a check-in from an earlier Central meeting day waiting for review, the checkout display adds one line, for example "Dec 22 · Checkout missed". With several, it names the most recent day. Use the compact date-first reminder without a trailing period; it should remain on one line at normal phone widths. Check-in shows nothing extra. Test mode never shows it.
 
 Never show targets, eligibility status, rankings or a public progress lookup. Custom reporting periods and targets belong in Google Sheets.
 
@@ -115,13 +116,13 @@ Use the same kiosk URL, bundle, pairing, permissions and recovery flow on the Pi
 Attendance is online-only. A previously loaded kiosk can recover its cached shell offline. Check the actual API response, not just the browser's network indicator. Captive-portal HTML and unexpected redirects are not success.
 
 - Reject new scans while offline. If a submitted request is unconfirmed, preserve its UUID and immutable payload in IndexedDB or localStorage when available. Show uncertainty until the server confirms or rejects it. **Browser storage is a resilience layer, not a requirement for online attendance.** If both durable stores are unavailable or fail, keep the current request in memory and accept only one scan at a time, waiting for a server receipt before accepting the next. Retry the same UUID while the page is open, automatically with backoff as well as from the Retry button; a reload or crash can lose an unconfirmed memory-only request, so warn the operator and defer automatic reloads. Never accept new scans offline or indicate success without a server-confirmed receipt. Warn a mentor if earlier saved requests are inaccessible, without blocking unrelated online attendance.
-- Never drop a scan silently. While attendance is showing but the kiosk cannot accept a new scan (offline, an earlier scan still unconfirmed, or one-at-a-time mode waiting for a receipt), each scanner read or keypad digit shows "Scan not recorded · Try again" for 5 seconds, as the only message on screen (saved-scan warnings and Retry return afterward; the kiosk retries the saved scan by itself). The scan is not saved or sent. A repeat read of a badge whose scan is already queued is ignored, so a held badge doesn't toggle.
+- Never drop a scan silently. While attendance is showing but the kiosk cannot accept a new scan (offline, an earlier scan still unconfirmed, or one-at-a-time mode waiting for a receipt), each scanner read or keypad digit shows "Scan not recorded · Try again" for 5 seconds, as the only message on screen (saved-scan warnings and Retry return afterward; the kiosk retries the saved scan by itself). The scan is not saved or sent. An immediate repeat read of an already queued badge is ignored. If its request is still unresolved after five seconds or connection/time confirmation fails, show "Waiting for confirmation" instead of enqueueing another toggle. The queue accepts at most 32 pending/reserved scans; when full, ask the student to wait for saved scans.
 - Recover pending requests across supported reloads and reconnects; preserve original device/activation identifiers and timestamps. Never silently retry a request under a new credential or activation.
 - Do not rely on the kiosk device clock. Stamp scan capture times and judge server-issued expiries with the server's time, estimated from ordinary kiosk API responses, so a Pi without clock sync does not send valid scans to review. See [Architecture](ARCHITECTURE.md#kiosk-clock).
-- Serialize unresolved requests for a student, allow independent students to proceed and never let a late response replace newer feedback.
-- Label stale presence as stale and clear sensitive display after confirmed revocation.
+- Serialize requests and prevent a second outstanding toggle for the same student. With durable storage, other students can queue; show confirmed receipts in order and suppress outdated rejection feedback. A refused scan takes precedence over an earlier receipt. Never show a result from a device or mode the screen has left.
+- Clear the current-day roster when hidden, offline or authorization ends; refetch when the scope and connection are verified.
 
-## Proposed kiosk defaults
+## Kiosk defaults
 
 Current implementation:
 
@@ -211,17 +212,17 @@ Mentors open named sessions (1–24 hours, default 24), share a QR or URL, repla
 - Students contains Roster (default) and Enrollment sub-tabs. Enrollment has session counts and closing dates, Add session first and History last in the operations menu, and shared creation, sharing and review dialogs. The Enrollment badge shows pending reviews even after a session closes; reviews remain independent of open sessions. Hide the Needs review section when no reviews are pending.
 - Offer copy, PNG download and native Share where available. Enrollment is separate from attendance and cannot submit scans or return hours.
 
-## Admin dashboard
+## Admin navigation and reporting
 
-Attendance, Pending and Students are primary tabs. System Admins also have Settings, with Users, Kiosks and Sync. The visible tab is preserved on reload. Persist non-sensitive Attendance dates, sorting and hour ranges and Student status/sort preferences per account. Keep student search text in the browser session only and clear it when access ends or identity/role changes. Mask student IDs in paged list views; load the complete detail only when an authorized mentor opens an individual student. Lock private Admin content after 15 minutes without identity verification. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
+Attendance, Pending and Students are primary tabs. System Admins also have Settings, with Users, Kiosks and Sync. The visible tab is preserved on reload. Persist non-sensitive Attendance dates, sorting and hour ranges and Student status/sort preferences per account. Keep student search text in the browser session only and clear it when access ends or identity/role changes. Mask student IDs in paged list views; load the complete detail only when an authorized mentor opens an individual student. Lock and clear private Admin content after 15 minutes without identity verification, including saved student searches. Use the global header reload rather than separate tab refresh actions. Put Add student, Add session, Add user and Add kiosk first in their respective operations menus; History remains last where available.
 
 Day-to-day roster work, enrollment, missed-checkout review and reporting are covered. The Attendance card and table row offer History for the applied date range: paged sessions, Central check-in/out times, exact credited totals rounded only for display, and status (including zero-credit missed or dismissed sessions). This is read-only. A separate presence dashboard is not planned: the Attendance By day view answers who attended a selected Central calendar day and who is still checked in today. It defaults to today on first use, remembers the last selected date per account, and has a Today shortcut beside the date picker. Calendar dates with non-dismissed attendance are highlighted, including zero-credit records awaiting review. Show one row per attendee/day, exact credited total, session count, and current check-in, missed-checkout or completed status; show full-day attendee and checked-in counts across pages. Absent students are not listed: STARK does not track expected attendance. Total hours retains its independent date range and filters.
 
-## Google Sheets integration (planned)
+## Google Sheets integration (implemented; activation pending)
 
-STARK is authoritative. Publish the approved roster and daily credited hours (including zero-credit attendance days) to a protected school-owned workbook for the current robotics season once per day, with an on-demand sync. Staff can calculate date-range totals in an editable report tab without changing STARK. No granular check-in/checkout records or detailed logs in the Sheet. Reuse the approved workbook with new protected roster and daily-hours tabs per season by default; archive prior tabs and allow selecting a new approved workbook. Staff reports select the season and date range. Direct Sheets import is deferred; staff can download a roster intake CSV for reviewed import.
+STARK is authoritative. Publish the approved roster and daily credited hours (including zero-credit attendance days) to a protected school-owned workbook for the current robotics season once per day, with an on-demand sync. Staff can calculate date-range totals in an editable report tab without changing STARK. No granular check-in/checkout records or detailed logs in the Sheet. Reuse the approved workbook with new protected roster and daily-hours tabs per season by default; freeze prior tabs. Initial setup can select an approved workbook; moving an active connection to another workbook is deferred. Staff reports select the season and date range. Direct Sheets import is deferred; staff can download a roster intake CSV for reviewed import.
 
-See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, privacy and recovery requirements. The foundation adds Settings → Sync, centralizes CSV import/export and restricts bulk transfers and Google controls to System Admins at both UI and API boundaries. Mentors keep normal roster, enrollment, review and Attendance access. Save a draft workbook and season in Sync; test read and write access with a temporary synthetic tab. The one-way publisher and daily trigger are implemented; actual student publication requires explicitly approved school workbook access, and automatic trigger verification is a launch-readiness check.
+See the separate [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the full scope, data contract, configuration, authorization, refresh, privacy and recovery requirements. Settings → Sync centralizes CSV import/export and restricts bulk transfers and Google controls to System Admins at both UI and API boundaries. Mentors keep normal roster, enrollment, review and Attendance access. Save a draft workbook and season in Sync; test read and write access with a temporary synthetic tab. The one-way publisher and daily trigger are implemented; actual student publication requires explicitly approved school workbook access. A scheduled production invocation succeeded on December 29, with real publication off; verify the first actual approved publication and daily refresh separately.
 
 ### Secure access for integrations
 
@@ -287,7 +288,7 @@ Pair using a single-use temporary code, valid for ten minutes and bound to the i
 
 Issue a random persistent Secure, HttpOnly, SameSite cookie and store only a verifier on the server. Validate access and origin on each protected operation. Revoke immediately on the next request; no scheduled token expiry is required. Restart/reload preserves pairing if the browser retains its cookie.
 
-The Kiosks list shows Active/Disabled/Revoked status, name, registration and last-seen times. Edit enables/disables, renames or revokes; Test mode remains an independent inline control. The kiosk shows its own connection and activation state (including waiting for enablement), using text, not color alone. Credentials prove possession, not physical location. No GPS, hardware certificates or IP restrictions are required.
+The Kiosks list shows Active/Disabled/Revoked status, name, last-seen (under the name), registration and activation times. Edit enables/disables, renames or revokes; Test mode remains an independent inline control. The kiosk shows its own connection and activation state (including waiting for enablement), using text, not color alone. Credentials prove possession, not physical location. No GPS, hardware certificates or IP restrictions are required.
 
 # 12. Non-functional requirements
 
@@ -298,13 +299,14 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 - Support at least 100 active students. Usually one kiosk is enough.
 - Keep server-side attendance transactions consistent and idempotent, with no kiosk-side software maintenance.
 
-# 13. Open decisions / items to confirm during implementation
+# 13. Remaining pre-launch and deferred work
 
-- Complete local end-to-end rehearsal of enrollment, check-in/out, Pending and Hours before releasing official hosted attendance. Verify shared identity confirmation and barcode-equivalent action determination in both modes.
+- Automated unit, database, browser and full-stack checks are implemented and green at the December 29 baseline. Complete the hands-on synthetic rehearsal in the pilot checklist before official hosted attendance. Verify identity confirmation and barcode-equivalent action determination in both modes.
 - Validate network access at school, Google OAuth and handheld scanner/keypad on the actual Pi. The school network is not currently available for acceptance.
 - Confirm roster import source and retention/access policy; start fresh with no historical attendance migration. Old attendance import requires separate reconciliation if ever needed.
-- Test backup restore, deployment, device failover and revoked-device request recovery. Full stale-request review is deferred pending evidence; Pending shows these scans read-only and they earn no hours (decided December 29, 2026; see §7). Use pilot evidence to decide whether any should become creditable later.
+- A disposable PostgreSQL restore was rehearsed December 25; verify hosted recovery ownership, retention, and the agreed independent backup procedure. Deployment readiness is checked each release. Complete physical failover and revoked-device request recovery. Full stale-request review is deferred pending evidence; Pending shows these scans read-only and they earn no hours (decided December 29, 2026; see §7). Use pilot evidence to decide whether any should become creditable later.
 - Reporting periods and targets belong in Google Sheets. See the [Google Sheets sync PRD](GOOGLE_SHEETS_PRD.md) for the integration's open decisions and school approval gates.
+- Reject oversized pasted IDs in Admin and enrollment rather than letting the browser silently truncate them; the kiosk path already rejects oversized input.
 - General attendance corrections remain deferred pending a specific operational need.
 
 # 14. Phased delivery plan
@@ -316,15 +318,15 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 | Enrollment | Temporary sessions, review, sharing and audit implemented. |
 | Attendance administration | Pending decisions, Attendance subtabs, history and CSV implemented. |
 | Pilot and official launch | Hardware, school-network, restoration and local end-to-end acceptance remain. |
-| Later reporting and integration | [Google Sheets sync](GOOGLE_SHEETS_PRD.md), personal checkout hours implemented; targets and custom reports stay in Sheets. |
+| Reporting and integration | Personal checkout hours, missed-checkout reminder, one-way [Google Sheets sync](GOOGLE_SHEETS_PRD.md) and daily trigger implemented; school approval and real-data publication pending. Targets and custom reports stay in Sheets. |
 
 # 15. Acceptance criteria
 
 Use synthetic records and an isolated database unless the school explicitly approves live testing. Record results in the [pilot checklist](PILOT_CHECKLIST.md).
 
 - Scan a known or valid new ID and check out the same ID. Show a masked ID until identified; inactive IDs cannot start new sessions. Add roster details without losing attendance.
-- Enter a seven-digit ID with keypad only in a full-screen modal with seven digit boxes; review then confirm; cancellation or expiry cannot create attendance. A wrong-length ID shows "ID must be 7 digits · Try again" and sends nothing; a wrong-length scan shows "Badge not recognized · Try again". Roster CSV rows, enrollment submissions and Admin edits with another length are rejected. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
-- Verify alternating sessions, duplicate rejection, prior-day warning and new-day check-in.
+- Enter a seven-digit ID with keypad only in a full-screen modal with seven digit boxes; review then confirm; cancellation or expiry cannot create attendance. A wrong-length ID shows "ID must be 7 digits · Try again" and sends nothing; a wrong-length scan shows "Badge not recognized · Try again". Roster CSV rows and submitted enrollment/Admin values with another length are rejected. Whole-value rejection of oversized paste in Admin/enrollment remains a separate fix. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
+- Verify alternating sessions, duplicate rejection, new-day check-in with no extra warning, and a compact prior-day missed-checkout reminder only at the next official checkout (newest unresolved day, cleared after review, never in Test mode).
 - Confirm the keypad review reveals no roster status beyond the name it shows: unknown, unnamed and inactive IDs return the same response and the same size confirmation.
 - Review one or many prior-day open sessions; dismiss a stray scan; preserve the original event and decision audit. Confirm no check-in earns no hours and there is no general amendment path.
 - Verify elapsed and approved totals, current-day pending exclusion, dismissed participation exclusion, inclusive Central dates, zero-hour active students and all-page CSV export. The Hours CSV has a Student ID column after Student with each student's full seven-digit ID, leading zeros kept in the file. Verify By day groups repeat sessions by student/date, marks actual attendance days only, reports current checked-in and prior missed status, shows zero-hour attendees, preserves per-day counts across pages, and returns the selected day to History.
@@ -359,7 +361,7 @@ Separate entry bundles, system fonts, lightweight assets and a kiosk-scoped cach
 
 ## Connectivity and offline behavior
 
-Actual API reachability and machine readiness determine service availability. Keep the last presence snapshot clearly stale, display pending requests and retry on reconnect. No new offline attendance, admin edits or enrollment. Preserve original request IDs.
+Actual API reachability and machine readiness determine service availability. Clear presence on hide, offline or authorization loss; display pending requests and retry on reconnect. No new offline attendance, admin edits or enrollment. Preserve original request IDs.
 
 ## Proposed performance acceptance targets
 
