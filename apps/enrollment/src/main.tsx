@@ -2,8 +2,9 @@ import { StarkRadixTheme } from '../../../packages/shared/ui/stark-radix-theme.j
 import { StarkPageTitle } from '../../../packages/shared/ui/brand-components.js';
 import {useEffect,useState,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
+import {Button} from '@radix-ui/themes';
 import '@radix-ui/themes/styles.css';
-import {FormErrorText,FormEvenControlForm,FormPrimaryButton,FormGraduationYearField,FormSecondaryButton} from '../../../packages/shared/ui/radix-form.js';
+import {FormErrorText,FormEvenControlForm,FormPrimaryButton,FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {appFetch} from '../../../packages/shared/src/browser-update.js';
 import {EnrollmentIdentityTextField,studentIdentityFields} from '../../../packages/shared/ui/student-fields.js';
 import './style.css';
@@ -79,7 +80,7 @@ function Enrollment(){
       {screen==='loading'?<p role="status">Checking enrollment link…</p>:
       screen==='closed'?<><h2>You need an enrollment link</h2><p>Ask a mentor for a new link</p></>:
       screen==='unavailable'?<><h2>Can’t open enrollment</h2><p>Check your connection and try again</p>
-        <FormSecondaryButton size="3" onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</FormSecondaryButton></>:
+        <Button size="3" variant="soft" color="gray" onClick={()=>{setScreen('loading');setRecheck(n=>n+1);}}>Retry</Button></>:
       screen==='sent'?<><h2 tabIndex={-1} ref={node=>node?.focus()}>Enrollment received</h2>
         <p>A mentor will review new students and changed details. You still need to check in at a kiosk</p></>:
       <><h2>{session?.name}</h2><p>Enter your details for the team roster</p>

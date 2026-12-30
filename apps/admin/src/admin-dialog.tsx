@@ -1,6 +1,6 @@
 import { Box, Dialog, Flex, Theme } from '@radix-ui/themes';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AdminButton, AdminCloseButton, AdminDangerButton, AdminFormActions, AdminLargeActions, AdminPrimaryButton, adminFormSectionGap } from './admin-controls.js';
+import { AdminButton, AdminCloseButton, AdminFormActions, AdminLargeActions, AdminPrimaryButton, adminFormSectionGap } from './admin-controls.js';
 
 // Mobile Safari can preserve the layout viewport when the keyboard opens,
 // and can report stale VisualViewport dimensions during a fold/resize.
@@ -110,7 +110,7 @@ export function AdminConfirmationDialog({id,confirmation,onDismiss,busy=false}:{
   return <AdminDialog id={id} title={confirmation.title} description={confirmation.description} onDismiss={onDismiss}>
     <AdminFormActions>
       <AdminButton onClick={onDismiss}>Cancel</AdminButton>
-      {confirmation.danger?<AdminDangerButton disabled={busy} onClick={confirm}>{confirmation.action}</AdminDangerButton>:
+      {confirmation.danger?<AdminButton color="red" variant="solid" disabled={busy} onClick={confirm}>{confirmation.action}</AdminButton>:
         <AdminPrimaryButton disabled={busy} onClick={confirm}>{confirmation.action}</AdminPrimaryButton>}
     </AdminFormActions>
   </AdminDialog>;

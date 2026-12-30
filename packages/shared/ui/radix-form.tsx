@@ -100,10 +100,6 @@ export function FormPrimaryButton({type='button',...props}:ComponentProps<typeof
   return <Button {...props} type={type} variant="solid" color="orange" highContrast={false} data-brand-primary />;
 }
 
-export function FormSecondaryButton({type='button',...props}:ComponentProps<typeof Button>) {
-  return <Button {...props} type={type} variant="soft" color="gray"/>;
-}
-
 export function FormErrorText(props:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'|'m'>) {
   return <Text {...props} as="p" role="alert" color="red" highContrast/>;
 }

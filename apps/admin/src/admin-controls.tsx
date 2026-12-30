@@ -6,7 +6,6 @@ import { adminFailure } from './admin-api.js';
 import { FormErrorText, FormPrimaryButton, FormEvenControlForm, FormEvenControlPanel, FormWrapText, formSectionGap, formControlHeight } from '../../../packages/shared/ui/radix-form.js';
 
 export { FormTextField as AdminTextField, FormSelectField as AdminSelectField, FormWrapText as AdminWrapText } from '../../../packages/shared/ui/radix-form.js';
-
 // Record lists switch between phone cards and tables at these widths.
 export const useCompactRecords=()=>useMediaQuery('(max-width: 699px)');
 export const useWideRecords=()=>useMediaQuery('(min-width: 900px)');
@@ -98,10 +97,7 @@ const statusBadgeProps={
   revoked:{label:'Revoked',color:'red',variant:'outline'},
 } as const;
 
-// Status and state pills share the full radius; callers choose the color.
-export function AdminBadge(props:Omit<ComponentProps<typeof Badge>,'radius'>) {
-  return <Badge {...props} radius="full"/>;
-}
+export const AdminBadge=(props:Omit<ComponentProps<typeof Badge>,'radius'>)=><Badge {...props} radius="full"/>;
 
 export function AdminStatusBadge({state}:{state:keyof typeof statusBadgeProps}) {
   const {label,...props}=statusBadgeProps[state];
@@ -136,11 +132,6 @@ export function AdminButton({type='button',variant,color,highContrast,size,...pr
   const defaultSize=useContext(AdminActionSizeContext);
   return <Button {...props} size={size??defaultSize} type={type} variant={variant??(type==='submit'?'solid':'soft')}
     color={color??(type==='submit'?'orange':'gray')} highContrast={highContrast??(type==='submit')}/>;
-}
-
-// Confirm a destructive action, after the user chose it.
-export function AdminDangerButton(props:Omit<ComponentProps<typeof Button>,'color'|'variant'>) {
-  return <AdminButton {...props} color="red" variant="solid"/>;
 }
 
 export function AdminPrimaryButton({size,...props}:ComponentProps<typeof Button>) {
@@ -235,87 +226,56 @@ export function AdminError({page=false,className,...props}:Pick<ComponentProps<t
     m={page?"0":undefined} {...props}/>;
 }
 
-// Runs one write at a time and keeps its plain-English failure next to the
-// area (add, edit or list) that started it.
+// One write at a time; its error shows beside the area (add, edit, list) that started it.
 export function useAdminAction<Area extends string>(initialArea:Area,messages:Record<string,string>,fallback:string) {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [area,setArea]=useState<Area>(initialArea);
   async function run(action:()=>Promise<void>,nextArea:Area=initialArea) {
     setArea(nextArea);setBusy(true);setError('');
-    try{await action();}
-    catch(cause){setError(adminFailure(cause,messages,fallback));}
-    finally{setBusy(false);}
+    try{await action();}catch(cause){setError(adminFailure(cause,messages,fallback));}finally{setBusy(false);}
   }
   const feedback=(target:Area,page=false)=>area===target&&error?<AdminError page={page}>{error}</AdminError>:null;
   return {busy,error,setError,area,run,feedback};
 }
-
-// A failed load with a safe retry.
 export function AdminRetryError({children,page=false,onRetry}:{children:ReactNode;page?:boolean;onRetry:()=>void}) {
-  return <Flex direction="column" gap="2" align="start">
-    <AdminError page={page}>{children}</AdminError>
-    <AdminButton onClick={onRetry}>Retry</AdminButton>
-  </Flex>;
+  return <Flex direction="column" gap="2" align="start"><AdminError page={page}>{children}</AdminError><AdminButton onClick={onRetry}>Retry</AdminButton></Flex>;
 }
-
 export function AdminStatusText({color,children}:{color?:ComponentProps<typeof Text>['color'];children:ReactNode}) {
   return <Text size="2" color={color} role="status">{children}</Text>;
 }
-
-// One Admin tab: a visually hidden heading (the active tab names it) and
-// the tab's content in the standard vertical rhythm.
+// A tab: hidden heading (the active tab names it) and the standard rhythm.
 export function AdminTabPage({title,children,...props}:Omit<ComponentProps<'section'>,'title'>&{title:string}) {
-  return <Flex asChild direction="column" gap="4"><section {...props}>
-    <h2 className="admin-section-heading">{title}</h2>
-    {children}
-  </section></Flex>;
+  return <Flex asChild direction="column" gap="4"><section {...props}><h2 className="admin-section-heading">{title}</h2>{children}</section></Flex>;
 }
-
-// A titled group of cards or a table within a tab, aligned with page copy.
+// A titled group within a tab, aligned with page copy.
 export function AdminPageSection({label,title,children}:{label:string;title:ReactNode;children:ReactNode}) {
-  return <Flex asChild direction="column" gap="3"><section aria-label={label}>
-    <Heading as="h3" size="3" className="admin-page-copy">{title}</Heading>
-    {children}
-  </section></Flex>;
+  return <Flex asChild direction="column" gap="3"><section aria-label={label}><Heading as="h3" size="3" className="admin-page-copy">{title}</Heading>{children}</section></Flex>;
 }
-
-// A settings card with a heading, optional status pill and short description.
+// A Settings card: heading, optional status pill and description.
 export function AdminSectionCard({label,title,status,description,children}:{label:string;title:string;status?:ReactNode;description?:ReactNode;children:ReactNode}) {
   const heading=<Heading as="h3" size="3">{title}</Heading>;
   return <Card size="2" variant="surface" role="region" aria-label={label}><Flex direction="column" gap="3">
     {status?<Flex align="center" justify="between" gap="2" wrap="wrap">{heading}{status}</Flex>:heading}
-    {description&&<Text size="2">{description}</Text>}
-    {children}
+    {description&&<Text size="2">{description}</Text>}{children}
   </Flex></Card>;
 }
-
-// Actions at the bottom right of a card, a table cell or a toolbar.
 export function AdminCardActions({children,className}:{children:ReactNode;className?:string}) {
   return <Flex className={className} justify="end" gap="2" wrap="wrap">{children}</Flex>;
 }
-
+// Label/value pairs. Falsy entries are skipped; give a key when labels repeat.
 export type AdminDetail=readonly [label:string,value:ReactNode,key?:string];
-// Label and value pairs. Falsy entries are skipped, so optional details can
-// be written inline. Give a key when labels repeat. Compact labels drop the
-// stock minimum label width.
-export function AdminDetails({fields,size='1',orientation,compactLabels=false,className}:{
-  fields:ReadonlyArray<AdminDetail|false|null|undefined>;size?:'1'|'2'|'3';
-  orientation?:ComponentProps<typeof DataList.Root>['orientation'];compactLabels?:boolean;className?:string;
-}) {
-  return <DataList.Root size={size} orientation={orientation} className={className}>
-    {fields.map(field=>field&&<DataList.Item key={field[2]??field[0]}>
-      <DataList.Label minWidth={compactLabels?'0':undefined}>{field[0]}</DataList.Label><DataList.Value>{field[1]}</DataList.Value>
-    </DataList.Item>)}
-  </DataList.Root>;
+export function AdminDetails({fields,size='1',orientation,compactLabels=false,className}:{fields:ReadonlyArray<AdminDetail|false|null|undefined>;
+  size?:'1'|'2'|'3';orientation?:ComponentProps<typeof DataList.Root>['orientation'];compactLabels?:boolean;className?:string}) {
+  return <DataList.Root size={size} orientation={orientation} className={className}>{fields.map(field=>field&&<DataList.Item key={field[2]??field[0]}>
+    <DataList.Label minWidth={compactLabels?'0':undefined}>{field[0]}</DataList.Label><DataList.Value>{field[1]}</DataList.Value>
+  </DataList.Item>)}</DataList.Root>;
 }
-
-// A record's bold title with one item (a total, status or badge) at the right.
+// A record's bold title with a total, status or badge at the right.
 export function AdminRecordTitle({title,aside,align='baseline'}:{title:ReactNode;aside:ReactNode;align?:'baseline'|'start'}) {
   return <Flex align={align} justify="between" gap="2" wrap="wrap"><Text weight="bold">{title}</Text>{aside}</Flex>;
 }
-
-// A record's name with secondary detail lines. Falsy details are skipped.
+// A record's name with gray detail lines; falsy details are skipped.
 export function AdminRecordIdentity({name,details=[],heading=false,className}:{name:ReactNode;details?:ReactNode[];heading?:boolean;className?:string}) {
   return <Flex direction="column" gap="1" minWidth="0" className={['stark-wrap-anywhere',className].filter(Boolean).join(' ')}>
     {heading?<Heading as="h3" size="3">{name}</Heading>:<Text weight="medium">{name}</Text>}
