@@ -248,10 +248,29 @@ test('school-approved live sync reviews exact audience before activation, and ke
   await page.goto('/admin/?view=sync');
   const setup=page.getByRole('region',{name:'Google Sheets setup'});
   await expect(setup.getByText('Sample data only. Real student sync is off')).toBeVisible();
+  for(const width of [320,390,951]){
+    await page.setViewportSize({width,height:844});
+    await expect(setup.getByRole('button')).toHaveText(['Edit','Activate sync','Sync']);
+    await expect(setup.getByRole('button',{name:'Sync',exact:true})).toBeEnabled();
+    const card=await setup.boundingBox(),syncButton=await setup.getByRole('button',{name:'Sync',exact:true}).boundingBox();
+    expect(card&&syncButton).toBeTruthy();
+    expect(syncButton!.x+syncButton!.width).toBeLessThanOrEqual(card!.x+card!.width);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync ready to activate '+width+'.png',fullPage:true,animations:'disabled'});
+  }
+  await page.setViewportSize({width:390,height:844});
   await setup.getByRole('button',{name:'Activate sync'}).click();
   const dialog=page.getByRole('dialog',{name:'Activate Google Sheets sync'});
+  const records=dialog.getByRole('region',{name:'Activate Google Sheets sync records'});
   await expect(dialog.getByRole('alert')).toContainText('unsupported sharing');
-  expect(activation).toBe(0);
+  expect(await records.evaluate(el=>el.scrollTop)).toBe(0);
+  await expect(dialog.getByRole('heading',{name:'What activation does'})).toBeVisible();
+  await expect(dialog.getByText(/Activation does not publish immediately/)).toContainText('daily sync after 1:15 AM Central');
+  await expect(dialog.getByText(/Publishes student IDs/)).toContainText('No individual check-in or checkout times');
+  await expect(dialog.getByText(/STARK maintains protected roster/)).toContainText('Spreadsheet edits never change STARK records');
+  await expect(dialog.getByText(/Pause stops future updates/)).toContainText('data already shared stays in the spreadsheet');
+  await expect(dialog.getByText(/Use only a school-approved workbook/)).toContainText('current and archived student records');
+  expect(activation).toBe(0);expect(manual).toBe(0);
   deny=false;await dialog.getByRole('button',{name:'Check access again'}).click();
   await expect(dialog.getByText(approval.ownerEmail,{exact:true})).toBeVisible();
   await expect(dialog.getByText(approval.members[0]!.email,{exact:true})).toBeVisible();
@@ -260,6 +279,8 @@ test('school-approved live sync reviews exact audience before activation, and ke
   for(const width of [320,951]){
     await page.setViewportSize({width,height:844});
     await expect(dialog).toBeVisible();
+    await records.evaluate(el=>{el.scrollTop=0;});
+    await expect.poll(()=>records.evaluate(el=>el.scrollTop)).toBe(0);
     expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Live sync approval '+width+'.png',animations:'disabled'});
     if(width===320){

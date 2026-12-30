@@ -70,7 +70,15 @@ export function AudienceReview({selection,serviceAccountEmail,onDismiss,onChange
   const label=kind==='draft'?'Activate sync':'Approve access';
   return <AdminDialog id="sheet-audience-review" title={kind==='draft'?'Activate Google Sheets sync':'Review spreadsheet access'}
     fixedHeader closeButtonLabel="Close" onDismiss={()=>{if(!saving)onDismiss();}} restoreFocus={restoreFocus}>
-    <Text size="2">Real student IDs, roster and daily hours will be published to this spreadsheet. Do not use a personal or test workbook</Text>
+    {kind==='draft'&&<Flex direction="column" gap="2">
+      <Heading as="h3" size="3">What activation does</Heading>
+      <Text size="2">Enables one-way sync from STARK to this spreadsheet. Activation does not publish immediately. Select Sync for the first export, or wait for the daily sync after 1:15 AM Central</Text>
+      <Text size="2">Publishes student IDs, names and preferred names, graduation years, active status and credited hours by day for this season. Includes active students and inactive students who attended this season. No individual check-in or checkout times or detailed logs are shared</Text>
+      <Text size="2">STARK maintains protected roster, daily hours and season tabs. Staff can use the editable Hours report to choose date ranges. Spreadsheet edits never change STARK records, and other staff tabs and formulas are preserved</Text>
+      <Text size="2">Pause stops future updates, but data already shared stays in the spreadsheet. Review access before resuming</Text>
+    </Flex>}
+    {kind==='active'&&<Text size="2">Real student IDs, roster and daily hours will be published to this spreadsheet</Text>}
+    <Text size="2">Use only a school-approved workbook, never a personal or test workbook. Everyone with access can see current and archived student records. STARK rechecks access before every sync and blocks publishing if it no longer matches the approved audience</Text>
     <AdminDetails size="2" orientation="vertical" fields={[
       ['Spreadsheet',<SpreadsheetLink url={season.workbookUrl}/>],
       ['Season',season.seasonLabel+' · '+displayDayRange(season.from,season.to)],
@@ -82,7 +90,7 @@ export function AudienceReview({selection,serviceAccountEmail,onDismiss,onChange
         !!serviceAccountEmail&&['STARK · Editor',serviceAccountEmail],
         ...audience.members.map(member=>[memberRoles[member.role],member.email,member.email] as const),
       ]}/>
-      {rollover&&<Text size="2">The previous season’s tabs stay in this workbook. Sync and confirm its final totals before starting the next season</Text>}
+      {rollover&&<Text size="2">The previous season’s tabs stay in this workbook and stop receiving updates. Sync and confirm its final totals before starting the next season</Text>}
       <AdminCheckbox label="The school has approved this workbook and everyone listed may access current and archived student records" checked={approved} disabled={saving} onCheckedChange={setApproved}/>
       {rollover&&<AdminCheckbox label="I have verified the previous season’s final totals" checked={final} disabled={saving} onCheckedChange={setFinal}/>}
       {error&&<AdminError>{error}</AdminError>}
