@@ -7,7 +7,7 @@ const meetingDate=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',
 const missedCheckout=(day:string)=>meetingDate.format(new Date(day+'T00:00:00Z'))+' · Checkout missed';
 const copy:Record<Outcome,string>={
   checked_in:'Checked in',checked_out:'Checked out',duplicate_scan:'Already scanned',
-  inactive_student:'Inactive student',review_required:'Scan not recorded · Try again',
+  review_required:'Scan not recorded · Try again',
   test_ended:'Test ended · Nothing recorded',test_scan_expired:'Scan expired · Try again',
   manual_expired:'Confirmation expired · Enter the ID again',manual_changed:'Student details changed · Enter the ID again',
   test_manual_expired:'Confirmation expired · Enter the ID again',test_manual_changed:'Student details changed · Enter the ID again',

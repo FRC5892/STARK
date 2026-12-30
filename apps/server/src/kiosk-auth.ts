@@ -50,6 +50,10 @@ async function closeActivation(tx:Tx, active:Activation, actorId:string, reason:
   await tx.orm.public.KioskActivation.where({id:active.id}).updateFirst({openSlot:null,closedAt:new Date(),closedById:actorId,closeReason:reason});
   await tx.orm.public.KioskAudit.create({deviceId:active.deviceId,actorId,action:'KIOSK_ACTIVATION_CLOSED',detail:reason+': '+active.id});
 }
+// A kiosk must not learn that an ID belongs to an inactive student, so that
+// scan gets the same response as one held for review. The stored request
+// keeps its real outcome for mentors.
+const kioskOutcome=(outcome:string)=>outcome==='inactive_student'?'review_required':outcome;
 function limiter(key:string, limit:number,scope:'public'|'device'|'pair'|'admin'='public') {
   return rateLimit({windowMs:60_000,limit,keyGenerator:(req,res)=>key+':'+(scope==='device'?res.locals.kioskRateId:scope==='pair'?res.locals.pairRateId:scope==='admin'?(req.user as HumanPrincipal).id:'public'),standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited'}});
 }
@@ -258,7 +262,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
         else res.json(result);
       }else if(legacy&&(result.outcome==='manual_expired'||result.outcome==='manual_changed')){
         res.json({outcome:'test_'+result.outcome});
-      }else res.json({outcome:result.outcome});
+      }else res.json({outcome:kioskOutcome(result.outcome)});
     });
   if(liveAttendance||barcodePilot) router.post('/attendance/barcode',
     requireDeviceCookie,
@@ -282,7 +286,7 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
           ...(liveAttendance&&result.studentName?{studentName:result.studentName}:{}),
           ...(result.creditedTodayMs===undefined?{}:{creditedTodayMs:result.creditedTodayMs}),
           ...(result.missedCheckoutDay===undefined?{}:{missedCheckoutDay:result.missedCheckoutDay})});return;
-        default: res.json({outcome:result.outcome});
+        default: res.json({outcome:kioskOutcome(result.outcome)});
       }
     },
   );

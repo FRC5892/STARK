@@ -38,7 +38,7 @@ function receipt(value:unknown,scope:'test'|'barcode'):value is Receipt{
   if(data.outcome==='checked_in'||data.outcome==='checked_out')return scope==='test'?
     data.detailsPending===undefined&&data.studentName===undefined:
     typeof data.detailsPending==='boolean'&&(data.studentName===undefined||typeof data.studentName==='string');
-  return data.outcome==='duplicate_scan'||data.outcome==='inactive_student'||data.outcome==='review_required'||data.outcome==='test_ended'||data.outcome==='test_scan_expired'||data.outcome==='manual_expired'||data.outcome==='manual_changed'||data.outcome==='test_manual_expired'||data.outcome==='test_manual_changed';
+  return data.outcome==='duplicate_scan'||data.outcome==='review_required'||data.outcome==='test_ended'||data.outcome==='test_scan_expired'||data.outcome==='manual_expired'||data.outcome==='manual_changed'||data.outcome==='test_manual_expired'||data.outcome==='test_manual_changed';
 }
 
 /** Owns best-effort durable and memory-only requests. Never acknowledge a scan before its server receipt. */
