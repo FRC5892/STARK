@@ -2,7 +2,6 @@ import { historyPage, historyPageSize, pageResult } from './history-pagination.j
 import express from 'express';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
-import { clientRateKey, clientRateValidation } from './client-rate-key.js';
 import { z } from 'zod';
 import { isPilotId, isStudentId } from '@stark/shared';
 import { readKioskRoster } from './kiosk-roster.js';
@@ -51,11 +50,8 @@ async function closeActivation(tx:Tx, active:Activation, actorId:string, reason:
   await tx.orm.public.KioskActivation.where({id:active.id}).updateFirst({openSlot:null,closedAt:new Date(),closedById:actorId,closeReason:reason});
   await tx.orm.public.KioskAudit.create({deviceId:active.deviceId,actorId,action:'KIOSK_ACTIVATION_CLOSED',detail:reason+': '+active.id});
 }
-export const pairStartAggregateLimit=60;
-function limiter(key:string, limit:number,scope:'public'|'all'|'device'|'pair'|'admin'='public') {
-  // Public entry points (pairing start) are limited per client address.
-  return rateLimit({windowMs:60_000,limit,keyGenerator:(req,res)=>key+':'+(scope==='device'?res.locals.kioskRateId:scope==='pair'?res.locals.pairRateId:scope==='admin'?(req.user as HumanPrincipal).id:scope==='all'?'all':'public:'+clientRateKey(req)),
-    validate:clientRateValidation,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited'}});
+function limiter(key:string, limit:number,scope:'public'|'device'|'pair'|'admin'='public') {
+  return rateLimit({windowMs:60_000,limit,keyGenerator:(req,res)=>key+':'+(scope==='device'?res.locals.kioskRateId:scope==='pair'?res.locals.pairRateId:scope==='admin'?(req.user as HumanPrincipal).id:'public'),standardHeaders:'draft-8',legacyHeaders:false,message:{error:'rate_limited'}});
 }
 
 export function createKioskAdmin(db:DB, origin:string) {
@@ -288,10 +284,9 @@ export function createKioskAuth(db:DB, origin:string, barcodePilot=false, liveRo
       }
     },
   );
-  // Pairing start takes the activation lock that attendance also uses. Each
-  // client gets its own budget, and a separate aggregate ceiling keeps traffic
-  // from many addresses from stalling check-ins.
-  router.post('/pair/start',limiter('kiosk-start',30),limiter('kiosk-start-all',pairStartAggregateLimit,'all'),async(req,res)=>{
+  // Pairing start takes the activation lock that attendance also uses, so its
+  // shared public budget also bounds how often it can contend with check-ins.
+  router.post('/pair/start',limiter('kiosk-start',30),async(req,res)=>{
     const current=cookieValue(req,deviceName);
     const data=await db.transaction(async tx=>{
       await activationLock(tx);
