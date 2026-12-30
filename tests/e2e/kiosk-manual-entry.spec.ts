@@ -53,7 +53,8 @@ test(`attendance receipts distinguish check-in and checkout at ${width}px`,async
     await page.route('**/api/v1/kiosk/attendance/test',r=>r.fulfill({json:{outcome,...(outcome==='checked_out'?{creditedTodayMs:8100000}:{})}}));
     await page.keyboard.type('STARK:'+badgeId);
     await page.keyboard.press('Enter');
-    const toast=page.locator('.kiosk-attendance-toast').filter({hasText:label});
+    const toast=page.locator('.kiosk-attendance-toast[data-outcome='+outcome+']');
+    await expect(toast).toContainText(label);
     await expect(toast).toHaveAttribute('data-outcome',outcome);
     const name=toast.getByText('Casey Sample',{exact:true});
     await expect(name).toBeVisible();
@@ -68,11 +69,11 @@ test(`attendance receipts distinguish check-in and checkout at ${width}px`,async
     expect(typography.name.size).toBeGreaterThan(typography.status.size);
     expect(typography.name.weight).toBeGreaterThan(typography.status.weight);
     if(outcome==='checked_out'){
-      await expect(toast.getByText('Test hours today: 2.25',{exact:true})).toBeVisible();
+      await expect(toast.locator('small b')).toHaveText('2.25');
       expect(typography.amount!.weight).toBeGreaterThan(typography.label!.weight);
       expect(typography.name.weight).toBeGreaterThan(typography.amount!.weight);
       expect(typography.name.size).toBeGreaterThan(typography.amount!.size);
-    }else await expect(toast.getByText(/hours today/i)).toHaveCount(0);
+    }else await expect(toast.locator('small b')).toHaveCount(0);
     await expect(toast).toHaveCSS('background-color',color);
     await expect(toast).not.toHaveCSS('animation-name','none');
     // Measure the stable, user-visible receipt instead of mutating the DOM
@@ -292,7 +293,7 @@ test('number pad shows digits, corrects a typo, and reviews before recording',as
   expect(confirmations).toEqual([]);
   if(previewDir)await page.screenshot({path:previewDir+'/stark-manual-confirm.png'});
   await page.keyboard.press('NumpadEnter');
-  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
   expect(confirmations).toEqual([{requestId,testId,externalId:manualId,
     confirmation:'fixture-confirmation',capturedAt:expect.any(String)}]);
   await expect(page.getByRole('textbox',{name:'Student ID'})).toHaveCount(0);
@@ -324,7 +325,7 @@ test('cancel and expiry write nothing; a prefixed scan still submits in one step
   await input.focus();
   await page.keyboard.type('STARK:'+badgeId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_out]')).toBeVisible();
   expect(confirmations).toEqual([]);
   expect(scans).toHaveLength(1);
 });
@@ -347,14 +348,14 @@ test('a lost manual receipt retries the same saved request after reload',async({
   await input.press('Enter');
   await expect(page.getByText('Confirm student',{exact:true})).toBeVisible();
   await input.press('Enter');
-  await expect(page.getByText('Attendance not confirmed · Retry saved scan',{exact:true})).toBeVisible();
+  await expect(page.locator('[data-scan-warning=unconfirmed]')).toBeVisible();
   expect(sent.length).toBeGreaterThanOrEqual(1);
   // Standby after reload still reconciles the persisted body with the original UUID and proof.
   reloaded=true;
   await page.reload();
   await expect.poll(()=>sent.length).toBeGreaterThanOrEqual(2);
   for(const body of sent)expect(body).toEqual(sent[0]);
-  await expect(page.getByText('Saved scans will send when this kiosk reconnects',{exact:true})).toHaveCount(0);
+  await expect(page.locator('[data-scan-warning=offline-queued]')).toHaveCount(0);
 });
 
 test('full keyboard Backspace erases a digit and invalidates the review',async({page})=>{
@@ -453,7 +454,7 @@ test.describe('non-touch keypad kiosk',()=>{
     expect(previewBodies).toHaveLength(1);
     expect(confirmations).toHaveLength(0);
     await page.keyboard.press('NumpadEnter');
-    await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+    await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
     expect(confirmations).toHaveLength(1);
     await manualButton.focus();
     await expect(manualButton).toHaveCSS('position','static');
@@ -470,7 +471,7 @@ test('an unprefixed student barcode is captured in Test mode without a focused f
   await page.getByRole('button',{name:'Reset screen'}).focus();
   await page.keyboard.type(externalId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_out]')).toBeVisible();
   await expect(page.locator('.kiosk-attendance-toast')).toContainText('ID ••••4321');
   await expect(page.locator('.kiosk-attendance-toast')).not.toContainText(externalId);
   expect(scans).toEqual([{testId,externalId,requestId:expect.any(String),capturedAt:expect.any(String)}]);

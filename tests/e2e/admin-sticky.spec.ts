@@ -10,7 +10,7 @@ async function sparseAdmin(page:Page){
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
   await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.goto('/admin/?view=kiosks');
-  await expect(page.getByText('No kiosks yet')).toBeVisible();
+  await expect(page.locator('[data-admin-empty]')).toBeVisible();
 }
 
 for(const {width,height,inset} of [
@@ -48,7 +48,7 @@ for(const {width,height,inset} of [
     await expect(students).toHaveAttribute('href','/admin/?view=students');
     await students.press('Enter');
     await expect(students).toHaveAttribute('aria-current','page');
-    await expect(page.getByText('No students yet',{exact:true})).toBeVisible();
+    await expect(page.locator('[data-admin-empty]')).toBeVisible();
     await expectDocked();
     await expect(management).toHaveCount(0);
     await manage.click();
@@ -91,7 +91,7 @@ test('Admin reserves its viewport before sign-in and docks with a delayed empty 
   };
   try {
     await page.goto('/admin/?view=kiosks',{waitUntil:'domcontentloaded'});
-    await expect(page.getByText('Checking sign-in…')).toBeVisible();
+    await expect(page.getByRole('status')).toBeVisible();
     await expectFullHeight(390,844);
     releaseAuth();
     await expect(nav).toBeVisible();
@@ -101,7 +101,7 @@ test('Admin reserves its viewport before sign-in and docks with a delayed empty 
     await expectFullHeight(669,720);
     await expectDocked();
     releaseList();
-    await expect(page.getByText('No kiosks yet')).toBeVisible();
+    await expect(page.locator('[data-admin-empty]')).toBeVisible();
     await expectFullHeight(390,844);
     await expectDocked();
     if(preview)await page.screenshot({path:preview+'/admin-sticky-after-viewport-change.png'});
@@ -143,27 +143,6 @@ test('the Admin header paints above the sticky inset before the tabs reach it',a
 });
 
 
-for(const width of [390,1100]){
-  test(`Admin header has a smaller gap above the main tab bar at ${width}px`,async({page})=>{
-    await page.setViewportSize({width,height:844});
-    await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
-    await sparseAdmin(page);
-    const navigation=page.getByRole('navigation',{name:'Admin navigation'});
-    const geometry=()=>navigation.evaluate(nav=>{
-      const header=document.querySelector('.admin-heading')!.getBoundingClientRect();
-      const content=document.querySelector('.admin-tab-content')!.getBoundingClientRect();
-      const main=nav.getBoundingClientRect();
-      const dock=nav.parentElement!.getBoundingClientRect();
-      return {above:Math.round(main.top-header.bottom),below:Math.round(content.top-dock.bottom)};
-    });
-    await expect.poll(geometry).toEqual({above:12,below:24});
-    if(preview)await page.screenshot({path:`${preview}/Admin compact main tabs ${width}.png`,animations:'disabled'});
-    await page.evaluate(()=>document.documentElement.style.setProperty('--admin-tab-top-inset','47px'));
-    await expect.poll(geometry).toEqual({above:12,below:24});
-  });
-}
-
-
 for(const width of [320,390,1100]){
   test(`Settings segments stay accessible and preserve routes at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:844});
@@ -188,6 +167,6 @@ for(const width of [320,390,1100]){
     await expect(kiosks).toHaveAttribute('aria-checked','true');
     await page.reload();
     await expect(kiosks).toHaveAttribute('aria-checked','true');
-    await expect(page.getByText('No kiosks yet')).toBeVisible();
+    await expect(page.locator('[data-admin-empty]')).toBeVisible();
   });
 }

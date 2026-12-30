@@ -117,7 +117,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
           {loading?<AdminLoading page>Loading students…</AdminLoading>:<AdminResultBadge>{matched+" of "+total+" students"}</AdminResultBadge>}
         </AdminMenuFlow>
         {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
-        {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page>{total===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
+        {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page reason={total===0?'roster':query?'search':filter==='active'?'active':filter==='inactive'?'inactive':'filtered'}>{total===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
         {visible.length>0&&(compact?<AdminRecordList label="Students">
           {visible.map(s=><AdminIdentityActionCard key={s.id} identity={identity(s)} status={status(s)} action={editButton(s)}/>)}
         </AdminRecordList>:<AdminDataTable caption="Students">

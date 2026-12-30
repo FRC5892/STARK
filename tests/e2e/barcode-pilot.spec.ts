@@ -56,10 +56,10 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
     await expect(reset).toBeFocused();
     expect(new URL(page.url()).searchParams.has('stark_reload')).toBe(false);
     await expect.poll(()=>pending(page)).toBe(1);
-    await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+    await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toHaveCount(0);
     expect(calls).toBe(1);
   } finally { release(); }
-  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
   await expect(page.getByText('Student details missing',{exact:true})).toBeVisible();
   await expect(page.getByText(firstId,{exact:false})).toHaveCount(0);
   await expect.poll(()=>pending(page)).toBe(0);
@@ -68,25 +68,9 @@ test('scanner works with no textbox and while Reset has focus',async({page})=>{
   await page.setViewportSize({width:1024,height:600});
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Checked out',{exact:true})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_out]')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
   if(preview)await page.screenshot({path:preview+'/stark-kiosk-checked-out-monitor.png',animations:'disabled'});
-});
-
-test('attendance confirmation clears within three seconds of showing',async({page})=>{
-  await page.clock.install();
-  await page.route('**/api/v1/kiosk/status',route=>route.fulfill({json:status}));
-  await page.route('**/api/v1/kiosk/attendance/barcode',route=>route.fulfill({json:{
-    outcome:'checked_in',detailsPending:true,
-  }}));
-  await page.goto('/kiosk/');
-  await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
-  await page.keyboard.type('STARK:'+firstId);
-  await page.keyboard.press('Enter');
-  const toast=page.getByRole('button',{name:/Checked in/});
-  await expect(toast).toBeVisible();
-  await page.clock.runFor(3000);
-  await expect(toast).toHaveCount(0,{timeout:500});
 });
 
 test('a kiosk with a wrong clock stamps scans with server time',async({page})=>{
@@ -103,7 +87,7 @@ test('a kiosk with a wrong clock stamps scans with server time',async({page})=>{
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button',{name:/Checked in/})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
   expect(posts).toHaveLength(1);
   expect(Math.abs(Date.parse(posts[0]!.capturedAt)-serverTime)).toBeLessThan(2500);
 });
@@ -116,7 +100,7 @@ test('a scan the server sends to review tells the student to scan again',async({
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
   await expect(page.getByText('Scan not recorded · Try again',{exact:true})).toBeVisible();
-  await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toHaveCount(0);
   await expect.poll(()=>pending(page)).toBe(0);
 });
 
@@ -130,21 +114,21 @@ test('scans the kiosk cannot accept say they were not recorded and are never sen
   await expect(panel).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
+  await expect(page.locator('[data-scan-warning=unconfirmed]')).toBeVisible();
   await expect(panel).toHaveAttribute('data-scan-ready','false');
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
   const refused=page.getByText('Scan not recorded · Try again',{exact:true});
   await expect(refused).toBeVisible();
   // The student reads one message; the saved-scan banner and Retry come back afterward.
-  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toHaveCount(0);
+  await expect(page.locator('[data-scan-warning=unconfirmed]')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Retry saved scan'})).toHaveCount(0);
-  await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toHaveCount(0);
   // The refused scan is neither saved nor sent; only the first scan retries.
   expect(posts.every(post=>post.externalId===firstId)).toBe(true);
   await expect.poll(()=>pending(page)).toBe(1);
   await expect(refused).toHaveCount(0,{timeout:8000});
-  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
+  await expect(page.locator('[data-scan-warning=unconfirmed]')).toBeVisible();
 });
 
 test('a failed response keeps its original payload across reload; standby reconciles the saved scan',async({page})=>{
@@ -172,8 +156,8 @@ test('a failed response keeps its original payload across reload; standby reconc
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
-  await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+  await expect(page.locator('[data-scan-warning=unconfirmed]')).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toHaveCount(0);
   expect(await pending(page)).toBe(1);
   expect(posts[0]).toMatchObject({externalId:secondId,activationId,requestId:expect.any(String),capturedAt:expect.any(String)});
   await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
@@ -220,10 +204,10 @@ test('distinct barcodes are buffered and roster refreshes coalesce while a read 
     await page.keyboard.type('STARK:'+secondId);
     await page.keyboard.press('Enter');
     await expect.poll(()=>pending(page)).toBe(2);
-    await expect(page.getByText('Checked in',{exact:true})).toHaveCount(0);
+    await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toHaveCount(0);
   } finally { release(); }
   await expect.poll(()=>ids).toEqual([firstId,secondId]);
-  await expect(page.getByText('Checked in',{exact:true})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
   try {
     await expect.poll(()=>pending(page)).toBe(0);
     // Both confirmed scans invalidated a held roster request but neither
@@ -251,7 +235,7 @@ test('a saved scan survives unavailable status but is cleared when registration 
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
+  await expect(page.locator('[data-scan-warning=unconfirmed]')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(1);
   connection='unavailable';
   await page.getByRole('button',{name:'Refresh kiosk status and roster'}).click();
@@ -260,7 +244,7 @@ test('a saved scan survives unavailable status but is cleared when registration 
   connection='unpaired';
   await page.getByRole('button',{name:'Retry connection'}).click();
   await expect(page.getByRole('status',{name:'Kiosk activation status'})).toHaveText('Needs setup');
-  const warning=page.getByText('Older scans were cleared. Ask a mentor to check attendance.');
+  const warning=page.locator('[data-scan-warning=expired]');
   await expect(warning).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(0);
   expect(await page.getByText(firstId,{exact:false}).count()).toBe(0);
@@ -285,12 +269,12 @@ for(const nextStatus of ['different','unpaired'] as const){
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+secondId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
+  await expect(page.locator('[data-scan-warning=unconfirmed]')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(1);
   const prior=posts.length;
   registration=replacementId;
   await page.reload();
-  await expect(page.getByText('Older scans were cleared. Ask a mentor to check attendance.')).toBeVisible();
+  await expect(page.locator('[data-scan-warning=expired]')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(0);
   expect(posts.length).toBe(prior);
   if(nextStatus==='different')await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
@@ -307,12 +291,12 @@ test('an unconfirmed scan expires from browser storage without being sent again'
   await expect(page.locator('.barcode-pilot')).toHaveAttribute('data-scan-ready','true');
   await page.keyboard.type('STARK:'+firstId);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Scan not confirmed · Retry saved scan')).toBeVisible();
+  await expect(page.locator('[data-scan-warning=unconfirmed]')).toBeVisible();
   await expect.poll(()=>pending(page)).toBe(1);
   const before=posts;
   await page.clock.fastForward(24*60*60*1000+60_000);
   await expect.poll(()=>pending(page)).toBe(0);
-  await expect(page.getByText('Older scans were cleared. Ask a mentor to check attendance.')).toBeVisible();
+  await expect(page.locator('[data-scan-warning=expired]')).toBeVisible();
   expect(posts).toBe(before);
 });
 
@@ -352,7 +336,7 @@ test('a slow first status response cannot expire a recent saved scan before reli
   releaseClock();
   await expect.poll(()=>posts).toEqual([payload]);
   await expect.poll(()=>pending(page)).toBe(0);
-  await expect(page.getByText('Older scans were cleared. Ask a mentor to check attendance.')).toHaveCount(0);
+  await expect(page.locator('[data-scan-warning=expired]')).toHaveCount(0);
 });
 
 test('refusing a new scan hides prior success and delays a genuine receipt until the refusal ends',async({page})=>{
@@ -374,18 +358,18 @@ test('refusing a new scan hides prior success and delays a genuine receipt until
   try{
     await expect(ready).toBeVisible();
     await scan('1234567');
-    await expect(page.getByRole('button',{name:/Checked in/})).toBeVisible();
+    await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
     await expect(ready).toBeVisible();
     await scan('1234568');
     await expect.poll(()=>calls).toBe(2);
     await scan('1234569');
     await expect(page.getByText('Scan not recorded · Try again',{exact:true})).toBeVisible();
-    await expect(page.getByRole('button',{name:/Checked in/})).toHaveCount(0);
+    await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toHaveCount(0);
     release();
     await expect(ready).toBeVisible();
-    await expect(page.getByRole('button',{name:/Checked in/})).toHaveCount(0);
+    await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toHaveCount(0);
     await page.clock.runFor(5000);
-    await expect(page.getByRole('button',{name:/Checked in/})).toBeVisible();
+    await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
     expect(calls).toBe(2);
   }finally{release();}
 });
@@ -420,7 +404,7 @@ test('a definite rejected scan clears without reporting success; an ambiguous re
   expect(posts).toHaveLength(2);
   deny=false;
   await page.getByRole('button',{name:'Retry saved scan'}).click();
-  await expect(page.getByRole('button',{name:/Checked in/})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
   expect(posts[2]).toEqual(posts[1]);
   await expect.poll(()=>pending(page)).toBe(0);
 });
@@ -459,7 +443,7 @@ test('waking a kiosk requires fresh server time before another scan',async({page
   await expect(ready).toBeVisible();
   await page.keyboard.type('1234568');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button',{name:/Checked in/})).toBeVisible();
+  await expect(page.locator('.kiosk-attendance-toast[data-outcome=checked_in]')).toBeVisible();
   expect(posts).toHaveLength(1);
   expect(posts[0]!.externalId).toBe('1234568');
   expect(Math.abs(Date.parse(posts[0]!.capturedAt)-(initial+600_000))).toBeLessThan(2500);

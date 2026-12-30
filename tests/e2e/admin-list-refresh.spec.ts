@@ -13,7 +13,6 @@ test('header Reload preserves every Admin tab and applied Hours dates',async({pa
     const item=(nested?settings:top).getByRole(nested?'radio':'link',{name:tab,exact:true});
     await item.click();
     await expect(page.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
-    await expect(page.getByText('Last updated',{exact:true})).toHaveCount(0);
     await expect(page).toHaveURL(new RegExp('view='+view));
     if(tab==='Attendance') {
       await page.getByLabel('From',{exact:true}).fill('2026-01-01');

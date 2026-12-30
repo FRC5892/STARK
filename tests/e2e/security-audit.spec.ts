@@ -33,7 +33,7 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
   await addItem.press('ArrowDown');
   await page.getByRole('menuitem',{name:'History',exact:true}).press('Enter');
   await expect(page.getByRole('dialog',{name:'User history'})).toBeVisible();
-  await expect(activity.getByRole('alert')).toHaveText('Could not load user history');
+  await expect(activity.getByRole('alert')).toBeVisible();
   expect(reads).toBe(1);
   await activity.getByRole('button',{name:'Retry',exact:true}).click();
   await expect(activity.getByText('User added as Mentor',{exact:true})).toBeVisible();

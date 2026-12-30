@@ -170,7 +170,7 @@ try {
     const { Student, AttendanceSession, KioskTestScan } = db.orm.public;
     const known = await Student.where({ externalId: knownId }).first();
     assert.ok(known);
-    async function scanFromBrowser(id, outcome, receiptText) {
+    async function scanFromBrowser(id, outcome) {
       const submitted = kioskPage.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/kiosk/attendance/barcode'
         && r.request().method() === 'POST' && r.request().postDataJSON()?.externalId === id);
       await kioskPage.keyboard.type(id);
@@ -179,10 +179,10 @@ try {
       assert.equal(response.status(), 200);
       const data = await response.json();
       assert.equal(data.outcome, outcome);
-      await expect(kioskPage.getByText(receiptText, { exact: true })).toBeVisible();
+      await expect(kioskPage.locator('.kiosk-attendance-toast[data-outcome='+outcome+']')).toBeVisible();
       return data;
     }
-    assert.equal((await scanFromBrowser(knownId, 'checked_in', 'Checked in')).detailsPending, false);
+    assert.equal((await scanFromBrowser(knownId, 'checked_in')).detailsPending, false);
     const rosterEntry = kioskPage.locator('.kiosk-roster-entry').filter({ hasText: /^Synthetic Student$/ });
     await expect(rosterEntry).toBeVisible();
     await kioskPage.reload();
@@ -190,7 +190,7 @@ try {
     await expect(kioskPage.getByRole('button', { name: 'Scan or use keypad' })).toBeEnabled();
     // The scanner intentionally rejects a repeated scan inside this window.
     await new Promise(resolve => setTimeout(resolve, duplicateScanMs + 100));
-    await scanFromBrowser(knownId, 'checked_out', 'Checked out');
+    await scanFromBrowser(knownId, 'checked_out');
     const completed = await AttendanceSession.where({ studentId: known.id }).first();
     assert.ok(completed?.checkOutAt && completed.creditedMs > 0n);
 

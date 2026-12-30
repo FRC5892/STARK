@@ -73,7 +73,12 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     for(let i=0;i<121;i++)assert.equal((await publicCall('/submit',{})).status,400);
 
     const concurrent=await Promise.all([publicCall('/submit',fresh),publicCall('/submit',{...fresh,requestId:randomUUID()}),publicCall('/submit',fresh)]);
-    for(const result of concurrent)assert.deepEqual(result,{status:202,value:{message:'Enrollment received'}});
+    // Identical, generic responses must not disclose whether the ID is known.
+    assert.equal(concurrent[0].status,202);
+    assert.deepEqual(Object.keys(concurrent[0].value),['message']);
+    assert.equal(typeof concurrent[0].value.message,'string');
+    assert.ok(concurrent[0].value.message.trim());
+    for(const result of concurrent)assert.deepEqual(result,concurrent[0]);
     assert.equal((await publicCall('/submit',{...drafts[0],externalId:null,token,requestId:randomUUID()})).status,400);
     // An unverified QR link cannot create an active student. Concurrent
     // identical submissions collapse into one review.
