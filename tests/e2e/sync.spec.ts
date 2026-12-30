@@ -1,5 +1,14 @@
-import {expect,test} from '@playwright/test';
+import {expect,test,type Locator} from '@playwright/test';
 import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
+
+async function expectInlineConnectionAction(dialog:Locator){
+  const field=dialog.getByLabel('Spreadsheet link').locator('..');
+  const action=dialog.getByRole('button',{name:'Test connection',exact:true});
+  await expect.poll(async()=>{
+    const [input,button]=await Promise.all([field.boundingBox(),action.boundingBox()]);
+    return !!input&&!!button&&input.width>=80&&Math.abs(input.y-button.y)<=1&&Math.abs(input.height-button.height)<=1&&button.x>=input.x+input.width;
+  }).toBe(true);
+}
 
 test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of mentor view',async({page})=>{
   await page.setViewportSize({width:390,height:844});
@@ -66,6 +75,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await expectStandardFields(dialog,4);
   await expectLargeActions(dialog);
   await expectEvenControlRows(dialog,4);
+  await expectInlineConnectionAction(dialog);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions phone.png',animations:'disabled'});
   await dialog.getByLabel('Spreadsheet link').fill('https://example.test/not-a-spreadsheet');
   await expect(testConnection).toBeDisabled();
@@ -158,6 +168,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     await expect(dialog.getByRole('region',{name:'Spreadsheet setup instructions'})).toBeVisible();
     expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
     await expect(testConnection).toBeEnabled();
+    await expectInlineConnectionAction(dialog);
     if(process.env.STARK_PREVIEW_DIR){
       if(width===320)await page.setViewportSize({width,height:1024});
       await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions '+width+'.png',animations:'disabled'});
