@@ -62,6 +62,7 @@ function GoogleConfiguration(){
   async function liveChanged(){await queryClient.invalidateQueries({queryKey:syncKey});await queryClient.invalidateQueries({queryKey:['dataTransferHistory']});}
   const dirty=JSON.stringify(draft)!==JSON.stringify(baseline);
   const sample=config.data?.sample;
+  const sampleVerificationDetail=sample?.error?verificationDetails[sample.error]:undefined;
   const sampleBusy=syncing||sample?.state==='running';
   const sampleUnconfirmed=sample?.state==='unconfirmed';
   const draftWorkbookId=googleSheetWorkbookId(draft.workbookUrl.trim());
@@ -141,7 +142,7 @@ function GoogleConfiguration(){
     {(!live||current)&&<Text size="2" color="gray">{live?'Changes here won’t affect the active season':'Sample data only. Real student sync is off.'}</Text>}
     {sample?.state==='succeeded'&&<AdminStatusText color="green">Sample data synced</AdminStatusText>}
     {sampleBusy&&<AdminStatusText color="gray">Syncing sample…</AdminStatusText>}
-    {sample?.error&&!sampleBusy&&<AdminStatusText color="red">{sampleErrors[sample.error]??(verificationDetails[sample.error]?verificationDetails[sample.error].replace(/\.$/,'')+'. Select Sync to check again without writing.':'Sample sync failed. Try again.')}</AdminStatusText>}
+    {sample?.error&&!sampleBusy&&<AdminStatusText color="red">{sampleErrors[sample.error]??(sampleVerificationDetail?sampleVerificationDetail.replace(/\.$/,'')+'. Select Sync to check again without writing.':'Sample sync failed. Try again.')}</AdminStatusText>}
     {syncError&&<AdminError>{syncError}</AdminError>}
     {!editing&&access&&<AdminStatusText color={verified?'green':'red'}>{accessMessages[access.result]??access.result}</AdminStatusText>}
     <AdminCardActions>
