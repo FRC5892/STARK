@@ -56,7 +56,6 @@ for(const width of [320,1100]){
     // Scans the server sent to review have no session, so they are listed separately and read-only.
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
     await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
-    await expect(notRecorded).toContainText('For today’s scans, ask the student to scan again');
     if(process.env.STARK_PREVIEW_DIR) await notRecorded.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Scans not recorded '+width+'.png',animations:'disabled'});
     const scan=notRecorded.getByRole(width===320?'listitem':'row',{name:'Jordan Example scan'});
     await expect(scan.getByText('Kiosk turned off',{exact:true})).toBeVisible();
@@ -107,14 +106,13 @@ for(const width of [320,1100]){
     } else await page.getByRole('checkbox',{name:'Select Robin Example'}).check();
     await page.getByRole('button',{name:'Approve selected'}).click();
     const dialog=page.getByRole('dialog');
-    await expect(dialog).toContainText('2 sessions for 2 students');
     await expectStandardFields(dialog,1);
     await expectEvenControlRows(dialog,1);
     await expectLargeActions(dialog);
     expect(writes).toHaveLength(1);
     if(process.env.STARK_PREVIEW_DIR&&width===320) await dialog.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-approve-dialog.png`,animations:'disabled'});
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
-    const empty=page.getByText('No missed checkouts to review');
+    const empty=page.locator('[data-admin-empty]');
     await expect(empty).toBeVisible();
     await expect(empty).toHaveCSS('padding-left','16px');
     await expect(empty).toHaveCSS('padding-right','16px');

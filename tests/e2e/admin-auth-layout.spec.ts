@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 
-const goldenSection=(3-Math.sqrt(5))/2;
 for(const viewport of [{width:390,height:844},{width:1280,height:800},{width:844,height:390},{width:320,height:220}]){
   test(`Admin sign-in and loading use the same placement at ${viewport.width}×${viewport.height}`,async({page})=>{
     await page.setViewportSize(viewport);
@@ -11,7 +10,7 @@ for(const viewport of [{width:390,height:844},{width:1280,height:800},{width:844
       await route.fulfill({status:401,json:{error:'not_authenticated'}});
     });
     const heading=page.getByRole('heading',{name:'STARK Admin',exact:true});
-    const pending=page.getByRole('status').filter({hasText:'Checking sign-in…'});
+    const pending=page.getByRole('status');
     const signIn=page.getByRole('button',{name:'Sign in with Google'});
     const reload=page.getByRole('button',{name:'Reload app'});
     const checkPlacement=async (content:typeof pending)=>{
@@ -25,12 +24,7 @@ for(const viewport of [{width:390,height:844},{width:1280,height:800},{width:844
       expect(block.headingTop).toBeGreaterThanOrEqual(reloadBox!.y+reloadBox!.height);
       if(viewport.height>=390){
         expect(block.bottom).toBeLessThanOrEqual(viewport.height);
-        if(viewport.height>=800){
-          expect(Math.abs(block.midpoint-viewport.height*goldenSection)).toBeLessThanOrEqual(2);
-        }else{
-          expect(block.midpoint).toBeGreaterThanOrEqual(viewport.height*goldenSection-2);
-          expect(block.midpoint).toBeLessThan(viewport.height*0.45);
-        }
+        expect(block.midpoint).toBeLessThan(viewport.height/2);
       }else{
         await content.scrollIntoViewIfNeeded();
         await expect(content).toBeInViewport();

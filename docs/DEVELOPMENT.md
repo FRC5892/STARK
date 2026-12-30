@@ -74,6 +74,8 @@ CI uses PostgreSQL 17, checks migration replay, builds the Composer service arti
 - Test user-visible actions, keyboard access, error recovery and responsive layouts in browser tests. Exercise each distinct mobile/desktop workflow once; check layout and contrast at other sizes without repeating every write.
 - Use a fixed clock for date or expiry rules, and wait for the actual ready state or response instead of a delay. Keep real-time waits only when an actual boundary in the full-stack workflow needs it.
 - Never run integration tests against a production or populated database. They require a fresh disposable database and may delete test records.
+- Prefer assertions on observable behavior: request payloads and counts, persisted state, accessible controls, record identities, and explicit UI state. Use shared state attributes for otherwise indistinguishable empty/recovery states. Avoid matching complete help or error sentences unless the wording is a safety or privacy guarantee; check the essential meaning rather than punctuation.
+- Keep browser layout coverage for clipping, overlap, keyboard access, contrast and responsive breakpoints. Test relative geometry and minimum usable sizes rather than exact design-token values or library-generated class names. Run the full screenshot matrix with `STARK_PREVIEW_DIR`; routine CI uses representative widths. Remove duplicate tests when another test covers the same behavior and failure mode.
 - To investigate a browser failure, repeat the relevant test without retries: `npm run test:e2e -- --grep "test name" --repeat-each=10 --retries=0`. Use the same build version when testing automatic updates.
 
 ## Human identity foundation

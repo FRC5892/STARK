@@ -213,12 +213,12 @@ export function AdminResultBadge({children}:{children:ReactNode}) {
 }
 
 // Page copy lines up with the content inside cards, not their outer edges.
-export function AdminPageText({children,color,weight,size='3'}:Pick<ComponentProps<typeof Text>,'children'|'color'|'weight'|'size'>) {
-  return <Text as="p" className="admin-page-copy" size={size} m="0" color={color} weight={weight}>{children}</Text>;
+export function AdminPageText({children,color,weight,size='3',emptyState}:Pick<ComponentProps<typeof Text>,'children'|'color'|'weight'|'size'>&{emptyState?:string}) {
+  return <Text as="p" className="admin-page-copy" data-admin-empty={emptyState} size={size} m="0" color={color} weight={weight}>{children}</Text>;
 }
 
-export function AdminEmptyState({children,page=false}:{children:ReactNode;page?:boolean}) {
-  return page?<AdminPageText>{children}</AdminPageText>:<Text as="p" size="3">{children}</Text>;
+export function AdminEmptyState({children,page=false,reason="empty"}:{children:ReactNode;page?:boolean;reason?:string}) {
+  return page?<AdminPageText emptyState={reason}>{children}</AdminPageText>:<Text as="p" size="3" data-admin-empty={reason}>{children}</Text>;
 }
 
 export function AdminError({page=false,className,...props}:Pick<ComponentProps<typeof Text>,'children'|'className'|'align'>&{page?:boolean}) {

@@ -50,7 +50,7 @@ test('the kiosk audit opens a dialog and only loads when selected',async({page})
     await historyItem.press('Enter');
     const dialog=page.getByRole('dialog',{name:'Kiosk history'});
     await expect(dialog.getByRole('button',{name:'Close'})).toBeFocused();
-    await expect(activity.getByRole('status')).toHaveText('Loading kiosk history…');
+    await expect(activity.getByRole('status')).toBeVisible();
     await expect.poll(()=>reads).toBe(1);
     release();
     await expect(activity.getByRole('listitem')).toHaveCount(2);
@@ -83,11 +83,11 @@ test('the kiosk audit stays open on failure and retries only on request',async({
   const activity=page.getByRole('region',{name:'Kiosk history entries'});
   await trigger.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
-  await expect(activity.getByRole('alert')).toHaveText('Could not load kiosk history');
+  await expect(activity.getByRole('alert')).toBeVisible();
   expect(reads).toBe(1);
   await expect(page.getByRole('dialog',{name:'Kiosk history'})).toBeVisible();
   await activity.getByRole('button',{name:'Retry',exact:true}).click();
-  await expect(activity.getByText('No kiosk history yet',{exact:true})).toBeVisible();
+  await expect(activity.locator('[data-admin-empty]')).toBeVisible();
   await expect(activity.getByRole('alert')).toHaveCount(0);
   expect(reads).toBe(2);
 });

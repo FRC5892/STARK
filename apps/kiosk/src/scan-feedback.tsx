@@ -31,16 +31,16 @@ export function ScanFeedback({queue,destination,online,retryRef}:Pick<ScanPanelP
           {result.detailsPending&&<small>Student details missing</small>}
           {result.outcome==='checked_out'&&result.creditedTodayMs!==undefined&&<small><span>{destination.kind==='test'?'Test hours today':'Hours today'}: </span><b>{hours.format(result.creditedTodayMs/3_600_000)}</b></small>}
           {result.outcome==='checked_out'&&result.missedCheckoutDay&&<small className="kiosk-attendance-toast-warning">{missedCheckout(result.missedCheckoutDay)}</small>}</span>
-      </button>:<div className="stark-panel barcode-pilot-result"><strong>{copy[result.outcome]}</strong></div>):!message&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
+      </button>:<div className="stark-panel barcode-pilot-result" data-outcome={result.outcome}><strong>{copy[result.outcome]}</strong></div>):!message&&!unconfirmed&&destination&&(writes>0||local.length>0||items===null||!online)&&
         <span className="stark-muted">{writes||local.length?'Sending…':items===null?'Preparing scanner…':'Scanner offline'}</span>}
       {message&&<p key={messageKey} className="stark-warning">{message}</p>}
-      {!refusing&&<>{memoryOnly&&destination&&<p className="stark-warning">Wait for confirmation before the next scan</p>}
-      {volatilePending&&<p className="stark-warning">Keep this screen open until the scan is confirmed</p>}
-      {recoveryWarning&&<p className="stark-warning">Some scans may be missing. Ask a mentor to check attendance.</p>}
-      {unconfirmed&&message!==waitingScanMessage&&<p className="stark-warning">{unconfirmed}</p>}
-      {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning">Saved scans will send when this kiosk reconnects</p>}
-      {foreign&&!obsolete&&<p className="stark-warning">Saved scans are from another kiosk setup</p>}
-      {cleared&&<><p className="stark-warning">Older scans were cleared. Ask a mentor to check attendance.</p>
+      {!refusing&&<>{memoryOnly&&destination&&<p className="stark-warning" data-scan-warning="memory-only">Wait for confirmation before the next scan</p>}
+      {volatilePending&&<p className="stark-warning" data-scan-warning="volatile-pending">Keep this screen open until the scan is confirmed</p>}
+      {recoveryWarning&&<p className="stark-warning" data-scan-warning="recovery">Some scans may be missing. Ask a mentor to check attendance.</p>}
+      {unconfirmed&&message!==waitingScanMessage&&<p className="stark-warning" data-scan-warning="unconfirmed">{unconfirmed}</p>}
+      {!online&&local.length>0&&!unconfirmed&&<p className="stark-warning" data-scan-warning="offline-queued">Saved scans will send when this kiosk reconnects</p>}
+      {foreign&&!obsolete&&<p className="stark-warning" data-scan-warning="foreign">Saved scans are from another kiosk setup</p>}
+      {cleared&&<><p className="stark-warning" data-scan-warning="expired">Older scans were cleared. Ask a mentor to check attendance.</p>
         <button ref={!unconfirmed?retryRef:undefined} type="button" onClick={dismissCleared}>Dismiss warning</button></>}</>}
     </div>
     {unconfirmed&&!refusing&&<button ref={retryRef} type="button" disabled={!online||sending} onClick={retry}>Retry saved scan</button>}

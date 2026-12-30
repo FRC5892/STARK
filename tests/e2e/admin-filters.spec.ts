@@ -34,7 +34,7 @@ test('Admin restores the last applied filters per screen and per account',async(
   await page.getByRole('button',{name:'Apply',exact:true}).click();
   await applied;
   await from.fill('2026-11-03');
-  await expect(page.getByText(/^Showing /)).toBeVisible();
+  await expect(page.getByRole('button',{name:'Apply',exact:true})).toBeEnabled();
   await nav.getByRole('link',{name:'Students',exact:true}).click();
   await expect(search).toHaveValue('Synthetic');
   await expect(status).toHaveText('Inactive');
@@ -90,7 +90,7 @@ test('Admin ignores invalid stored filters and works when saving filter settings
   const search=page.getByRole('searchbox',{name:'Search students'});
   await search.fill('Synthetic');
   await expect(search).toHaveValue('Synthetic');
-  await expect(page.getByText('No students yet',{exact:true})).toBeVisible();
+  await expect(page.locator('[data-admin-empty=roster]')).toBeVisible();
 });
 
 for(const width of [320,390,951]) {
@@ -135,17 +135,17 @@ test('Students distinguishes an empty roster from an empty search or status filt
   let records:unknown[]=[];
   await page.route('**/api/v1/admin/students/search',route=>rosterPage(route,records));
   await page.goto('/admin/?view=students');
-  await expect(page.getByText('No students yet',{exact:true})).toBeVisible();
+  await expect(page.locator('[data-admin-empty=roster]')).toBeVisible();
   records=[{id:'sample',externalId:'0000001',firstName:'Sample',lastName:'Student',preferredName:null,
     graduationYear:2028,active:true,updatedAt:'2026-12-20T18:00:00Z'}];
   await page.reload();
   await expect(page.getByText('Sample Student',{exact:true})).toBeVisible();
   await page.getByRole('searchbox',{name:'Search students'}).fill('Nobody');
-  await expect(page.getByText('No students match your filters',{exact:true})).toBeVisible();
+  await expect(page.locator('[data-admin-empty=search]')).toBeVisible();
   await page.getByRole('searchbox',{name:'Search students'}).clear();
   await page.getByRole('combobox',{name:'Status',exact:true}).click();
   await page.getByRole('option',{name:'Inactive',exact:true}).click();
-  await expect(page.getByText('No inactive students',{exact:true})).toBeVisible();
+  await expect(page.locator('[data-admin-empty=inactive]')).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/students-empty-filter.png'});
 });
 

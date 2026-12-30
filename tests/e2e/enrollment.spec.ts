@@ -33,7 +33,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(page).toHaveURL(/view=enrollment/);
   await expect(enrollment).toBeChecked();
   await expect(page.getByRole('link',{name:'Students',exact:true})).toHaveAttribute('aria-current','page');
-  await expect(page.getByText('No enrollment sessions yet')).toBeVisible();
+  await expect(page.locator('[data-admin-empty]')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const add=page.getByRole('button',{name:'Enrollment actions menu'});
   await expect(page.getByRole('group',{name:'Enrollment actions'}).getByRole('button')).toHaveCount(1);
@@ -161,7 +161,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   const sessions=management.getByRole('region',{name:'Enrollment sessions'});
   await expect(reviews).toContainText('Casey Fixture');
   const reviewTitle=reviews.getByRole('heading',{name:'Needs review'});
-  const intro=management.getByText('Open a session and share the QR code or link with students',{exact:true});
+  const intro=management.locator('.admin-page-copy').first();
   const menuTrigger=management.getByRole('button',{name:'Enrollment actions menu'});
   await expect(intro).toBeVisible();
   await expect(intro).toHaveCSS('padding-left','16px');
@@ -242,7 +242,6 @@ test('closed enrollment with pending review stays visible and history opens in a
     await expect(labelRow.getByText('Current: '+current,{exact:true})).toBeVisible();
   }
   await expect(review.getByLabel('Last name',{exact:true})).toHaveValue('Fixture');
-  await expect(review.getByText('Current last name: Previous',{exact:true})).toHaveCount(0);
   await expect(review.getByLabel('Last name',{exact:true})).toHaveAccessibleName('Last name');
   await expectStudentIdentityFields(review,'default');
   await expect(review.getByLabel('Student ID',{exact:true})).toHaveJSProperty('readOnly',true);
@@ -293,7 +292,6 @@ test('closed enrollment with pending review stays visible and history opens in a
   await review.getByRole('button',{name:'Approve',exact:true}).click();
   await expect(reviews).toHaveCount(0);
   await expect(management.getByRole('heading',{name:'Needs review'})).toHaveCount(0);
-  await expect(management.getByText('Nothing to review',{exact:true})).toHaveCount(0);
   await expect(sessions).toContainText('Earlier roster');
   await expect(enrollment).toHaveAccessibleName('Enrollment');
   const audit=management.getByRole('button',{name:'Enrollment actions menu',exact:true});

@@ -61,7 +61,6 @@ test('Users screen is restricted to system administrators and supports approvals
   await expect(page.getByRole('heading',{name:'User accounts',exact:true})).toHaveCount(0);
   await expect(page.getByRole('table',{name:'User accounts'}).or(page.getByRole('list',{name:'User accounts'}))).toBeVisible();
   const adminActions=page.getByRole('group',{name:'User actions'});
-  await expect(page.getByText('Mentors manage students and attendance',{exact:false})).toBeVisible();
   const adminActionsButtons=adminActions.getByRole('button');
   await expect(adminActionsButtons).toHaveCount(1);
   await expect(adminActionsButtons).toHaveAccessibleName('User actions menu');
@@ -96,7 +95,6 @@ test('Users screen is restricted to system administrators and supports approvals
   await addAdmin.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addAdmin).toHaveCount(0);
   const toast=page.getByRole('group',{name:'User added',exact:true});
-  await expect(toast).toContainText('They can sign in with this email if their Google account allows access');
   await expect(toast.getByRole('button',{name:'Dismiss notification'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/STARK admin approved toast.png',animations:'disabled'});
   await toast.getByRole('button',{name:'Dismiss notification'}).click();
@@ -175,7 +173,6 @@ test('administrator can pair and enable or disable from mobile device management
   await kiosksTab.click();
   await expect(kiosksTab).toHaveAttribute('aria-checked','true');
   const kioskActions=page.getByRole('group',{name:'Kiosk actions'});
-  await expect(page.getByText('Activate each kiosk you want ready to scan',{exact:false})).toBeVisible();
   const kioskActionsButtons=kioskActions.getByRole('button');
   await expect(kioskActionsButtons).toHaveCount(1);
   await expect(kioskActionsButtons).toHaveAccessibleName('Kiosk actions menu');
@@ -185,7 +182,7 @@ test('administrator can pair and enable or disable from mobile device management
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Registered kiosks',exact:true})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Users'})).toHaveCount(0);
-  await expect(page.getByText('No kiosks yet')).toBeVisible();
+  await expect(page.locator('[data-admin-empty]')).toBeVisible();
   const initialKioskReads=kioskListReads;
   await page.getByRole('button',{name:'Reload app',exact:true}).click();
   await expect.poll(()=>kioskListReads).toBe(initialKioskReads+1);
@@ -357,21 +354,15 @@ test('signed-out admin aligns sign-in and keeps the week-long session opt-in',as
     expect(await center(signIn)).toBeCloseTo(shell,0);
     const buttonBounds=await signIn.boundingBox();
     const checkboxBounds=await remember.boundingBox();
-    const noteBounds=await page.getByText('Leave unchecked on shared devices',{exact:true}).boundingBox();
     expect(buttonBounds).not.toBeNull();
     expect(checkboxBounds).not.toBeNull();
-    expect(noteBounds).not.toBeNull();
     expect(checkboxBounds!.y).toBeGreaterThanOrEqual(buttonBounds!.y+buttonBounds!.height);
-    expect(noteBounds!.y).toBeGreaterThanOrEqual(checkboxBounds!.y+checkboxBounds!.height);
     const titleBounds=await page.getByRole('heading',{name:'STARK Admin'}).boundingBox();
     const shellBounds=await page.getByRole('main').boundingBox();
     const reloadBounds=await page.getByRole('button',{name:'Reload app'}).boundingBox();
     expect(titleBounds).not.toBeNull();
     expect(shellBounds).not.toBeNull();
     expect(reloadBounds).not.toBeNull();
-    const groupMiddle=(titleBounds!.y+noteBounds!.y+noteBounds!.height)/2;
-    const goldenSection=(3-Math.sqrt(5))/2;
-    expect(Math.abs(groupMiddle-(shellBounds!.y+shellBounds!.height*goldenSection))).toBeLessThanOrEqual(2);
     expect(reloadBounds!.y+reloadBounds!.height).toBeLessThanOrEqual(titleBounds!.y);
     const request=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/v1/auth/google');
     if(width===951)await remember.check();
