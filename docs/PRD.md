@@ -9,7 +9,7 @@ This document describes the product, agreed rules and remaining work. For the cu
 
 STARK tracks attendance and participation hours for FIRST Robotics Competition teams. The goal is a simple, low-maintenance system for roughly 100 students.
 
-Students scan a school ID or enter a numeric ID at a paired kiosk. Mentors maintain the roster, review forgotten checkouts and report hours. A Raspberry Pi runs only a browser; a laptop or phone can serve as a backup kiosk.
+Students scan a school ID or enter their seven-digit student ID at a paired kiosk (digits only, preserve leading zeros). Mentors maintain the roster, review forgotten checkouts and report hours. A Raspberry Pi runs only a browser; a laptop or phone can serve as a backup kiosk.
 
 **No check-in means no credited hours.** Completed sessions count automatically. An unresolved checkout earns no hours until a mentor approves it.
 
@@ -318,7 +318,7 @@ The Kiosks list shows Active/Disabled/Revoked status, name, registration and las
 Use synthetic records and an isolated database unless the school explicitly approves live testing. Record results in the [pilot checklist](PILOT_CHECKLIST.md).
 
 - Scan a known or valid new ID and check out the same ID. Show a masked ID until identified; inactive IDs cannot start new sessions. Add roster details without losing attendance.
-- Enter a seven-digit ID with keypad only, review then confirm; cancellation or expiry cannot create attendance. A wrong-length ID shows "ID must be 7 digits · Try again" and sends nothing; a wrong-length scan shows "Badge not recognized · Try again". Roster CSV rows, enrollment submissions and Admin edits with another length are rejected. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
+- Enter a seven-digit ID with keypad only in a full-screen modal with seven digit boxes; review then confirm; cancellation or expiry cannot create attendance. A wrong-length ID shows "ID must be 7 digits · Try again" and sends nothing; a wrong-length scan shows "Badge not recognized · Try again". Roster CSV rows, enrollment submissions and Admin edits with another length are rejected. Test recognized scanner input independently and ensure rapid scans continue while feedback is visible.
 - Verify alternating sessions, duplicate rejection, prior-day warning and new-day check-in.
 - Confirm the keypad review reveals no roster status beyond the name it shows: unknown, unnamed and inactive IDs return the same response and the same size confirmation.
 - Review one or many prior-day open sessions; dismiss a stray scan; preserve the original event and decision audit. Confirm no check-in earns no hours and there is no general amendment path.
@@ -372,4 +372,4 @@ Admin has a header reload and notices updates during ordinary use, on resume and
 
 ### Paired kiosk test mode
 
-A System Admin starts a 30-minute test on a paired kiosk or stops it early. The same interface accepts sample barcodes and numeric IDs by scanner or confirmed manual entry, even on a paired disabled device. Tests exercise the kiosk experience with separate data: no student creation, classroom roster updates, official hours or eligibility effects. Use synthetic IDs during validation; test mode is not a complete end-to-end official attendance test.
+A System Admin starts a 30-minute test on a paired kiosk or stops it early. The same interface accepts sample barcodes by scanner and seven-digit IDs by scanner or confirmed manual entry, even on a paired disabled device. The longer sample badges are scanned, not typed into the seven-digit dialog. Tests exercise the kiosk experience with separate data: no student creation, classroom roster updates, official hours or eligibility effects. Use synthetic IDs during validation; test mode is not a complete end-to-end official attendance test.
