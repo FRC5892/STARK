@@ -79,6 +79,8 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0,lastAttendedDay:null});
     assert.equal(forStudent(provisional.id).studentName,'ID '+provisional.externalId);
     assert.equal(forStudent(provisional.id).lastAttendedDay,null);
+    // Only the System Admin CSV export carries every full Student ID.
+    assert.ok(rows.every(row=>!Object.hasOwn(row,'studentId')));
     // Day view answers who attended, not who was on the roster; group
     // multiple sessions per student and Central calendar day.
     const dayPath='/days', dayResult=await get(dayPath+query);
@@ -200,15 +202,19 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.equal(transfer.fromDay,'2026-12-16');
     assert.equal(transfer.toDay,'2026-12-19');
     assert.equal(transfer.rowCount,students.length);
-    assert.ok(body.startsWith('Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n'));
-    assert.ok(body.includes('"Sage Report Fixture",0.01,2.00,2.01,1,4,5'));
-    assert.ok(body.includes('"Ari Report Fixture",0.00,0.00,0.00,0,0,0'));
+    assert.ok(body.startsWith('Student,Student ID,Hours,Approved,Total,Pending checkouts,Meetings,Sessions\r\n'));
+    // Student ID follows Student as a quoted text cell with its leading zeros, so
+    // same-named students can be told apart and matched back to the roster.
+    const idOf=firstName=>students.find(s=>s.firstName===firstName).externalId;
+    assert.ok(sage.externalId.startsWith('00'));
+    assert.ok(body.includes(`"Sage Report Fixture","${sage.externalId}",0.01,2.00,2.01,1,4,5`));
+    assert.ok(body.includes(`"Ari Report Fixture","${newStudent.externalId}",0.00,0.00,0.00,0,0,0`));
+    assert.ok(body.includes(`"ID ${provisional.externalId}","${provisional.externalId}",`));
     for(const name of ['=1+1','＝Sample','＋Sample','－Sample','＠Sample',"'Sample"])
-      assert.ok(body.includes(`"'${name} Report Fixture",0.00,0.00,0.00,0,0,0`));
-    assert.ok(body.includes('"Comma, ""Quote"" Report Fixture",0.00,0.00,0.00,0,0,0'));
+      assert.ok(body.includes(`"'${name} Report Fixture","${idOf(name)}",0.00,0.00,0.00,0,0,0`));
+    assert.ok(body.includes(`"Comma, ""Quote"" Report Fixture","${idOf('Comma, "Quote"')}",0.00,0.00,0.00,0,0,0`));
     for(let i=0;i<27;i++)assert.ok(body.includes('"Export '+String(i).padStart(2,'0')+' Report Fixture"'));
     assert.ok(!body.includes(sage.id));
-    assert.ok(!body.includes(sage.externalId));
     // Filtering/sorting must happen before the 25-row page boundary.
     const zed=await student('ZZZ');
     await closed(zed.id,'2026-12-18','2026-12-18T21:00:00.000Z',10_800_000);

@@ -36,7 +36,7 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
         count(*) AS session_count,max(meeting_day) AS last_attended_day
       FROM credited GROUP BY student_id
     )
-    SELECT u.id::text AS id,
+    SELECT u.id::text AS id,u.external_id AS "studentId",
       CASE WHEN u.first_name IS NULL THEN u.external_id ELSE '' END AS "externalId",
       coalesce(u.first_name,'') AS "firstName",
       coalesce(u.last_name,'') AS "lastName",coalesce(u.preferred_name,'') AS "preferredName",
@@ -71,14 +71,17 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
       lower(u.last_name) NULLS LAST,
       lower(coalesce(u.preferred_name,u.first_name)) NULLS LAST, u.external_id, u.id
     LIMIT NULLIF(${page===null?0:pageSize+1},0) OFFSET ${page===null?0:(page-1)*pageSize}
-  `.returnsRow({id:'pg/text@1',externalId:'pg/text@1',firstName:'pg/text@1',lastName:'pg/text@1',preferredName:'pg/text@1',
+  `.returnsRow({id:'pg/text@1',studentId:'pg/text@1',externalId:'pg/text@1',firstName:'pg/text@1',lastName:'pg/text@1',preferredName:'pg/text@1',
     completedMs:'pg/text@1',approvedMs:'pg/text@1',pendingCount:'pg/text@1',
     meetingCount:'pg/text@1',sessionCount:'pg/text@1',lastAttendedDay:'pg/text@1',maxTotalMs:'pg/text@1'}).build());
   const students=(page===null?rows:rows.slice(0,pageSize)).map(row=>{
     const completedMs=Number(row.completedMs),approvedMs=Number(row.approvedMs);
+    // The full Student ID is only for the System Admin CSV export (page===null);
+    // paged Attendance responses keep showing it for ID-only students alone.
     return {id:row.id,studentName:adminStudentLabel(row),completedMs,approvedMs,
       pendingCount:Number(row.pendingCount),meetingCount:Number(row.meetingCount),
-      sessionCount:Number(row.sessionCount),totalMs:completedMs+approvedMs,lastAttendedDay:row.lastAttendedDay||null};
+      sessionCount:Number(row.sessionCount),totalMs:completedMs+approvedMs,lastAttendedDay:row.lastAttendedDay||null,
+      ...(page===null?{studentId:row.studentId}:{})};
   });
   // The window aggregate is evaluated after filters and before pagination.
   return {students,hasMore:page!==null&&rows.length>pageSize,maxTotalMs:Number(rows[0]?.maxTotalMs??0)};
@@ -188,8 +191,10 @@ export function createAttendanceReports(db:Database,origin:string,clock=()=>new 
     const {students}=await loadAttendanceHours(db,from,to,null,clock);
     const decimalHours=new Intl.NumberFormat('en-US',{useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2});
     const hours=(ms:number)=>decimalHours.format(ms/3_600_000);
-    const lines=['Student,Hours,Approved,Total,Pending checkouts,Meetings,Sessions',
-      ...students.map(row=>[csvTextCell(row.studentName),hours(row.completedMs),hours(row.approvedMs),
+    // Student ID is a quoted text cell, like the roster export, so it can be
+    // matched back to the roster; it keeps its leading zeros in the file.
+    const lines=['Student,Student ID,Hours,Approved,Total,Pending checkouts,Meetings,Sessions',
+      ...students.map(row=>[csvTextCell(row.studentName),csvTextCell(row.studentId??''),hours(row.completedMs),hours(row.approvedMs),
         hours(row.totalMs),row.pendingCount,row.meetingCount,row.sessionCount].join(','))];
     await db.orm.public.DataTransferAudit.create({actorId:(req.user as HumanPrincipal).id,action:'HOURS_CSV_EXPORT',rowCount:students.length,fromDay:from,toDay:to});
     res.set('Content-Disposition',`attachment; filename="stark-hours-${from}-to-${to}.csv"`);
