@@ -158,7 +158,7 @@ async function installFixtures(context, origin, role) {
       sampleStatus={...sampleStatus,state:'succeeded',lastSuccessfulAt:now(),error:null};
       return reply({result:'published',revision:syncDraft.revision,sample:sampleStatus});
     }
-    if(path==='admin/sync/test-connection'&&method==='POST')return reply({result:'write_access_verified',revision:syncDraft?.revision});
+    if(path==='admin/sync/test-connection'&&method==='POST')return reply({result:'write_access_verified',revision:syncDraft?.revision??null});
     if(path==='admin/sync/history'&&method==='GET')return reply({logs:transferLogs,hasMore:false});
     if((path==='admin/students/export.csv'||path.startsWith('admin/students/import/'))&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     if(resource==='students'){

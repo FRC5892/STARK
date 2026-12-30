@@ -1,10 +1,10 @@
 import { Children, isValidElement, useId, type ComponentProps, type ReactNode } from 'react';
-import { Button, Flex, Select, Text, TextField } from '@radix-ui/themes';
+import { Button, Flex, Grid, Select, Text, TextField } from '@radix-ui/themes';
 
 // Use the same 40px stock Radix fields in Admin dialogs, filters and
 // public enrollment. The shared components own size and surface, not callers.
 const fieldAppearance = {size:'3',variant:'surface'} as const;
-type TextFieldProps = {label:string;labelDetail?:string;inlineLabel?:boolean;className?:string;'data-reload-value'?:string} & Omit<ComponentProps<typeof TextField.Root>,'size'|'variant'>;
+type TextFieldProps = {label:string;labelDetail?:string;inlineLabel?:boolean;className?:string;trailingAction?:ReactNode;feedback?:ReactNode;'data-reload-value'?:string} & Omit<ComponentProps<typeof TextField.Root>,'size'|'variant'>;
 
 // Radix space 5 = 24px. Standard labeled 40px rows have a 24px label
 // track and a 24px group gap; the footer reserves the same label track.
@@ -52,17 +52,19 @@ function FormFieldLabel({id,label,detail,detailId}:{id:string;label:string;detai
   </Flex>;
 }
 
-export function FormTextField({label,labelDetail,inlineLabel=false,className,id,children,'aria-describedby':describedBy,...props}:TextFieldProps) {
+export function FormTextField({label,labelDetail,inlineLabel=false,className,id,children,trailingAction,feedback,'aria-describedby':describedBy,...props}:TextFieldProps) {
   const generated=useId();
   const inputId=id??generated;
   const detailId=!inlineLabel&&labelDetail!==undefined?generated+'-detail':undefined;
   const description=[describedBy,detailId].filter(Boolean).join(' ')||undefined;
+  const field=<TextField.Root id={inputId} aria-describedby={description} {...props} {...fieldAppearance}>
+    {inlineLabel&&<TextField.Slot><Text as="label" size="2" weight="medium" htmlFor={inputId}>{label}</Text></TextField.Slot>}
+    {children}
+  </TextField.Root>;
   return <Flex direction="column" gap="1" className={className}>
     {!inlineLabel&&<FormFieldLabel id={inputId} label={label} detail={labelDetail} detailId={detailId}/>}
-    <TextField.Root id={inputId} aria-describedby={description} {...props} {...fieldAppearance}>
-      {inlineLabel&&<TextField.Slot><Text as="label" size="2" weight="medium" htmlFor={inputId}>{label}</Text></TextField.Slot>}
-      {children}
-    </TextField.Root>
+    {trailingAction?<Grid columns={{initial:"1",sm:"minmax(0,1fr) auto"}} gap="2" align="center">{field}<Flex justify="end">{trailingAction}</Flex></Grid>:field}
+    {feedback}
   </Flex>;
 }
 

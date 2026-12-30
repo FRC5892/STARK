@@ -15,13 +15,14 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
   const app=express();
   app.use((req,_res,next)=>{const role=req.get('x-test-role');if(role)req.user={id:actor.id,role,email:actor.email,displayName:actor.displayName};next();});
   let checks=0,writes=0;
+  const testedWorkbooks=[];
   let publications=[],result='published',pause,release,clockTime=new Date('2027-01-01T07:00:00Z');
   const clock=()=>clockTime;
   const serviceAccountEmail='stark-sync@fixture.iam.gserviceaccount.com';
   const secret=JSON.stringify({type:'service_account',client_email:serviceAccountEmail,private_key:'synthetic-private-key'});
   app.use('/sync',createSyncAdmin(db,origin,secret,async(value,id)=>{
     checks++;assert.equal(value,secret);assert.equal(id,'synthetic_workbook_123');return 'read_access_verified';
-  },async(value,id)=>{writes++;assert.equal(value,secret);assert.equal(id,'synthetic_workbook_123');return 'write_access_verified';},async(value,target,snapshot,verifyOnly)=>{
+  },async(value,id)=>{writes++;assert.equal(value,secret);testedWorkbooks.push(id);return 'write_access_verified';},async(value,target,snapshot,verifyOnly)=>{
     assert.equal(value,secret);
     assert.equal(target.workbookId,'synthetic_workbook_123');
     publications.push({target,snapshot,verifyOnly});
@@ -43,6 +44,14 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     for(const change of [{workbookUrl:'https://evil.test/spreadsheets/d/a/edit'},{workbookUrl:'https://docs.google.com@evil.test/spreadsheets/d/a/edit'},{seasonLabel:'Bad/Name'},{from:'2027-02-30'},{from:'2028-01-01'},{enabled:true},{credentialRef:'x'}]){
       assert.equal((await call('/configuration',{body:{...fixture,...change}})).status,400);
     }
+    const unsaved=await call('/test-connection',{method:'POST',body:{workbookUrl:fixture.workbookUrl,expectedRevision:null,testWrite:true}});
+    assert.equal(unsaved.status,200,await unsaved.clone().text());
+    assert.deepEqual(await unsaved.json(),{result:'write_access_verified',revision:null});
+    assert.deepEqual(testedWorkbooks,['synthetic_workbook_123']);
+    assert.equal((await SheetSyncConnection.all()).length,0);
+    assert.equal((await SheetSyncSeason.all()).length,0);
+    assert.equal((await SheetSyncRun.all()).length,0);
+    assert.equal((await DataTransferAudit.where({actorId:actor.id}).all()).length,0);
     const response=await call('/configuration',{body:fixture});
     assert.equal(response.status,200,await response.clone().text());
     assert.equal(response.headers.get('cache-control'),'no-store');
@@ -62,13 +71,16 @@ test('Sync configuration is an audited System Admin-only draft and cannot enable
     assert.equal((await probe({role:'MENTOR',body:{expectedRevision:1,testWrite:true}})).status,403);
     assert.equal((await probe({requestOrigin:'https://wrong.test',body:{expectedRevision:1,testWrite:true}})).status,403);
     assert.equal((await probe({body:{expectedRevision:99,testWrite:true}})).status,409);
-    assert.equal(writes,0);
+    assert.equal(writes,1);
     const verified=await probe();
     assert.deepEqual(await verified.json(),{result:'read_access_verified',revision:1});
     assert.equal(checks,1);
-    const write=await probe({body:{expectedRevision:1,testWrite:true}});
+    const write=await probe({body:{expectedRevision:1,testWrite:true,workbookUrl:'https://docs.google.com/spreadsheets/d/prospective_other_workbook/edit'}});
     assert.deepEqual(await write.json(),{result:'write_access_verified',revision:1});
-    assert.equal(writes,1);
+    assert.equal(writes,2);
+    assert.deepEqual(testedWorkbooks,['synthetic_workbook_123','prospective_other_workbook']);
+    assert.deepEqual(await (await call('/configuration')).json(),first);
+    assert.equal((await SheetSyncConnection.where({workbookId:'prospective_other_workbook'}).all()).length,0);
     assert.equal(verified.headers.get('cache-control'),'no-store');
     const connection=await SheetSyncConnection.where({workbookId:'synthetic_workbook_123'}).first();
     assert.equal(connection.enabled,false);

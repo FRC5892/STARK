@@ -1,5 +1,18 @@
-import {expect,test} from '@playwright/test';
+import {expect,test,type Locator} from '@playwright/test';
 import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
+
+async function expectConnectionActionLayout(dialog:Locator,wide:boolean){
+  const field=dialog.getByLabel('Spreadsheet link').locator('..');
+  const season=dialog.getByLabel('Season name').locator('..');
+  const action=dialog.getByRole('button',{name:'Test connection',exact:true});
+  await expect.poll(async()=>{
+    const [input,button,seasonField]=await Promise.all([field.boundingBox(),action.boundingBox(),season.boundingBox()]);
+    if(!input||!button||!seasonField||Math.abs(input.height-button.height)>1)return false;
+    if(wide)return input.width>=80&&Math.abs(input.y-button.y)<=1&&button.x>=input.x+input.width;
+    return Math.abs(input.width-seasonField.width)<=1&&Math.abs(input.x+input.width-button.x-button.width)<=1&&
+      Math.abs(button.y-input.y-input.height-8)<=1&&Math.abs(seasonField.y-button.y-button.height-48)<=1;
+  }).toBe(true);
+}
 
 test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of mentor view',async({page})=>{
   await page.setViewportSize({width:390,height:844});
@@ -7,6 +20,8 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await page.clock.setFixedTime(new Date('2026-12-27T18:00:00Z'));
   const owner={id:'sync-owner',email:'owner@example.test',displayName:'Synthetic Admin',role:'SYSTEM_ADMIN'};
   let role='SYSTEM_ADMIN',reads=0,writes=0,checks=0,sampleRuns=0;
+  let finishFirstCheck!:()=>void;
+  const firstCheckGate=new Promise<void>(resolve=>{finishFirstCheck=resolve;});
   type Draft={workbookUrl:string;seasonLabel:string;from:string;to:string;revision:number};
   let saved:Draft|null=null;
   let sample:{rosterTitle:string;dailyTitle:string;state:string;lastSuccessfulAt:string|null;error:string|null}={
@@ -20,14 +35,19 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     if(r.request().method()==='PUT'){
       writes++;
       const body=r.request().postDataJSON();
-      expect(body).toEqual({workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_test_workbook/edit',seasonLabel:'2027',from:'2027-01-01',to:'2027-06-30',expectedRevision:null});
-      saved={workbookUrl:body.workbookUrl,seasonLabel:body.seasonLabel,from:body.from,to:body.to,revision:1};
+      expect(body).toEqual({workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_test_workbook/edit?usp=test',seasonLabel:'2027',from:'2027-01-01',to:'2027-06-30',expectedRevision:null});
+      saved={workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_test_workbook/edit',seasonLabel:body.seasonLabel,from:body.from,to:body.to,revision:1};
     }else reads++;
     return r.fulfill({json:{draft:saved,publicationAvailable:false,serviceAccountEmail,sample:saved?sample:null}});
   });
-  await page.route('**/api/v1/admin/sync/test-connection',r=>{
-    expect(r.request().method()).toBe('POST');expect(r.request().postDataJSON()).toEqual({expectedRevision:1,testWrite:true});
-    return r.fulfill({json:{result:++checks===1?'write_access_denied':'write_access_verified',revision:1}});
+  await page.route('**/api/v1/admin/sync/test-connection',async r=>{
+    expect(r.request().method()).toBe('POST');
+    expect(r.request().postDataJSON()).toEqual({workbookUrl:'https://docs.google.com/spreadsheets/d/synthetic_test_workbook/edit?usp=test',expectedRevision:null,testWrite:true});
+    expect(saved).toBeNull();
+    expect(writes).toBe(0);
+    const first=++checks===1;
+    if(first)await firstCheckGate;
+    return r.fulfill({json:{result:first?'write_access_denied':'write_access_verified',revision:null}});
   });
   await page.route('**/api/v1/admin/sync/sample-sync',r=>{
     expect(r.request().method()).toBe('POST');expect(r.request().postDataJSON()).toEqual({expectedRevision:1,confirmSample:true,checkOnly:sampleRuns===1});
@@ -39,7 +59,7 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   await page.goto('/admin/?view=sync');
   await expect(page.getByRole('radio',{name:'Sync',exact:true})).toBeChecked();
   await expect(page.getByText('Not connected',{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Test connection'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Test connection',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Sync',exact:true})).toBeDisabled();
   await expect(page.getByRole('region',{name:'Student roster CSV'}).getByRole('button',{name:'Import CSV'})).toBeVisible();
   const configure=page.getByRole('button',{name:'Edit',exact:true});
@@ -47,6 +67,8 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync empty phone.png',fullPage:true,animations:'disabled'});
   await configure.click();
   const dialog=page.getByRole('dialog',{name:'Google Sheets configuration'});
+  const testConnection=dialog.getByRole('button',{name:'Test connection',exact:true});
+  await expect(testConnection).toBeDisabled();
   await expect(dialog.getByText('stark-sync@fixture.iam.gserviceaccount.com',{exact:true})).toBeVisible();
   await expect(dialog.getByText(/add STARK as Editor/)).toBeVisible();
   await expect(dialog.getByText(/school-approved Google Sheet/)).toBeVisible();
@@ -56,9 +78,40 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('stark-sync@fixture.iam.gserviceaccount.com');
   await expectStandardFields(dialog,4);
   await expectLargeActions(dialog);
-  await expectEvenControlRows(dialog,4);
+  await expectConnectionActionLayout(dialog,false);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions phone.png',animations:'disabled'});
-  await dialog.getByLabel('Spreadsheet link').fill('https://docs.google.com/spreadsheets/d/synthetic_test_workbook/edit');
+  await dialog.getByLabel('Spreadsheet link').fill('https://example.test/not-a-spreadsheet');
+  await expect(testConnection).toBeDisabled();
+  const entered='https://docs.google.com/spreadsheets/d/synthetic_test_workbook/edit?usp=test';
+  await dialog.getByLabel('Spreadsheet link').fill(entered);
+  await expect(testConnection).toBeEnabled();
+  await testConnection.click();
+  const confirm=page.getByRole('dialog',{name:'Test Google Sheets connection'});
+  await expect(confirm.getByText(/temporary hidden tab/)).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync write confirmation.png',animations:'disabled'});
+  await confirm.getByRole('button',{name:'Cancel',exact:true}).click();
+  expect(checks).toBe(0);
+  await expect(testConnection).toBeFocused();
+  await testConnection.click();
+  await confirm.getByRole('button',{name:'Test connection',exact:true}).click();
+  try{
+    await expect(dialog.getByRole('button',{name:'Testing…',exact:true})).toBeDisabled();
+    await expect(dialog.getByLabel('Spreadsheet link')).toBeDisabled();
+    await expect(dialog.getByRole('button',{name:'Cancel',exact:true})).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+  }finally{finishFirstCheck();}
+  await expect(dialog.getByRole('status').filter({hasText:'as an Editor'})).toBeVisible();
+  await testConnection.click();
+  await confirm.getByRole('button',{name:'Test connection',exact:true}).click();
+  const verified=dialog.getByRole('status').filter({hasText:'Read and write access confirmed'});
+  await expect(verified).toBeVisible();
+  expect(writes).toBe(0);
+  expect(saved).toBeNull();
+  await dialog.getByLabel('Spreadsheet link').fill('https://docs.google.com/spreadsheets/d/different_workbook/edit');
+  await expect(verified).toHaveCount(0);
+  await dialog.getByLabel('Spreadsheet link').fill(entered);
+  await expect(verified).toBeVisible();
   await dialog.getByLabel('Season name').fill('2027');
   await dialog.getByLabel('Season start').fill('2027-01-01');
   await dialog.getByLabel('Season end').fill('2026-12-31');
@@ -67,23 +120,19 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
   expect(writes).toBe(0);
   await dialog.getByLabel('Season end').fill('2027-06-30');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync configuration phone.png',animations:'disabled'});
+  if(process.env.STARK_PREVIEW_DIR){
+    await page.setViewportSize({width:390,height:1024});
+    await verified.scrollIntoViewIfNeeded();
+    await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync connection result phone.png',animations:'disabled'});
+    await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync configuration phone.png',animations:'disabled'});
+    await page.setViewportSize({width:390,height:844});
+  }
   await dialog.getByRole('button',{name:'Save',exact:true}).click();
   await expect(dialog).toHaveCount(0);
+  await expect(configure).toBeFocused();
   await expect(page.getByText('2027',{exact:true})).toBeVisible();
   expect(writes).toBe(1);
-  const testConnection=page.getByRole('button',{name:'Test connection',exact:true});
-  await testConnection.click();
-  const confirm=page.getByRole('dialog',{name:'Test Google Sheets connection'});
-  await expect(confirm.getByText(/temporary hidden tab/)).toBeVisible();
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync write confirmation.png',animations:'disabled'});
-  await confirm.getByRole('button',{name:'Cancel',exact:true}).click();
-  expect(checks).toBe(0);
-  await testConnection.click();
-  await confirm.getByRole('button',{name:'Test connection',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:'as an Editor'})).toBeVisible();
-  await testConnection.click();
-  await confirm.getByRole('button',{name:'Test connection',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Test connection',exact:true})).toHaveCount(0);
   await expect(page.getByText('Read and write access verified',{exact:true})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync access verified phone.png',fullPage:true,animations:'disabled'});
   const sync=page.getByRole('button',{name:'Sync',exact:true});
@@ -121,7 +170,14 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     await page.getByRole('button',{name:'Edit',exact:true}).click();
     await expect(dialog.getByRole('region',{name:'Spreadsheet setup instructions'})).toBeVisible();
     expect(await dialog.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual(await dialog.evaluate(el=>el.clientWidth));
-    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions '+width+'.png',animations:'disabled'});
+    await expect(testConnection).toBeEnabled();
+    await expectConnectionActionLayout(dialog,width>=768);
+    if(width>=768)await expectEvenControlRows(dialog,4);
+    if(process.env.STARK_PREVIEW_DIR){
+      if(width===320)await page.setViewportSize({width,height:1024});
+      await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Sync setup instructions '+width+'.png',animations:'disabled'});
+      if(width===320)await page.setViewportSize({width,height:844});
+    }
     await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
   }
   await page.getByRole('button',{name:'Sync actions menu'}).click();

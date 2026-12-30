@@ -1,4 +1,5 @@
 import { Flex, Link, Text } from '@radix-ui/themes';
+import { googleSheetWorkbookId } from '@stark/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { AdminBadge, AdminButton, AdminCardActions, AdminDetails, AdminError, AdminLoading, AdminPrimaryButton, AdminEvenControlForm, AdminTextField, AdminMenuFlow, AdminPageText, AdminSectionCard, AdminStatusText, AdminTabPage, AdminTimestamp, AdminSubmitActions, AdminWrapText } from './admin-controls.js';
@@ -47,6 +48,7 @@ function GoogleConfiguration(){
   const [syncError,setSyncError]=useState('');
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [accessResult,setAccessResult]=useState<{result:string;revision:number}|null>(null);
+  const [draftAccess,setDraftAccess]=useState<{result:string;workbookId:string}|null>(null);
   const [draft,setDraft]=useState<DraftInput>(blank);
   const [baseline,setBaseline]=useState<DraftInput>(blank);
   const [revision,setRevision]=useState<number|null>(null);
@@ -62,6 +64,10 @@ function GoogleConfiguration(){
   const sample=config.data?.sample;
   const sampleBusy=syncing||sample?.state==='running';
   const sampleUnconfirmed=sample?.state==='unconfirmed';
+  const draftWorkbookId=googleSheetWorkbookId(draft.workbookUrl.trim());
+  const canTest=!!draftWorkbookId&&revision===(current?.revision??null)&&!busy&&!checking&&!config.isError&&!sampleBusy&&!sampleUnconfirmed;
+  const formBusy=busy||checking;
+  const draftResult=draftAccess?.workbookId===draftWorkbookId?draftAccess.result:null;
   async function syncSample(){
     if(!current||!sample||sampleBusy)return;
     setSyncing(true);setSyncError('');setAccessResult(null);
@@ -72,13 +78,21 @@ function GoogleConfiguration(){
     finally{setSyncing(false);await queryClient.invalidateQueries({queryKey:syncKey});await queryClient.invalidateQueries({queryKey:['dataTransferHistory']});}
   }
   async function checkConnection(){
-    if(!current||checking)return;
-    setChecking(true);setAccessResult(null);
+    if(!canTest||!draftWorkbookId)return;
+    const workbookId=draftWorkbookId;
+    // The test never saves a configuration. Keep its feedback bound to the
+    // exact workbook, not to the season details or any previously saved link.
+    const finish=(result:string)=>{
+      setDraftAccess({workbookId,result});
+      if(current&&googleSheetWorkbookId(current.workbookUrl)===workbookId)
+        setAccessResult({revision:current.revision,result});
+    };
+    setChecking(true);setDraftAccess(null);
     try{
-      const result=await adminJson<{result:string;revision:number}>(base+'/test-connection',{method:'POST',body:{expectedRevision:current.revision,testWrite:true}});
-      setAccessResult({revision:result.revision,result:Object.hasOwn(accessMessages,result.result)?result.result:'google_unavailable'});
+      const result=await adminJson<{result:string;revision:number|null}>(base+'/test-connection',{method:'POST',body:{workbookUrl:draft.workbookUrl.trim(),expectedRevision:revision,testWrite:true}});
+      finish(result.revision===revision&&Object.hasOwn(accessMessages,result.result)?result.result:'Could not confirm the connection. Try again');
     }catch(cause){
-      setAccessResult({revision:current.revision,result:adminFailure(cause,{stale_configuration:'The configuration changed. Reload and try again',test_rate_limited:'Too many attempts. Try again in a minute',forbidden:'You no longer have access to Sync'},'Could not test the connection. Try again')});
+      finish(adminFailure(cause,{invalid_input:'Check the Google Sheet link',stale_configuration:'The configuration changed. Close and reload before trying again',test_rate_limited:'Too many attempts. Try again in a minute',forbidden:'You no longer have access to Sync'},'Could not test the connection. Try again'));
     }finally{setChecking(false);}
   }
   const access=accessResult?.revision===current?.revision?accessResult:null;
@@ -86,7 +100,9 @@ function GoogleConfiguration(){
   function open(){
     if(!config.data||checking||sampleBusy||sampleUnconfirmed||!canLeaveDraft())return;
     const value=current?{workbookUrl:current.workbookUrl,seasonLabel:current.seasonLabel,from:current.from,to:current.to}:live?{...blank,workbookUrl:live.workbookUrl}:blank;
-    setBaseline(value);setDraft(value);setRevision(current?.revision??null);setError('');setCopyNotice('');setEditing(true);
+    setBaseline(value);setDraft(value);setRevision(current?.revision??null);setError('');setCopyNotice('');
+    const workbookId=googleSheetWorkbookId(value.workbookUrl);
+    setDraftAccess(access&&workbookId?{workbookId,result:access.result}:null);setEditing(true);
   }
   async function copyEmail(){
     if(!serviceAccountEmail)return;
@@ -94,17 +110,19 @@ function GoogleConfiguration(){
     catch{setCopyNotice('Select and copy the email above');}
   }
   function close(){
-    if(!busy&&canLeaveDraft()){setEditing(false);setError('');}
+    if(!formBusy&&canLeaveDraft()){setEditing(false);setError('');setDraftAccess(null);}
   }
   async function save(event:FormEvent){
     event.preventDefault();
-    if(busy||!dirty)return;
+    if(formBusy||!dirty)return;
     if(!validDate(draft.from)||!validDate(draft.to)||draft.from>draft.to){setError('Enter a valid season date range');return;}
     setBusy(true);setError('');
     try{
       const result=await adminJson<Configuration>(base+'/configuration',{method:'PUT',body:{...draft,expectedRevision:revision}});
       queryClient.setQueryData(syncKey,result);
-      setAccessResult(null);setSyncError('');
+      const saved=result.draft;
+      setAccessResult(saved&&draftAccess&&googleSheetWorkbookId(saved.workbookUrl)===draftAccess.workbookId?{result:draftAccess.result,revision:saved.revision}:null);setSyncError('');
+      setDraftAccess(null);
       await queryClient.invalidateQueries({queryKey:['dataTransferHistory']});
       setEditing(false);
     }catch(cause){setError(adminFailure(cause,errorMessages,'Could not confirm the configuration. Reload before trying again'));}
@@ -125,37 +143,38 @@ function GoogleConfiguration(){
     {sampleBusy&&<AdminStatusText color="gray">Sample sync in progress…</AdminStatusText>}
     {sample?.error&&!sampleBusy&&<AdminStatusText color="red">{sampleErrors[sample.error]??(verificationDetails[sample.error]?verificationDetails[sample.error]+'. Select Sync to check again without writing':'Sample sync failed. Try again')}</AdminStatusText>}
     {syncError&&<AdminError>{syncError}</AdminError>}
-    {access&&<AdminStatusText color={verified?'green':'red'}>{accessMessages[access.result]??access.result}</AdminStatusText>}
+    {!editing&&access&&<AdminStatusText color={verified?'green':'red'}>{accessMessages[access.result]??access.result}</AdminStatusText>}
     <AdminCardActions>
       <AdminButton size="3" ref={trigger} disabled={!config.data||config.isError||checking||sampleBusy||sampleUnconfirmed} onClick={open}>Edit</AdminButton>
-      {(!live||current)&&<><AdminButton size="3" disabled={!current||config.isError||checking||sampleBusy} onClick={()=>requestConfirmation({title:'Test Google Sheets connection',description:'Create a temporary hidden tab in the saved spreadsheet, write and verify a sample cell, then remove the tab. No student data or existing tabs will be changed',action:'Test connection',onConfirm:()=>{void checkConnection();}})}>{checking?'Testing…':'Test connection'}</AdminButton>
-      <AdminPrimaryButton size="3" disabled={!current||!sample||!serviceAccountEmail||config.isError||checking||sampleBusy}
+      {(!live||current)&&<AdminPrimaryButton size="3" disabled={!current||!sample||!serviceAccountEmail||config.isError||checking||sampleBusy}
         onClick={()=>requestConfirmation({title:sampleUnconfirmed?'Check sample sync':'Sync sample data',
           description:sampleUnconfirmed?'Check whether the previous sample completed. No cells will be written':
             `Write 3 sample students and 2 daily totals to protected tabs in the saved disposable spreadsheet, and reuse the editable Sample Hours report and protected season lookup: ${sample?.rosterTitle} and ${sample?.dailyTitle}. No real student data or unrelated tabs will be changed`,
-          action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':live?'Sync sample':'Sync'}</AdminPrimaryButton></>}
+          action:'Sync',onConfirm:()=>{void syncSample();}})}>{sampleBusy?'Syncing…':live?'Sync sample':'Sync'}</AdminPrimaryButton>}
       {liveAvailable&&current?.seasonId&&<AdminButton size="3" ref={activateTrigger} disabled={!serviceAccountEmail||checking||sampleBusy||sampleUnconfirmed||live?.state==='running'||live?.state==='unconfirmed'} onClick={()=>{if(canLeaveDraft()&&current.seasonId)setReview({...current,seasonId:current.seasonId});}}>{live?'Activate next season':'Activate sync'}</AdminButton>}
     </AdminCardActions>
     {review&&<AudienceReview selection={{kind:'draft',season:review,previous:live}} serviceAccountEmail={serviceAccountEmail??null} onChanged={liveChanged} onDismiss={()=>setReview(null)} restoreFocus={()=>activateTrigger.current}/>}
-    {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}
     {editing&&<AdminDialog id="sync-configuration-dialog" title="Google Sheets configuration" formLayout keyboardSafe onDismiss={close} restoreFocus={()=>trigger.current}>
       <Flex direction="column" gap="2" mb="5" role="region" aria-label="Spreadsheet setup instructions">
         <Text size="2">1. Use a school-approved Google Sheet with General access set to Restricted</Text>
         <Text size="2">2. In Share, add STARK as Editor</Text>
         {serviceAccountEmail?<><AdminWrapText size="2" weight="medium">{serviceAccountEmail}</AdminWrapText>
           <Flex align="center" justify="end" gap="2" wrap="wrap">{copyNotice&&<AdminStatusText>{copyNotice}</AdminStatusText>}<AdminButton onClick={()=>void copyEmail()}>Copy email</AdminButton></Flex></>:<Text size="2" color="gray">The Google service account is not set up yet. Follow the <Link href="https://github.com/FRC5892/STARK/blob/main/docs/DEPLOYMENT.md#google-sheets-connection-test" target="_blank" rel="noopener noreferrer">server setup instructions</Link> before testing the connection</Text>}
-        <Text size="2">3. Paste the link and enter the season name and dates. Save, then Test connection</Text>
+        <Text size="2">3. Paste the link and select Test connection. Enter the season name and dates, then Save</Text>
         <Text size="2" color="gray">For testing, use a disposable spreadsheet with no student data</Text>
       </Flex>
-      <AdminEvenControlForm onSubmit={save} data-reload-busy={busy} data-reload-dirty={dirty}
+      <AdminEvenControlForm onSubmit={save} data-reload-busy={formBusy} data-reload-dirty={dirty||!!confirmation}
         beforeActions={error&&<AdminError>{error}</AdminError>}
-        actions={<AdminSubmitActions cancelDisabled={busy} onCancel={close} submitDisabled={busy||!dirty}>{busy?'Saving…':'Save'}</AdminSubmitActions>}>
-        <AdminTextField label="Spreadsheet link" type="url" placeholder="https://docs.google.com/spreadsheets/…" required value={draft.workbookUrl} maxLength={2048} disabled={busy||!!live} onChange={event=>{setError('');setDraft({...draft,workbookUrl:event.target.value});}}/>
-        <AdminTextField label="Season name" placeholder="2027" required maxLength={60} disabled={busy} value={draft.seasonLabel} onChange={event=>{setError('');setDraft({...draft,seasonLabel:event.target.value});}}/>
-        <ReportDateField label="Season start" disabled={busy} value={draft.from} onChange={event=>{setError('');setDraft({...draft,from:event.target.value});}}/>
-        <ReportDateField label="Season end" disabled={busy} value={draft.to} onChange={event=>{setError('');setDraft({...draft,to:event.target.value});}}/>
+        actions={<AdminSubmitActions cancelDisabled={formBusy} onCancel={close} submitDisabled={formBusy||!dirty}>{busy?'Saving…':'Save'}</AdminSubmitActions>}>
+        <AdminTextField label="Spreadsheet link" type="url" placeholder="https://docs.google.com/spreadsheets/…" required value={draft.workbookUrl} maxLength={2048} disabled={formBusy||!!live} onChange={event=>{setError('');setDraft({...draft,workbookUrl:event.target.value});}}
+          trailingAction={<AdminButton disabled={!canTest} onClick={()=>requestConfirmation({title:'Test Google Sheets connection',description:'Create a temporary hidden tab in the entered spreadsheet, write and verify a sample cell, then remove the tab. No student data or existing tabs will be changed',action:'Test connection',onConfirm:()=>{void checkConnection();}})}>{checking?'Testing…':'Test connection'}</AdminButton>}
+          feedback={checking?<AdminStatusText>Testing connection…</AdminStatusText>:draftResult?<AdminStatusText color={draftResult==='write_access_verified'||draftResult==='read_access_verified'?'green':'red'}>{accessMessages[draftResult]??draftResult}</AdminStatusText>:null}/>
+        <AdminTextField label="Season name" placeholder="2027" required maxLength={60} disabled={formBusy} value={draft.seasonLabel} onChange={event=>{setError('');setDraft({...draft,seasonLabel:event.target.value});}}/>
+        <ReportDateField label="Season start" disabled={formBusy} value={draft.from} onChange={event=>{setError('');setDraft({...draft,from:event.target.value});}}/>
+        <ReportDateField label="Season end" disabled={formBusy} value={draft.to} onChange={event=>{setError('');setDraft({...draft,to:event.target.value});}}/>
       </AdminEvenControlForm>
     </AdminDialog>}
+    {confirmation&&<AdminConfirmationDialog id="sync-test-confirmation" confirmation={confirmation} onDismiss={clearConfirmation}/>}
   </AdminSectionCard></>;
 }
 
