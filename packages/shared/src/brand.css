@@ -3,13 +3,10 @@
 :root {
   color-scheme: dark;
   --stark-orange: #ff7900;
+  --stark-navy: #111923;
   --stark-primary-fill: #b74800;
   --stark-primary-text: #ffffff;
-  /* Vivid orange with at least 3:1 contrast against the light canvas.
-     Use dark text on bright filled controls to keep labels readable. */
-  --stark-accent-light: #ed6300;
-  --stark-accent-dark: var(--stark-orange);
-  --stark-bg: #111923;
+  --stark-bg: var(--stark-navy);
   --stark-surface: #1c2938;
   --stark-subtle: #243548;
   --stark-fg: #f1f5fa;
@@ -22,7 +19,8 @@
   --stark-success-border: #54ac76;
   --stark-success-surface: #182e27;
   --stark-warning: #ffd086;
-  --stark-accent: var(--stark-accent-dark);
+  --stark-accent: var(--stark-orange);
+  --stark-focus: var(--stark-orange);
   --stark-font: system-ui, sans-serif;
   --stark-space-1: .25rem;
   --stark-space-2: .5rem;
@@ -60,9 +58,10 @@
     --stark-success-border: #398052;
     --stark-success-surface: #edf8ef;
     --stark-warning: #865000;
-    --stark-accent: var(--stark-accent-light);
+    /* Focus must remain distinguishable on light surfaces. */
+    --stark-focus: #ed6300;
     --stark-primary-fill: var(--stark-orange);
-    --stark-primary-text: #111923;
+    --stark-primary-text: var(--stark-navy);
   }
 }
 
@@ -195,7 +194,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
 .stark-ui button.stark-icon-button:hover:not(:disabled) { background:var(--stark-subtle); }
 .stark-ui button.stark-icon-button:disabled { opacity:.55; }
 .stark-ui button:focus:where(:not([data-stark-radix] *)), .stark-ui input:focus:where(:not([data-stark-radix] *)), .stark-ui select:focus:where(:not([data-stark-radix] *)), .stark-ui a:focus:where(:not([data-stark-radix] *)) {
-  outline: 3px solid var(--stark-accent);
+  outline: 3px solid var(--stark-focus);
   outline-offset: 2px;
 }
 /* A solid primary button needs a contrasting focus ring, not another orange border. */
@@ -259,7 +258,7 @@ html body, #root { min-height: 100vh; min-height: 100dvh; }
   border-radius:var(--stark-control-radius); font-size:1.5rem; font-size:clamp(1.25rem,5vw,2rem);
   font-weight:600; font-variant-numeric:tabular-nums; line-height:1;
 }
-.stark-digit-code:focus-within .stark-digit-code-box[data-current] { border:2px solid var(--stark-accent); }
+.stark-digit-code:focus-within .stark-digit-code-box[data-current] { border:2px solid var(--stark-focus); }
 .stark-digit-code[data-invalid] .stark-digit-code-box { border-color:var(--stark-error); }
 .stark-ui input.stark-digit-code-input {
   position:absolute; inset:0; top:0; right:0; bottom:0; left:0;

@@ -35,8 +35,11 @@ export function MonthCalendar({month,selected,marked,onMonthChange,onSelect,mark
       {Array.from({length:days},(_,i)=>{
         const date=month+'-'+String(i+1).padStart(2,'0');
         const isMarked=marked.has(date),isSelected=date===selected;
+        // Selected marked dates use the same orange fill as the other
+        // accent controls; outlined markers and selected gray days keep
+        // Radix's high-contrast labels.
         return <Button key={date} type="button" size="2" variant={isSelected?'solid':isMarked?'outline':'soft'}
-          color={isMarked?'orange':'gray'} highContrast={isMarked||isSelected}
+          color={isMarked?'orange':'gray'} highContrast={isMarked!==isSelected}
           aria-label={dateLabel.format(new Date(date+'T00:00:00Z'))+(isMarked?', '+markerLabel:'')}
           aria-pressed={isSelected} onClick={()=>onSelect(date)}>{i+1}</Button>;
       })}

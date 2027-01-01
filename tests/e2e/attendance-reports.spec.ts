@@ -191,10 +191,10 @@ test('Hours filters use the menu, persist applied preferences and reset paging',
   const menu=page.getByRole('dialog',{name:'Filters and sorting'});
   const badges=page.getByRole('group',{name:'Applied Hours filters'});
   await expect(badges).toHaveText('Sort: Last name');
-  await expect(badges.locator('.rt-Badge')).toHaveClass(/rt-variant-outline/);
+  await expect(badges.locator('.rt-Badge')).toHaveClass(/rt-variant-soft/);
   await expect(badges.locator('.rt-Badge')).toHaveAttribute('data-radius','full');
   await expect(badges.locator('.rt-Badge')).toHaveAttribute('data-accent-color','orange');
-  await expect(badges.locator('.rt-Badge')).toHaveClass(/rt-high-contrast/);
+  await expect(badges.getByRole('button')).toHaveCount(0);
   await page.getByRole('button',{name:'Next'}).click();
   await expect(page.getByText('Page 2')).toBeVisible();
   await trigger.click();
@@ -307,6 +307,33 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-menu-'+width+'.png'});
     await menu.getByRole('button',{name:'Apply filters'}).click();
     await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Total: 5 h or less');
+    const brandColor=await page.locator('.stark-brand').evaluate(el=>getComputedStyle(el).color);
+    const nav=page.getByRole('link',{name:'Attendance',exact:true});
+    await expect.poll(()=>nav.evaluate(el=>getComputedStyle(el,'::before').backgroundColor)).toBe(brandColor);
+    const pills=page.getByRole('group',{name:'Applied Hours filters'}).locator('.rt-Badge');
+    const canvas=await page.locator('.stark-ui').evaluate(el=>getComputedStyle(el).backgroundColor);
+    for(const {contrast,tabIndex} of await pills.evaluateAll((items,canvas)=>{
+      // Resolve the native translucent badge fill against the actual page background.
+      const ctx=document.createElement('canvas').getContext('2d')!;
+      const sample=(background:string,foreground:string)=>{
+        ctx.clearRect(0,0,1,1);
+        ctx.fillStyle=background;ctx.fillRect(0,0,1,1);
+        ctx.fillStyle=foreground;ctx.fillRect(0,0,1,1);
+        return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3);
+      };
+      const luminance=(rgb:number[])=>rgb.map(v=>v/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[0.2126,0.7152,0.0722][i],0);
+      return items.map(el=>{
+        const style=getComputedStyle(el);
+        const fill=sample(canvas,style.backgroundColor);
+        const text=sample('rgb('+fill.join(',')+')',style.color);
+        const levels=[luminance(fill),luminance(text)].sort((a,b)=>b-a);
+        return {contrast:(levels[0]+0.05)/(levels[1]+0.05),tabIndex:(el as HTMLElement).tabIndex};
+      });
+    },canvas)){
+      expect(tabIndex).toBe(-1);
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
+    }
+    await expect(page.getByRole('group',{name:'Applied Hours filters'}).getByRole('button')).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-applied-'+width+'.png',animations:'disabled'});
     await page.getByRole('button',{name:'Hours filters'}).click();
@@ -504,6 +531,11 @@ test('Attendance bars use a report-wide scale and appear only when room permits'
   await expect(bars).toHaveCount(3);
   await expect(table.getByRole('columnheader',{name:'Scale: 0–4.83 h'})).toBeVisible();
   await expect(bars.nth(0).locator('rect').last()).toHaveAttribute('width','48');
+  const brandColor=await page.locator('.stark-brand').evaluate(el=>getComputedStyle(el).color);
+  await expect(bars.nth(0).locator('rect').last()).toHaveCSS('fill',brandColor);
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(bars.nth(0).locator('rect').last()).toHaveCSS('fill',brandColor);
+  await page.emulateMedia({colorScheme:'dark'});
   await expect(bars.nth(1).locator('rect').last()).toHaveAttribute('width','20');
   await expect(bars.nth(2).locator('rect')).toHaveCount(1);
   const boxes=await bars.evaluateAll(elements=>elements.map(e=>e.getBoundingClientRect().x));
@@ -619,6 +651,11 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   const monday=calendar.getByRole('button',{name:'Monday, December 21, 2026, Attendance recorded'});
   await expect(friday).toHaveClass(/rt-variant-outline/);
   await expect(monday).toHaveAttribute('aria-pressed','true');
+  const brandColor=await page.locator('.stark-brand').evaluate(el=>getComputedStyle(el).color);
+  await expect(monday).toHaveCSS('background-color',brandColor);
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(monday).toHaveCSS('background-color',brandColor);
+  await page.emulateMedia({colorScheme:'dark'});
   await expect(calendar.getByRole('button',{name:'Thursday, December 17, 2026',exact:true})).toHaveClass(/rt-variant-soft/);
   const dateButtons=calendar.getByRole('group',{name:'Calendar dates'}).getByRole('button');
   // Radix scales the dialog during its opening animation. Measure rendered

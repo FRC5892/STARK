@@ -203,9 +203,9 @@ export function AdminMenuFlow({label,menu,children}:{label:string;menu:ReactNode
   </div>;
 }
 
-// Informational data pills share the same orange outline as applied filters.
+// Compact, non-interactive data pills share the brand accent.
 export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'variant'|'size'|'radius'|'className'>) {
-  return <Badge {...props} className="admin-data-badge" color="orange" variant="outline" radius="full" size="2" highContrast/>;
+  return <Badge {...props} className="admin-data-badge" color="orange" variant="soft" radius="full" size="2" highContrast/>;
 }
 
 export function AdminResultBadge({children}:{children:ReactNode}) {

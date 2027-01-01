@@ -47,7 +47,7 @@ for(const width of [320,1100]){
     await page.getByRole('link',{name:/Pending/}).click();
     const summary=page.getByRole('group',{name:'Review actions'}).locator('.rt-Badge').filter({hasText:'3 pending reviews'});
     await expect(summary).toBeVisible();
-    await expect(summary).toHaveClass(/rt-variant-outline/);
+    await expect(summary).toHaveClass(/rt-variant-soft/);
     await expect(summary).toHaveClass(/rt-r-size-2/);
     await expect(summary).toHaveAttribute('data-radius','full');
     await expect(summary).toHaveAttribute('data-accent-color','orange');
