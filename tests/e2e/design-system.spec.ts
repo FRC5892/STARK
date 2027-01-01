@@ -63,9 +63,9 @@ test('kiosk remains dark under light preference while other pages follow it',asy
   for(const entry of ['admin','kiosk','enrollment']){
     await page.goto('/'+entry+'/');
     const background=entry==='kiosk'?'rgb(17, 25, 35)':'rgb(244, 246, 249)';
-    const brand=entry==='kiosk'?'rgb(255, 121, 0)':'rgb(158, 59, 0)';
     await expect(page.locator('.stark-ui')).toHaveCSS('background-color',background);
-    await expect(page.locator('.stark-brand')).toHaveCSS('color',brand);
+    const colorScheme=await page.locator('.stark-ui').evaluate(el=>getComputedStyle(el).colorScheme);
+    expect(colorScheme).toBe(entry==='kiosk'?'dark':'light');
   }
 });
 

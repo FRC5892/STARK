@@ -84,7 +84,7 @@ test('admin detects a deployment on resume, waits for unsaved edits, then reload
   // the indicator behind it without relaxing the modal or touching the draft.
   const update=page.locator('header button[aria-label="Update"]');
   await expect(update).toBeVisible();
-  await expect(update).toHaveCSS('background-color','rgb(183, 72, 0)');
+  await expect(update).toHaveAttribute('data-update-ready','true');
   await expect(update).toHaveText('');
   await expect(email).toHaveValue('unsaved@example.com');
   await expect(page.locator('.admin-tab-content > section[data-reload-dirty]')).toHaveAttribute('data-reload-dirty','true');

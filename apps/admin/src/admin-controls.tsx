@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Box, Button, Card, Checkbox, DataList, DropdownMenu, Flex, Grid, Heading, IconButton, SegmentedControl, Spinner, Switch, Table, Text } from '@radix-ui/themes';
+import { Badge, Box, Button, Card, Checkbox, DataList, DropdownMenu, Flex, Grid, Heading, IconButton, SegmentedControl, Spinner, Switch, Table, Text, useThemeContext } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 import { adminFailure } from './admin-api.js';
@@ -130,8 +130,11 @@ export function AdminEvenControlPanel({actions,leading,...props}:ComponentProps<
 
 export function AdminButton({type='button',variant,color,highContrast,size,...props}:ComponentProps<typeof Button>) {
   const defaultSize=useContext(AdminActionSizeContext);
+  const {appearance}=useThemeContext();
+  if(appearance==='light'&&type==='submit'&&!variant&&!color&&highContrast===undefined)
+    return <FormPrimaryButton {...props} type={type} size={size??defaultSize}/>;
   return <Button {...props} size={size??defaultSize} type={type} variant={variant??(type==='submit'?'solid':'soft')}
-    color={color??(type==='submit'?'orange':'gray')} highContrast={highContrast??(type==='submit')}/>;
+    color={color??(type==='submit'?'orange':'gray')} highContrast={highContrast??(type==='submit'&&appearance==='dark')}/>;
 }
 
 export function AdminPrimaryButton({size,...props}:ComponentProps<typeof Button>) {

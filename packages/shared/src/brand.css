@@ -5,7 +5,9 @@
   --stark-orange: #ff7900;
   --stark-primary-fill: #b74800;
   --stark-primary-text: #ffffff;
-  --stark-accent-light: #9e3b00;
+  /* Vivid orange with at least 3:1 contrast against the light canvas.
+     Use dark text on bright filled controls to keep labels readable. */
+  --stark-accent-light: #ed6300;
   --stark-accent-dark: var(--stark-orange);
   --stark-bg: #111923;
   --stark-surface: #1c2938;
@@ -59,6 +61,8 @@
     --stark-success-surface: #edf8ef;
     --stark-warning: #865000;
     --stark-accent: var(--stark-accent-light);
+    --stark-primary-fill: var(--stark-orange);
+    --stark-primary-text: #111923;
   }
 }
 
