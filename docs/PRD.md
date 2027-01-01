@@ -36,6 +36,8 @@ Students scan a school ID or enter their seven-digit student ID at a paired kios
 
 ## In scope for the initial release
 
+The public root page introduces STARK as a robotics attendance and participation tool, links directly to Kiosk and Admin, and provides a factual privacy and security page for district review. Neither informational page retrieves or displays participant information. Existing direct app URLs remain unchanged.
+
 The repository implements the following workflows:
 
 - Google sign-in, Mentor and System Admin roles, user management and access audit.

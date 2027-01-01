@@ -30,6 +30,23 @@ for (let attempt = 1; ; attempt++) {
       assert.equal(res.headers.get('cache-control'), 'no-store');
       const health = await res.json();
       assert.deepEqual(health, { service: 'stark', status: 'ready', version: expected });
+      for (const path of ['/', '/privacy/']) {
+        const html = await get(path, origin);
+        assert.match(html.headers.get('content-type') ?? '', /text\/html/);
+        assert.equal(html.headers.get('cache-control'), 'no-store', 'HTML must not be cached: ' + path);
+        const body = await html.text();
+        assert.ok(!/<script\b/i.test(body), 'Public information must not require JavaScript: ' + path);
+        assert.ok(body.includes('href="/public/brand.css"'), 'Missing public information stylesheet: ' + path);
+        if (path === '/') {
+          for (const target of ['/admin/', '/kiosk/', '/privacy/']) {
+            assert.ok(body.includes('href="' + target + '"'), 'Missing public navigation: ' + target);
+          }
+        }
+      }
+      for (const path of ['/public/brand.css', '/public/layout.css']) {
+        const css = await get(path, origin);
+        assert.match(css.headers.get('content-type') ?? '', /text\/css/);
+      }
       for (const path of ['/kiosk/', '/enrollment/', '/admin/']) {
         const html = await get(path, origin);
         assert.match(html.headers.get('content-type') ?? '', /text\/html/);
@@ -56,6 +73,7 @@ for (let attempt = 1; ; attempt++) {
         assert.equal(kiosk.headers.get('cache-control'),'no-store');
         assert.deepEqual(await kiosk.json(),{status:'unpaired'},'Public kiosk status must not reveal registered devices');
       }
+      console.log('Verified public landing and privacy pages: ' + origin.origin);
       console.log('Verified current release, database readiness and three frontend bundles: ' + origin.origin);
     }
     break;

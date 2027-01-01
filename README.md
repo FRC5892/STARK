@@ -16,6 +16,8 @@ STARK helps FIRST Robotics Competition teams track student attendance and partic
 
 **Release status (December 29, 2026):** The attendance workflows and [Google Sheets sync](docs/GOOGLE_SHEETS_PRD.md) are implemented. The hosted validation release does not record official attendance; Test mode is isolated. Real Sheets publication requires a separate approved workbook and explicit activation. The [pilot checklist](docs/PILOT_CHECKLIST.md) tracks what still needs acceptance before using real student data.
 
+The public landing page explains STARK’s purpose and links to Kiosk, Admin and privacy information. It displays no attendance data.
+
 ## Screenshots
 
 All screenshots use synthetic sample data.

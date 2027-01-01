@@ -38,7 +38,11 @@ export function createApp({ checkDatabase, version, assetsRoot, humanAuth }: App
     }));
   }
   app.get(['/enroll','/enroll/'], (_req,res)=>res.redirect(302,'/enrollment/'));
-  app.get('/', (_req, res) => res.redirect(302, '/kiosk/'));
+  // Public information is independent of identity, database and app bundles.
+  app.use(express.static(resolve(assetsRoot, 'public-site'), {
+    etag: false, lastModified: false,
+    setHeaders(res) { res.setHeader('Cache-Control', 'no-store'); },
+  }));
   app.use((_req, res) => res.status(404).type('text').send('Not found'));
   app.use(requestErrors(500));
   return app;

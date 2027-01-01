@@ -19,6 +19,13 @@ globalThis.fetch = async (url, options) => {
   if (path === '/api/v1/auth/me' || path.startsWith('/api/v1/admin/')) {
     return new Response(JSON.stringify({error:'not_authenticated'}), {status:process.env.TEST_OPEN_STAFF === 'true' && path.startsWith('/api/v1/admin/') ? 200 : 401, headers:{'cache-control':'no-store'}});
   }
+  if (path === '/' || path === '/privacy/') {
+    return new Response('<link href="/public/brand.css" rel="stylesheet"><a href="/admin/"></a><a href="/kiosk/"></a><a href="/privacy/"></a>', {
+      status:process.env.TEST_NO_LANDING==='true'&&path==='/'?302:200,
+      headers:{'content-type':'text/html','cache-control':process.env.TEST_STALE_HTML==='true'?'public, max-age=3600':'no-store'}
+    });
+  }
+  if(path.startsWith('/public/')) return new Response('body{}',{headers:{'content-type':'text/css','cache-control':'no-store'}});
   if (path.endsWith('/')) {
     return new Response('<script src="' + path + 'assets/app.js"></script>', {headers:{'content-type':'text/html','cache-control':process.env.TEST_STALE_HTML==='true'?'public, max-age=3600':'no-store'}});
   }
@@ -43,6 +50,12 @@ test('release verifier checks both provider and canonical origins', () => {
   assert.equal(result.status, 0, result.stderr);
   assert.ok(result.stdout.includes(provider));
   assert.ok(result.stdout.includes(canonical));
+});
+
+test('release verifier rejects a missing public landing page', () => {
+  const result = verify({TEST_NO_LANDING: 'true'});
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /did not return HTTP 200/);
 });
 
 test('release verifier rejects an unexpected provider origin', () => {

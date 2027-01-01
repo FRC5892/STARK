@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { publicPage } from '../apps/server/public/pages.mjs';
 
 const root = new URL('../apps/server/dist/', import.meta.url);
 const web = new URL('web/', root);
@@ -9,6 +10,16 @@ for (const name of ['kiosk', 'enrollment', 'admin']) {
   await mkdir(target, { recursive: true });
   await cp(new URL('../apps/' + name + '/dist/', import.meta.url), target, { recursive: true });
 }
+// The public pages share the existing native design system, with no client JS.
+const publicRoot = new URL('public-site/', web);
+await mkdir(new URL('privacy/', publicRoot), { recursive: true });
+await mkdir(new URL('public/', publicRoot), { recursive: true });
+await writeFile(new URL('index.html', publicRoot), publicPage('home'));
+await writeFile(new URL('privacy/index.html', publicRoot), publicPage('privacy'));
+await cp(new URL('../packages/shared/src/brand.css', import.meta.url), new URL('public/brand.css', publicRoot));
+await cp(new URL('../apps/server/public/layout.css', import.meta.url), new URL('public/layout.css', publicRoot));
+await cp(new URL('admin/dist/favicon.png', web), new URL('public/favicon.png', publicRoot));
+
 // Package the kiosk's public shell as one immutable release. Never add API
 // responses or user-specific content to this manifest.
 const kiosk = new URL('kiosk/dist/', web);
