@@ -117,6 +117,29 @@ test('entry documents bypass stale validators while hashed assets stay immutable
   } finally { await rm(root,{recursive:true,force:true}); }
 });
 
+test('public information is served without database access or changing protected routes', async () => {
+  const root = await mkdtemp(join(tmpdir(),'stark-public-'));
+  try {
+    for (const [path, body] of [['index.html','<main>Home</main>'], ['privacy/index.html','<main>Privacy</main>'], ['public/brand.css','body{}']]) {
+      const file = join(root,'public-site',path);
+      await mkdir(join(file,'..'), {recursive:true});
+      await writeFile(file,body);
+    }
+    let calls=0;
+    await withServer(async()=>{calls++;throw Error('database unavailable');}, async url=>{
+      for (const path of ['/','/privacy/','/public/brand.css']) {
+        const response=await fetch(url+path,{redirect:'error',headers:{'If-Modified-Since':'Wed, 01 Jan 2031 00:00:00 GMT'}});
+        assert.equal(response.status,200);
+        assert.equal(response.headers.get('cache-control'),'no-store');
+        assert.equal(response.headers.get('set-cookie'),null);
+      }
+      assert.equal((await fetch(url+'/api/v1/admin/students')).status,503);
+      assert.equal((await fetch(url+'/not-a-page')).status,404);
+      assert.equal(calls,0);
+    },root);
+  } finally { await rm(root,{recursive:true,force:true}); }
+});
+
 test('concurrent readiness callers share work and the snapshot expires', async () => {
   let now=0, calls=0, finish;
   const check=createReadinessCheck(() => {

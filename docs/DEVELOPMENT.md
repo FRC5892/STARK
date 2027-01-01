@@ -10,7 +10,7 @@ Choose the setup that suits your task:
 | Full-stack sandbox | Real database writes and local end-to-end testing |
 | Host-run app | Testing real Google OAuth with a separate development client |
 
-`docker compose up --build` starts PostgreSQL 17, migrations and an unauthenticated app on localhost. Open [Kiosk](http://localhost:3000/kiosk/), [Enrollment](http://localhost:3000/enrollment/) or [Admin](http://localhost:3000/admin/). Without auth configuration, the shells cannot submit attendance or enrollment. [Health](http://localhost:3000/api/v1/health) returns 503 if the database is unavailable.
+`docker compose up --build` starts PostgreSQL 17, migrations and an unauthenticated app on localhost. Open the [landing page](http://localhost:3000/) or go directly to [Kiosk](http://localhost:3000/kiosk/), [Enrollment](http://localhost:3000/enrollment/) or [Admin](http://localhost:3000/admin/). Without auth configuration, the shells cannot submit attendance or enrollment. [Health](http://localhost:3000/api/v1/health) returns 503 if the database is unavailable.
 
 ### Admin UI fixture preview
 

@@ -6,7 +6,7 @@ This document describes the current code and separates it from planned work. See
 
 # 1. Architecture
 
-STARK is a modular monolith: one Express application, one PostgreSQL database and three separately built React interfaces (Admin, Kiosk and Enrollment). Vite builds static assets; Express serves them alongside a versioned REST API. The server owns attendance and access-control decisions.
+STARK is a modular monolith: one Express application, one PostgreSQL database and three separately built React interfaces (Admin, Kiosk and Enrollment). Vite builds static assets; Express serves them alongside a versioned REST API. The root landing page and /privacy/ are static HTML using shared brand CSS, packaged with the three interfaces. They need no sign-in, database, JavaScript or external page resources; they do not register a service worker or retrieve attendance information. The server owns attendance and access-control decisions.
 
 The app runs locally or on managed hosting without a separate worker, Redis, SSR or a hosted staging environment. Keep transport, business rules and data access separate. Use Prisma for ordinary queries and parameterized SQL for locking, reporting and constraints where needed.
 

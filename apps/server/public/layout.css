@@ -1,0 +1,46 @@
+/* Shared layout of the static public information pages. */
+.public-content {
+  max-width: 48rem;
+  margin: 0 auto;
+  display: grid;
+  grid-gap: var(--stark-space-6);
+  padding-top: var(--stark-space-6);
+}
+.public-content header .stark-page-title {
+  margin-bottom: var(--stark-space-2);
+}
+.stark-ui .public-subtitle {
+  font-weight: 600;
+  margin: 0 0 var(--stark-space-6);
+}
+.stark-ui .public-intro {
+  font-size: 1.25rem;
+  margin: var(--stark-space-3) 0;
+}
+.public-content p:last-child {
+  margin-bottom: 0;
+}
+.public-options {
+  display: grid;
+  grid-gap: var(--stark-space-3);
+}
+.public-option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.public-option p { flex: 1; }
+.public-option .stark-button { align-self: stretch; }
+.public-content ul { padding-left: var(--stark-space-6); }
+.public-footer {
+  border-top: 1px solid var(--stark-divider);
+  padding-top: var(--stark-space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stark-space-4);
+  font-size: .875rem;
+}
+@media (min-width: 600px) {
+  .public-content { padding-top: var(--stark-space-8); }
+  .public-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

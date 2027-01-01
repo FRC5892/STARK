@@ -23,6 +23,9 @@ try {
     assert.ok(asset, name + ' must reference a JS bundle');
     assert.ok((await readFile(join(bundle, 'web', name, 'dist', asset))).length > 0);
   }
+  for (const path of ['index.html', 'privacy/index.html', 'public/brand.css', 'public/layout.css', 'public/favicon.png']) {
+    assert.ok((await readFile(join(bundle, 'web', 'public-site', path))).length > 0, 'Missing public page asset: ' + path);
+  }
   assert.equal((await readFile(join(bundle, 'version.txt'), 'utf8')).trim(), process.env.STARK_VERSION ?? 'local');
   // Test dependency resolution from the staged artifact rather than the source tree.
   await import(pathToFileURL(join(bundle, 'app.js')).href);

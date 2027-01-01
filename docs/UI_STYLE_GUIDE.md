@@ -2,7 +2,11 @@
 
 Use these patterns across the app. [Shared CSS](../packages/shared/src/brand.css) defines design tokens; change values there, not separately in each app.
 
-Admin uses stock Radix Themes and Primitives with React Admin's `ra-core` for data. Enrollment shares the Radix form controls. Kiosk uses native controls and shared CSS for compatibility with the Pi.
+Admin uses stock Radix Themes and Primitives with React Admin's `ra-core` for data. Enrollment shares the Radix form controls. Kiosk uses native controls and shared CSS for compatibility with the Pi. The static landing and privacy pages use the same native brand styles and follow system theme; their shared layout is independent of the app bundles.
+
+![Public landing page](screenshots/style/public-home.png)
+
+[Mobile landing page](screenshots/style/public-home-mobile.png) · [Privacy and security](screenshots/style/public-privacy.png)
 
 ## Shared components and styles
 
