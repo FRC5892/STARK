@@ -122,7 +122,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
     await expect.poll(()=>studentActionsButtons.evaluate(button=>button.getBoundingClientRect().height)).toEqual(width<360?32:40);
     const summary=studentActions.locator('.rt-Badge').filter({hasText:/of .* students/});
     await expect(summary).toBeVisible();
-    await expect(summary).toHaveClass(/rt-variant-outline/);
+    await expect(summary).toHaveClass(/rt-variant-soft/);
     await expect(summary).toHaveClass(/rt-r-size-2/);
     await expect(summary).toHaveAttribute('data-radius','full');
     await expect(summary).toHaveAttribute('data-accent-color','orange');
