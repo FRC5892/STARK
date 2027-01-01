@@ -1,3 +1,16 @@
+/* Share the light theme's orange with stock Radix accent controls, including
+   tab indicators, focus rings and charts. Keep other semantic colors intact. */
+@media (prefers-color-scheme: light) {
+  .radix-themes.light[data-accent-color="orange"] {
+    --orange-8:var(--stark-accent-light);
+    --orange-9:var(--stark-accent-light);
+    --orange-10:var(--stark-accent-light);
+    --orange-a7:var(--stark-accent-light);
+    --orange-a8:var(--stark-accent-light);
+    --orange-contrast:var(--stark-primary-text);
+  }
+}
+
 /* Apply the existing STARK primary fill where Radix is used. */
 .radix-themes button[data-brand-primary],
 .radix-themes button[data-update-ready] {

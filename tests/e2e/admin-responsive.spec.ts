@@ -27,11 +27,13 @@ async function assertReadable(page:Page) {
         if(bg.length===3 || bg[3]===1){background=bg;break;}
       }
       const l1=luminance(color),l2=luminance(background);
-      return {tag:el.tagName,text:el.textContent?.slice(0,40),ratio:(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};
+      return {tag:el.tagName,text:el.textContent?.slice(0,40),wordmark:el.matches('.stark-brand'),ratio:(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05)};
     });
   });
   expect(contrast.length).toBeGreaterThan(10);
-  for(const c of contrast) expect(c.ratio,c.tag+' '+c.text).toBeGreaterThanOrEqual(4.5);
+  // The STARK wordmark is a brand mark (3:1 design target); all ordinary
+  // text and control labels retain the 4.5:1 requirement.
+  for(const c of contrast) expect(c.ratio,c.tag+' '+c.text).toBeGreaterThanOrEqual(c.wordmark?3:4.5);
 }
 for(const colorScheme of ['light','dark'] as const) {
   for(const width of process.env.STARK_PREVIEW_DIR?[320,390,650,768,951,1280]:[320,650,951]) {
@@ -371,7 +373,22 @@ for (const colorScheme of ['light','dark'] as const) {
     await page.goto('/admin/');
     const brand=page.locator('.stark-brand');
     const action=page.getByRole('button',{name:'Sign in with Google'});
-    await expect(brand).toHaveCSS('color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
+    await expect(brand).toBeVisible();
+    const brandColor=await brand.evaluate(el=>getComputedStyle(el).color);
+    const contrast=(a:string,b:string)=>{
+      const luminance=(color:string)=>{
+        const rgb=color.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+        if(!rgb)throw new Error('Expected opaque RGB: '+color);
+        const linear=rgb.slice(1).map(v=>Number(v)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
+        return linear[0]*0.2126+linear[1]*0.7152+linear[2]*0.0722;
+      };
+      const values=[luminance(a),luminance(b)].sort((x,y)=>y-x);
+      return (values[0]+0.05)/(values[1]+0.05);
+    };
+    const canvas=await page.locator('.stark-ui').evaluate(el=>getComputedStyle(el).backgroundColor);
+    expect(contrast(brandColor,canvas)).toBeGreaterThanOrEqual(3);
+    const colors=await action.evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]);
+    expect(contrast(colors[0],colors[1])).toBeGreaterThanOrEqual(4.5);
     await expect(action).toHaveClass(/rt-variant-solid/);
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button',{name:'Reload app'})).toBeFocused();
@@ -382,8 +399,18 @@ for (const colorScheme of ['light','dark'] as const) {
     await expect(page.getByRole('checkbox',{name:'Keep me signed in'})).toBeFocused();
     await page.goto('/kiosk/');
     await expect(page.locator('.stark-brand')).toHaveCSS('color','rgb(255, 121, 0)');
-    await page.goto('/enrollment/');
-    await expect(page.locator('.stark-brand')).toHaveCSS('color',colorScheme==='dark'?'rgb(255, 121, 0)':'rgb(158, 59, 0)');
+    await page.route('**/api/v1/enrollment/session',route=>route.fulfill({json:{name:'Sample enrollment',expiresAt:'2030-01-01T00:00:00Z'}}));
+    await page.goto('/enrollment/#'+'A'.repeat(43));
+    await expect(page.locator('.stark-brand')).toHaveCSS('color',brandColor);
+    const submit=page.getByRole('button',{name:'Submit enrollment'});
+    await expect(submit).toBeVisible();
+    const enrollmentColors=await submit.evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]);
+    expect(contrast(enrollmentColors[0],enrollmentColors[1])).toBeGreaterThanOrEqual(4.5);
+    if(colorScheme==='light')expect(enrollmentColors).toEqual(colors);
+    await page.goto('/');
+    await expect(page.locator('.stark-brand')).toHaveCSS('color',brandColor);
+    await page.goto('/privacy/');
+    await expect(page.locator('.stark-brand')).toHaveCSS('color',brandColor);
   });
 }
 

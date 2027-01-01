@@ -48,6 +48,7 @@ Use established Grid, Flexbox and CSS columns, with ordinary gaps/margins where 
 
 - Admin and Enrollment follow system theme; Kiosk stays dark. Keep shell, header and theme colors consistent.
 - Use orange STARK followed by the neutral app name. Use one page heading and meaningful subordinate headings.
+- Keep the light-mode accent vivid and close to the dark-mode brand orange. Use the shared light orange (`#ed6300`) for large brand text and focus indicators, and the vivid logo orange (`#ff7900`) on filled primary actions with dark navy labels for readable contrast. Normal-sized colored text retains a darker readable shade. Dark mode and the always-dark kiosk retain their existing colors.
 - Dialog Add, enabled Save, Apply, Approve and Update use the shared brand orange. Secondary actions use neutral, soft backgrounds. Confirm destructive actions in red with a clear label. Keep icon buttons square, and use visible labels for Sign out and Reset.
 - Use stock Radix Switch controls: jade for Active, amber for Test mode. Show the state in text as well as color. Admin badges use Active, Disabled, Pending (first sign-in) or Revoked; student records use Active or Inactive. Kiosk uses the same jade, amber, gray and red meanings, with a distinct readiness label when check-in is closed, view-only or in Test mode.
 - Use clear verbs, plain English and concise copy. Omit final periods in short labels and standalone messages. Use normal punctuation, including final periods, for multi-sentence copy. Use Users, Mentor, System Admin and Settings consistently.
