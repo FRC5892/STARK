@@ -20,9 +20,9 @@ async function setup(page:Page){
     return r.fulfill({json:{logs:[{id:'session',meetingDay:'2026-12-19',checkInAt:'2026-12-19T21:00:00Z',checkOutAt:'2026-12-19T22:30:00Z',totalMs:5400000,status:'completed'}],hasMore:false}});
   });
 }
-for(const width of [320,390,951,1280])test('combined student roster and hours at '+width+'px',async({page})=>{
+for(const width of [320,390,820,900,951,1280])test('combined student roster and hours at '+width+'px',async({page})=>{
   await page.setViewportSize({width,height:900});
-  await page.emulateMedia({colorScheme:width<900?'dark':'light',reducedMotion:'reduce'});
+  await page.emulateMedia({colorScheme:width<=900?'dark':'light',reducedMotion:'reduce'});
   await setup(page);
   await page.goto('/admin/?view=students');
   const roster=page.getByRole('region',{name:'Student roster'});
@@ -35,9 +35,12 @@ for(const width of [320,390,951,1280])test('combined student roster and hours at
   await expect(roster.getByRole('button',{name:'Attendance history for Avery Example'})).toBeVisible();
   await expect(roster.getByRole('button',{name:/Edit Avery Example/})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  if(width>=951){
-    const fields=await Promise.all([roster.getByLabel('From',{exact:true}),roster.getByLabel('To',{exact:true}),roster.getByRole('searchbox',{name:'Search students'}),roster.getByRole('combobox',{name:'Status'})].map(field=>field.boundingBox()));
+  const fields=await Promise.all([roster.getByLabel('From',{exact:true}),roster.getByLabel('To',{exact:true}),roster.getByRole('searchbox',{name:'Search students'}),roster.getByRole('combobox',{name:'Status'}),roster.getByRole('button',{name:'Hours filters'})].map(field=>field.boundingBox()));
+  if(width>=820){
     expect(Math.max(...fields.map(box=>box!.y))-Math.min(...fields.map(box=>box!.y))).toBeLessThanOrEqual(1);
+    for(let i=1;i<fields.length;i++)expect(fields[i]!.x).toBeGreaterThanOrEqual(fields[i-1]!.x+fields[i-1]!.width-1);
+  }else{
+    expect(fields[4]!.y).toBeGreaterThan(fields[3]!.y);
   }
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/combined-students-'+width+'.png',fullPage:true,animations:'disabled'});
   if(width===951){
