@@ -257,14 +257,14 @@ export function AdminTabPage({title,children,...props}:Omit<ComponentProps<'sect
   return <Flex asChild direction="column" gap="4"><section {...props}><h2 className="admin-section-heading">{title}</h2>{children}</section></Flex>;
 }
 // A titled group within a tab, aligned with page copy.
-export function AdminPageSection({label,title,description,menu,followsSection=false,children}:{label:string;title:ReactNode;description?:ReactNode;menu?:ReactNode;followsSection?:boolean;children:ReactNode}) {
+export function AdminPageSection({label,title,description,menu,followsSection=false,children}:{label:string;title?:ReactNode;description?:ReactNode;menu?:ReactNode;followsSection?:boolean;children:ReactNode}) {
   return <Flex asChild direction="column" gap="3" mt={followsSection?'4':'2'}><section aria-label={label}>
-    <Flex direction="column" gap="1">
-      <Flex align="center" justify="between" gap="2">
-        <Heading as="h3" size="3" className="admin-page-copy">{title}</Heading>{menu}
-      </Flex>
+    {(title||description||menu)&&<Flex direction="column" gap="1">
+      {(title||menu)&&<Flex align="center" justify="between" gap="2">
+        {title&&<Heading as="h3" size="3" className="admin-page-copy">{title}</Heading>}{menu}
+      </Flex>}
       {description&&<AdminPageText color="gray" size="2">{description}</AdminPageText>}
-    </Flex>
+    </Flex>}
     {children}
   </section></Flex>;
 }
@@ -305,6 +305,21 @@ export function AdminRecordIdentity({name,details=[],heading=false,className}:{n
 const adminTableLeadingInset='4' as const;
 export function AdminLeadingColumnHeader(props:ComponentProps<typeof Table.ColumnHeaderCell>) {
   return <Table.ColumnHeaderCell {...props} pl={adminTableLeadingInset}/>;
+}
+// Optional section title inside a table, spanning every column while the
+// following row keeps the normal column labels and their alignment.
+export function AdminTableTitleRow({title,columns,description,menu,actions}:{title:string;columns:number;description?:ReactNode;menu?:ReactNode;actions?:ReactNode}) {
+  const headingId=useId();
+  const descriptionId=useId();
+  return <AdminTableRow><AdminLeadingColumnHeader colSpan={columns} scope="colgroup" aria-labelledby={headingId} aria-describedby={description?descriptionId:undefined}>
+    <Flex direction="column" gap="1">
+      <Flex align="center" justify="between" gap="2">
+        <Heading id={headingId} as="h3" size="4">{title}</Heading>{menu}
+      </Flex>
+      {description&&<Text as="p" id={descriptionId} size="2" color="gray" weight="regular">{description}</Text>}
+      {actions}
+    </Flex>
+  </AdminLeadingColumnHeader></AdminTableRow>;
 }
 export function AdminRowHeaderCell(props:ComponentProps<typeof Table.RowHeaderCell>) {
   return <Table.RowHeaderCell {...props} pl={adminTableLeadingInset}/>;
