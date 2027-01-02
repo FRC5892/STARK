@@ -238,7 +238,14 @@ try {
     await review.click();
     const reviewDialog = mentorPage.getByRole('dialog', { name: 'Approve hours' });
     await expect(reviewDialog).toBeVisible();
+    const approved = mentorPage.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/admin/attendance/reviews'
+      && r.request().method() === 'POST' && r.request().postDataJSON()?.sessionIds?.includes(missed.id));
     await reviewDialog.getByRole('button', { name: 'Approve 1 hour', exact: true }).click();
+    const approvalReceipt = await approved;
+    assert.equal(approvalReceipt.status(), 200);
+    assert.equal((await approvalReceipt.json()).resolved, 1);
+    // The modal hides background controls from accessible queries before the save completes.
+    await expect(reviewDialog).toBeHidden();
     await expect(review).toHaveCount(0);
     const afterReview = await get(mentor, '/admin/attendance/reports?from=' + meetingDay(yesterday) + '&to=' + meetingDay(new Date()));
     assert.equal(afterReview.status(), 200);

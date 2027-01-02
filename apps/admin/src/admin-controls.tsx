@@ -257,8 +257,16 @@ export function AdminTabPage({title,children,...props}:Omit<ComponentProps<'sect
   return <Flex asChild direction="column" gap="4"><section {...props}><h2 className="admin-section-heading">{title}</h2>{children}</section></Flex>;
 }
 // A titled group within a tab, aligned with page copy.
-export function AdminPageSection({label,title,children}:{label:string;title:ReactNode;children:ReactNode}) {
-  return <Flex asChild direction="column" gap="3"><section aria-label={label}><Heading as="h3" size="3" className="admin-page-copy">{title}</Heading>{children}</section></Flex>;
+export function AdminPageSection({label,title,description,menu,followsSection=false,children}:{label:string;title:ReactNode;description?:ReactNode;menu?:ReactNode;followsSection?:boolean;children:ReactNode}) {
+  return <Flex asChild direction="column" gap="3" mt={followsSection?'4':'2'}><section aria-label={label}>
+    <Flex direction="column" gap="1">
+      <Flex align="center" justify="between" gap="2">
+        <Heading as="h3" size="3" className="admin-page-copy">{title}</Heading>{menu}
+      </Flex>
+      {description&&<AdminPageText color="gray" size="2">{description}</AdminPageText>}
+    </Flex>
+    {children}
+  </section></Flex>;
 }
 // A Settings card: heading, optional status pill and description.
 export function AdminSectionCard({label,title,status,description,children}:{label:string;title:string;status?:ReactNode;description?:ReactNode;children:ReactNode}) {
