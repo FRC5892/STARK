@@ -138,7 +138,18 @@ for(const width of [305,320,900,1100]){
       await expect(page.getByRole('checkbox',{name:'Select all on this page'})).toHaveAttribute('aria-checked','mixed');
       await page.getByRole('checkbox',{name:'Select all on this page'}).click();
     } else await page.getByRole('checkbox',{name:'Select Robin Example'}).check();
-    await expectInlinePair(pendingSection,pendingSection.getByRole('button',{name:'Clear selection'}),pendingSection.getByRole('button',{name:'Approve selected'}));
+    const clear=pendingSection.getByRole('button',{name:'Clear selection'});
+    const bulkApprove=pendingSection.getByRole('button',{name:'Approve selected'});
+    await expect(clear).toHaveText('Clear');
+    await expectInlinePair(pendingSection,clear,bulkApprove);
+    if(width<900){
+      await clear.click();
+      await expect(checkbox).not.toBeChecked();
+      await expect(bulkApprove).toHaveCount(0);
+      await checkbox.check();
+      await page.getByRole('checkbox',{name:'Select Robin Example'}).check();
+      await expectInlinePair(pendingSection,clear,bulkApprove);
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-selected-${width}.png`,animations:'disabled'});
     await page.getByRole('button',{name:'Approve selected'}).click();

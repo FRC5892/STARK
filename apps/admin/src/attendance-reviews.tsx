@@ -194,7 +194,7 @@ export function AttendanceReviews() {
   const selectionActions=chosen.length>0&&<Flex align="center" justify="between" gap="2" wrap="wrap">
     <Text size="2" weight="regular">{chosen.length} selected</Text>
     <AdminCardActions wrap="nowrap">
-      <AdminButton size="2" onClick={()=>clearSelection()}>Clear selection</AdminButton>
+      <AdminButton size="2" aria-label="Clear selection" onClick={()=>clearSelection()}>Clear</AdminButton>
       <AdminPrimaryButton size="2" onClick={()=>choose('bulk',chosen)}>Approve selected</AdminPrimaryButton>
     </AdminCardActions>
   </Flex>;
