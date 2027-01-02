@@ -58,6 +58,22 @@
 .admin-heading .stark-heading-actions { flex-wrap:nowrap; gap:var(--stark-space-1); justify-content:flex-end; }
 .admin-heading .admin-identity, .admin-heading .admin-heading-error { grid-column:1 / -1; }
 .admin-heading .admin-identity { margin-block-start:calc(-1 * var(--stark-space-2)); }
+/* Use the compact desktop shell's top row for identity and actions. Keep
+   the identity below the title on touch and narrower viewports. */
+.admin-shell[data-scaling="90%"] .admin-heading:not(.admin-heading-auth) {
+  grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) auto;
+  column-gap:var(--stark-space-4);
+}
+.admin-shell[data-scaling="90%"] .admin-heading:not(.admin-heading-auth) .stark-heading-actions {
+  grid-column:3;
+  grid-row:1;
+}
+.admin-shell[data-scaling="90%"] .admin-heading .admin-identity {
+  grid-column:2;
+  grid-row:1;
+  margin-block-start:0;
+}
+
 
 /* Keep scroll-to-field actions clear of the sticky navigation. This stylesheet
    belongs only to the Admin entry. */

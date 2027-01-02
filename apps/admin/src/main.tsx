@@ -4,7 +4,7 @@ import { Badge, Card, Flex, SegmentedControl, Spinner, TabNav, Text } from '@rad
 import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
-import { AdminButton, AdminError, AdminCheckbox, AdminIconButton, AdminSectionNavigation } from './admin-controls.js';
+import { AdminButton, AdminError, AdminCheckbox, AdminIconButton, AdminSectionNavigation, AdminWrapText } from './admin-controls.js';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useQuery } from '@tanstack/react-query';
@@ -241,8 +241,9 @@ function AuthHome() {
           disabled={pending} aria-busy={pending||undefined} onClick={() => void signOut()}>Sign out</AdminButton>}
       </div>
       {state.status === 'signed-in' && <div className="stark-header-meta admin-identity">
-        <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>
-        <Badge color="gray" variant="soft" radius="full" size="1" className="admin-role-badge">{adminRoleLabels[state.user.role] ?? 'Unknown role'}</Badge>
+        {compactDesktop?<AdminWrapText as="span" color="gray" size="2" className="admin-identity-name">{state.user.displayName || state.user.email}</AdminWrapText>:
+          <span className="stark-header-subheading admin-identity-name">{state.user.displayName || state.user.email}</span>}
+        <Badge color="gray" variant="soft" radius="full" size={compactDesktop?'3':'1'} className="admin-role-badge">{adminRoleLabels[state.user.role] ?? 'Unknown role'}</Badge>
       </div>}
       {error && <AdminError className="admin-heading-error">{error}</AdminError>}
     </header>

@@ -82,7 +82,9 @@ Use explicit display labels for history events and statuses while retaining orig
 
 ## App headers
 
-Use shared heading and identity patterns. Put Reload and Sign out (Admin) or Refresh and Reset (paired Kiosk) at the right of the title. Name and role/status badge go under the title, with room to wrap. Update replaces the normal reload icon and uses orange, without a separate banner.
+Use shared heading and identity patterns. Put Reload and Sign out (Admin) or Refresh and Reset (paired Kiosk) at the right of the title. On compact desktop Admin, put the signed-in name and role badge in the top row immediately before Reload and Sign out. Center the name, role badge and buttons on the same vertical axis, using matching stock Radix typography for the name and badge. On narrow or touch-first Admin and all Kiosk screens, keep the name and role/status badge under the title. Allow long names to wrap without pushing the controls off screen. Update replaces the normal reload icon and uses orange, without a separate banner.
+
+![Compact desktop Admin identity beside top-row controls](screenshots/style/admin-header-desktop.png)
 
 Use upper golden-section placement for Admin sign-in and its loading state, with scrolling on short screens. Keep “Keep me signed in” below the button.
 

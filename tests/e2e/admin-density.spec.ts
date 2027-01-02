@@ -7,8 +7,10 @@ const rows=Array.from({length:24},(_,index)=>({
 }));
 
 test('Admin increases desktop density without reducing mobile or touch controls',async({page,browser,baseURL})=>{
+  let displayName:string|null='Demo Mentor';
+  let email='demo@example.test';
   const mock=async(p:typeof page)=>{
-    await p.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'density-mentor',displayName:'Demo Mentor',email:'demo@example.test',role:'MENTOR'}}}));
+    await p.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'density-mentor',displayName,email,role:'MENTOR'}}}));
     await p.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:7}}));
     await p.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:rows,hasMore:false,maxTotalMs:rows.at(-1)!.totalMs}}));
   };
@@ -25,12 +27,31 @@ test('Admin increases desktop density without reducing mobile or touch controls'
   const normal=await size();
   await page.setViewportSize({width:1280,height:850});
   await expect(shell).toHaveAttribute('data-scaling','90%');
+  const header=page.locator('.admin-heading');
+  const identity=header.locator('.admin-identity');
+  const actions=header.getByRole('group',{name:'App actions'});
+  const name=header.locator('.admin-identity-name');
+  const role=header.locator('.admin-role-badge');
+  await expect.poll(async()=>{
+    const [nameBox,roleBox,buttonBox]=await Promise.all([name.boundingBox(),role.boundingBox(),actions.boundingBox()]);
+    return !!nameBox&&!!roleBox&&!!buttonBox&&Math.abs(nameBox.y+nameBox.height/2-roleBox.y-roleBox.height/2)<=1&&Math.abs(roleBox.y+roleBox.height/2-buttonBox.y-buttonBox.height/2)<=1;
+  }).toBe(true);
+  expect(await name.evaluate(el=>getComputedStyle(el).fontSize)).toEqual(await role.evaluate(el=>getComputedStyle(el).fontSize));
+
+  await expect.poll(async()=>{
+    const [title,who,buttons]=await Promise.all([header.getByRole('heading',{level:1}).boundingBox(),identity.boundingBox(),actions.boundingBox()]);
+    return !!title&&!!who&&!!buttons&&title.x+title.width<=who.x&&who.x+who.width<=buttons.x&&who.y<buttons.y+buttons.height&&who.y+who.height>buttons.y;
+  }).toBe(true);
+
   await expect.poll(async()=> (await size()).height).toBeLessThan(normal.height);
   expect((await size()).font).toBeLessThan(normal.font);
   expect((await table.boundingBox())!.width).toBeGreaterThan(1120);
   const menu=page.getByRole('button',{name:'Hours filters'});
   await expect(menu).toBeVisible();
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-density-desktop.png',animations:'disabled'});
+  if(process.env.STARK_PREVIEW_DIR){
+    await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-density-desktop.png',animations:'disabled'});
+    await header.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-header-desktop.png',animations:'disabled'});
+  }
   await page.emulateMedia({colorScheme:'light'});
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-density-light.png',animations:'disabled'});
   await menu.click();
@@ -46,12 +67,37 @@ test('Admin increases desktop density without reducing mobile or touch controls'
   await page.setViewportSize({width:390,height:850});
   await expect(shell).toHaveAttribute('data-scaling','100%');
   await expect(page.getByRole('list',{name:'Attendance totals by student'})).toBeVisible();
+  await expect.poll(async()=>{
+    const [who,buttons]=await Promise.all([identity.boundingBox(),actions.boundingBox()]);
+    return !!who&&!!buttons&&who.y>=buttons.y+buttons.height;
+  }).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-header-phone.png',animations:'disabled'});
+  await page.setViewportSize({width:1024,height:850});
+  displayName=null;email='synthetic-'+('long'.repeat(50))+'@example.test';
+  await page.reload();
+  await expect(header.getByText(email,{exact:true})).toBeVisible();
+  await expect(header.getByText('Mentor',{exact:true})).toBeVisible();
+  await expect(actions.getByRole('button',{name:'Sign out'})).toBeInViewport();
+  const [longIdentity,desktopActions]=await Promise.all([identity.boundingBox(),actions.boundingBox()]);
+  expect(longIdentity!.x+longIdentity!.width).toBeLessThanOrEqual(desktopActions!.x);
+  await expect.poll(async()=>{
+    const [nameBox,roleBox]=await Promise.all([name.boundingBox(),role.boundingBox()]);
+    return !!nameBox&&!!roleBox&&Math.abs(nameBox.y+nameBox.height/2-roleBox.y-roleBox.height/2)<=1;
+  }).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1024);
+
   const touch=await browser.newContext({viewport:{width:1280,height:850},hasTouch:true,isMobile:true,baseURL});
   try{
     const wideTouch=await touch.newPage();
     await mock(wideTouch);
     await wideTouch.goto('/admin/?view=reports');
     await expect(wideTouch.locator('.admin-shell')).toHaveAttribute('data-scaling','100%');
+    const touchHeader=wideTouch.locator('.admin-heading');
+    await expect.poll(async()=>{
+      const [who,buttons]=await Promise.all([touchHeader.locator('.admin-identity').boundingBox(),touchHeader.getByRole('group',{name:'App actions'}).boundingBox()]);
+      return !!who&&!!buttons&&who.y>=buttons.y+buttons.height;
+    }).toBe(true);
+
   }finally{await touch.close();}
 });
