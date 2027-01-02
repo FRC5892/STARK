@@ -1,3 +1,4 @@
+import {expectTimestampGroups} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const admin={id:'sample-owner',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN',active:true,bound:true};
@@ -34,6 +35,7 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
   await expect(activity.getByText('User added as Mentor',{exact:true})).toBeVisible();
   await expect(activity.getByRole('listitem').filter({hasText:'User added as Mentor'}).getByText(mentor.email,{exact:true})).toBeVisible();
   await expect(activity.getByRole('listitem')).toHaveCount(2);
+  await expectTimestampGroups(activity);
   await expect(activity.getByText('First Google sign-in',{exact:true})).toBeVisible();
   expect(reads).toBe(2);
   if(preview)await page.screenshot({path:preview+'/Admin security audit open.png',fullPage:true,animations:'disabled'});

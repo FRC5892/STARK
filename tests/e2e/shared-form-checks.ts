@@ -124,3 +124,24 @@ export async function expectSectionTitleAligned(section:Locator,record:Locator){
   const left=await heading.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft));
   expect(Math.abs(left-(await record.boundingBox())!.x)).toBeLessThanOrEqual(1);
 }
+
+
+// Rendered date/clock groups must not split (including the AM/PM marker).
+export async function expectTimestampGroups(container:Locator){
+  const timestamps=container.locator('time[datetime]');
+  expect(await timestamps.count()).toBeGreaterThan(0);
+  for(const timestamp of await timestamps.all()){
+    const groups=timestamp.locator(':scope > span');
+    expect(await groups.count()).toBeGreaterThan(0);
+    for(const group of await groups.all()){
+      await expect(group).toBeVisible();
+      const tops=await group.evaluate(el=>{
+        const range=document.createRange();range.selectNodeContents(el);
+        return Array.from(range.getClientRects(),r=>r.top);
+      });
+      expect(tops.length).toBeGreaterThan(0);
+      expect(Math.max(...tops)-Math.min(...tops)).toBeLessThanOrEqual(1);
+      await expect(group).toHaveCSS('white-space','nowrap');
+    }
+  }
+}

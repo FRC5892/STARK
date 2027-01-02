@@ -1,5 +1,5 @@
 import {rosterPage} from './roster-fixture';
-import {expectSectionTitleAligned,expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields,expectCenteredTableRows} from './shared-form-checks';
+import {expectTimestampGroups,expectSectionTitleAligned,expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields,expectCenteredTableRows} from './shared-form-checks';
 import {expect,test,type Page} from '@playwright/test';
 
 async function mockAttendance(page:Page,rows:unknown[]=[],scans:unknown[]=[]){
@@ -200,6 +200,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
   const sessionTable=management.getByRole('table',{name:'Sessions',exact:true});
   await expect(sessionTable).toBeVisible();
+  await expectTimestampGroups(sessionTable);
   const sessionHeader=sessionTable.getByRole('columnheader',{name:'Sessions · 2',exact:true});
   await expect(sessionHeader).toHaveAttribute('colspan','5');
   const addSession=sessionHeader.getByRole('button',{name:'Add session',exact:true});
@@ -353,6 +354,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expectHistoryHeader(historyDialog,'Enrollment history');
   await expect(history).toContainText('Casey Fixture');
   await expect(history).toContainText('Approved');
+  await expectTimestampGroups(history);
   await expect(history.getByRole('term').first()).toHaveText('Student');
   await historyDialog.getByRole('button',{name:'Close',exact:true}).click();
   await expect(audit).toBeFocused();

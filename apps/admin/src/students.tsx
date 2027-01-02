@@ -15,7 +15,7 @@ import { adminJson,adminFailure } from './admin-api.js';
 import { FormGraduationYearField, FormFieldHint } from '../../../packages/shared/ui/radix-form.js';
 import {displayStudentName as name} from '../../../packages/shared/src/student-identity.js';
 import {type ReportRange,defaultRange,validDate,validStoredRange,ReportDateField} from './admin-date.js';
-import {countedTitle,countLabel,displayDayRange,displayReportDay,formatReportHours} from './admin-format.js';
+import {AdminTimestamp,countedTitle,countLabel,displayDayRange,ReportDate,formatReportHours} from './admin-format.js';
 import {AttendanceHoursScaleHeader,AttendanceHoursBarCell,validHoursMaximum} from './attendance-hours-bar.js';
 import {AttendanceHistoryButton} from './attendance-history.js';
 import {HoursFilterMenu,HoursFilterBadges,defaultHoursBounds,validHoursBounds,type HoursFilters} from './hours-report-filters.js';
@@ -27,8 +27,10 @@ type Student = StudentFields & {id:string;updatedAt:string;idSlot?:string|null};
 type StudentAttendance={completedMs:number;approvedMs:number;totalMs:number;pendingCount:number;meetingCount:number;sessionCount:number;lastAttendedDay:string|null};
 type StudentRow=Student&Partial<StudentAttendance>;
 const hours=(value:number|undefined)=>typeof value==='number'?formatReportHours(value):'—';
-const participation=(s:StudentRow)=>s.meetingCount===undefined||s.sessionCount===undefined?'—':countLabel(s.meetingCount,'meeting')+' · '+countLabel(s.sessionCount,'session');
-const lastAttended=(s:StudentRow)=>validDate(s.lastAttendedDay)?displayReportDay(s.lastAttendedDay):'—';
+const participation=(s:StudentRow)=>s.meetingCount===undefined||s.sessionCount===undefined?'—':<Text>
+  <Text wrap="nowrap">{countLabel(s.meetingCount,'meeting')} ·</Text>{' '}<Text wrap="nowrap">{countLabel(s.sessionCount,'session')}</Text>
+</Text>;
+const lastAttended=(s:StudentRow)=>validDate(s.lastAttendedDay)?<ReportDate value={s.lastAttendedDay}/>:'—';
 type Draft = Omit<StudentFields,'firstName'|'lastName'|'preferredName'|'graduationYear'> & {firstName:string;lastName:string;preferredName:string;graduationYear:string};
 type Audit = {id:string;action:string;occurredAt:string;actor:string;before:StudentFields|null;after:StudentFields};
 const empty:Draft={externalId:'',firstName:'',lastName:'',preferredName:'',graduationYear:'',active:true};
@@ -193,7 +195,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
             <Table.Cell justify="end">{hoursCell(s)}</Table.Cell>
             {maxTotalMs!==null&&<AttendanceHoursBarCell value={s.totalMs??0} max={maxTotalMs}/>}
             <Table.Cell justify="end">{s.pendingCount??'—'}</Table.Cell>
-            <Table.Cell><Flex direction="column" gap="1">{participation(s)}{!wideDetails&&<Text color="gray" size="1">{lastAttended(s)==='—'?'No attendance':'Last: '+lastAttended(s)}</Text>}</Flex></Table.Cell>
+            <Table.Cell><Flex direction="column" gap="1">{participation(s)}{!wideDetails&&<Text color="gray" size="1">{lastAttended(s)==='—'?'No attendance':<>Last: {lastAttended(s)}</>}</Text>}</Flex></Table.Cell>
             {wideDetails&&<Table.Cell><Text wrap="nowrap">{lastAttended(s)}</Text></Table.Cell>}
             <Table.Cell justify="end"><Flex justify="end" gap="2" wrap="nowrap">{actions(s)}</Flex></Table.Cell>
           </AdminTableRow>)}</Table.Body>
@@ -217,7 +219,7 @@ function StudentHistory({studentId}:{studentId:string}){
   const {history:audit,page,setPage}=useAdminHistoryPage(['admin','student-history',studentId],
     (page,signal)=>adminJson<HistoryPage<Audit>>('/api/v1/admin/students/'+studentId+'/audit?page='+page,{signal}));
   const content=<AdminHistoryContent history={audit} subject="student">
-    {entries=><AdminHistoryList entries={entries} label="Student change history" native separate={false} renderEntry={a=><><strong>{historyActionLabel(a.action)}</strong><small>{a.actor} · {new Date(a.occurredAt).toLocaleString()}</small><AdminDetails size="2" orientation="vertical" fields={fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=>
+    {entries=><AdminHistoryList entries={entries} label="Student change history" native separate={false} renderEntry={a=><><strong>{historyActionLabel(a.action)}</strong><small>{a.actor} · <AdminTimestamp value={a.occurredAt} full/></small><AdminDetails size="2" orientation="vertical" fields={fields.filter(([k])=>!a.before||a.before[k]!==a.after[k]).map(([k,label])=>
       [label,<>{a.before&&<>{studentHistoryValue(k,a.before[k])} → </>}{studentHistoryValue(k,a.after[k])}</>] as const)}/></>}/>}
   </AdminHistoryContent>;
 

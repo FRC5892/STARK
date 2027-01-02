@@ -3,7 +3,7 @@ import { AdminDetails, AdminRecordTitle } from './admin-controls.js';
 import { AdminHistoryButton, AdminHistoryContent, AdminHistoryList, HistoryPagination, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { adminJson } from './admin-api.js';
 import type { ReportRange } from './admin-date.js';
-import { CentralTime, displayDayRange, displayReportDay, formatReportHours } from './admin-format.js';
+import { CentralTime, displayDayRange, ReportDate, formatReportHours } from './admin-format.js';
 
 type Session={
   id:string;meetingDay:string;checkInAt:string;checkOutAt:string|null;totalMs:number;
@@ -21,7 +21,7 @@ function AttendanceHistory({studentId,range}:{studentId:string;range:ReportRange
   return <>
     <AdminHistoryContent history={history} subject="attendance" empty="No attendance for these dates">
       {entries=><AdminHistoryList entries={entries} label="Attendance sessions" renderEntry={entry=><Flex direction="column" gap="2">
-        <AdminRecordTitle title={displayReportDay(entry.meetingDay)} aside={<Text size="2" color="gray">{status[entry.status]}</Text>}/>
+        <AdminRecordTitle title={<ReportDate value={entry.meetingDay}/>} aside={<Text size="2" color="gray">{status[entry.status]}</Text>}/>
         <AdminDetails compactLabels fields={[
           ['Check-in',displayTime(entry.checkInAt)],['Checkout',displayTime(entry.checkOutAt)],
           ['Total hours',formatReportHours(entry.totalMs)],

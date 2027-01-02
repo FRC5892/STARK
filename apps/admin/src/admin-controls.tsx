@@ -35,13 +35,7 @@ export function AdminSectionNavigation({label,value,onValueChange,children,compa
   </nav></Flex>;
 }
 
-const recentDateTime=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-const olderDateTime=new Intl.DateTimeFormat(undefined,{year:'2-digit',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-export function AdminTimestamp({value}:{value:string}){
-  const date=new Date(value);
-  const format=date.getFullYear()===new Date().getFullYear()?recentDateTime:olderDateTime;
-  return <time dateTime={value}>{format.format(date)}</time>;
-}
+export { AdminTimestamp } from './admin-format.js';
 
 export const adminFilterLayoutProps = {gap:'3',gapY:formSectionGap,align:'end'} as const;
 
@@ -256,8 +250,8 @@ export function AdminSectionCard({label,title,status,description,children}:{labe
     {description&&<Text size="2">{description}</Text>}{children}
   </Flex></Card>;
 }
-export function AdminCardActions({children,className}:{children:ReactNode;className?:string}) {
-  return <Flex className={className} justify="end" gap="2" wrap="wrap">{children}</Flex>;
+export function AdminCardActions({children,className,wrap="wrap"}:{children:ReactNode;className?:string;wrap?:ComponentProps<typeof Flex>['wrap']}) {
+  return <Flex className={className} justify="end" gap="2" wrap={wrap}>{children}</Flex>;
 }
 // Label/value pairs. Falsy entries are skipped; give a key when labels repeat.
 export type AdminDetail=readonly [label:string,value:ReactNode,key?:string];

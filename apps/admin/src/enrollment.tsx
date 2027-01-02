@@ -332,8 +332,8 @@ function EnrollmentHistory(){
         ['Student',officialStudentName(item)],
         ['Session',item.sessionName],
         ['Status',statuses[item.status]??item.status],
-        ['Submitted',new Date(item.submittedAt).toLocaleString()],
-        !!item.reviewedAt&&['Reviewed',new Date(item.reviewedAt).toLocaleString()],
+        ['Submitted',<AdminTimestamp value={item.submittedAt} full/>],
+        !!item.reviewedAt&&['Reviewed',<AdminTimestamp value={item.reviewedAt} full/>],
       ]}/>}/>}
     </AdminHistoryContent>
     <HistoryPagination page={page} busy={history.isFetching} hasNext={history.data?.hasMore} onPage={setPage}/>

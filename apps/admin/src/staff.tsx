@@ -1,4 +1,4 @@
-import {countedTitle} from './admin-format.js';
+import {AdminTimestamp,countedTitle} from './admin-format.js';
 import { Flex, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { historyActionLabel } from './history-language.js';
@@ -119,7 +119,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const actions=!accessDenied&&<Flex align="center" gap="2">
     <AdminAudit kind="security" read={readSecurityAudit} renderEntry={log=>
       <AdminDetails compactLabels fields={[
-        ['Time',new Date(log.occurredAt).toLocaleString()],
+        ['Time',<AdminTimestamp value={log.occurredAt} full/>],
         ['Action',historyActionLabel(log.action)],
         ['Changed by',name(log.actorId)],
         ['Account',name(log.targetUserId)],
