@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows,expectHistoryHeader,expectCenteredTableRows} from './shared-form-checks';
+import {expectSectionTitleAligned,expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows,expectHistoryHeader,expectCenteredTableRows} from './shared-form-checks';
 import { test,expect } from './kiosk-clock-fixture';
 import { type Page } from '@playwright/test';
 
@@ -56,7 +56,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const tabActions=page.getByRole('region',{name:'User accounts',exact:true});
       const addUser=tabActions.getByRole('button',{name:'Add user',exact:true});
       await expect(addUser).toBeVisible();
-      await expect(tabActions.getByRole('heading',{name:'3 Users',exact:true})).toBeVisible();
+      await expect(tabActions.getByRole('heading',{name:'Users · 3',exact:true})).toBeVisible();
       const title=page.getByRole('heading',{name:'STARK Admin',level:1});
       const titleBox=await title.boundingBox();
       if(width===320) expect(await title.evaluate(el=>el.getBoundingClientRect().height
@@ -95,6 +95,7 @@ for(const colorScheme of ['light','dark'] as const) {
       const compact=width<700;
       const accounts=page.getByRole(compact?'list':'table',{name:'User accounts'});
       if(!compact)await expectCenteredTableRows(accounts);
+      else await expectSectionTitleAligned(tabActions,accounts.getByRole('listitem').first());
       const ownRow=accounts.locator('[data-account-record]').filter({hasText:admin.email});
       await expect(ownRow.getByRole('switch',{name:'Account status'})).toHaveCount(0);
       await expect(ownRow.getByText(admin.displayName,{exact:true})).toBeVisible();
@@ -483,8 +484,8 @@ test('Settings section titles keep Add and History reachable on narrow and wide 
     await page.setViewportSize({width,height:720});
     await page.goto('/admin/');
     for(const tab of [
-      {name:'Users',region:'User accounts',count:'1 User',add:'Add user',history:'User history'},
-      {name:'Kiosks',region:'Registered kiosk devices',count:'0 Kiosks',add:'Add kiosk',history:'Kiosk history'},
+      {name:'Users',region:'User accounts',count:'Users · 1',add:'Add user',history:'User history'},
+      {name:'Kiosks',region:'Registered kiosk devices',count:'Kiosks · 0',add:'Add kiosk',history:'Kiosk history'},
     ]){
       const link=page.getByRole('navigation',{name:'Settings navigation'}).getByRole('radio',{name:tab.name,exact:true});
       await link.click();

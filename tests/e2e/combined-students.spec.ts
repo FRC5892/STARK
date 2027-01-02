@@ -1,3 +1,4 @@
+import {expectSectionTitleAligned} from './shared-form-checks';
 import {expect,test,type Page} from '@playwright/test';
 import {rosterPage} from './roster-fixture';
 
@@ -32,6 +33,7 @@ for(const width of [320,390,820,900,951,1280])test('combined student roster and 
   await expect(roster.getByText('7.67',{exact:true})).toBeVisible();
   await expect(roster.getByText('Sage Example',{exact:true})).toBeVisible();
   const incomplete=width<900?roster.getByRole('listitem',{name:'Student details missing'}):roster.getByRole('row').filter({hasText:'Details missing'});
+  if(width<900)await expectSectionTitleAligned(roster.getByRole('region',{name:'Student results'}),incomplete);
   const badge=incomplete.getByText('Details missing',{exact:true});
   await expect(badge).toBeVisible();
   await expect(badge).toHaveAttribute('data-accent-color','amber');

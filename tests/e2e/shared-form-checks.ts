@@ -114,3 +114,13 @@ export async function expectCenteredTableRows(table:Locator) {
     return cells.length>0&&cells.every(cell=>getComputedStyle(cell).verticalAlign==='middle');
   })).toBe(true);
 }
+
+
+// The mobile title must line up with the record border, not the text inset.
+export async function expectSectionTitleAligned(section:Locator,record:Locator){
+  const heading=section.getByRole('heading',{level:3}).first();
+  await expect(heading).toBeVisible();
+  await expect(record).toBeVisible();
+  const left=await heading.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft));
+  expect(Math.abs(left-(await record.boundingBox())!.x)).toBeLessThanOrEqual(1);
+}

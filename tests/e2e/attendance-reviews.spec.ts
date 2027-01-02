@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectCenteredTableRows} from './shared-form-checks';
+import {expectSectionTitleAligned,expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectCenteredTableRows} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const rows=[
@@ -54,6 +54,10 @@ for(const width of [320,1100]){
     // Scans the server sent to review have no session, so they are listed separately and read-only.
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
     await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
+    if(width===320){
+      await expectSectionTitleAligned(pendingSection,pendingSection.getByRole('article').first());
+      await expectSectionTitleAligned(notRecorded,notRecorded.getByRole('listitem').first());
+    }
     if(width===1100){
       const scansTable=notRecorded.getByRole('table');
       const pendingTable=pendingSection.getByRole('table');

@@ -25,6 +25,7 @@ test('empty Admin lists and histories expose an empty state but no review action
     if(preview)await page.screenshot({path:preview+'/'+filename+'.png'});
   }
   await show('reports','empty-hours');
+  await expect(page.getByRole('heading',{name:'Attendees · 0',exact:true})).toBeVisible();
   await show('reviews','empty-pending');
   const pendingTabs=page.getByRole('radiogroup',{name:'Pending section'});
   await pendingTabs.getByRole('radio',{name:'Enrollment',exact:true}).click();
@@ -35,18 +36,22 @@ test('empty Admin lists and histories expose an empty state but no review action
   await expect(page.getByRole('dialog').locator('[data-admin-empty]')).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-review-audit.png'});
   await show('admins','empty-users');
+  await expect(page.getByRole('heading',{name:'Users · 0',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'User history',exact:true}).click();
   await expect(page.getByRole('dialog').locator('[data-admin-empty]')).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-account-audit.png'});
   await show('kiosks','empty-kiosks');
+  await expect(page.getByRole('heading',{name:'Kiosks · 0',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Kiosk history',exact:true}).click();
   await expect(page.getByRole('dialog').locator('[data-admin-empty]')).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-kiosk-audit.png'});
   await show('students','empty-students');
+  await expect(page.getByRole('heading',{name:'Students · 0 of 0',exact:true})).toBeVisible();
   await page.getByRole('radio',{name:'Enrollment',exact:true}).click();
   await expect(page.locator('[data-admin-empty]')).toBeVisible();
   await expect(page.getByRole('region',{name:'Enrollment reviews'})).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Needs review'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Sessions · 0',exact:true})).toBeVisible();
 
   if(preview)await page.screenshot({path:preview+'/empty-enrollment-management.png',animations:'disabled'});
   await page.goto('/enrollment/');

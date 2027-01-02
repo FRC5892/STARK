@@ -163,7 +163,7 @@ for(const width of [320,390,1100]){
     await users.press('Space');
     await expect(page).toHaveURL(/view=admins/);
     await expect(users).toHaveAttribute('aria-checked','true');
-    await expect(page.getByRole('heading',{name:'Users'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Users',level:2,exact:true})).toBeVisible();
     await kiosks.click();
     await expect(page).toHaveURL(/view=kiosks/);
     await expect(kiosks).toHaveAttribute('aria-checked','true');

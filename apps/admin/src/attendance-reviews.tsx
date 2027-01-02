@@ -3,7 +3,7 @@ import { useState,type ReactNode } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
 import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminPageSection, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminTableTitleRow, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, useWideRecords } from './admin-controls.js';
 import { AdminHistoryButton, HistoryPagination } from './admin-audit.js';
-import { CentralTime, countLabel, displayReportDay } from './admin-format.js';
+import {countedTitle, CentralTime, countLabel, displayReportDay } from './admin-format.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, studentsResource, attendanceDaysResource, kioskScanReviewsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { KioskScanReviews } from './kiosk-scan-reviews.js';
@@ -188,7 +188,7 @@ export function AttendanceReviews() {
     onSelection:()=>toggle(row.id),
     onReview:()=>choose('individual',[row]),onDismiss:()=>choose('stray_scan',[row]),
   }));
-  const title='Attendance reviews'+(list.isPending||list.error?'':' · '+rows.length+(page>1||list.pageInfo?.hasNextPage?' on this page':''));
+  const title=countedTitle('Attendance reviews',list.isPending||list.error?undefined:page>1||list.pageInfo?.hasNextPage?rows.length+' on this page':rows.length);
   const table=wide&&!list.isPending&&!list.error&&rows.length>0;
   const menu=<AdminHistoryButton title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryButton>;
   const selectionActions=chosen.length>0&&<Flex align="center" justify="between" gap="2" wrap="wrap">
