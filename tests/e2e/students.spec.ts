@@ -89,9 +89,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByRole('option',{name:'Inactive',exact:true}).click();
   const editedRow=page.getByRole('button',{name:'Edit Test Student (••••0123)'});
   await editedRow.click();
-  const studentMenu=page.getByRole('button',{name:'Student actions menu',exact:true});
-  await studentMenu.click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
+  const studentHistoryButton=page.getByRole('button',{name:'Student history',exact:true});
+  await studentHistoryButton.click();
   const historyDialog=page.getByRole('dialog',{name:'Student history'});
   await expectHistoryHeader(historyDialog,'Student history');
   const history=historyDialog.getByRole('list',{name:'Student change history'});
@@ -103,7 +102,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.mouse.click(2,2);
   await expect(historyDialog).toHaveCount(0);
   await expect(editStudent).toBeVisible();
-  await expect(studentMenu).toBeFocused();
+  await expect(studentHistoryButton).toBeFocused();
   await editStudent.getByRole('button',{name:'Cancel',exact:true}).click();
   await expect(editStudent).toHaveCount(0);
   await expect(editedRow).toBeFocused();
@@ -167,7 +166,8 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const table=page.getByRole('table',{name:'Students'});
   await expectCenteredTableRows(table);
   await expect(table).toBeVisible();
-  await expect(table.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Student','Status','Hours','Missed checkouts','Participation','Actions']);
+  await expect(table.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Student','Status','Hours','Missed checkouts','Participation','']);
+  await expect(table.getByRole('columnheader',{name:'Actions',exact:true})).toBeVisible();
   await expect(table.getByRole('row').filter({hasText:'Nickname Synthetic'}).getByText('Active',{exact:true})).toBeVisible();
   await table.getByRole('button',{name:'Edit Nickname Synthetic (••••0456)'}).click();
   await expect(editStudent).toBeVisible();

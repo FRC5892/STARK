@@ -110,7 +110,8 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       await expect(list.getByRole('listitem')).toHaveCount(3);
       await expect(table).toHaveCount(0);
     }else{
-      await expect(table.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Kiosk','Status','Activity','Test mode','Actions']);
+      await expect(table.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Kiosk','Status','Activity','Test mode','']);
+      await expect(table.getByRole('columnheader',{name:'Actions',exact:true})).toBeVisible();
       await expectCenteredTableRows(table);
     }
     await expect(mainSwitch).not.toBeChecked();

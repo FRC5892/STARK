@@ -49,7 +49,7 @@ for(const width of [320,1100]){
     await page.getByRole('link',{name:/Pending/}).click();
     const pendingSection=page.getByRole('region',{name:'Attendance reviews'});
     await expect(pendingSection.getByRole('heading',{name:'Attendance reviews · 3'})).toBeVisible();
-    await expect(pendingSection.getByRole('button',{name:'Review actions menu'})).toBeVisible();
+    await expect(pendingSection.getByRole('button',{name:'Review history'})).toBeVisible();
     const entryRole=width===320?'article':'row';
     // Scans the server sent to review have no session, so they are listed separately and read-only.
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
@@ -64,7 +64,7 @@ for(const width of [320,1100]){
       await expect(scansTable.getByText(/Last 14 days/)).toBeVisible();
       await expect(pendingTable.getByRole('heading',{name:'Attendance reviews · 3'})).toBeVisible();
       await expect(pendingTable.getByRole('columnheader',{name:'Attendance reviews · 3'})).toHaveAttribute('colspan','6');
-      await expect(pendingTable.getByRole('button',{name:'Review actions menu'})).toBeVisible();
+      await expect(pendingTable.getByRole('button',{name:'Review history'})).toBeVisible();
       const textStart=async(locator:import('@playwright/test').Locator)=>locator.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft));
       const [heading,studentHeader,studentRow]=await Promise.all([
         textStart(notRecorded.getByRole('heading')),
@@ -135,16 +135,15 @@ for(const width of [320,1100]){
     const empty=page.locator('[data-admin-empty]');
     await expect(empty).toBeVisible();
     await expect(pendingSection.getByRole('heading',{name:'Attendance reviews · 0'})).toBeVisible();
-    await expect(pendingSection.getByRole('button',{name:'Review actions menu'})).toBeVisible();
+    await expect(pendingSection.getByRole('button',{name:'Review history'})).toBeVisible();
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
-    const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});
+    const trigger=page.getByRole('button',{name:'Review history',exact:true});
     const history=page.getByRole('region',{name:'Review history entries'});
     await expect(trigger).toHaveAttribute('aria-expanded','false');
     await expect(history).toHaveCount(0);
     expect(auditPages).toEqual([]);
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-audit-closed.png`});
     await trigger.click();
-    await page.getByRole('menuitem',{name:'History',exact:true}).click();
     await expectHistoryHeader(page.getByRole('dialog',{name:'Review history'}),'Review history');
     await expect(history.getByRole('article',{name:/Sage Example/}).getByText('Dismissed',{exact:true})).toBeVisible();
     await expect(history.getByRole('article',{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();

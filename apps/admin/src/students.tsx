@@ -6,7 +6,7 @@ import { Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { AdminCardActions, AdminRecordCard, AdminPageText, AdminDetails, AdminPageSection, AdminAddButton, AdminTableTitleRow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminRecordIdentity, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRowHeaderCell, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminStatusBadge, AdminSubmitActions, useWideRecords } from './admin-controls.js';
 import { useQueryClient } from '@tanstack/react-query';
-import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
+import { AdminHistoryButton, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
 import { useRef, useState, type FormEvent } from 'react';
 import { studentsResource, useStudentPage } from './data-provider.js';
@@ -138,7 +138,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const add=<AdminAddButton ref={addTrigger} busy={saving} disabled={accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>;
   const columns=6+Number(wideDetails)+Number(maxTotalMs!==null);
   const status=(s:Student)=><AdminStatusBadge state={s.active?"active":"inactive"}/>;
-  const identity=(s:Student)=><AdminRecordIdentity name={name(s)||"Student details missing"} details={[
+  const identity=(s:Student)=><AdminRecordIdentity name={name(s)||<AdminStatusBadge state="incomplete"/>} details={[
     s.preferredName&&s.preferredName!==s.firstName&&<>Official name: {s.firstName} {s.lastName}</>,
     <><Text wrap="nowrap">{s.idSlot===null?'Previous ID: ':'ID: '}{s.externalId}</Text>{s.graduationYear&&<> · <Text wrap="nowrap">Class of {s.graduationYear}</Text></>}</>,
   ]}/>;
@@ -205,9 +205,9 @@ export function StudentManagement({accountId}:{accountId:string}) {
       </Grid>
     {!accessDenied&&editing!==undefined&&<AdminDialog formLayout id={editing?"student-edit-dialog":"student-add-dialog"} title={editing?"Edit student":"Add student"} onDismiss={()=>open(undefined)}
       restoreFocus={()=>editorTrigger.current?.isConnected?editorTrigger.current:addTrigger.current??document.getElementById("student-status-filter")}
-      titleActions={editing?<AdminHistoryMenu key={editing.id} label="Student actions menu" title="Student history" description={name(editing)||"Student details missing"} disabled={saving}>
+      titleActions={editing?<AdminHistoryButton key={editing.id} title="Student history" description={name(editing)||"Student details missing"} disabled={saving}>
           <StudentHistory studentId={editing.id}/>
-        </AdminHistoryMenu>:undefined}>
+        </AdminHistoryButton>:undefined}>
       {rosterForm}
     </AdminDialog>}
   </section></Grid>;

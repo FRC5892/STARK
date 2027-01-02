@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
 import { AdminBadge, AdminButton, AdminCardActions, AdminDetails, AdminError, AdminLoading, AdminPrimaryButton, AdminEvenControlForm, AdminTextField, AdminMenuFlow, AdminPageText, AdminSectionCard, AdminStatusText, AdminTabPage, AdminTimestamp, AdminSubmitActions, AdminWrapText } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
-import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
+import { AdminHistoryButton, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { adminJson, adminFailure } from './admin-api.js';
 import { downloadAdminCsv } from './admin-csv-download.js';
 import { RosterCsvTransfer } from './student-roster-csv.js';
@@ -232,7 +232,7 @@ function SyncHistory(){
 export function SyncManagement({accountId}:{accountId:string}){
   const queryClient=useQueryClient();
   return <AdminTabPage title="Sync" aria-label="Sync management">
-    <AdminMenuFlow label="Sync actions" menu={<AdminHistoryMenu label="Sync actions menu" title="Transfer history"><SyncHistory/></AdminHistoryMenu>}>
+    <AdminMenuFlow label="Sync actions" menu={<AdminHistoryButton title="Transfer history"><SyncHistory/></AdminHistoryButton>}>
       <AdminPageText>Import, export and sync student data</AdminPageText>
     </AdminMenuFlow>
     <GoogleConfiguration/>

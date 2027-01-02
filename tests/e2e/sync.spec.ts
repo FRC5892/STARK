@@ -180,13 +180,12 @@ test('System Admin Sync saves a disabled draft and keeps bulk transfer UI out of
     }
     await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
   }
-  await page.getByRole('button',{name:'Sync actions menu'}).click();
-  await page.getByRole('menuitem',{name:'History'}).click();
+  await page.getByRole('button',{name:'Transfer history'}).click();
   const history=page.getByRole('dialog',{name:'Transfer history'});
   await expect(history.getByText('Google Sheets settings saved')).toBeVisible();
   await expectHistoryHeader(history,'Transfer history');
   await history.getByRole('button',{name:'Close',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Sync actions menu'})).toBeFocused();
+  await expect(page.getByRole('button',{name:'Transfer history'})).toBeFocused();
   serviceAccountEmail=null;
   await page.reload();
   await expect(sync).toBeDisabled();
