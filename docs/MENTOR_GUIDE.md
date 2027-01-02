@@ -39,7 +39,7 @@ Use exactly seven digits in roster and enrollment forms. If pasting an ID, compa
 
 To enroll a group:
 
-1. Open **Students → Enrollment → ⋮ → Add session**. Name the session, choose its expiry (1–24 hours), then select **Open session**.
+1. Open **Students → Enrollment → ⋮ → Add session**. Name the session, choose how many days the link is valid (1–7, default 1), then select **Open session**.
 2. Share the enrollment link or QR code. Students open it on a phone without sign-in, enter their seven-digit ID, first/last name, optional preferred first name and required graduation year, then submit.
 3. Use **Needs review** to review new students or changed details, including a provisional record. Compare submitted and current values and approve the correct identity. Existing attendance stays with the student. Enrollment itself never grants hours.
 4. **Close session** ends submissions; **Replace link** invalidates the old QR/link, not earlier submissions. Pending reviews remain available after closure or expiry. Enrollment History retains the submission decisions.

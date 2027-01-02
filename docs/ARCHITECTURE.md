@@ -125,7 +125,7 @@ Persist unresolved requests, serialize sending and reconcile one student's in-fl
 
 # 10. Self-service enrollment
 
-Mentors and System Admins can open multiple named, expiring sessions and share a link or downloadable QR code. A session permits submissions for 1–24 hours; closing or replacing its link stops new submissions with the old token.
+Mentors and System Admins can open multiple named, expiring sessions and share a link or downloadable QR code. The Admin dialog accepts 1–7 whole days (default one, each day is a 24-hour period); the existing hours-based API accepts up to 168 hours for compatibility with older clients. Closing or replacing its link stops new submissions with the old token; replacement does not extend the session expiry.
 
 The student route is `/enrollment/#TOKEN` (`/enroll/` redirects). Keep the token in the fragment, not an HTTP path/query. The browser posts it to the session and submission endpoints. Only the token hash persists; Admin receives the link at creation or replacement. Use independent rate limits keyed to verified enrollment sessions, no-store responses and a no-referrer policy. Public enrollment neither reads roster data nor returns private student values, progress or attendance.
 

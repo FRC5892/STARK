@@ -8,6 +8,8 @@ export const readinessSchema = z.object({
 
 export type Readiness = z.infer<typeof readinessSchema>;
 
+export {maxEnrollmentSessionDays} from './enrollment-session.js';
+
 export * from './student-identity.js';
 export * from './report-filters.js';
 
