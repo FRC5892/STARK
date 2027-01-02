@@ -14,7 +14,7 @@ export function PendingWorkspace({accountId,attendanceCount,enrollmentCount}:{
   const [view,setView]=useAdminFilter<PendingView>(accountId,'pending.view',()=>'attendance',isPendingView);
   const tabs=[['attendance','Attendance',attendanceCount],['enrollment','Enrollment',enrollmentCount]] as const;
   return <>
-    <AdminSectionNavigation label="Pending" value={view} onValueChange={next=>{
+    <AdminSectionNavigation compactAtNarrow label="Pending" value={view} onValueChange={next=>{
       if(isPendingView(next)&&canLeaveDraft())setView(next);
     }}>
       {tabs.map(([value,label,count])=><SegmentedControl.Item key={value} value={value}
