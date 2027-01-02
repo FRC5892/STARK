@@ -91,7 +91,7 @@ function ReviewTable({entries,onSelectPage}:{
   const picked=entries.filter(entry=>entry.selected).length;
   const checked=picked===entries.length?true:picked===0?false:'indeterminate';
   return <AdminDataTable caption="Pending reviews">
-    <Table.Header><Table.Row>
+    <Table.Header><AdminTableRow>
       <AdminLeadingColumnHeader><Flex asChild align="center" gap="2">
         <label>
           <Checkbox aria-label="Select all on this page" checked={checked} onCheckedChange={value=>onSelectPage(value===true)}/>
@@ -103,7 +103,7 @@ function ReviewTable({entries,onSelectPage}:{
       <Table.ColumnHeaderCell>Earlier that day</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
       <AdminActionsColumnHeader/>
-    </Table.Row></Table.Header>
+    </AdminTableRow></Table.Header>
     <Table.Body>{entries.map(props=>{
       const {row}=props;
       return <AdminTableRow key={row.id} aria-label={row.studentName+' on '+row.meetingDay}>

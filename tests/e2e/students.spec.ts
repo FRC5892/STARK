@@ -1,5 +1,5 @@
 import {rosterPage} from './roster-fixture';
-import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields,expectCenteredTableRows} from './shared-form-checks';
 import {test,expect} from '@playwright/test';
 
 test('mentor can manage student roster on phone and wider display',async({page})=>{
@@ -173,6 +173,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.getByRole('option',{name:'All students',exact:true}).click();
   await expect(page.getByRole('button',{name:'Edit Nickname Synthetic (••••0456)'})).toBeVisible();
   const table=page.getByRole('table',{name:'Students'});
+  await expectCenteredTableRows(table);
   await expect(table).toBeVisible();
   await expect(table.getByRole('columnheader')).toHaveText(['Student','Student ID','Graduation year','Status','Actions']);
   await expect(table.getByRole('row').filter({hasText:'Nickname Synthetic'}).getByText('Active',{exact:true})).toBeVisible();

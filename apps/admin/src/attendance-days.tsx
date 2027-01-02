@@ -17,13 +17,13 @@ const history=(row:DayAttendanceRow)=><AttendanceHistoryButton studentId={row.st
 
 function DayTable({rows,label}:{rows:DayAttendanceRow[];label:string}){
   return <AdminDataTable caption={label}>
-    <Table.Header><Table.Row>
+    <Table.Header><AdminTableRow>
       <AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader>
       <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end">Total hours</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end">Sessions</Table.ColumnHeaderCell>
       <AdminActionsColumnHeader/>
-    </Table.Row></Table.Header>
+    </AdminTableRow></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
       <AdminRowHeaderCell><Text weight="bold">{row.studentName}</Text></AdminRowHeaderCell>
       <Table.Cell><AttendanceDayStatus status={row.status}/></Table.Cell>

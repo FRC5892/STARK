@@ -1,5 +1,5 @@
 import {rosterPage} from './roster-fixture';
-import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields,expectCenteredTableRows} from './shared-form-checks';
 import {expect,test} from '@playwright/test';
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
@@ -188,9 +188,15 @@ test('closed enrollment with pending review stays visible and history opens in a
   await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
   await expect(management.getByRole('table',{name:'Sessions',exact:true})).toBeVisible();
   await expect(management.getByRole('table',{name:'Enrollment submissions'})).toBeVisible();
+  await expectCenteredTableRows(management.getByRole('table',{name:'Enrollment submissions'}));
+  await expectCenteredTableRows(management.getByRole('table',{name:'Sessions',exact:true}));
   await expectReviewHeadingSpacing(management.getByRole('table',{name:'Enrollment submissions'}));
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment page wide.png',animations:'disabled'});
+  await page.setViewportSize({width:1280,height:844});
+  await expectCenteredTableRows(management.getByRole('table',{name:'Enrollment submissions'}));
+  await expectCenteredTableRows(management.getByRole('table',{name:'Sessions',exact:true}));
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment centered desktop.png',animations:'disabled'});
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   anotherSessionOpen=false;

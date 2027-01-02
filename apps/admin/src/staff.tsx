@@ -133,10 +133,10 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               identity={<AdminAccountIdentity user={user} showRole/>} status={<AdminAccountStatus user={user}/>} action={editButton(user)}/>)}
           </AdminRecordList>:
           <AdminDataTable caption="User accounts">
-            <Table.Header><Table.Row>
+            <Table.Header><AdminTableRow>
               <AdminLeadingColumnHeader>Account</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><AdminActionsColumnHeader/>
-            </Table.Row></Table.Header>
+            </AdminTableRow></Table.Header>
             <Table.Body>{users.map(user=><AdminTableRow key={user.id} data-account-record={user.id}>
               <AdminRowHeaderCell><AdminAccountIdentity user={user}/></AdminRowHeaderCell><Table.Cell><Text wrap="nowrap">{adminRoleLabels[user.role]}</Text></Table.Cell>
               <Table.Cell><AdminAccountStatus user={user}/></Table.Cell><Table.Cell justify="end">{editButton(user)}</Table.Cell>

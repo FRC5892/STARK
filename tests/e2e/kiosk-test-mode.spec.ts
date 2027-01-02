@@ -1,4 +1,4 @@
-import {expectLargeActions} from './shared-form-checks';
+import {expectLargeActions,expectCenteredTableRows} from './shared-form-checks';
 import { expect,test } from './kiosk-clock-fixture';
 
 const activeId='87cf00a6-f73f-4599-b484-598565ccadb1';
@@ -111,7 +111,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       await expect(table).toHaveCount(0);
     }else{
       await expect(table.getByRole('columnheader')).toHaveText(['Kiosk','Status','Activity','Test mode','Actions']);
-      for(const cell of await main.getByRole('cell').all())await expect(cell).toHaveCSS('vertical-align','top');
+      await expectCenteredTableRows(table);
     }
     await expect(mainSwitch).not.toBeChecked();
     await expect(phone.locator('.rt-Badge')).toHaveText('Disabled');

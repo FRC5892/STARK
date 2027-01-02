@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectCenteredTableRows} from './shared-form-checks';
 import { expect, test } from '@playwright/test';
 
 const rows=[
@@ -53,6 +53,8 @@ for(const width of [320,1100]){
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
     await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
     if(width===1100){
+      await expectCenteredTableRows(notRecorded.getByRole('table'));
+      await expectCenteredTableRows(pendingSection.getByRole('table'));
       const textStart=async(locator:import('@playwright/test').Locator)=>locator.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft));
       const [heading,studentHeader,studentRow]=await Promise.all([
         textStart(notRecorded.getByRole('heading')),

@@ -233,9 +233,9 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 </Flex>
               </AdminRecordCard>)}
             </AdminRecordList>:<AdminDataTable caption="Enrollment submissions">
-              <Table.Header><Table.Row><AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><AdminActionsColumnHeader/></Table.Row></Table.Header>
-              <Table.Body>{data.pending.map(item=><AdminTableRow key={item.id} align="start">
+              <Table.Header><AdminTableRow><AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><AdminActionsColumnHeader/></AdminTableRow></Table.Header>
+              <Table.Body>{data.pending.map(item=><AdminTableRow key={item.id}>
                 <AdminRowHeaderCell><AdminWrapText>{officialStudentName(item)}</AdminWrapText></AdminRowHeaderCell>
                 <Table.Cell>{reasons[item.reason]??'Needs mentor review'}</Table.Cell>
                 <Table.Cell><AdminWrapText>{sessionNames.get(item.sessionId)??'Enrollment session'}</AdminWrapText></Table.Cell>
@@ -256,10 +256,10 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 </Flex>
               </AdminRecordCard>)}
             </AdminRecordList>:<AdminDataTable caption="Sessions">
-              <Table.Header><Table.Row><AdminLeadingColumnHeader>Session</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+              <Table.Header><AdminTableRow><AdminLeadingColumnHeader>Session</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Enrolled</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Date</Table.ColumnHeaderCell>
-                <AdminActionsColumnHeader/></Table.Row></Table.Header>
-              <Table.Body>{data.sessions.map(session=><AdminTableRow key={session.id} align="start">
+                <AdminActionsColumnHeader/></AdminTableRow></Table.Header>
+              <Table.Body>{data.sessions.map(session=><AdminTableRow key={session.id}>
                 <AdminRowHeaderCell><AdminWrapText>{session.name}</AdminWrapText></AdminRowHeaderCell>
                 <Table.Cell>{statusBadge(session)}</Table.Cell><Table.Cell>{enrolledBadge(session)}</Table.Cell>
                 <Table.Cell><Text color="gray">{dateText(session)}</Text></Table.Cell><Table.Cell>{sessionActions(session)}</Table.Cell>

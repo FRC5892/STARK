@@ -104,3 +104,13 @@ export async function expectStudentIdentityFields(scope:Locator,autofill:'public
   await expect(id).toHaveAttribute('pattern','[0-9]{7}');
   await expect(id).toHaveAttribute('minlength','7');
 }
+
+// All Admin table cells, including column headings and stacked row details,
+// use the shared centered-row presentation instead of per-screen overrides.
+export async function expectCenteredTableRows(table:Locator) {
+  await expect(table).toBeVisible();
+  await expect.poll(()=>table.evaluate(el=>{
+    const cells=[...el.querySelectorAll('th,td')];
+    return cells.length>0&&cells.every(cell=>getComputedStyle(cell).verticalAlign==='middle');
+  })).toBe(true);
+}
