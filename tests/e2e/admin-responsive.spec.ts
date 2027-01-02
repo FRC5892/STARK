@@ -90,7 +90,11 @@ for(const colorScheme of ['light','dark'] as const) {
       expect(reloadBox!.x).toBeGreaterThanOrEqual(titleBox!.x+titleBox!.width);
       expect(logoutBox!.x).toBeGreaterThanOrEqual(reloadBox!.x+reloadBox!.width);
       expect(Math.abs(logoutBox!.x+logoutBox!.width-headerBox!.x-headerBox!.width)).toBeLessThanOrEqual(6);
-      expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
+      if(width>=1024){
+        expect(identityBox!.x).toBeGreaterThanOrEqual(titleBox!.x+titleBox!.width);
+        expect(identityBox!.x+identityBox!.width).toBeLessThanOrEqual(reloadBox!.x);
+        expect(identityBox!.y).toBeLessThan(logoutBox!.y+logoutBox!.height);
+      }else expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const compact=width<700;
       const accounts=page.getByRole(compact?'list':'table',{name:'User accounts'});
       const ownRow=accounts.locator('[data-account-record]').filter({hasText:admin.email});
