@@ -616,7 +616,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   let totalsReads=0;
   await page.route('**/api/v1/admin/attendance/reports?*',r=>{totalsReads++;return r.fulfill({json:{students:[avery,sage],hasMore:false,maxTotalMs:avery.totalMs}});});
   const row=(studentId:string,studentName:string,meetingDay:string,totalMs:number,sessionCount:number,status:string,attendeeCount:number,checkedInCount:number)=>
-    ({id:meetingDay+':'+studentId,studentId,studentName,meetingDay,totalMs,sessionCount,status,attendeeCount,checkedInCount});
+    ({id:meetingDay+':'+studentId,studentId,studentName,meetingDay,totalMs,maxTotalMs:meetingDay==='2026-12-21'?9_000_000:7_200_000,sessionCount,status,attendeeCount,checkedInCount});
   const today=[
     row('avery','Avery Example','2026-12-21',3_600_000,2,'checked_in',3,1),
     row('jordan','Jordan Example','2026-12-21',9_000_000,1,'recorded',3,1),
@@ -629,10 +629,26 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await page.route('**/api/v1/admin/attendance/reports/days?*',r=>{
     const p=new URL(r.request().url()).searchParams;
     requests.push([p.get('from')!,p.get('to')!,p.get('page')!]);
-    expect([...p.keys()].sort()).toEqual(['from','page','to']);
     expect(p.get('from')).toBe(p.get('to'));
-    const first=p.get('page')==='1';
-    return r.fulfill({json:{entries:p.get('from')==='2026-12-21'?today:p.get('from')==='2026-12-18'?first?prior:nextPage:[],hasMore:p.get('from')==='2026-12-18'&&first}});
+    const sort=p.get('sort')??'name';
+    expect([...p.keys()].sort()).toEqual(sort==='name'?['from','page','to']:['from','page','sort','to']);
+    const entries=[...(p.get('from')==='2026-12-21'?today:p.get('from')==='2026-12-18'?[...prior,...nextPage]:[])];
+    const statusOrder:Record<string,number>={checked_in:0,recorded:1,missed_checkout:2};
+    entries.sort((a,b)=>{
+      const base=a.studentName.localeCompare(b.studentName);
+      switch(sort){
+        case 'name-desc':return -base;
+        case 'hours-asc':return a.totalMs-b.totalMs||base;
+        case 'hours-desc':return b.totalMs-a.totalMs||base;
+        case 'sessions-asc':return a.sessionCount-b.sessionCount||base;
+        case 'sessions-desc':return b.sessionCount-a.sessionCount||base;
+        case 'status-asc':return statusOrder[a.status]-statusOrder[b.status]||base;
+        case 'status-desc':return statusOrder[b.status]-statusOrder[a.status]||base;
+        default:return base;
+      }
+    });
+    const offset=(Number(p.get('page'))-1)*25;
+    return r.fulfill({json:{entries:entries.slice(offset,offset+25),hasMore:entries.length>offset+25}});
   });
   const months:string[]=[];
   await page.route('**/api/v1/admin/attendance/reports/days/calendar?*',r=>{
@@ -666,7 +682,26 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   const counts=latest.getByRole('group',{name:'Attendance counts'});
   const firstBadge=(await counts.getByText('3 attendees',{exact:true}).boundingBox())!;
   expect(Math.abs(firstBadge.x-dateBounds.x)).toBeLessThanOrEqual(1);
-  if(width>=900)await expectActionsAligned(latest.getByRole('table'));
+  if(width>=900){
+    const table=latest.getByRole('table');
+    await expectActionsAligned(table);
+    await expect(table.getByRole('button',{name:'Sort by Hours descending'})).toBeVisible();
+    await expect(table.getByRole('columnheader',{name:'Scale: 0–2.50 h'})).toBeVisible();
+    const bars=table.locator('[data-slot="relative-value-bar"]');
+    await expect(bars).toHaveCount(3);
+    await expect(table.getByRole('row').filter({hasText:'Jordan Example'}).locator('[data-slot="relative-value-bar"] rect').last()).toHaveAttribute('width','96');
+    await page.setViewportSize({width:1100,height:900});
+    await expect(bars).toHaveCount(3);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1100);
+    await page.setViewportSize({width:951,height:900});
+    await expect(bars).toHaveCount(0);
+    await expect(table.getByRole('button',{name:'Sort by Hours descending'})).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
+    await page.setViewportSize({width,height:900});
+  }else{
+    await expect(latest.locator('[data-slot="relative-value-bar"]')).toHaveCount(0);
+    await expect(report.getByLabel('Sort by')).toBeVisible();
+  }
   expect(requests).toEqual([['2026-12-21','2026-12-21','1']]);
   expect(totalsReads).toBe(1);
   expect(months).toHaveLength(0);
@@ -716,13 +751,46 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await expect(report.getByRole('region',{name:'Dec 18, 2026'})).toBeVisible();
   await expect(report.getByText('Missed checkout',{exact:true})).toBeVisible();
   await expect(report.getByText('26 attendees',{exact:true})).toBeVisible();
+  if(width>=900){
+    const priorTable=report.getByRole('region',{name:'Dec 18, 2026'}).getByRole('table');
+    await expect(priorTable.getByRole('columnheader',{name:'Scale: 0–2.00 h'})).toBeVisible();
+    await expect(priorTable.getByRole('row').filter({hasText:'Avery Example'}).locator('[data-slot="relative-value-bar"] rect')).toHaveCount(1);
+    await expect(priorTable.getByRole('row').filter({hasText:'Example 00'}).locator('[data-slot="relative-value-bar"] rect').last()).toHaveAttribute('width','48');
+  }
   await report.getByRole('button',{name:'Next'}).click();
   await expect(report.getByText('Zed Example')).toBeVisible();
   await expect(report.getByText('26 attendees')).toBeVisible();
   await expect(report.getByText('Page 2')).toBeVisible();
+  const priorRegion=report.getByRole('region',{name:'Dec 18, 2026'});
+  if(width>=900){
+    await expect(priorRegion.getByRole('columnheader',{name:'Scale: 0–2.00 h'})).toBeVisible();
+    await expect(priorRegion.locator('[data-slot="relative-value-bar"] rect').last()).toHaveAttribute('width','96');
+    await priorRegion.getByRole('button',{name:'Sort by Hours descending'}).focus();
+    await priorRegion.getByRole('button',{name:'Sort by Hours descending'}).press('Enter');
+    await expect(priorRegion.getByRole('columnheader',{name:'Sort by Hours ascending'})).toHaveAttribute('aria-sort','descending');
+    await expect(priorRegion.getByRole('rowheader').first()).toHaveText('Zed Example');
+    await expect(priorRegion.getByRole('button',{name:'Sort by Hours ascending'})).toBeFocused();
+    await priorRegion.getByRole('button',{name:'Sort by Hours ascending'}).click();
+    await expect(priorRegion.getByRole('rowheader').first()).toHaveText('Avery Example');
+    await priorRegion.getByRole('button',{name:'Sort by Status ascending'}).click();
+    await expect(priorRegion.getByRole('columnheader',{name:'Sort by Status descending'})).toHaveAttribute('aria-sort','ascending');
+    await priorRegion.getByRole('button',{name:'Sort by Sessions descending'}).click();
+    await expect(priorRegion.getByRole('columnheader',{name:'Sort by Sessions ascending'})).toHaveAttribute('aria-sort','descending');
+    await priorRegion.getByRole('button',{name:'Sort by Student ascending'}).click();
+    await expect(priorRegion.getByRole('columnheader',{name:'Sort by Student descending'})).toHaveAttribute('aria-sort','ascending');
+    await priorRegion.getByRole('button',{name:'Sort by Hours descending'}).click();
+    await expect(priorRegion.getByRole('rowheader').first()).toHaveText('Zed Example');
+  }else{
+    await report.getByLabel('Sort by').click();
+    await page.getByRole('option',{name:'Hours: high to low'}).click();
+    await expect(priorRegion.getByText('Zed Example',{exact:true})).toBeVisible();
+  }
+  await expect(report.getByText('Page 1')).toBeVisible();
   await page.reload();
   await expect(dayTab).toBeChecked();
   await expect(report.getByRole('region',{name:'Dec 18, 2026'})).toBeVisible();
+  if(width>=900)await expect(priorRegion.getByRole('rowheader').first()).toHaveText('Zed Example');
+  else await expect(report.getByLabel('Sort by')).toHaveText('Hours: high to low');
   await report.getByRole('button',{name:'Today',exact:true}).click();
   await expect(latest.getByText('3 attendees',{exact:true})).toBeVisible();
   await nav.getByRole('radio',{name:'Total hours'}).click();

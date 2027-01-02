@@ -98,6 +98,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.equal((await fetch(base+dayPath+query)).status,401);
     assert.equal((await get(dayPath+query,'OTHER')).status,403);
     assert.equal((await get(dayPath+query+'&search=secret')).status,400);
+    assert.equal((await get(dayPath+query+'&sort=bad')).status,400);
     assert.equal((await get(dayPath+'?from=2026-12-20&to=2026-12-19')).status,400);
     assert.equal(dayResult.headers.get('cache-control'),'no-store');
     const {entries:days,hasMore:moreDays}=await dayResult.json();
@@ -110,6 +111,18 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       [sage.id,'2026-12-16',35801,2,'recorded',1,0],
     ]);
     assert.ok(days.every(row=>!Object.hasOwn(row,'externalId')&&!Object.hasOwn(row,'checkInAt')&&!Object.hasOwn(row,'checkOutAt')));
+    assert.deepEqual(days.map(row=>row.maxTotalMs),[0,46789,46789,7200000,35801]);
+    const twoAttendees='?from=2026-12-18&to=2026-12-18';
+    for(const [sort,expected] of [
+      ['name',[robin.id,sage.id]],['name-desc',[sage.id,robin.id]],
+      ['hours-asc',[sage.id,robin.id]],['hours-desc',[robin.id,sage.id]],
+      ['status-asc',[robin.id,sage.id]],['status-desc',[sage.id,robin.id]],
+    ]){
+      const sorted=await get(dayPath+twoAttendees+'&sort='+sort);
+      assert.equal(sorted.status,200,await sorted.clone().text());
+      assert.deepEqual((await sorted.json()).entries.map(row=>row.studentId),expected,sort);
+    }
+
     assert.equal((await (await get(dayPath+'?from=2026-12-20&to=2026-12-20')).json()).entries.length,0);
     const historyPath='/students/'+sage.id+'/history';
     assert.equal((await fetch(base+historyPath+query)).status,401);
@@ -278,15 +291,29 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.equal(fixedDay.totalMs,3600000);assert.equal(fixedDay.status,'recorded');
     // A day may span pages; group counts refer to the entire day, not just
     // the visible rows, and stable IDs/order prevent duplicated attendees.
-    const pageStudents=students.filter(row=>row.firstName?.startsWith('Export '));
-    for(const row of pageStudents)await closed(row.id,'2026-12-14','2026-12-14T21:00:00Z',3600000);
+    const pageStudents=students.filter(row=>row.firstName?.startsWith('Export ')).sort((a,b)=>a.firstName.localeCompare(b.firstName));
+    const biggest=pageStudents.at(-1);
+    for(const row of pageStudents)await closed(row.id,'2026-12-14','2026-12-14T21:00:00Z',row.id===biggest.id?7200000:3600000);
+    await closed(biggest.id,'2026-12-14','2026-12-15T01:00:00Z',3600000);
     const dates='?from=2026-12-14&to=2026-12-14';
     const firstDay=await (await get(dayPath+dates)).json();
     const secondDay=await (await get(dayPath+dates+'&page=2')).json();
     assert.equal(firstDay.entries.length,25);assert.equal(firstDay.hasMore,true);
     assert.equal(secondDay.entries.length,2);assert.equal(secondDay.hasMore,false);
     assert.equal(new Set([...firstDay.entries,...secondDay.entries].map(row=>row.id)).size,27);
-    assert.ok([...firstDay.entries,...secondDay.entries].every(row=>row.attendeeCount===27&&row.checkedInCount===0));
+    assert.ok([...firstDay.entries,...secondDay.entries].every(row=>row.attendeeCount===27&&row.checkedInCount===0&&row.maxTotalMs===10800000));
+    assert.ok(secondDay.entries.some(row=>row.studentId===biggest.id));
+    for(const sort of ['hours-desc','sessions-desc']){
+      const sorted=(await (await get(dayPath+dates+'&sort='+sort)).json()).entries;
+      assert.equal(sorted[0].studentId,biggest.id,sort);
+      const second=(await (await get(dayPath+dates+'&sort='+sort+'&page=2')).json()).entries;
+      assert.equal(new Set([...sorted,...second].map(row=>row.id)).size,27);
+      assert.ok([...sorted,...second].every(row=>row.maxTotalMs===10800000));
+    }
+    for(const sort of ['hours-asc','sessions-asc']){
+      const last=(await (await get(dayPath+dates+'&sort='+sort+'&page=2')).json()).entries;
+      assert.equal(last.at(-1).studentId,biggest.id,sort);
+    }
 
 
   } finally {

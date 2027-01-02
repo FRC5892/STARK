@@ -1,6 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
-import {adminStudentLabel,isCalendarMonth,calendarMonthBounds,reportSorts,reportSearchMaxLength,reportHoursPattern,reportHoursToMs,type ReportSort} from '@stark/shared';
+import {adminStudentLabel,isCalendarMonth,calendarMonthBounds,reportSorts,dayReportSorts,reportSearchMaxLength,reportHoursPattern,reportHoursToMs,type ReportSort} from '@stark/shared';
 import { meetingDay } from './attendance.js';
 import type { createDatabase } from './database.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
@@ -16,6 +16,7 @@ const reportQueryFields={
   page:z.string().regex(/^[1-9]\d{0,4}$/).transform(Number).optional(),
 };
 const reportQuery=z.strictObject(reportQueryFields).refine(({from,to})=>from<=to);
+const dayReportQuery=z.strictObject({...reportQueryFields,sort:z.enum(dayReportSorts).optional()}).refine(({from,to})=>from<=to);
 const adminReportQuery=z.strictObject({...reportQueryFields,
   search:z.string().max(reportSearchMaxLength).trim().optional(),
   sort:z.enum(reportSorts).optional(),
@@ -128,14 +129,16 @@ export function createAttendanceReports(db:Database,origin:string,clock=()=>new 
     res.json({days:rows.map(row=>({id:row.day,day:row.day}))});
   });
   router.get('/days',async(req,res)=>{
-    const query=reportQuery.safeParse(req.query);
+    const query=dayReportQuery.safeParse(req.query);
     if(!query.success){res.status(400).json({error:'invalid_input'});return;}
-    const {from,to,page=1}=query.data;
+    const {from,to,page=1,sort='name'}=query.data;
     const today=meetingDay(clock());
     const rows=await db.query(db.raw.sql`
       WITH credited AS (${creditedSessions(db,from,to)}), daily AS (
         SELECT student_id,meeting_day,sum(completed_ms+approved_ms) AS total_ms,
-          count(*) AS session_count,bool_or(pending) AS pending
+          count(*) AS session_count,bool_or(pending) AS pending,
+          CASE WHEN bool_or(pending) AND meeting_day < ${today} THEN 2
+            WHEN bool_or(pending) THEN 0 ELSE 1 END AS status_order
         FROM credited GROUP BY student_id,meeting_day
       )
       SELECT u.id::text AS "studentId",d.meeting_day AS "meetingDay",
@@ -143,20 +146,30 @@ export function createAttendanceReports(db:Database,origin:string,clock=()=>new 
         coalesce(u.first_name,'') AS "firstName",coalesce(u.last_name,'') AS "lastName",
         coalesce(u.preferred_name,'') AS "preferredName",d.total_ms::text AS "totalMs",
         d.session_count::text AS "sessionCount",
+        max(d.total_ms) OVER (PARTITION BY d.meeting_day)::text AS "maxTotalMs",
         count(*) OVER (PARTITION BY d.meeting_day)::text AS "attendeeCount",
         count(*) FILTER (WHERE d.pending AND d.meeting_day=${today})
           OVER (PARTITION BY d.meeting_day)::text AS "checkedInCount",
         CASE WHEN d.pending AND d.meeting_day < ${today} THEN 'missed_checkout'
           WHEN d.pending THEN 'checked_in' ELSE 'recorded' END AS status
       FROM daily d JOIN students u ON u.id=d.student_id
-      ORDER BY d.meeting_day DESC,lower(u.last_name) NULLS LAST,
+      ORDER BY d.meeting_day DESC,
+        CASE WHEN ${sort}::text='name-desc' THEN lower(u.last_name) END DESC NULLS LAST,
+        CASE WHEN ${sort}::text='name-desc' THEN lower(coalesce(u.preferred_name,u.first_name)) END DESC NULLS LAST,
+        CASE WHEN ${sort}::text='status-asc' THEN d.status_order END ASC,
+        CASE WHEN ${sort}::text='status-desc' THEN d.status_order END DESC,
+        CASE WHEN ${sort}::text='hours-asc' THEN d.total_ms END ASC,
+        CASE WHEN ${sort}::text='hours-desc' THEN d.total_ms END DESC,
+        CASE WHEN ${sort}::text='sessions-asc' THEN d.session_count END ASC,
+        CASE WHEN ${sort}::text='sessions-desc' THEN d.session_count END DESC,
+        lower(u.last_name) NULLS LAST,
         lower(coalesce(u.preferred_name,u.first_name)) NULLS LAST,u.external_id,u.id
       LIMIT ${pageSize+1} OFFSET ${(page-1)*pageSize}
     `.returnsRow({studentId:'pg/text@1',meetingDay:'pg/text@1',externalId:'pg/text@1',firstName:'pg/text@1',
-      lastName:'pg/text@1',preferredName:'pg/text@1',totalMs:'pg/text@1',sessionCount:'pg/text@1',attendeeCount:'pg/text@1',checkedInCount:'pg/text@1',status:'pg/text@1'}).build());
+      lastName:'pg/text@1',preferredName:'pg/text@1',totalMs:'pg/text@1',sessionCount:'pg/text@1',attendeeCount:'pg/text@1',checkedInCount:'pg/text@1',status:'pg/text@1',maxTotalMs:'pg/text@1'}).build());
     res.json({entries:rows.slice(0,pageSize).map(row=>({
       id:row.meetingDay+':'+row.studentId,studentId:row.studentId,
-      studentName:adminStudentLabel(row),meetingDay:row.meetingDay,totalMs:Number(row.totalMs),
+      studentName:adminStudentLabel(row),meetingDay:row.meetingDay,totalMs:Number(row.totalMs),maxTotalMs:Number(row.maxTotalMs),
       sessionCount:Number(row.sessionCount),attendeeCount:Number(row.attendeeCount),checkedInCount:Number(row.checkedInCount),status:row.status,
     })),hasMore:rows.length>pageSize});
   });

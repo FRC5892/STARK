@@ -1,7 +1,7 @@
 import { HttpError, useGetList, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'ra-core';
 import { QueryClient } from '@tanstack/react-query';
 import { adminJson } from './admin-api.js';
-import type { ReportSort } from '@stark/shared';
+import type { ReportSort,DayReportSort } from '@stark/shared';
 
 export const studentsResource='students';
 export const adminAccountsResource='adminAccounts';
@@ -88,7 +88,7 @@ export function useKioskScanReviewPage<RecordType extends RaRecord>(page:number)
 export function useAttendanceReportPage<RecordType extends RaRecord>(range:{from:string;to:string;search?:string;sort?:ReportSort;minHours?:string;maxHours?:string},page:number,enabled=true) {
   return useGetList<RecordType>(attendanceReportsResource,{filter:range,...pageOf(page)},{...adminListOptions,enabled});
 }
-export function useAttendanceDayPage<RecordType extends RaRecord>(range:{from:string;to:string},page:number,enabled=true){
+export function useAttendanceDayPage<RecordType extends RaRecord>(range:{from:string;to:string;sort?:DayReportSort},page:number,enabled=true){
   return useGetList<RecordType>(attendanceDaysResource,{filter:range,...pageOf(page)},{...adminListOptions,enabled});
 }
 
@@ -131,9 +131,10 @@ export const adminDataProvider:DataProvider={
       return whole((await readList<{days:RecordType[]}>(reportsPath+'/days/calendar?'+new URLSearchParams({month}),signal)).days);
     }
     if(resource===attendanceDaysResource){
-      const {from,to}=filter??{};
+      const {from,to,sort}=filter??{};
       if(typeof from!=='string'||typeof to!=='string')throw new HttpError('invalid_range',400);
       const query=new URLSearchParams({from,to,page:String(page)});
+      if(typeof sort==='string'&&sort!=='name')query.set('sort',sort);
       const {entries,hasMore}=await readList<{entries:RecordType[];hasMore:boolean}>(reportsPath+'/days?'+query,signal);
       return paged(entries,page,hasMore);
     }

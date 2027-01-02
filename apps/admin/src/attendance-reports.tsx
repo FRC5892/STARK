@@ -1,6 +1,6 @@
 import { type ReportRange, defaultRange, validDate, validStoredRange, ReportDateField } from './admin-date.js';
 import { countLabel, displayDayRange, displayReportDay as displayDay, formatReportHours as formatHours } from './admin-format.js';
-import { RelativeValueBar } from '../../../packages/shared/ui/relative-value-bar.js';
+import { AttendanceHoursScaleHeader,AttendanceHoursBarCell,validHoursMaximum } from './attendance-hours-bar.js';
 import { AttendanceHistoryButton } from './attendance-history.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Flex, Grid, SegmentedControl, Table, Text } from '@radix-ui/themes';
@@ -8,10 +8,10 @@ import { useState, type FormEvent } from 'react';
 import { AdminCardActions, AdminDetails, AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminRecordTitle, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminRowHeaderCell, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminRecordCard, AdminSectionNavigation, useWideRecords } from './admin-controls.js';
 import { HistoryPagination } from './admin-audit.js';
 import {AttendanceCalendarPicker} from './attendance-calendar.js';
-import { AttendanceDayGroups,type DayAttendanceRow } from './attendance-days.js';
+import { AttendanceDayGroups,AttendanceDaySortField,type DayAttendanceRow } from './attendance-days.js';
 import { useAttendanceReportPage,useAttendanceDayPage } from './data-provider.js';
 import { useMediaQuery } from './use-media-query.js';
-import { isReportSort,type ReportSort } from '@stark/shared';
+import { isReportSort,isDayReportSort,type ReportSort,type DayReportSort } from '@stark/shared';
 import { HoursFilterMenu,HoursFilterBadges,defaultHoursBounds,validHoursBounds,validHoursSearch,hasHoursFilters,type HoursFilters } from './hours-report-filters.js';
 
 type ReportRow={
@@ -35,7 +35,7 @@ function ReportsTable({rows,range,maxTotalMs,sort,onSort,loading=false}:{rows:Re
       <AdminSortColumnHeader {...sortable} label="Recorded" ascending="recorded-asc" descending="recorded-desc" first="descending" justify="end"/>
       <AdminSortColumnHeader {...sortable} label="Approved" ascending="approved-asc" descending="approved-desc" first="descending" justify="end"/>
       <AdminSortColumnHeader {...sortable} label="Total" ascending="total-asc" descending="total-desc" first="descending" justify="end"/>
-      {maxTotalMs!==null&&<Table.ColumnHeaderCell><Text color="gray" size="1" weight="regular" wrap="nowrap">Scale: 0–{formatHours(maxTotalMs)} h</Text></Table.ColumnHeaderCell>}
+      {maxTotalMs!==null&&<AttendanceHoursScaleHeader max={maxTotalMs}/>}
       <AdminSortColumnHeader {...sortable} label="Missed checkouts" ascending="pending-asc" descending="pending-desc" first="descending" justify="end"/>
       <AdminSortColumnHeader {...sortable} label="Meetings & sessions" ascending="participation-asc" descending="participation-desc" first="descending"/>
       <AdminSortColumnHeader {...sortable} label="Last attended" ascending="date-asc" descending="date-desc" first="descending"/>
@@ -46,7 +46,7 @@ function ReportsTable({rows,range,maxTotalMs,sort,onSort,loading=false}:{rows:Re
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
-      {maxTotalMs!==null&&<Table.Cell><RelativeValueBar value={row.totalMs} max={maxTotalMs}/></Table.Cell>}
+      {maxTotalMs!==null&&<AttendanceHoursBarCell value={row.totalMs} max={maxTotalMs}/>}
       <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
       <Table.Cell><Participation row={row}/></Table.Cell>
       <Table.Cell><Text wrap="nowrap" title={validDate(row.lastAttendedDay)?undefined:'No attendance for these dates'}>{validDate(row.lastAttendedDay)?lastAttendedLabel(row):'—'}</Text></Table.Cell>
@@ -81,6 +81,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   const byDay=view==='days';
   const [range,setRange]=useAdminFilter(accountId,'hours.range',defaultRange,validStoredRange);
   const [day,setDay]=useAdminFilter(accountId,'attendance.day',()=>defaultRange().to,validDate);
+  const [daySort,setDaySort]=useAdminFilter<DayReportSort>(accountId,'attendance.day.sort',()=> 'name',isDayReportSort);
   const [draft,setDraft]=useState(range);
   const [search,setSearch]=useAdminFilter(accountId,'hours.search',()=>'',validHoursSearch);
   const [sort,setSort]=useAdminFilter<ReportSort>(accountId,'hours.sort',()=> 'name',isReportSort);
@@ -91,13 +92,13 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   const [dateError,setDateError]=useState('');
   const list=useAttendanceReportPage<ReportRow>({...range,search:search||undefined,sort:sort==='name'?undefined:sort,
     minHours:bounds.min||undefined,maxHours:bounds.max||undefined},page,!byDay);
-  const daily=useAttendanceDayPage<DayAttendanceRow>({from:day,to:day},page,byDay);
+  const daily=useAttendanceDayPage<DayAttendanceRow>({from:day,to:day,sort:daySort},page,byDay);
   const current=byDay?daily:list;
   const rows=list.data??[];
   // Older cached responses do not have a report-wide maximum. Never rescale
   // only the visible page, because bars would become misleading when paging.
   const maximum=list.meta?.maxTotalMs;
-  const maxTotalMs=roomForBars&&typeof maximum==='number'&&Number.isFinite(maximum)&&maximum>=0?maximum:null;
+  const maxTotalMs=roomForBars&&validHoursMaximum(maximum)?maximum:null;
   const dirty=draft.from!==range.from||draft.to!==range.to;
 
   function applyFilters(next:HoursFilters){
@@ -107,6 +108,7 @@ export function AttendanceReports({accountId}:{accountId:string}) {
   }
 
   function selectDay(value:string){setDay(value);setPage(1);}
+  function sortDay(value:DayReportSort){setDaySort(value);setPage(1);}
   function apply(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!validDate(draft.from)||!validDate(draft.to)) {
@@ -147,14 +149,19 @@ export function AttendanceReports({accountId}:{accountId:string}) {
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>}
+    {byDay&&!wide&&<AttendanceDaySortField sort={daySort} onSort={sortDay}/>}
     {!byDay&&<HoursFilterBadges filters={filters} showSort={!wide}/>}
     {!byDay&&dirty&&<AdminPageText weight="medium">Showing {displayDayRange(range.from,range.to)}</AdminPageText>}
-    {!byDay&&wide&&!current.error&&(current.isPending||rows.length>0)?
-      <ReportsTable rows={current.isPending?[]:rows} range={range} maxTotalMs={maxTotalMs} sort={sort} onSort={next=>{setSort(next);setPage(1);}} loading={current.isPending}/>:current.isPending&&!current.error?<AdminLoading page>Loading attendance…</AdminLoading>:
-      current.error?<AdminError page>Could not load attendance. Try reloading the app.</AdminError>:
-        byDay?(daily.data?.length?<AttendanceDayGroups rows={daily.data} wide={wide}/>:<AdminEmptyState page>No attendance on this date</AdminEmptyState>):
-        rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for this date range'}</AdminEmptyState>:
-          <ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
+    {current.error?<AdminError page>Could not load attendance. Try reloading the app.</AdminError>:
+      byDay?(current.isPending&&!wide?<AdminLoading page>Loading attendance…</AdminLoading>:
+        current.isPending||daily.data?.length?<AttendanceDayGroups rows={current.isPending?[]:daily.data??[]} day={day} wide={wide}
+          roomForBars={roomForBars} sort={daySort} onSort={sortDay} loading={current.isPending}/>:
+          <AdminEmptyState page>No attendance on this date</AdminEmptyState>):
+      wide&&(current.isPending||rows.length>0)?
+        <ReportsTable rows={current.isPending?[]:rows} range={range} maxTotalMs={maxTotalMs} sort={sort} onSort={next=>{setSort(next);setPage(1);}} loading={current.isPending}/>:
+      current.isPending?<AdminLoading page>Loading attendance…</AdminLoading>:
+      rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for this date range'}</AdminEmptyState>:
+        <ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
     <HistoryPagination page={page} busy={current.isFetching} hasNext={current.pageInfo?.hasNextPage} onPage={setPage}/>
   </section></Flex></>;
 }

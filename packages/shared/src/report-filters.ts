@@ -8,6 +8,12 @@ export function isReportSort(value:unknown):value is ReportSort {
   return typeof value==='string'&&reportSorts.some(sort=>sort===value);
 }
 
+export const dayReportSorts=['name','name-desc','status-asc','status-desc','hours-asc','hours-desc','sessions-asc','sessions-desc'] as const;
+export type DayReportSort=typeof dayReportSorts[number];
+export function isDayReportSort(value:unknown):value is DayReportSort {
+  return typeof value==='string'&&dayReportSorts.some(sort=>sort===value);
+}
+
 export const rosterSorts=['name','name-desc','id','id-desc','year','year-desc','status','status-desc'] as const;
 export type RosterSort=typeof rosterSorts[number];
 export function isRosterSort(value:unknown):value is RosterSort {
