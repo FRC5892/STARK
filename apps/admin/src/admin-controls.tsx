@@ -160,24 +160,34 @@ export function AdminCloseButton({label='Close',onClick}:{label?:string;onClick:
   </AdminIconButton>;
 }
 
+function AdminPlusIcon(){
+  return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+    strokeLinecap="round" aria-hidden="true" focusable="false"><path d="M8 3v10M3 8h10"/></svg>;
+}
+export function AdminAddButton({children,busy=false,onClick,...props}:ComponentProps<typeof Button>&{busy?:boolean}){
+  const size=useTabActionSize();
+  // Keep the trigger focusable while a confirmed write refreshes the list.
+  return <AdminPrimaryButton {...props} size={size} aria-disabled={busy||undefined} onClick={event=>{if(!busy)onClick?.(event);}}><AdminPlusIcon/>{children}</AdminPrimaryButton>;
+}
+export function AdminHistoryIcon(){
+  return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M1.75 7.5a6.25 6.25 0 1 1 1.5 4.6M1.75 3.5v4h4M8 5v3.25l2 1.25"/></svg>;
+}
+
 // Icons accompany visible labels; the stock Radix item handles spacing, focus and hover.
-export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'add'|'import'|'export'|'history'}) {
+export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'import'|'export'|'history'}) {
   return <DropdownMenu.Item {...props}>
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+    {icon==='history'?<AdminHistoryIcon/>:<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {icon==='add'?<path d="M8 3v10M3 8h10"/>:icon==='history'?<path d="M1.75 7.5a6.25 6.25 0 1 1 1.5 4.6M1.75 3.5v4h4M8 5v3.25l2 1.25"/>:<>
-        <path d="M2.5 10v3.5h11V10"/>
+      <path d="M2.5 10v3.5h11V10"/>
         {icon==='import'?<path d="M8 2.5V10m-3-3 3 3 3-3"/>:<path d="M8 10V2.5m-3 3 3-3 3 3"/>}
-      </>}
-    </svg>
+    </svg>}
     {children}
   </DropdownMenu.Item>;
 }
 
-export type AdminAddAction = {label:string;disabled?:boolean;onSelect:()=>boolean|void};
-export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus,addAction}:{label:string;children:ReactNode;triggerRef?:ComponentProps<typeof IconButton>['ref'];onCloseAutoFocus?:ComponentProps<typeof DropdownMenu.Content>['onCloseAutoFocus'];addAction?:AdminAddAction}) {
+export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus}:{label:string;children:ReactNode;triggerRef?:ComponentProps<typeof IconButton>['ref'];onCloseAutoFocus?:ComponentProps<typeof DropdownMenu.Content>['onCloseAutoFocus']}) {
   const size=useTabActionSize();
-  const openingAdd=useRef(false);
   return <DropdownMenu.Root>
     <DropdownMenu.Trigger>
       <AdminIconButton ref={triggerRef} aria-label={label} size={size}>
@@ -186,15 +196,8 @@ export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus,
         </svg>
       </AdminIconButton>
     </DropdownMenu.Trigger>
-    <DropdownMenu.Content align="end" size="2" variant="soft" color="gray" onCloseAutoFocus={event=>{
-      // A selected Add item launches a modal. Let that modal take focus.
-      if(openingAdd.current){event.preventDefault();openingAdd.current=false;}
-      onCloseAutoFocus?.(event);
-    }}>
+    <DropdownMenu.Content align="end" size="2" variant="soft" color="gray" onCloseAutoFocus={onCloseAutoFocus}>
       <Flex direction="column" gap="2">
-        {addAction&&<AdminOperationItem icon="add" disabled={addAction.disabled} onSelect={()=>{
-          openingAdd.current=addAction.onSelect()!==false;
-        }}>{addAction.label}</AdminOperationItem>}
         {children}
       </Flex>
     </DropdownMenu.Content>
@@ -218,13 +221,6 @@ export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'
 // Applied filters and attendance counts use the same non-interactive badge row.
 export function AdminDataBadgeGroup({label,children}:{label:string;children:ReactNode}) {
   return <Flex align="center" gap="2" wrap="wrap" role="group" aria-label={label}>{children}</Flex>;
-}
-
-export function AdminResultBadge({children}:{children:ReactNode}) {
-  const menuSize=useTabActionSize();
-  return <Flex align="center" minHeight={menuSize==="2"?"var(--space-6)":"var(--space-7)"} minWidth="0">
-    <AdminDataBadge><FormWrapText size="1" wrap="wrap">{children}</FormWrapText></AdminDataBadge>
-  </Flex>;
 }
 
 // Page copy lines up with the content inside cards, not their outer edges.
@@ -315,12 +311,12 @@ export function AdminLeadingColumnHeader(props:ComponentProps<typeof Table.Colum
 }
 // Optional section title inside a table, spanning every column while the
 // following row keeps the normal column labels and their alignment.
-export function AdminTableTitleRow({title,columns,description,menu,actions}:{title:string;columns:number;description?:ReactNode;menu?:ReactNode;actions?:ReactNode}) {
+export function AdminTableTitleRow({title,columns,description,trailing,actions}:{title:string;columns:number;description?:ReactNode;trailing?:ReactNode;actions?:ReactNode}) {
   const headingId=useId();
   const descriptionId=useId();
-  // Pad the title group independently of its optional menu. A subtitle adds
+  // Pad the title group independently of its optional action. A subtitle adds
   // content height, not a different outer inset; a one-line title plus its
-  // padding is the same height as the standard large menu button.
+  // padding is the same height as the standard large action button.
   return <AdminTableRow><AdminLeadingColumnHeader colSpan={columns} py="2" scope="colgroup" aria-labelledby={headingId} aria-describedby={description?descriptionId:undefined}>
     <Flex direction="column" gap="1">
       <Flex align="center" justify="between" gap="2">
@@ -328,7 +324,7 @@ export function AdminTableTitleRow({title,columns,description,menu,actions}:{tit
           <Heading id={headingId} as="h3" size="4">{title}</Heading>
           {description&&<Text as="p" id={descriptionId} size="2" color="gray" weight="regular">{description}</Text>}
         </Flex>
-        {menu}
+        {trailing}
       </Flex>
       {actions}
     </Flex>

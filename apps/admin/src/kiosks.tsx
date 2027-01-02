@@ -2,9 +2,9 @@ import { historyActionLabel,kioskHistoryDetails } from './history-language.js';
 import { AdminAudit, auditKeys, type HistoryPage } from './admin-audit.js';
 import { Flex, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminCardActions, AdminDetails, AdminIconButton, AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, type AdminAddAction, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminTabPage, AdminTextField, AdminError, AdminTableRow, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
+import { AdminCardActions, AdminDetails, AdminIconButton, AdminPageText, AdminPageSection, AdminAddButton, AdminTableTitleRow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminTabPage, AdminTextField, AdminError, AdminTableRow, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
-import { useEffect,useRef,useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect,useRef,useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAdminInfo } from './admin-notifications.js';
 import { kiosksResource, useAdminList } from './data-provider.js';
@@ -92,8 +92,8 @@ async function readKioskAudit(page:number,signal:AbortSignal) {
   return api<HistoryPage<Audit>>('/audit?page='+page,'GET',undefined,signal);
 }
 
-function KioskAudit({devices,addAction,menuRef}:{devices:Device[]|undefined;addAction:AdminAddAction;menuRef:RefObject<HTMLButtonElement|null>}){
-  return <AdminAudit kind="kiosk" addAction={addAction} menuRef={menuRef} read={readKioskAudit} renderEntry={log=>
+function KioskAudit({devices}:{devices:Device[]|undefined}){
+  return <AdminAudit kind="kiosk" read={readKioskAudit} renderEntry={log=>
     <AdminDetails compactLabels fields={[
       ['Time',new Date(log.occurredAt).toLocaleString()],
       ['Action',historyActionLabel(log.action)],
@@ -110,7 +110,7 @@ export function KioskManagement(){
   const {records:devices,isFetching,error:listError,refetch,accessDenied}=useAdminList<Device>(kiosksResource);
   const loaded=devices!==undefined;
   const [showAdd,setShowAdd]=useState(false);
-  const addMenu=useRef<HTMLButtonElement>(null);
+  const addTrigger=useRef<HTMLButtonElement>(null);
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [draft,setDraft]=useState<{id:string;original:string;value:string;wasEnabled:boolean;enabled:boolean;expectedActivationId:string|null}|null>(null);
   const editedDevice=devices?.find(device=>device.id===draft?.id);
@@ -207,12 +207,16 @@ export function KioskManagement(){
   function actions(device:Device){
     return <KioskActions device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id}/>;
   }
+  const table=!compact&&!!devices?.length;
+  const title=devices?devices.length+(devices.length===1?' Kiosk':' Kiosks'):'Registered kiosks';
+  const headerActions=!accessDenied&&<Flex align="center" gap="2">
+    <KioskAudit devices={devices}/>
+    <AdminAddButton ref={addTrigger} busy={busy} disabled={!loaded} onClick={()=>setShowAdd(true)}>Add kiosk</AdminAddButton>
+  </Flex>;
   return <AdminTabPage title="Kiosks" className="kiosk-management" aria-label="Kiosk management" data-stark-radix
       data-reload-busy={actionBusy} data-reload-dirty={!!code || !!label || editDirty || !!confirmation}>
-      <AdminMenuFlow label="Kiosk actions" menu={!accessDenied&&<KioskAudit devices={devices} menuRef={addMenu} addAction={{label:"Add kiosk",disabled:busy,onSelect:()=>setShowAdd(true)}}/>}>
-        <AdminPageText>Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Activate each kiosk you want ready to scan.</AdminPageText>
-      </AdminMenuFlow>
-      <section aria-label="Registered kiosk devices">
+      <AdminPageText>Open <Link href={kioskUrl} target="_blank" rel="noopener noreferrer">{kioskUrl}</Link> on the kiosk device to pair it. Activate each kiosk you want ready to scan.</AdminPageText>
+      <AdminPageSection label="Registered kiosk devices" title={table?undefined:title} menu={table?undefined:headerActions}>
         {feedback('list')}
         {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to kiosks':'Could not load kiosks. Try reloading the app.'}</AdminError>}
         {!devices?(!listError&&(isFetching?<AdminLoading page>Loading kiosks…</AdminLoading>:<AdminError page>Could not load kiosks</AdminError>)):
@@ -229,7 +233,7 @@ export function KioskManagement(){
             </AdminRecordCard>}</KioskListedTest>)}
           </AdminRecordList>:
           <AdminDataTable caption="Registered kiosks">
-            <Table.Header><AdminTableRow>
+            <Table.Header><AdminTableTitleRow title={title} columns={5} trailing={headerActions}/><AdminTableRow>
               <AdminLeadingColumnHeader>Kiosk</AdminLeadingColumnHeader>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Activity</Table.ColumnHeaderCell>
@@ -244,8 +248,8 @@ export function KioskManagement(){
               <Table.Cell>{actions(device)}</Table.Cell>
             </AdminTableRow>}</KioskListedTest>)}</Table.Body>
           </AdminDataTable>}
-      </section>
-      {showAdd&&<AdminDialog formLayout id="kiosk-add-dialog" title="Add kiosk" description="Generate a pairing code on the kiosk, then enter it here within 10 minutes" onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
+      </AdminPageSection>
+      {showAdd&&<AdminDialog formLayout id="kiosk-add-dialog" title="Add kiosk" description="Generate a pairing code on the kiosk, then enter it here within 10 minutes" onDismiss={closeAdd} restoreFocus={()=>addTrigger.current}>
         <AdminEvenControlForm aria-labelledby="kiosk-add-dialog-title" onSubmit={pair} feedback={feedback('pair')}
           actions={<AdminSubmitActions cancelDisabled={busy} onCancel={closeAdd} submitDisabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminSubmitActions>}>
           <AdminTextField label="Pairing code" data-reload-value="" value={code} onChange={e=>setCode(e.target.value.toUpperCase())} maxLength={10} autoCapitalize="characters" autoComplete="off" required disabled={busy}/>

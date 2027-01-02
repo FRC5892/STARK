@@ -110,7 +110,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       await expect(list.getByRole('listitem')).toHaveCount(3);
       await expect(table).toHaveCount(0);
     }else{
-      await expect(table.getByRole('columnheader')).toHaveText(['Kiosk','Status','Activity','Test mode','Actions']);
+      await expect(table.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Kiosk','Status','Activity','Test mode','Actions']);
       await expectCenteredTableRows(table);
     }
     await expect(mainSwitch).not.toBeChecked();
@@ -119,7 +119,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     const actions=main.locator('.kiosk-table-actions');
     const active=main.getByText('Active',{exact:true});
     await expect(active).toHaveClass(/rt-Badge/);
-    const add=page.getByRole('button',{name:'Kiosk actions menu',exact:true});
+    const add=page.getByRole('button',{name:'Add kiosk',exact:true});
     await expect(add.locator('svg[aria-hidden="true"]')).toBeVisible();
     const [buttonHeight,badgeHeight]=await Promise.all([add,active].map(locator=>locator.evaluate(el=>el.getBoundingClientRect().height)));
     expect(buttonHeight).toBeGreaterThan(badgeHeight);

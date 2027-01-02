@@ -53,13 +53,10 @@ for(const colorScheme of ['light','dark'] as const) {
       await page.goto('/admin/');
       const tabHeading=page.getByRole('heading',{name:'Users',level:2,exact:true});
       await expect(tabHeading).toBeAttached();
-      const tabActions=page.getByRole('group',{name:'User actions'});
-      await expect.poll(async()=>{
-        const [menu,toolbar]=await Promise.all([
-          tabActions.getByRole('button',{name:'User actions menu'}).boundingBox(),tabActions.boundingBox(),
-        ]);
-        return !!menu&&!!toolbar&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1;
-      }).toBe(true);
+      const tabActions=page.getByRole('region',{name:'User accounts',exact:true});
+      const addUser=tabActions.getByRole('button',{name:'Add user',exact:true});
+      await expect(addUser).toBeVisible();
+      await expect(tabActions.getByRole('heading',{name:'3 Users',exact:true})).toBeVisible();
       const title=page.getByRole('heading',{name:'STARK Admin',level:1});
       const titleBox=await title.boundingBox();
       if(width===320) expect(await title.evaluate(el=>el.getBoundingClientRect().height
@@ -125,7 +122,7 @@ for(const colorScheme of ['light','dark'] as const) {
         await expect(pendingRow.getByText('Pending',{exact:true})).toHaveAttribute('title','Awaiting first sign-in');
         expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);
       }else{
-        await expect(accounts.getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
+        await expect(accounts.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
         for(const label of [
           accounts.getByRole('columnheader',{name:'Actions'}),
           ownRow.getByRole('cell',{name:'System Admin',exact:true}),
@@ -150,11 +147,9 @@ for(const colorScheme of ['light','dark'] as const) {
       const capture=process.env.STARK_PREVIEW_DIR&&[320,390,768].includes(width)&&colorScheme==='dark';
       if(capture)await accounts.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix User accounts '+width+'.png'});
       if((width===320&&colorScheme==='dark')||(width===951&&colorScheme==='light')){
-        const addTrigger=tabActions.getByRole('button',{name:'User actions menu'});
-        await addTrigger.click();
-        await expect(page.getByRole('menuitem')).toHaveText(['Add user','History']);
+        const addTrigger=addUser;
         if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Users-menu-'+width+'.png',animations:'disabled'});
-        await page.getByRole('menuitem',{name:'Add user'}).click();
+        await addTrigger.click();
         const addDialog=page.getByRole('dialog',{name:'Add user'});
         await expectStandardFields(addDialog,2);
         await expectLargeActions(addDialog);
@@ -226,9 +221,8 @@ for(const colorScheme of ['light','dark'] as const) {
         await expect(toast).toBeVisible();
         await toast.getByRole('button',{name:'Dismiss notification'}).click();
         await expect(toast).toHaveCount(0);
-        const auditTrigger=tabActions.getByRole('button',{name:'User actions menu',exact:true});
+        const auditTrigger=tabActions.getByRole('button',{name:'User history',exact:true});
         await auditTrigger.click();
-        await page.getByRole('menuitem',{name:'History',exact:true}).click();
         const historyDialog=page.getByRole('dialog',{name:'User history'});
         const auditList=historyDialog.getByRole('list',{name:'User history'});
         await expect(auditList).toBeVisible();
@@ -241,8 +235,8 @@ for(const colorScheme of ['light','dark'] as const) {
         await edit.getByRole('button',{name:'Cancel'}).click();
         await expect(edit).toHaveCount(0);
       }
-      await expect(tabActions.getByRole('button')).toHaveCount(1);
-      await expect(tabActions.getByRole('button',{name:'User actions menu'})).toHaveClass(/rt-variant-soft/);
+      await expect(tabActions.getByRole('button',{name:'Add user',exact:true})).toHaveClass(/rt-variant-solid/);
+      await expect(tabActions.getByRole('button',{name:'User history',exact:true})).toHaveClass(/rt-variant-soft/);
       await expect(tabActions.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
       if(process.env.STARK_PREVIEW_DIR&&colorScheme==='dark'&&width===320)
         await tabActions.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Users narrow toolbar.png',animations:'disabled'});
@@ -323,8 +317,7 @@ test('admin document canvas and Home Screen metadata follow theme and viewport c
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin,mentor]}}));
   await page.goto('/admin/');
   await expect(page.getByRole('list',{name:'User accounts'})).toBeVisible();
-  await page.getByRole('button',{name:'User actions menu',exact:true}).click();
-  await page.getByRole('menuitem',{name:'Add user',exact:true}).click();
+  await page.getByRole('button',{name:'Add user',exact:true}).click();
   await expect(page.locator('meta[name=viewport]')).toHaveAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
   // Duo viewport changes (outer, inner, landscape and back) without reloading.
   for(const scheme of ['dark','light'] as const) {
@@ -481,7 +474,7 @@ test('admin sign-out icon retains the authenticated logout flow',async({page})=>
   expect(attempts).toBe(2);
 });
 
-test('Settings summaries flow beside and below the right-aligned menu on narrow and wide screens',async ({page})=>{
+test('Settings section titles keep Add and History reachable on narrow and wide screens',async ({page})=>{
   await page.route('**/api/v1/auth/me',route=>route.fulfill({json:{user:admin}}));
   await page.route('**/api/v1/admin/users',route=>route.fulfill({json:{users:[admin]}}));
   await page.route('**/api/v1/admin/kiosks',route=>route.fulfill({json:{devices:[],activeActivationId:null}}));
@@ -490,48 +483,20 @@ test('Settings summaries flow beside and below the right-aligned menu on narrow 
     await page.setViewportSize({width,height:720});
     await page.goto('/admin/');
     for(const tab of [
-      {name:'Users',actions:'User actions'},
-      {name:'Kiosks',actions:'Kiosk actions'},
+      {name:'Users',region:'User accounts',count:'1 User',add:'Add user',history:'User history'},
+      {name:'Kiosks',region:'Registered kiosk devices',count:'0 Kiosks',add:'Add kiosk',history:'Kiosk history'},
     ]){
       const link=page.getByRole('navigation',{name:'Settings navigation'}).getByRole('radio',{name:tab.name,exact:true});
-      await expect(link).toBeVisible();
-      const target=await link.boundingBox();
-      expect(target?.height ?? 0).toBeGreaterThanOrEqual(40);
-      expect(target?.width ?? 0).toBeGreaterThanOrEqual(40);
       await link.click();
-      const actions=page.getByRole('group',{name:tab.actions});
-      const summary=actions.locator('.admin-page-copy');
-      await expect(summary).toBeVisible();
-      await expect(actions).toBeVisible();
-      await expect.poll(async()=>{
-        const [copy,menu,toolbar]=await Promise.all([summary.boundingBox(),actions.getByRole('button').boundingBox(),actions.boundingBox()]);
-        return !!copy&&!!menu&&!!toolbar&&Math.abs(menu.y-copy.y)<=1&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1;
-      }).toBe(true);
-      await expect(summary).toHaveCSS('padding-left','16px');
-      await expect(summary).toHaveCSS('padding-right','16px');
-      await expect(summary).toHaveCSS('padding-top',width<360?'4px':'8px');
-      const lines=await summary.evaluate(el=>{
-        const r=document.createRange();
-        r.selectNodeContents(el);
-        return [...r.getClientRects()].filter(rect=>rect.width>0).map(rect=>({top:rect.top,bottom:rect.bottom,left:rect.left,right:rect.right}));
-      });
-      const menu=(await actions.getByRole('button').boundingBox())!;
-      expect(lines.some(line=>line.top<menu.y+menu.height)).toBe(true);
-      const first=lines[0];
-      expect(Math.abs((first.top+first.bottom)/2-(menu.y+menu.height/2))).toBeLessThanOrEqual(2);
-      const toolbar=(await actions.boundingBox())!;
-      for(const line of lines){
-        expect(line.left).toBeGreaterThanOrEqual(toolbar.x+15);
-        expect(line.right).toBeLessThanOrEqual(toolbar.x+toolbar.width-15);
-      }
-      for(const line of lines.filter(line=>line.top<menu.y+menu.height&&line.bottom>menu.y)){
-        expect(line.right).toBeLessThanOrEqual(menu.x-15);
-      }
-      // Copy length may change. If it wraps, all lines must avoid the menu.
+      const region=page.getByRole('region',{name:tab.region,exact:true});
+      await expect(region.getByRole('heading',{name:tab.count,exact:true})).toBeVisible();
+      await expect(region.getByRole('button',{name:tab.add,exact:true})).toBeEnabled();
+      await expect(region.getByRole('button',{name:tab.history,exact:true})).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/'+tab.name+'-flow-'+width+'.png',animations:'disabled'});
     }
     await page.getByRole('link',{name:'Students',exact:true}).click();
-    await expect(page.getByRole('group',{name:'Student actions'})).toBeVisible();
+    await expect(page.getByRole('region',{name:'Student results'})).toBeVisible();
     await expect(page.locator('.admin-tab-intro')).toHaveCount(0);
   }
 });

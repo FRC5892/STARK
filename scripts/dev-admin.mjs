@@ -292,8 +292,7 @@ async function checkPreview(page, role) {
   await expect(scan.getByRole('button')).toHaveCount(0);
   await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Student roster operations',exact:true}).click();
-  await page.getByRole('menuitem',{name:'Add student',exact:true}).click();
+  await page.getByRole('button',{name:'Add student',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Add student'});
   await dialog.getByLabel('Student ID',{exact:true}).fill('0000777');
   await dialog.getByLabel('First name',{exact:true}).fill('Morgan');

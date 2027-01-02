@@ -17,7 +17,7 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
     return r.fulfill({json:{logs:[auditLog('sample',reads===2?'USER_ADDED_MENTOR':'USER_ROLE_MENTOR_TO_SYSTEM_ADMIN'),auditLog('older','GOOGLE_IDENTITY_BOUND')]}});
   });
   await page.goto('/admin/?view=admins');
-  const trigger=page.getByRole('button',{name:'User actions menu',exact:true});
+  const trigger=page.getByRole('button',{name:'User history',exact:true});
   const activity=page.getByRole('region',{name:'User history entries'});
   await expect(trigger).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded','false');
@@ -27,11 +27,6 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
   if(preview){await trigger.screenshot({path:preview+'/Admin security audit closed.png',animations:'disabled'});await expect(page.getByText('Sample Mentor',{exact:true})).toBeVisible();await page.screenshot({path:preview+'/Admin users flow.png',animations:'disabled'});}
 
   await trigger.press('Space');
-  await expect(page.getByRole('menu',{name:'User actions menu'})).toBeVisible();
-  const addItem=page.getByRole('menuitem',{name:'Add user',exact:true});
-  await expect(addItem).toBeFocused();
-  await addItem.press('ArrowDown');
-  await page.getByRole('menuitem',{name:'History',exact:true}).press('Enter');
   await expect(page.getByRole('dialog',{name:'User history'})).toBeVisible();
   await expect(activity.getByRole('alert')).toBeVisible();
   expect(reads).toBe(1);
@@ -48,7 +43,6 @@ test('the security audit loads on demand, retries in a dialog and stays closed a
   await expect(activity).toHaveCount(0);
   expect(reads).toBe(2);
   await trigger.click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(activity.getByText('Role changed from Mentor to System Admin',{exact:true})).toBeVisible();
   expect(reads).toBe(3);
 });

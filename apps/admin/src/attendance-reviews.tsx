@@ -91,7 +91,7 @@ function ReviewTable({entries,onSelectPage,title,menu,selectionActions}:{
   const picked=entries.filter(entry=>entry.selected).length;
   const checked=picked===entries.length?true:picked===0?false:'indeterminate';
   return <AdminDataTable caption="Attendance reviews">
-    <Table.Header><AdminTableTitleRow title={title} columns={6} menu={menu} actions={selectionActions}/><AdminTableRow>
+    <Table.Header><AdminTableTitleRow title={title} columns={6} trailing={menu} actions={selectionActions}/><AdminTableRow>
       <AdminLeadingColumnHeader><Flex asChild align="center" gap="2">
         <label>
           <Checkbox aria-label="Select all on this page" checked={checked} onCheckedChange={value=>onSelectPage(value===true)}/>

@@ -27,7 +27,7 @@ test('the kiosk audit opens a dialog and only loads when selected',async({page})
     await gate;
     await route.fulfill({json:{logs}});
   });
-  const trigger=page.getByRole('button',{name:'Kiosk actions menu',exact:true});
+  const trigger=page.getByRole('button',{name:'Kiosk history',exact:true});
   const activity=page.getByRole('region',{name:'Kiosk history entries'});
   const preview=process.env.STARK_PREVIEW_DIR;
   try{
@@ -38,16 +38,8 @@ test('the kiosk audit opens a dialog and only loads when selected',async({page})
     expect(reads).toBe(0);
     if(preview)await page.screenshot({path:preview+'/Kiosk audit closed.png',fullPage:true,animations:'disabled'});
 
-    await trigger.press('Space');
-    await expect(page.getByRole('menu',{name:'Kiosk actions menu'})).toBeVisible();
-    const historyItem=page.getByRole('menuitem',{name:'History',exact:true});
-    const addItem=page.getByRole('menuitem',{name:'Add kiosk',exact:true});
-    await expect(addItem).toBeFocused();
-    await addItem.press('ArrowDown');
-    await expect(historyItem).toBeFocused();
-    expect(reads).toBe(0);
     if(preview)await page.screenshot({path:preview+'/Kiosk history menu.png',animations:'disabled'});
-    await historyItem.press('Enter');
+    await trigger.press('Space');
     const dialog=page.getByRole('dialog',{name:'Kiosk history'});
     await expect(dialog.getByRole('button',{name:'Close'})).toBeFocused();
     await expect(activity.getByRole('status')).toBeVisible();
@@ -79,10 +71,9 @@ test('the kiosk audit stays open on failure and retries only on request',async({
     return reads===1?route.fulfill({status:503,json:{error:'temporarily_unavailable'}}):route.fulfill({json:{logs:[]}});
   });
   await page.goto('/admin/?view=kiosks');
-  const trigger=page.getByRole('button',{name:'Kiosk actions menu',exact:true});
+  const trigger=page.getByRole('button',{name:'Kiosk history',exact:true});
   const activity=page.getByRole('region',{name:'Kiosk history entries'});
   await trigger.click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(activity.getByRole('alert')).toBeVisible();
   expect(reads).toBe(1);
   await expect(page.getByRole('dialog',{name:'Kiosk history'})).toBeVisible();
@@ -112,10 +103,9 @@ test('kiosk history shows a new entry after an edit',async({page})=>{
     },...logs]:logs}});
   });
   await page.goto('/admin/?view=kiosks');
-  const trigger=page.getByRole('button',{name:'Kiosk actions menu',exact:true});
+  const trigger=page.getByRole('button',{name:'Kiosk history',exact:true});
   const activity=page.getByRole('region',{name:'Kiosk history entries'});
   await trigger.click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(activity.getByRole('listitem')).toHaveCount(2);
   await page.getByRole('dialog',{name:'Kiosk history'}).getByRole('button',{name:'Close'}).click();
   await page.getByRole('button',{name:'Edit Workshop kiosk'}).click();
@@ -132,7 +122,6 @@ test('kiosk history shows a new entry after an edit',async({page})=>{
   await edit.getByRole('button',{name:'Save'}).click();
   await expect(edit).toHaveCount(0);
   await trigger.click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   await expect(activity.getByText('Kiosk renamed',{exact:true})).toHaveCount(2);
   await expect(activity.getByText('Workshop kiosk → Lab kiosk',{exact:true})).toBeVisible();
   expect(reads).toBe(2);
@@ -150,8 +139,8 @@ test('History header remains visible while paging and closing long records',asyn
     return route.fulfill({json:{logs:number==='1'?recent:[{...logs[1],detail:'Older fixture'}],hasMore:number==='1'}});
   });
   await page.goto('/admin/?view=kiosks');
-  const menu=page.getByRole('button',{name:'Kiosk actions menu'});
-  async function open(){await menu.click();await page.getByRole('menuitem',{name:'History',exact:true}).click();}
+  const menu=page.getByRole('button',{name:'Kiosk history'});
+  async function open(){await menu.click();}
   await open();
   const dialog=page.getByRole('dialog',{name:'Kiosk history'});
   await expect(dialog.getByRole('listitem')).toHaveCount(25);

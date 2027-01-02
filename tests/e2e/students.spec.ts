@@ -108,30 +108,25 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await expect(editStudent).toHaveCount(0);
   await expect(editedRow).toBeFocused();
   await page.getByLabel('Search students').clear();
-  const studentActions=page.getByRole('group',{name:'Student actions'});
-  const studentActionsButtons=studentActions.getByRole('button');
-  await expect(studentActionsButtons).toHaveCount(1);
-  await expect(studentActionsButtons).toHaveAccessibleName('Student roster operations');
-  await expect(studentActionsButtons.locator('svg[aria-hidden="true"]')).toBeVisible();
+  const results=page.getByRole('region',{name:'Student results'});
+  const addButton=results.getByRole('button',{name:'Add student',exact:true});
   const originalViewport=page.viewportSize();
-  for(const width of [320, 390, 1024]){
+  for(const width of [320,390,1024,1280]){
     await page.setViewportSize({width,height:800});
-    const summary=studentActions.locator('.rt-Badge').filter({hasText:/of .* students/});
-    await expect(summary).toBeVisible();
-    await expect(summary).toHaveClass(/rt-variant-soft/);
-    await expect(summary).toHaveClass(/rt-r-size-2/);
-    await expect(summary).toHaveAttribute('data-radius','full');
-    await expect(summary).toHaveAttribute('data-accent-color','orange');
-    await expect.poll(async()=>{
-      const [toolbar,menu]=await Promise.all([studentActions.boundingBox(),studentActionsButtons.boundingBox()]);
-      const count=await summary.boundingBox();
-      return !!toolbar&&!!menu&&!!count&&Math.abs(menu.x+menu.width-toolbar.x-toolbar.width)<=1&&Math.abs(menu.y+menu.height/2-count.y-count.height/2)<=1&&Math.abs(toolbar.x-count.x)<=1;
-    }).toBe(true);
+    const count=results.getByRole('heading',{name:/of .* students/});
+    await expect(count).toBeVisible();
+    await expect(addButton).toBeVisible();
+    await expect(addButton.locator('svg[aria-hidden="true"]')).toBeVisible();
+    if(width>=900){
+      const header=results.getByRole('columnheader',{name:/of .* students/});
+      await expect(header.getByRole('button',{name:'Add student'})).toBeVisible();
+      const actualColumns=await results.getByRole('table').locator('thead tr').nth(1).locator('th').count();
+      await expect(header).toHaveAttribute('colspan',String(actualColumns));
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   if(originalViewport) await page.setViewportSize(originalViewport);
-  await expect(studentActions.getByRole('button',{name:'Refresh',exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Student roster operations',exact:true}).click();
-  await page.getByRole('menuitem',{name:'Add student',exact:true}).click();
+  await addButton.click();
   const addStudent=page.getByRole('dialog',{name:'Add student'});
   await expect(addStudent).toBeVisible();
   await expectStandardFields(addStudent,5);
@@ -156,7 +151,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await studentId.fill('0000456');
   await addStudent.getByRole('button',{name:'Add',exact:true}).click();
   await expect(addStudent).toHaveCount(0);
-  await expect(studentActionsButtons).toBeFocused();
+  await expect(addButton).toBeFocused();
   const toast=page.getByRole('group',{name:'Student added',exact:true});
   await expect(toast).toBeVisible();
   await expect(toast.getByRole('button',{name:'Dismiss notification'})).toBeVisible();
@@ -172,7 +167,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const table=page.getByRole('table',{name:'Students'});
   await expectCenteredTableRows(table);
   await expect(table).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveText(['Student','Status','Hours','Missed checkouts','Participation','Actions']);
+  await expect(table.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Student','Status','Hours','Missed checkouts','Participation','Actions']);
   await expect(table.getByRole('row').filter({hasText:'Nickname Synthetic'}).getByText('Active',{exact:true})).toBeVisible();
   await table.getByRole('button',{name:'Edit Nickname Synthetic (••••0456)'}).click();
   await expect(editStudent).toBeVisible();
@@ -210,15 +205,13 @@ test('System Admin Sync offers roster CSV preview, explicit confirmation and exp
   });
   await page.route('**/api/v1/admin/sync/configuration',route=>route.fulfill({json:{draft:null,publicationAvailable:false,serviceAccountEmail:'stark-sync@fixture.iam.gserviceaccount.com'}}));
   await page.goto('/admin/?view=students');
-  const menu=page.getByRole('button',{name:'Student roster operations'});
-  await menu.focus();
-  await menu.press('ArrowDown');
-  const addItem=page.getByRole('menuitem',{name:'Add student'});
-  await expect(page.getByRole('menuitem')).toHaveText(['Add student']);
-  await expect(addItem).toBeFocused();
-  await expect(addItem.locator('svg[aria-hidden="true"]')).toBeVisible();
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students operations menu hover.png',animations:'disabled'});
-  await page.keyboard.press('Escape');
+  const add=page.getByRole('button',{name:'Add student',exact:true});
+  await add.focus();
+  await add.press('Enter');
+  const addDialog=page.getByRole('dialog',{name:'Add student'});
+  await expect(addDialog).toBeVisible();
+  await addDialog.getByRole('button',{name:'Cancel'}).click();
+  await expect(add).toBeFocused();
   await page.getByRole('link',{name:'Settings',exact:true}).click();
   await page.getByRole('radio',{name:'Sync',exact:true}).click();
   const transfer=page.getByRole('region',{name:'Student roster CSV'});
