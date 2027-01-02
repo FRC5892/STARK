@@ -20,7 +20,7 @@ export function clearAdminSearches(keepAccountId?:string){
   }
 }
 
-type FilterKey = 'students.search' | 'students.status' | 'students.sort' | 'hours.range' | 'hours.search' | 'hours.sort' | 'hours.bounds' | 'attendance.view' | 'attendance.day' | 'attendance.day.sort' | 'sync.hours.range';
+type FilterKey = 'students.search' | 'students.status' | 'students.sort' | 'hours.range' | 'hours.search' | 'hours.sort' | 'hours.bounds' | 'attendance.view' | 'pending.view' | 'attendance.day' | 'attendance.day.sort' | 'sync.hours.range';
 
 export function useAdminFilter<T>(accountId:string,key:FilterKey,fallback:()=>T,isValid:(value:unknown)=>value is T) {
   const storageKey=prefix+encodeURIComponent(accountId)+':'+key;

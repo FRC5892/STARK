@@ -4,7 +4,7 @@ import { Flex, Heading, Table, Text } from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminMenuFlow, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTableTitleRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords } from './admin-controls.js';
+import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminMenuFlow, AdminOperationsMenu, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTableTitleRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords, useWideRecords } from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
 import {AdminHistoryMenu,HistoryPagination,AdminHistoryContent,AdminHistoryList,useAdminHistoryPage,type HistoryPage} from './admin-audit.js';
@@ -118,9 +118,8 @@ function ReviewFields({item,busy,onApprove,onReject,onBack}:{item:Submission;bus
 
 }
 
-export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,string>;setTokens:Dispatch<SetStateAction<Record<string,string>>>}){
+function useEnrollmentManagement(){
   const queryClient=useQueryClient();
-  const compact=useCompactRecords();
   const {busy,error,setError,run:runAction}=useAdminAction('enrollment',errors,'Could not confirm the enrollment change. Reload the app before trying again.');
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const list=useQuery({
@@ -128,11 +127,23 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
     queryFn:({signal})=>adminJson<EnrollmentData>(base+'/sessions',{signal,errorMessage:enrollmentError}),
     refetchInterval:30_000,retry:false,gcTime:0,refetchOnWindowFocus:true,
   });
+  async function refresh(){
+    await Promise.all([queryClient.invalidateQueries({queryKey:enrollmentDataKey}),
+      queryClient.invalidateQueries({queryKey:openSessionsKey})]);
+  }
+  function run(action:()=>Promise<void>){
+    if(!busy)void runAction(action);
+  }
+  return {list,busy,error,setError,run,confirmation,requestConfirmation,clearConfirmation,refresh,queryClient};
+}
+
+export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,string>;setTokens:Dispatch<SetStateAction<Record<string,string>>>}){
+  const compact=useCompactRecords();
+  const {list,busy,error,setError,run,confirmation,requestConfirmation,clearConfirmation,refresh}=useEnrollmentManagement();
   const data=list.data;
   const [adding,setAdding]=useState(false);
   const [name,setName]=useState(''),[days,setDays]=useState(defaultDurationDays);
   const [sharing,setSharing]=useState<Session|null>(null);
-  const [selected,setSelected]=useState<Submission|null>(null);
   const addTrigger=useRef<HTMLButtonElement>(null);
   const dialogTrigger=useRef<HTMLElement|null>(null);
   function rememberTrigger(){
@@ -140,13 +151,6 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   }
   function restoreFocus(){
     return dialogTrigger.current?.isConnected?dialogTrigger.current:addTrigger.current;
-  }
-  async function refresh(){
-    await Promise.all([queryClient.invalidateQueries({queryKey:enrollmentDataKey}),
-      queryClient.invalidateQueries({queryKey:openSessionsKey})]);
-  }
-  function run(action:()=>Promise<void>){
-    if(!busy)void runAction(action);
   }
   function startAdd(){
     if(!canLeaveDraft())return false;
@@ -156,7 +160,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
     if(busy)return;
     // Sharing is read-only; dismissing it is intentional. Guard editable drafts.
     if(!sharing&&!canLeaveDraft())return;
-    setAdding(false);setSelected(null);setSharing(null);setName('');setDays(defaultDurationDays);setError('');
+    setAdding(false);setSharing(null);setName('');setDays(defaultDurationDays);setError('');
   }
   function openSession(e:FormEvent){
     e.preventDefault();
@@ -183,26 +187,6 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
       await refresh();
     })});
   }
-  function startReview(item:Submission){
-    if(!canLeaveDraft())return;
-    rememberTrigger();setError('');setSelected(item);
-  }
-  function decide(item:Submission,draft:Draft|null){
-    if(!draft){requestConfirmation({title:'Reject this enrollment request?',description:'No roster details will be changed',action:'Reject',danger:true,onConfirm:()=>decideConfirmed(item,null)});return;}
-    decideConfirmed(item,draft);
-  }
-  function decideConfirmed(item:Submission,draft:Draft|null){
-    run(async()=>{
-      await request('/submissions/'+item.id+'/review',draft?{decision:'approve',
-        expectedStudentId:item.current?.id??null,expectedUpdatedAt:item.current?.updatedAt??null,
-        externalId:draft.externalId.trim(),firstName:draft.firstName.trim(),lastName:draft.lastName.trim(),
-        preferredName:draft.preferredName.trim()||null,graduationYear:Number(draft.graduationYear),
-      }:{decision:'reject'});
-      await Promise.all([refresh(),queryClient.invalidateQueries({queryKey:[studentsResource]})]);
-      setSelected(null);
-    });
-  }
-  const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
   const sessionStatus=(session:Session)=>session.closedAt?'Closed':Date.parse(session.expiresAt)<=Date.now()?'Expired':'Open';
   const statusBadge=(session:Session)=><AdminBadge color={sessionStatus(session)==='Open'?'jade':'gray'} size="1">{sessionStatus(session)}</AdminBadge>;
   const enrolledBadge=(session:SessionWithCount)=><AdminBadge color="jade">{session.enrolledCount} enrolled</AdminBadge>;
@@ -211,41 +195,16 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
     <AdminButton size="2" disabled={busy} onClick={()=>closeSession(session)}>Close session</AdminButton>
     <AdminButton size="2" disabled={busy} onClick={()=>showShare(session)}>{tokens[session.id]?'Share enrollment':'Replace link'}</AdminButton>
   </AdminCardActions>;
-  const reviewAction=(item:Submission)=><AdminButton size="2" disabled={busy} onClick={()=>startReview(item)}>Review</AdminButton>;
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
-  const dialogOpen=adding||!!selected||!!shareUrl;
+  const dialogOpen=adding||!!shareUrl;
   return <AdminTabPage title="Enrollment" aria-label="Enrollment management" data-reload-busy={busy} data-reload-dirty={(adding&&(!!name||days!==defaultDurationDays))||!!sharing||!!confirmation}>
-      <AdminMenuFlow label="Enrollment actions" menu={<AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy} menuRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>
-          <EnrollmentHistory/>
-        </AdminHistoryMenu>}>
-        <AdminPageText>Open a session and share the QR code or link with students</AdminPageText>
+      <AdminMenuFlow label="Enrollment actions" menu={<AdminOperationsMenu label="Enrollment actions menu" triggerRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>{null}</AdminOperationsMenu>}>
+        <AdminPageText>Open a session and share the QR code or link with students. Review requests in Pending.</AdminPageText>
       </AdminMenuFlow>
       {!dialogOpen&&error&&<AdminError page>{error}</AdminError>}
       {list.isError&&<AdminRetryError page onRetry={()=>void list.refetch()}>Could not load enrollment</AdminRetryError>}
       {!data&&list.isPending&&<AdminLoading page>Loading enrollment…</AdminLoading>}
-      {data&&data.pending.length>0&&<AdminPageSection label="Enrollment reviews" title={compact?'Needs review':undefined}>
-      {compact?
-            <AdminRecordList label="Enrollment submissions">
-              {data.pending.map(item=><AdminRecordCard key={item.id}>
-                <Flex direction="column" gap="2">
-                  <AdminWrapText weight="medium">{officialStudentName(item)}</AdminWrapText>
-                  <Text size="2" color="gray">{reasons[item.reason]??'Needs mentor review'}</Text>
-                  <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
-                  <AdminCardActions>{reviewAction(item)}</AdminCardActions>
-                </Flex>
-              </AdminRecordCard>)}
-            </AdminRecordList>:<AdminDataTable caption="Enrollment submissions">
-              <Table.Header><AdminTableTitleRow title="Needs review" columns={4}/><AdminTableRow><AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><AdminActionsColumnHeader/></AdminTableRow></Table.Header>
-              <Table.Body>{data.pending.map(item=><AdminTableRow key={item.id}>
-                <AdminRowHeaderCell><AdminWrapText>{officialStudentName(item)}</AdminWrapText></AdminRowHeaderCell>
-                <Table.Cell>{reasons[item.reason]??'Needs mentor review'}</Table.Cell>
-                <Table.Cell><AdminWrapText>{sessionNames.get(item.sessionId)??'Enrollment session'}</AdminWrapText></Table.Cell>
-                <Table.Cell justify="end">{reviewAction(item)}</Table.Cell>
-              </AdminTableRow>)}</Table.Body>
-            </AdminDataTable>}
-      </AdminPageSection>}
-      {data&&<AdminPageSection label="Enrollment sessions" title={compact||data.sessions.length===0?'Sessions':undefined} followsSection={data.pending.length>0}>
+      {data&&<AdminPageSection label="Enrollment sessions" title={compact||data.sessions.length===0?'Sessions':undefined}>
           {data.sessions.length===0?<AdminEmptyState page>No enrollment sessions yet</AdminEmptyState>:compact?
             <AdminRecordList label="Sessions">
               {data.sessions.map(session=><AdminRecordCard key={session.id}>
@@ -268,20 +227,98 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
               </AdminTableRow>)}</Table.Body>
             </AdminDataTable>}
         </AdminPageSection>}
-      {dialogOpen&&<AdminDialog id="enrollment-dialog" formLayout={adding||!!selected}
-        title={adding?'Add session':selected?'Review enrollment':'Share enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
+      {dialogOpen&&<AdminDialog id="enrollment-dialog" formLayout={adding}
+        title={adding?'Add session':'Share enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
         {adding?<AdminEvenControlForm onSubmit={openSession}
           data-reload-dirty={!!name||days!==defaultDurationDays} data-reload-busy={busy}
           actions={<AdminSubmitActions cancelDisabled={busy} onCancel={dismiss} submitDisabled={busy}>{busy?'Opening…':'Open session'}</AdminSubmitActions>}>
           <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
           <AdminTextField label="Link valid for (days)" type="number" min={1} max={maxEnrollmentSessionDays} step={1} required value={days} disabled={busy} onChange={e=>setDays(e.target.value)}/>
-        </AdminEvenControlForm>:selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
-          onReject={()=>decide(selected,null)} onBack={dismiss}/>:
+        </AdminEvenControlForm>:
           shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={dismiss}/>:null}
         {error&&<AdminError>{error}</AdminError>}
       </AdminDialog>}
       {confirmation&&<AdminConfirmationDialog id="enrollment-action-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}
   </AdminTabPage>;
+}
+
+export function EnrollmentReviews(){
+  const wide=useWideRecords();
+  const {list,busy,error,setError,run,confirmation,requestConfirmation,clearConfirmation,refresh,queryClient}=useEnrollmentManagement();
+  const data=list.data;
+  const rows=data?.pending??[];
+  const [selected,setSelected]=useState<Submission|null>(null);
+  const menuRef=useRef<HTMLButtonElement>(null);
+  const dialogTrigger=useRef<HTMLElement|null>(null);
+  function rememberTrigger(){
+    dialogTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  }
+  function restoreFocus(){
+    return dialogTrigger.current?.isConnected?dialogTrigger.current:menuRef.current;
+  }
+  function dismiss(){
+    if(busy||!canLeaveDraft())return;
+    setSelected(null);setError('');
+  }
+  function startReview(item:Submission){
+    if(!canLeaveDraft())return;
+    rememberTrigger();setError('');setSelected(item);
+  }
+  function decide(item:Submission,draft:Draft|null){
+    if(!draft){requestConfirmation({title:'Reject this enrollment request?',description:'No roster details will be changed',action:'Reject',danger:true,onConfirm:()=>decideConfirmed(item,null)});return;}
+    decideConfirmed(item,draft);
+  }
+  function decideConfirmed(item:Submission,draft:Draft|null){
+    run(async()=>{
+      await request('/submissions/'+item.id+'/review',draft?{decision:'approve',
+        expectedStudentId:item.current?.id??null,expectedUpdatedAt:item.current?.updatedAt??null,
+        externalId:draft.externalId.trim(),firstName:draft.firstName.trim(),lastName:draft.lastName.trim(),
+        preferredName:draft.preferredName.trim()||null,graduationYear:Number(draft.graduationYear),
+      }:{decision:'reject'});
+      await Promise.all([refresh(),queryClient.invalidateQueries({queryKey:[studentsResource]})]);
+      setSelected(null);
+    });
+  }
+  const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
+  const reviewAction=(item:Submission)=><AdminButton size="2" disabled={busy} onClick={()=>startReview(item)}>Review</AdminButton>;
+  const table=wide&&!list.isPending&&!list.isError&&rows.length>0;
+  const title='Enrollment reviews'+(list.isPending||list.isError?'':' · '+rows.length);
+  const menu=<AdminHistoryMenu label="Enrollment review actions menu" title="Enrollment history" disabled={busy} menuRef={menuRef}><EnrollmentHistory/></AdminHistoryMenu>;
+  return <div data-reload-busy={busy} data-reload-dirty={!!confirmation}>
+      <AdminPageSection label="Enrollment reviews" title={table?undefined:title} menu={table?undefined:menu}>
+      {list.isPending&&!list.isError?<AdminLoading page>Loading enrollment reviews…</AdminLoading>:
+        list.isError?<AdminRetryError page onRetry={()=>void list.refetch()}>Could not load enrollment reviews</AdminRetryError>:
+        rows.length===0?<AdminEmptyState page>No enrollment requests to review</AdminEmptyState>:null}
+      {!selected&&error&&<AdminError page>{error}</AdminError>}
+      {!list.isError&&rows.length>0&&(!table?
+            <AdminRecordList label="Enrollment submissions">
+              {rows.map(item=><AdminRecordCard key={item.id}>
+                <Flex direction="column" gap="2">
+                  <AdminWrapText weight="medium">{officialStudentName(item)}</AdminWrapText>
+                  <Text size="2" color="gray">{reasons[item.reason]??'Needs mentor review'}</Text>
+                  <Text size="2" color="gray">{sessionNames.get(item.sessionId)??'Enrollment session'}</Text>
+                  <AdminCardActions>{reviewAction(item)}</AdminCardActions>
+                </Flex>
+              </AdminRecordCard>)}
+            </AdminRecordList>:<AdminDataTable caption="Enrollment submissions">
+              <Table.Header><AdminTableTitleRow title={title} columns={4} menu={menu}/><AdminTableRow><AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
+                <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><AdminActionsColumnHeader/></AdminTableRow></Table.Header>
+              <Table.Body>{rows.map(item=><AdminTableRow key={item.id}>
+                <AdminRowHeaderCell><AdminWrapText>{officialStudentName(item)}</AdminWrapText></AdminRowHeaderCell>
+                <Table.Cell>{reasons[item.reason]??'Needs mentor review'}</Table.Cell>
+                <Table.Cell><AdminWrapText>{sessionNames.get(item.sessionId)??'Enrollment session'}</AdminWrapText></Table.Cell>
+                <Table.Cell justify="end">{reviewAction(item)}</Table.Cell>
+              </AdminTableRow>)}</Table.Body>
+            </AdminDataTable>)}
+      </AdminPageSection>
+
+      {selected&&<AdminDialog id="enrollment-review-dialog" formLayout title="Review enrollment" onDismiss={dismiss} restoreFocus={restoreFocus}>
+        <ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
+          onReject={()=>decide(selected,null)} onBack={dismiss}/>
+        {error&&<AdminError>{error}</AdminError>}
+      </AdminDialog>}
+      {confirmation&&<AdminConfirmationDialog id="enrollment-review-confirmation" confirmation={confirmation} onDismiss={clearConfirmation} busy={busy}/>}
+  </div>;
 }
 
 function EnrollmentHistory(){
