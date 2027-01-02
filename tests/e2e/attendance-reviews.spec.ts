@@ -16,7 +16,7 @@ const scans=[
 for(const width of [320,1100]){
   test(`a mentor can review earlier attendance at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:950});
-    await page.emulateMedia({colorScheme:'dark'});
+    await page.emulateMedia({colorScheme:width===1100?'light':'dark'});
     let pending=[...rows];
     let resolved:unknown[]=[];
     const writes:unknown[]=[];
@@ -52,6 +52,15 @@ for(const width of [320,1100]){
     // Scans the server sent to review have no session, so they are listed separately and read-only.
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
     await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
+    if(width===1100){
+      const textStart=async(locator:import('@playwright/test').Locator)=>locator.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft));
+      const [heading,studentHeader,studentRow]=await Promise.all([
+        textStart(notRecorded.getByRole('heading')),
+        textStart(notRecorded.getByRole('columnheader',{name:'Student',exact:true})),
+        textStart(notRecorded.getByRole('rowheader',{name:'Jordan Example',exact:true})),
+      ]);
+      expect(Math.max(heading,studentHeader,studentRow)-Math.min(heading,studentHeader,studentRow)).toBeLessThanOrEqual(2);
+    }
     if(process.env.STARK_PREVIEW_DIR){
       await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`,fullPage:true,animations:'disabled'});
       await notRecorded.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Scans not recorded '+width+'.png',animations:'disabled'});

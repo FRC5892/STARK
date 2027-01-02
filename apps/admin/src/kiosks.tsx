@@ -2,7 +2,7 @@ import { historyActionLabel,kioskHistoryDetails } from './history-language.js';
 import { AdminAudit, auditKeys, type HistoryPage } from './admin-audit.js';
 import { Flex, Link, Separator, Table, Text } from '@radix-ui/themes';
 import { KioskTestBarcodes } from './kiosk-test-barcodes.js';
-import { AdminCardActions, AdminDetails, AdminIconButton, AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, type AdminAddAction, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminTabPage, AdminTextField, AdminError, AdminTableRow, AdminTimestamp, AdminDataTable, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
+import { AdminCardActions, AdminDetails, AdminIconButton, AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, type AdminAddAction, AdminEvenControlForm, AdminBinaryControl, AdminAvailabilityField, AdminButton, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminTabPage, AdminTextField, AdminError, AdminTableRow, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useEffect,useRef,useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -230,14 +230,14 @@ export function KioskManagement(){
           </AdminRecordList>:
           <AdminDataTable caption="Registered kiosks">
             <Table.Header><Table.Row>
-              <Table.ColumnHeaderCell>Kiosk</Table.ColumnHeaderCell>
+              <AdminLeadingColumnHeader>Kiosk</AdminLeadingColumnHeader>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Activity</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Test mode</Table.ColumnHeaderCell>
               <AdminActionsColumnHeader/>
             </Table.Row></Table.Header>
             <Table.Body>{devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><AdminTableRow align="start" data-kiosk-record={device.id}>
-              <Table.RowHeaderCell><KioskIdentity device={device}/></Table.RowHeaderCell>
+              <AdminRowHeaderCell><KioskIdentity device={device}/></AdminRowHeaderCell>
               <Table.Cell><KioskStatus device={device}/></Table.Cell>
               <Table.Cell><KioskActivity device={device}/></Table.Cell>
               <Table.Cell>{testControl(device,test)}</Table.Cell>

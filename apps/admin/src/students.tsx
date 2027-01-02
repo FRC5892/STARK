@@ -4,7 +4,7 @@ import { historyActionLabel,studentHistoryValue } from './history-language.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminDetails, AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminRecordIdentity, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminIdentityActionCard, AdminStatusBadge, AdminSubmitActions, useCompactRecords } from './admin-controls.js';
+import { AdminDetails, AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminRecordIdentity, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRowHeaderCell, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminIdentityActionCard, AdminStatusBadge, AdminSubmitActions, useCompactRecords } from './admin-controls.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -124,9 +124,9 @@ export function StudentManagement({accountId}:{accountId:string}) {
         {(visible.length>0||(!compact&&loading))&&(compact?<AdminRecordList label="Students">
           {visible.map(s=><AdminIdentityActionCard key={s.id} identity={identity(s)} status={status(s)} action={editButton(s)}/>)}
         </AdminRecordList>:<AdminDataTable caption="Students">
-          <Table.Header><Table.Row><AdminSortColumnHeader {...sortable} label="Student" ascending="name" descending="name-desc"/><AdminSortColumnHeader {...sortable} label="Student ID" ascending="id" descending="id-desc"/><AdminSortColumnHeader {...sortable} label="Graduation year" ascending="year" descending="year-desc"/><AdminSortColumnHeader {...sortable} label="Status" ascending="status" descending="status-desc"/><AdminActionsColumnHeader/></Table.Row></Table.Header>
+          <Table.Header><Table.Row><AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/><AdminSortColumnHeader {...sortable} label="Student ID" ascending="id" descending="id-desc"/><AdminSortColumnHeader {...sortable} label="Graduation year" ascending="year" descending="year-desc"/><AdminSortColumnHeader {...sortable} label="Status" ascending="status" descending="status-desc"/><AdminActionsColumnHeader/></Table.Row></Table.Header>
           <Table.Body>{visible.map(s=><AdminTableRow key={s.id}>
-            <Table.RowHeaderCell>{identity(s)}</Table.RowHeaderCell>
+            <AdminRowHeaderCell>{identity(s)}</AdminRowHeaderCell>
             <Table.Cell>{s.externalId}{s.idSlot===null&&<Text as="div" size="1" color="gray">Previous ID</Text>}</Table.Cell>
             <Table.Cell>{s.graduationYear??"—"}</Table.Cell>
             <Table.Cell>{status(s)}</Table.Cell>

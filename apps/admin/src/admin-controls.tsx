@@ -300,14 +300,24 @@ export function AdminRecordIdentity({name,details=[],heading=false,className}:{n
 }
 
 
+// The first column lines up with standalone page copy and section headings.
+// Use Radix's native padding prop so other columns retain their stock density.
+const adminTableLeadingInset='4' as const;
+export function AdminLeadingColumnHeader(props:ComponentProps<typeof Table.ColumnHeaderCell>) {
+  return <Table.ColumnHeaderCell {...props} pl={adminTableLeadingInset}/>;
+}
+export function AdminRowHeaderCell(props:ComponentProps<typeof Table.RowHeaderCell>) {
+  return <Table.RowHeaderCell {...props} pl={adminTableLeadingInset}/>;
+}
+
 // Sort only via server-backed criteria. The header exposes the current order
 // semantically and the native Radix ghost button supplies keyboard/hover states.
-export function AdminSortColumnHeader<T extends string>({label,sort,ascending,descending,first='ascending',justify='start',onSort}:{
-  label:string;sort:T;ascending:T;descending:T;first?:'ascending'|'descending';justify?:'start'|'end';onSort:(sort:T)=>void;
+export function AdminSortColumnHeader<T extends string>({label,sort,ascending,descending,first='ascending',justify='start',leading=false,onSort}:{
+  label:string;sort:T;ascending:T;descending:T;first?:'ascending'|'descending';justify?:'start'|'end';leading?:boolean;onSort:(sort:T)=>void;
 }) {
   const direction=sort===ascending?'ascending':sort===descending?'descending':undefined;
   const next=direction==='ascending'?descending:direction==='descending'?ascending:first==='ascending'?ascending:descending;
-  return <Table.ColumnHeaderCell justify={justify} aria-sort={direction}>
+  return <Table.ColumnHeaderCell justify={justify} aria-sort={direction} pl={leading?adminTableLeadingInset:undefined}>
     <Button type="button" size="2" variant="ghost" color="gray" highContrast onClick={()=>onSort(next)}
       aria-label={'Sort by '+label+(next===ascending?' ascending':' descending')}>
       <Text weight="bold" className="admin-sort-heading">{label}</Text>

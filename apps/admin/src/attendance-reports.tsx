@@ -5,7 +5,7 @@ import { AttendanceHistoryButton } from './attendance-history.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Flex, Grid, SegmentedControl, Table, Text } from '@radix-ui/themes';
 import { useState, type FormEvent } from 'react';
-import { AdminCardActions, AdminDetails, AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminRecordTitle, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminRecordCard, AdminSectionNavigation, useWideRecords } from './admin-controls.js';
+import { AdminCardActions, AdminDetails, AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminRecordTitle, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminRowHeaderCell, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminRecordCard, AdminSectionNavigation, useWideRecords } from './admin-controls.js';
 import { HistoryPagination } from './admin-audit.js';
 import {AttendanceCalendarPicker} from './attendance-calendar.js';
 import { AttendanceDayGroups,type DayAttendanceRow } from './attendance-days.js';
@@ -31,7 +31,7 @@ function ReportsTable({rows,range,maxTotalMs,sort,onSort,loading=false}:{rows:Re
   const sortable={sort,onSort};
   return <AdminDataTable caption="Attendance totals by student">
     <Table.Header><Table.Row>
-      <AdminSortColumnHeader {...sortable} label="Student" ascending="name" descending="name-desc"/>
+      <AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/>
       <AdminSortColumnHeader {...sortable} label="Recorded" ascending="recorded-asc" descending="recorded-desc" first="descending" justify="end"/>
       <AdminSortColumnHeader {...sortable} label="Approved" ascending="approved-asc" descending="approved-desc" first="descending" justify="end"/>
       <AdminSortColumnHeader {...sortable} label="Total" ascending="total-asc" descending="total-desc" first="descending" justify="end"/>
@@ -42,7 +42,7 @@ function ReportsTable({rows,range,maxTotalMs,sort,onSort,loading=false}:{rows:Re
       <AdminActionsColumnHeader/>
     </Table.Row></Table.Header>
     <Table.Body>{loading&&<Table.Row><Table.Cell colSpan={maxTotalMs===null?8:9}><AdminLoading>Loading attendance…</AdminLoading></Table.Cell></Table.Row>}{rows.map(row=><AdminTableRow key={row.id}>
-      <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>
+      <AdminRowHeaderCell><Text weight="bold">{row.studentName}</Text></AdminRowHeaderCell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
