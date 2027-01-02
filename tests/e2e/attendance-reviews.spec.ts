@@ -180,6 +180,10 @@ for(const width of [305,320])test('all four tabs fit or scroll within the phone 
   const tabs=page.getByRole('radiogroup',{name:'Pending section'});
   await expect(tabs.getByRole('radio',{name:'Attendance, 25 pending reviews'})).toBeVisible();
   await expect(tabs.getByRole('radio',{name:'Enrollment, 4 pending reviews'})).toBeVisible();
+  for(const tab of await tabs.getByRole('radio').all()){
+    await tab.scrollIntoViewIfNeeded();
+    await expect(tab).toBeInViewport({ratio:0.99});
+  }
   // Font metrics vary by browser/OS. The stock tab bar may scroll
   // horizontally, but every link must be reachable in the viewport.
   const tabList=nav.getByRole('list');
