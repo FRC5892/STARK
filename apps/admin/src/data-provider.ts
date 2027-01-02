@@ -1,7 +1,7 @@
 import { HttpError, useGetList, type CreateParams, type DataProvider, type GetListParams, type Identifier, type RaRecord, type UpdateParams } from 'ra-core';
 import { QueryClient } from '@tanstack/react-query';
 import { adminJson } from './admin-api.js';
-import type { ReportSort,DayReportSort } from '@stark/shared';
+import type { DayReportSort } from '@stark/shared';
 
 export const studentsResource='students';
 export const adminAccountsResource='adminAccounts';
@@ -9,7 +9,6 @@ export const kiosksResource='kiosks';
 export const pendingReviewsResource='pendingReviews';
 export const resolvedReviewsResource='resolvedReviews';
 export const kioskScanReviewsResource='kioskScanReviews';
-export const attendanceReportsResource='attendanceReports';
 export const attendanceDaysResource='attendanceDays';
 export const attendanceCalendarResource='attendanceCalendar';
 // This client belongs to the current document. Never persist private lists.
@@ -41,7 +40,7 @@ export function useAdminList<RecordType extends RaRecord>(resource:string) {
   return {records,meta,isFetching,error,refetch,accessDenied,loading:data===undefined&&isFetching,updatedAt:records===undefined?undefined:meta?.loadedAt};
 }
 
-export function useStudentPage<RecordType extends RaRecord>(filter:{search:string;status:string;sort:string},page:number) {
+export function useStudentPage<RecordType extends RaRecord>(filter:{search:string;status:string;sort:string;attendance?:{from:string;to:string;minHours?:string;maxHours?:string}},page:number) {
   const {data,meta,error,isFetching,refetch}=useGetList<RecordType>(studentsResource,{filter,...pageOf(page)},adminListOptions);
   const accessDenied=isAccessDenied(error);
   return {records:accessDenied?undefined:data,meta,error,isFetching,refetch,accessDenied,loading:data===undefined&&isFetching};
@@ -85,9 +84,6 @@ export function useKioskScanReviewPage<RecordType extends RaRecord>(page:number)
   return useGetList<RecordType>(kioskScanReviewsResource,pageOf(page),adminListOptions);
 }
 
-export function useAttendanceReportPage<RecordType extends RaRecord>(range:{from:string;to:string;search?:string;sort?:ReportSort;minHours?:string;maxHours?:string},page:number,enabled=true) {
-  return useGetList<RecordType>(attendanceReportsResource,{filter:range,...pageOf(page)},{...adminListOptions,enabled});
-}
 export function useAttendanceDayPage<RecordType extends RaRecord>(range:{from:string;to:string;sort?:DayReportSort},page:number,enabled=true){
   return useGetList<RecordType>(attendanceDaysResource,{filter:range,...pageOf(page)},{...adminListOptions,enabled});
 }
@@ -110,9 +106,9 @@ export const adminDataProvider:DataProvider={
   async getList<RecordType extends RaRecord>(resource:string,{signal,pagination,filter}:GetListParams){
     const page=pagination?.page??1;
     if(resource===studentsResource){
-      const {students,total,matched,hasMore}=await adminJson<{students:RecordType[];total:number;matched:number;hasMore:boolean}>
-        (studentsPath+'/search',{method:'POST',body:{search:typeof filter?.search==='string'?filter.search:'',status:filter?.status??'all',sort:filter?.sort??'name',page},signal});
-      return paged(students,page,hasMore,{total,matched,hasMore});
+      const {students,total,matched,hasMore,maxTotalMs}=await adminJson<{students:RecordType[];total:number;matched:number;hasMore:boolean;maxTotalMs?:number}>
+        (studentsPath+'/search',{method:'POST',body:{search:typeof filter?.search==='string'?filter.search:'',status:filter?.status??'all',sort:filter?.sort??'name',page,...(filter?.attendance?{attendance:filter.attendance}:{})},signal});
+      return paged(students,page,hasMore,{total,matched,hasMore,maxTotalMs});
     }
     if(resource===adminAccountsResource)return whole((await readList<{users:RecordType[]}>(accountsPath,signal)).users);
     if(resource===kiosksResource)return whole((await readList<{devices:RecordType[]}>(kiosksPath,signal)).devices);
@@ -137,14 +133,6 @@ export const adminDataProvider:DataProvider={
       if(typeof sort==='string'&&sort!=='name')query.set('sort',sort);
       const {entries,hasMore}=await readList<{entries:RecordType[];hasMore:boolean}>(reportsPath+'/days?'+query,signal);
       return paged(entries,page,hasMore);
-    }
-    if(resource===attendanceReportsResource){
-      const {from,to,search,sort,minHours,maxHours}=filter??{};
-      if(typeof from!=='string'||typeof to!=='string')throw new HttpError('invalid_range',400);
-      const query=new URLSearchParams({from,to,page:String(page)});
-      for(const [key,value] of Object.entries({search,sort,minHours,maxHours}))if(typeof value==='string'&&value!=='')query.set(key,value);
-      const {students,hasMore,maxTotalMs}=await readList<{students:RecordType[];hasMore:boolean;maxTotalMs?:number}>(reportsPath+'?'+query,signal);
-      return paged(students,page,hasMore,{maxTotalMs});
     }
     return unsupported();
   },

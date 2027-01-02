@@ -19,3 +19,10 @@ export type RosterSort=typeof rosterSorts[number];
 export function isRosterSort(value:unknown):value is RosterSort {
   return typeof value==='string'&&rosterSorts.some(sort=>sort===value);
 }
+
+// One sort vocabulary for the combined student roster and hours view.
+export const studentSorts=[...rosterSorts,...reportSorts.filter(sort=>sort!=='name'&&sort!=='name-desc')] as const;
+export type StudentSort=typeof studentSorts[number];
+export function isStudentSort(value:unknown):value is StudentSort {
+  return typeof value==='string'&&studentSorts.some(sort=>sort===value);
+}
