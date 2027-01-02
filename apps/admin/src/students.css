@@ -4,7 +4,8 @@
 @container student-list (min-width:348px) {
   .student-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-@container student-list (min-width:840px) {
+/* Base the inline layout on usable content width, including device safe areas. */
+@container student-list (min-width:760px) {
   .student-filters { grid-template-columns: minmax(0,10.5rem) minmax(0,10.5rem) minmax(0,1fr) minmax(8rem,.45fr) auto; }
   .student-extra-filters { grid-column: auto; }
 }
