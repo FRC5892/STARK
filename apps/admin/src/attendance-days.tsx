@@ -1,5 +1,5 @@
 import {Flex,Table,Text} from '@radix-ui/themes';
-import {AdminBadge,AdminCardActions,AdminDataBadge,AdminDataBadgeGroup,AdminDataTable,AdminActionsColumnHeader,AdminDetails,AdminRecordCard,AdminRecordList,AdminRecordTitle,AdminTableRow} from './admin-controls.js';
+import {AdminBadge,AdminCardActions,AdminDataBadge,AdminDataBadgeGroup,AdminDataTable,AdminLeadingColumnHeader,AdminRowHeaderCell,AdminActionsColumnHeader,AdminDetails,AdminRecordCard,AdminRecordList,AdminRecordTitle,AdminTableRow} from './admin-controls.js';
 import {AttendanceHistoryButton} from './attendance-history.js';
 import {countLabel,displayReportDay,formatReportHours} from './admin-format.js';
 
@@ -18,14 +18,14 @@ const history=(row:DayAttendanceRow)=><AttendanceHistoryButton studentId={row.st
 function DayTable({rows,label}:{rows:DayAttendanceRow[];label:string}){
   return <AdminDataTable caption={label}>
     <Table.Header><Table.Row>
-      <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
+      <AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader>
       <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end">Total hours</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end">Sessions</Table.ColumnHeaderCell>
       <AdminActionsColumnHeader/>
     </Table.Row></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
-      <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>
+      <AdminRowHeaderCell><Text weight="bold">{row.studentName}</Text></AdminRowHeaderCell>
       <Table.Cell><AttendanceDayStatus status={row.status}/></Table.Cell>
       <Table.Cell justify="end"><Text weight="bold">{formatReportHours(row.totalMs)}</Text></Table.Cell>
       <Table.Cell justify="end">{row.sessionCount}</Table.Cell>

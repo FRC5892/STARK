@@ -2,7 +2,7 @@ import { Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { historyActionLabel } from './history-language.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminDetails, AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminError, AdminSelectField, AdminTabPage, AdminTextField, AdminTableRow, AdminDataTable, AdminActionsColumnHeader, AdminRecordList, AdminIdentityActionCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
+import { AdminDetails, AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminError, AdminSelectField, AdminTabPage, AdminTextField, AdminTableRow, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminIdentityActionCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
 import { AdminAudit, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useRef, useState, type FormEvent } from 'react';
@@ -134,11 +134,11 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
           </AdminRecordList>:
           <AdminDataTable caption="User accounts">
             <Table.Header><Table.Row>
-              <Table.ColumnHeaderCell>Account</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
+              <AdminLeadingColumnHeader>Account</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><AdminActionsColumnHeader/>
             </Table.Row></Table.Header>
             <Table.Body>{users.map(user=><AdminTableRow key={user.id} data-account-record={user.id}>
-              <Table.RowHeaderCell><AdminAccountIdentity user={user}/></Table.RowHeaderCell><Table.Cell><Text wrap="nowrap">{adminRoleLabels[user.role]}</Text></Table.Cell>
+              <AdminRowHeaderCell><AdminAccountIdentity user={user}/></AdminRowHeaderCell><Table.Cell><Text wrap="nowrap">{adminRoleLabels[user.role]}</Text></Table.Cell>
               <Table.Cell><AdminAccountStatus user={user}/></Table.Cell><Table.Cell justify="end">{editButton(user)}</Table.Cell>
             </AdminTableRow>)}</Table.Body>
           </AdminDataTable>}

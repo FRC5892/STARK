@@ -1,6 +1,6 @@
 import { Flex, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
-import { AdminBadge, AdminDataTable, AdminLoading, AdminPageSection, AdminRecordCard, AdminRecordList, AdminRetryError, AdminTableRow, useWideRecords } from './admin-controls.js';
+import { AdminBadge, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminLoading, AdminPageSection, AdminRecordCard, AdminRecordList, AdminRetryError, AdminTableRow, useWideRecords } from './admin-controls.js';
 import { HistoryPagination } from './admin-audit.js';
 import { useKioskScanReviewPage } from './data-provider.js';
 import { CentralTime } from './admin-format.js';
@@ -49,14 +49,14 @@ export function KioskScanReviews() {
     description={<>Last {days} days. These scans earned no hours. For today’s scans, ask the student to scan again.</>}>
     {wide?<AdminDataTable caption="Scans not recorded">
       <Table.Header><Table.Row>
-        <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
+        <AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader>
         <Table.ColumnHeaderCell>Scanned</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Kiosk</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Attendance that day</Table.ColumnHeaderCell>
       </Table.Row></Table.Header>
       <Table.Body>{rows.map(row=><AdminTableRow key={row.id} aria-label={row.studentName+' scan'}>
-        <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>
+        <AdminRowHeaderCell><Text weight="bold">{row.studentName}</Text></AdminRowHeaderCell>
         <Table.Cell><Text wrap="nowrap"><Scanned row={row}/></Text></Table.Cell>
         <Table.Cell>{row.kiosk}</Table.Cell>
         <Table.Cell>{reasonText(row)}</Table.Cell>

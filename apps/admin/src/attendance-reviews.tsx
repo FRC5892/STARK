@@ -1,7 +1,7 @@
 import { Card, Checkbox, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminPageSection, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminDataTable, AdminActionsColumnHeader, useWideRecords } from './admin-controls.js';
+import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminPageSection, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, useWideRecords } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination } from './admin-audit.js';
 import { CentralTime, countLabel, displayReportDay } from './admin-format.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -92,12 +92,12 @@ function ReviewTable({entries,onSelectPage}:{
   const checked=picked===entries.length?true:picked===0?false:'indeterminate';
   return <AdminDataTable caption="Pending reviews">
     <Table.Header><Table.Row>
-      <Table.ColumnHeaderCell><Flex asChild align="center" gap="2">
+      <AdminLeadingColumnHeader><Flex asChild align="center" gap="2">
         <label>
           <Checkbox aria-label="Select all on this page" checked={checked} onCheckedChange={value=>onSelectPage(value===true)}/>
           <Text>Student</Text>
         </label>
-      </Flex></Table.ColumnHeaderCell>
+      </Flex></AdminLeadingColumnHeader>
       <Table.ColumnHeaderCell>Meeting date</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Check-in</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Earlier that day</Table.ColumnHeaderCell>
@@ -107,7 +107,7 @@ function ReviewTable({entries,onSelectPage}:{
     <Table.Body>{entries.map(props=>{
       const {row}=props;
       return <AdminTableRow key={row.id} aria-label={row.studentName+' on '+row.meetingDay}>
-        <Table.RowHeaderCell><ReviewIdentity {...props}/></Table.RowHeaderCell>
+        <AdminRowHeaderCell><ReviewIdentity {...props}/></AdminRowHeaderCell>
         <Table.Cell><Text wrap="nowrap">{meetingDate(row)}</Text></Table.Cell>
         <Table.Cell><Text weight="bold" wrap="nowrap"><ReviewTime value={row.checkInAt}/></Text></Table.Cell>
         <Table.Cell><EarlierSessions row={row} compact/></Table.Cell>
