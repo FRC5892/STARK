@@ -15,7 +15,7 @@ import { adminJson,adminFailure } from './admin-api.js';
 import { FormGraduationYearField, FormFieldHint } from '../../../packages/shared/ui/radix-form.js';
 import {displayStudentName as name} from '../../../packages/shared/src/student-identity.js';
 import {type ReportRange,defaultRange,validDate,validStoredRange,ReportDateField} from './admin-date.js';
-import {countLabel,displayDayRange,displayReportDay,formatReportHours} from './admin-format.js';
+import {countedTitle,countLabel,displayDayRange,displayReportDay,formatReportHours} from './admin-format.js';
 import {AttendanceHoursScaleHeader,AttendanceHoursBarCell,validHoursMaximum} from './attendance-hours-bar.js';
 import {AttendanceHistoryButton} from './attendance-history.js';
 import {HoursFilterMenu,HoursFilterBadges,defaultHoursBounds,validHoursBounds,type HoursFilters} from './hours-report-filters.js';
@@ -134,7 +134,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const query=search.trim().toLocaleLowerCase();
   const visible=students;
   const table=!compact&&(visible.length>0||loading);
-  const title=loading||!roster?'Student roster':matched+" of "+total+" students";
+  const title=countedTitle("Students",loading||!roster?undefined:matched+" of "+total);
   const add=<AdminAddButton ref={addTrigger} busy={saving} disabled={accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>;
   const columns=6+Number(wideDetails)+Number(maxTotalMs!==null);
   const status=(s:Student)=><AdminStatusBadge state={s.active?"active":"inactive"}/>;

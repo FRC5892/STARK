@@ -1,3 +1,4 @@
+import {countedTitle} from './admin-format.js';
 import { StudentIdentityTextField, studentIdentityFields } from '../../../packages/shared/ui/student-fields.js';
 import {useMemo,useRef,useState,type FormEvent,type Dispatch,type SetStateAction} from 'react';
 import { Flex, Heading, Table, Text } from '@radix-ui/themes';
@@ -198,13 +199,14 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
   const dialogOpen=adding||!!shareUrl;
   const table=!!data&&!compact&&data.sessions.length>0;
+  const title=countedTitle('Sessions',data?.sessions.length);
   const add=<AdminAddButton ref={addTrigger} busy={busy} disabled={!data} onClick={startAdd}>Add session</AdminAddButton>;
   return <AdminTabPage title="Enrollment" aria-label="Enrollment management" data-reload-busy={busy} data-reload-dirty={(adding&&(!!name||days!==defaultDurationDays))||!!sharing||!!confirmation}>
       <AdminPageText>Open a session and share the QR code or link with students. Review requests in Pending.</AdminPageText>
       {!dialogOpen&&error&&<AdminError page>{error}</AdminError>}
       {list.isError&&<AdminRetryError page onRetry={()=>void list.refetch()}>Could not load enrollment</AdminRetryError>}
       {!data&&list.isPending&&<AdminLoading page>Loading enrollment…</AdminLoading>}
-      <AdminPageSection label="Enrollment sessions" title={table?undefined:'Sessions'} menu={table?undefined:add}>
+      <AdminPageSection label="Enrollment sessions" title={table?undefined:title} menu={table?undefined:add}>
           {data&&(data.sessions.length===0?<AdminEmptyState page>No enrollment sessions yet</AdminEmptyState>:compact?
             <AdminRecordList label="Sessions">
               {data.sessions.map(session=><AdminRecordCard key={session.id}>
@@ -217,7 +219,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 </Flex>
               </AdminRecordCard>)}
             </AdminRecordList>:<AdminDataTable caption="Sessions">
-              <Table.Header><AdminTableTitleRow title="Sessions" columns={5} trailing={add}/><AdminTableRow><AdminLeadingColumnHeader>Name</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+              <Table.Header><AdminTableTitleRow title={title} columns={5} trailing={add}/><AdminTableRow><AdminLeadingColumnHeader>Name</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Enrolled</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Date</Table.ColumnHeaderCell>
                 <AdminActionsColumnHeader/></AdminTableRow></Table.Header>
               <Table.Body>{data.sessions.map(session=><AdminTableRow key={session.id}>
@@ -282,7 +284,7 @@ export function EnrollmentReviews(){
   const sessionNames=new Map(data?.sessions.map(s=>[s.id,s.name]));
   const reviewAction=(item:Submission)=><AdminButton size="2" disabled={busy} onClick={()=>startReview(item)}>Review</AdminButton>;
   const table=wide&&!list.isPending&&!list.isError&&rows.length>0;
-  const title='Enrollment reviews'+(list.isPending||list.isError?'':' · '+rows.length);
+  const title=countedTitle('Enrollment reviews',list.isPending||list.isError?undefined:rows.length);
   const menu=<AdminHistoryButton title="Enrollment history" disabled={busy} triggerRef={historyTrigger}><EnrollmentHistory/></AdminHistoryButton>;
   return <div data-reload-busy={busy} data-reload-dirty={!!confirmation}>
       <AdminPageSection label="Enrollment reviews" title={table?undefined:title} menu={table?undefined:menu}>

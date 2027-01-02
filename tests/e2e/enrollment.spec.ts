@@ -1,5 +1,5 @@
 import {rosterPage} from './roster-fixture';
-import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields,expectCenteredTableRows} from './shared-form-checks';
+import {expectSectionTitleAligned,expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields,expectCenteredTableRows} from './shared-form-checks';
 import {expect,test,type Page} from '@playwright/test';
 
 async function mockAttendance(page:Page,rows:unknown[]=[],scans:unknown[]=[]){
@@ -35,7 +35,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   const roster=nav.getByRole('radio',{name:'Roster'});
   const enrollment=nav.getByRole('radio',{name:'Enrollment',exact:true});
   await expect(roster).toBeChecked();
-  await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Students',level:2,exact:true})).toBeVisible();
   await enrollment.click();
   await expect(page).toHaveURL(/view=enrollment/);
   await expect(enrollment).toBeChecked();
@@ -102,7 +102,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expect(sessions).toContainText('0 enrolled');
   // Moving between the two sub-tabs preserves the issued QR token in memory.
   await roster.click();
-  await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Students',level:2,exact:true})).toBeVisible();
   await page.getByRole('link',{name:'Pending',exact:true}).click();
   await page.getByRole('radiogroup',{name:'Pending section'}).getByRole('radio',{name:'Enrollment',exact:true}).click();
   await expect(page.getByRole('region',{name:'Enrollment reviews'})).toBeVisible();
@@ -193,12 +193,14 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(reviews).toHaveCount(0);
   await expect(sessions).toContainText('Another roster');
   await expect(sessions).toContainText('4 enrolled');
+  await expect(sessions.getByRole('heading',{name:'Sessions · 2',exact:true})).toBeVisible();
+  await expectSectionTitleAligned(sessions,sessions.getByRole('listitem').first());
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment page phone.png',fullPage:true,animations:'disabled'});
   await page.setViewportSize({width:951,height:844});
   await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
   const sessionTable=management.getByRole('table',{name:'Sessions',exact:true});
   await expect(sessionTable).toBeVisible();
-  const sessionHeader=sessionTable.getByRole('columnheader',{name:'Sessions',exact:true});
+  const sessionHeader=sessionTable.getByRole('columnheader',{name:'Sessions · 2',exact:true});
   await expect(sessionHeader).toHaveAttribute('colspan','5');
   const addSession=sessionHeader.getByRole('button',{name:'Add session',exact:true});
   await expect(addSession).toBeVisible();
@@ -232,6 +234,7 @@ test('closed enrollment with pending review stays visible and history opens in a
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
   await expect(reviews.getByRole('list',{name:'Enrollment submissions'})).toBeVisible();
+  await expectSectionTitleAligned(reviews,reviews.getByRole('listitem').first());
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Pending Enrollment phone.png',fullPage:true,animations:'disabled'});
   await pendingTabs.getByRole('radio',{name:'Attendance, 2 pending reviews'}).click();
   await expect(page.getByRole('region',{name:'Attendance reviews'})).toBeVisible();

@@ -35,7 +35,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await page.route('**/api/v1/admin/students/synthetic-student/audit?*',route=>route.fulfill({json:{logs:[{id:'audit',action:'UPDATED',actor:'Synthetic Mentor',occurredAt:updatedAt,before:student,after:students[0]}]}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.goto('/admin/');
-  await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Students',level:2,exact:true})).toBeVisible();
   await expect(page.getByRole('list',{name:'Students'})).toBeVisible();
   await expect(page.getByRole('listitem').filter({hasText:'Test Student'}).getByText('Active',{exact:true})).toBeVisible();
   await expect(page.getByRole('radio',{name:'Users'})).toHaveCount(0);
@@ -112,12 +112,12 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const originalViewport=page.viewportSize();
   for(const width of [320,390,1024,1280]){
     await page.setViewportSize({width,height:800});
-    const count=results.getByRole('heading',{name:/of .* students/});
+    const count=results.getByRole('heading',{name:/^Students · \d+ of \d+$/});
     await expect(count).toBeVisible();
     await expect(addButton).toBeVisible();
     await expect(addButton.locator('svg[aria-hidden="true"]')).toBeVisible();
     if(width>=900){
-      const header=results.getByRole('columnheader',{name:/of .* students/});
+      const header=results.getByRole('columnheader',{name:/^Students · \d+ of \d+$/});
       await expect(header.getByRole('button',{name:'Add student'})).toBeVisible();
       const actualColumns=await results.getByRole('table').locator('thead tr').nth(1).locator('th').count();
       await expect(header).toHaveAttribute('colspan',String(actualColumns));
@@ -248,14 +248,14 @@ test('the roster paginates masked results and searches across all pages',async({
   await page.route('**/api/v1/admin/students/p29',route=>route.fulfill({json:{student:students[29]}}));
   await page.setViewportSize({width:390,height:844});
   await page.goto('/admin/?view=students');
-  await expect(page.getByText('30 of 30 students',{exact:true})).toBeVisible();
+  await expect(page.getByText('Students · 30 of 30',{exact:true})).toBeVisible();
   await expect(page.getByRole('list',{name:'Students'}).getByRole('listitem')).toHaveCount(25);
   await expect(page.getByText(students[0].externalId,{exact:false})).toHaveCount(0);
   await page.getByRole('button',{name:'Next',exact:true}).click();
   await expect(page.getByRole('list',{name:'Students'}).getByRole('listitem')).toHaveCount(5);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Students paged masked IDs.png',animations:'disabled',fullPage:true});
   await page.getByRole('searchbox',{name:'Search students'}).fill(students[29].externalId);
-  await expect(page.getByText('1 of 30 students',{exact:true})).toBeVisible();
+  await expect(page.getByText('Students · 1 of 30',{exact:true})).toBeVisible();
   await expect(page.getByRole('list',{name:'Students'}).getByRole('listitem')).toHaveCount(1);
   await page.getByRole('button',{name:'Edit Sample Student 29 (••••0029)'}).click();
   await expect(page.getByLabel('Student ID',{exact:true})).toHaveValue(students[29].externalId);

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { AdminBadge, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminLoading, AdminPageSection, AdminRecordCard, AdminRecordList, AdminRetryError, AdminTableRow, AdminTableTitleRow, useWideRecords } from './admin-controls.js';
 import { HistoryPagination } from './admin-audit.js';
 import { useKioskScanReviewPage } from './data-provider.js';
-import { CentralTime } from './admin-format.js';
+import {countedTitle, CentralTime } from './admin-format.js';
 
 type ScanReason='activation_closed'|'scan_time'|'meeting_day_changed'|'state_changed'|'id_retired';
 type ScanReviewRow={
@@ -45,7 +45,7 @@ export function KioskScanReviews() {
   if(list.isPending&&!list.error)return <AdminLoading page>Loading scans…</AdminLoading>;
   if(list.error)return <AdminRetryError page onRetry={()=>void list.refetch()}>Could not load scans</AdminRetryError>;
   if(!rows.length&&page===1)return null;
-  const title='Scans not recorded · '+total;
+  const title=countedTitle('Scans not recorded',total);
   const description=<>Last {days} days. These scans earned no hours. For today’s scans, ask the student to scan again.</>;
   return <AdminPageSection label="Scans not recorded" title={wide?undefined:title} followsSection description={wide?undefined:description}>
     {wide?<AdminDataTable caption="Scans not recorded">

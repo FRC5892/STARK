@@ -1,3 +1,4 @@
+import {countedTitle} from './admin-format.js';
 import { historyActionLabel,kioskHistoryDetails } from './history-language.js';
 import { AdminAudit, auditKeys, type HistoryPage } from './admin-audit.js';
 import { Flex, Link, Separator, Table, Text } from '@radix-ui/themes';
@@ -208,7 +209,7 @@ export function KioskManagement(){
     return <KioskActions device={device} busy={busy} edit={openEdit} editing={draft?.id===device.id}/>;
   }
   const table=!compact&&!!devices?.length;
-  const title=devices?devices.length+(devices.length===1?' Kiosk':' Kiosks'):'Registered kiosks';
+  const title=countedTitle('Kiosks',devices?.length);
   const headerActions=!accessDenied&&<Flex align="center" gap="2">
     <KioskAudit devices={devices}/>
     <AdminAddButton ref={addTrigger} busy={busy} disabled={!loaded} onClick={()=>setShowAdd(true)}>Add kiosk</AdminAddButton>

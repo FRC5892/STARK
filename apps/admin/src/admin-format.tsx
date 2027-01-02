@@ -13,6 +13,10 @@ export const formatReportHours=(ms:number)=>hoursFormat.format(ms/3_600_000);
 // "1 meeting", "3 meetings". Pass the plural when it isn't singular + s.
 export const countLabel=(count:number,singular:string,plural=singular+'s')=>count+' '+(count===1?singular:plural);
 
+// Keep section labels stable, including when zero or a filtered count is known.
+// Omit the count on loading and error rather than implying an empty list.
+export const countedTitle=(title:string,count?:number|string)=>count===undefined?title:title+' · '+count;
+
 // A Central clock time, optionally with its month and day.
 export function CentralTime({value,withDate=false}:{value:string;withDate?:boolean}){
   return <time dateTime={value}>{(withDate?centralDateTimeFormat:centralTimeFormat).format(new Date(value))}</time>;

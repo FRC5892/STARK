@@ -3,7 +3,7 @@ import {AdminBadge,AdminCardActions,AdminDataBadge,AdminDataTable,AdminPageSecti
 import {isDayReportSort,type DayReportSort} from '@stark/shared';
 import {AttendanceHoursScaleHeader,AttendanceHoursBarCell,validHoursMaximum} from './attendance-hours-bar.js';
 import {AttendanceHistoryButton} from './attendance-history.js';
-import {countLabel,displayReportDay,formatReportHours} from './admin-format.js';
+import {countedTitle,displayReportDay,formatReportHours} from './admin-format.js';
 
 type DayStatus='checked_in'|'missed_checkout'|'recorded';
 export type DayAttendanceRow={id:string;studentId:string;studentName:string;meetingDay:string;totalMs:number;maxTotalMs?:number;sessionCount:number;attendeeCount:number;checkedInCount:number;status:DayStatus};
@@ -74,7 +74,7 @@ export function AttendanceDayGroups({rows,day,wide,roomForBars,sort,onSort,loadi
     const first=entries[0];
     const maximum=first?.maxTotalMs;
     const maxTotalMs=roomForBars&&validHoursMaximum(maximum)?maximum:null;
-    const title=first?countLabel(first.attendeeCount,'attendee'):'Attendees';
+    const title=countedTitle('Attendees',first?.attendeeCount);
     const checkedIn=first?.checkedInCount;
     return <AdminPageSection key={date} label={label} title={wide?undefined:title} menu={!wide&&checkedIn?<AdminDataBadge>{checkedIn} checked in</AdminDataBadge>:undefined}>
       {wide?<DayTable rows={entries} label={'Attendees on '+label} title={title} checkedIn={checkedIn} maxTotalMs={maxTotalMs} sort={sort} onSort={onSort} loading={loading}/>:<DayCards rows={entries} label={'Attendees on '+label}/>}

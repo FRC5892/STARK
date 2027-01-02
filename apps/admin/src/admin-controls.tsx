@@ -200,8 +200,8 @@ export function AdminDataBadgeGroup({label,children}:{label:string;children:Reac
 }
 
 // Page copy lines up with the content inside cards, not their outer edges.
-export function AdminPageText({children,color,weight,size='3',emptyState}:Pick<ComponentProps<typeof Text>,'children'|'color'|'weight'|'size'>&{emptyState?:string}) {
-  return <Text as="p" className="admin-page-copy" data-admin-empty={emptyState} size={size} m="0" color={color} weight={weight}>{children}</Text>;
+export function AdminPageText({children,color,weight,size='3',emptyState,inset=true}:Pick<ComponentProps<typeof Text>,'children'|'color'|'weight'|'size'>&{emptyState?:string;inset?:boolean}) {
+  return <Text as="p" className={inset?'admin-page-copy':undefined} data-admin-empty={emptyState} size={size} m="0" color={color} weight={weight}>{children}</Text>;
 }
 
 export function AdminEmptyState({children,page=false,reason="empty"}:{children:ReactNode;page?:boolean;reason?:string}) {
@@ -235,14 +235,15 @@ export function AdminStatusText({color,children}:{color?:ComponentProps<typeof T
 export function AdminTabPage({title,children,...props}:Omit<ComponentProps<'section'>,'title'>&{title:string}) {
   return <Flex asChild direction="column" gap="4"><section {...props}><h2 className="admin-section-heading">{title}</h2>{children}</section></Flex>;
 }
-// A titled group within a tab, aligned with page copy.
+// A titled group within a tab; on narrow layouts align its title group with the outside edge of records.
 export function AdminPageSection({label,title,description,menu,followsSection=false,children}:{label:string;title?:ReactNode;description?:ReactNode;menu?:ReactNode;followsSection?:boolean;children:ReactNode}) {
+  const wide=useWideRecords();
   return <Flex asChild direction="column" gap="3" mt={followsSection?'4':'2'}><section aria-label={label}>
     {(title||description||menu)&&<Flex direction="column" gap="1">
       {(title||menu)&&<Flex align="center" justify="between" gap="2">
-        {title&&<Heading as="h3" size="3" className="admin-page-copy">{title}</Heading>}{menu}
+        {title&&<Heading as="h3" size="3" className={wide?'admin-page-copy':undefined}>{title}</Heading>}{menu}
       </Flex>}
-      {description&&<AdminPageText color="gray" size="2">{description}</AdminPageText>}
+      {description&&<AdminPageText color="gray" size="2" inset={wide}>{description}</AdminPageText>}
     </Flex>}
     {children}
   </section></Flex>;

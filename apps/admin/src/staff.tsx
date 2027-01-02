@@ -1,3 +1,4 @@
+import {countedTitle} from './admin-format.js';
 import { Flex, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { historyActionLabel } from './history-language.js';
@@ -114,7 +115,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
       disabled={busy} onClick={()=>edit(user)}/>;
   }
   const table=!compact&&users.length>0;
-  const title=loaded?users.length+(users.length===1?' User':' Users'):'User accounts';
+  const title=countedTitle('Users',loaded?users.length:undefined);
   const actions=!accessDenied&&<Flex align="center" gap="2">
     <AdminAudit kind="security" read={readSecurityAudit} renderEntry={log=>
       <AdminDetails compactLabels fields={[

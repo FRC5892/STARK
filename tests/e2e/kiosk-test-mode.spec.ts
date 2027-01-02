@@ -1,4 +1,4 @@
-import {expectLargeActions,expectCenteredTableRows} from './shared-form-checks';
+import {expectSectionTitleAligned,expectLargeActions,expectCenteredTableRows} from './shared-form-checks';
 import { expect,test } from './kiosk-clock-fixture';
 
 const activeId='87cf00a6-f73f-4599-b484-598565ccadb1';
@@ -108,6 +108,7 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     const compact=width<700;
     if(compact){
       await expect(list.getByRole('listitem')).toHaveCount(3);
+      await expectSectionTitleAligned(page.getByRole('region',{name:'Registered kiosk devices'}),list.getByRole('listitem').first());
       await expect(table).toHaveCount(0);
     }else{
       await expect(table.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Kiosk','Status','Activity','Test mode','']);

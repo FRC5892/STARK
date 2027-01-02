@@ -55,7 +55,7 @@ test('Users screen is restricted to system administrators and supports approvals
   });
   // A bookmark to the previous Settings view still opens Users.
   await page.goto('/admin/?view=settings');
-  await expect(page.getByRole('heading',{name:'Users',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Users',level:2,exact:true})).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:'Settings',exact:true})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('navigation',{name:'Settings navigation'}).getByRole('radio',{name:'Users',exact:true})).toHaveAttribute('aria-checked','true');
   await expect(page.getByRole('heading',{name:'User accounts',exact:true})).toHaveCount(0);
@@ -103,11 +103,11 @@ test('Users screen is restricted to system administrators and supports approvals
   await page.route('**/api/v1/admin/students/search',route=>route.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.goto('/admin/?view=kiosks');
   await expect(page.getByText('Mentor',{exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Users',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Users',level:2,exact:true})).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Settings',exact:true})).toHaveCount(0);
   await expect(page.getByRole('navigation',{name:'Settings navigation'})).toHaveCount(0);
   await expect(page.getByRole('radio',{name:'Kiosks',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Students',level:2,exact:true})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
 });
 
@@ -162,7 +162,7 @@ test('administrator can pair and enable or disable from mobile device management
     return route.fulfill({json:{ok:true}});
   });
   await page.goto('/admin/');
-  await expect(page.getByRole('heading',{name:'Users',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Users',level:2,exact:true})).toBeVisible();
   await expect(page.getByLabel('Pairing code')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Reload app',exact:true})).toBeEnabled();
   const kiosksTab=page.getByRole('radio',{name:'Kiosks',exact:true});
@@ -177,7 +177,7 @@ test('administrator can pair and enable or disable from mobile device management
   await expect(page.getByRole('link',{name:kioskUrl})).toHaveAttribute('href',kioskUrl);
   await expect(addKiosk).toHaveCount(0);
   await expect(page.getByRole('heading',{name:'Registered kiosks',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('heading',{name:'Users',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Users',level:2,exact:true})).toHaveCount(0);
   await expect(page.locator('[data-admin-empty]')).toBeVisible();
   const initialKioskReads=kioskListReads;
   await page.getByRole('button',{name:'Reload app',exact:true}).click();

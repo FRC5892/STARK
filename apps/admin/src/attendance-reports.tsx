@@ -1,3 +1,4 @@
+import {countedTitle} from './admin-format.js';
 import {defaultRange,validDate} from './admin-date.js';
 import {useAdminFilter} from './admin-filters.js';
 import {Flex} from '@radix-ui/themes';
@@ -29,7 +30,7 @@ export function AttendanceReports({accountId}:{accountId:string}){
       list.isPending&&!wide?<AdminLoading page>Loading attendance…</AdminLoading>:
       list.isPending||list.data?.length?<AttendanceDayGroups rows={list.isPending?[]:list.data??[]} day={day} wide={wide}
         roomForBars={roomForBars} sort={sort} onSort={sortDay} loading={list.isPending}/>:
-        <AdminPageSection label="Attendance results" title={page===1?"0 attendees":undefined}><AdminEmptyState page>No attendance on this date</AdminEmptyState></AdminPageSection>}
+        <AdminPageSection label="Attendance results" title={page===1?countedTitle("Attendees",0):undefined}><AdminEmptyState page>No attendance on this date</AdminEmptyState></AdminPageSection>}
     <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage} onPage={setPage}/>
   </section></Flex>;
 }
