@@ -7,7 +7,7 @@ import {adminJson,mappedAdminError} from './admin-api.js';
 import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminAddButton, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTableTitleRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords, useWideRecords } from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
-import {AdminHistoryMenu,HistoryPagination,AdminHistoryContent,AdminHistoryList,useAdminHistoryPage,type HistoryPage} from './admin-audit.js';
+import {AdminHistoryButton,HistoryPagination,AdminHistoryContent,AdminHistoryList,useAdminHistoryPage,type HistoryPage} from './admin-audit.js';
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
 import {officialStudentName,potentialIdReuse,similarStudentName} from '../../../packages/shared/src/student-identity.js';
@@ -248,13 +248,13 @@ export function EnrollmentReviews(){
   const data=list.data;
   const rows=data?.pending??[];
   const [selected,setSelected]=useState<Submission|null>(null);
-  const menuRef=useRef<HTMLButtonElement>(null);
+  const historyTrigger=useRef<HTMLButtonElement>(null);
   const dialogTrigger=useRef<HTMLElement|null>(null);
   function rememberTrigger(){
     dialogTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
   }
   function restoreFocus(){
-    return dialogTrigger.current?.isConnected?dialogTrigger.current:menuRef.current;
+    return dialogTrigger.current?.isConnected?dialogTrigger.current:historyTrigger.current;
   }
   function dismiss(){
     if(busy||!canLeaveDraft())return;
@@ -283,7 +283,7 @@ export function EnrollmentReviews(){
   const reviewAction=(item:Submission)=><AdminButton size="2" disabled={busy} onClick={()=>startReview(item)}>Review</AdminButton>;
   const table=wide&&!list.isPending&&!list.isError&&rows.length>0;
   const title='Enrollment reviews'+(list.isPending||list.isError?'':' · '+rows.length);
-  const menu=<AdminHistoryMenu label="Enrollment review actions menu" title="Enrollment history" disabled={busy} menuRef={menuRef}><EnrollmentHistory/></AdminHistoryMenu>;
+  const menu=<AdminHistoryButton title="Enrollment history" disabled={busy} triggerRef={historyTrigger}><EnrollmentHistory/></AdminHistoryButton>;
   return <div data-reload-busy={busy} data-reload-dirty={!!confirmation}>
       <AdminPageSection label="Enrollment reviews" title={table?undefined:title} menu={table?undefined:menu}>
       {list.isPending&&!list.isError?<AdminLoading page>Loading enrollment reviews…</AdminLoading>:

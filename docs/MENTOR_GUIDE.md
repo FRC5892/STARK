@@ -42,13 +42,13 @@ To enroll a group:
 1. Open **Students → Enrollment → Add session**. Name the session, choose how many days the link is valid (1–7, default 1), then select **Open session**.
 2. Share the enrollment link or QR code. Students open it on a phone without sign-in, enter their seven-digit ID, first/last name, optional preferred first name and required graduation year, then submit.
 3. Use **Pending → Enrollment** to review new students or changed details, including a provisional record. Compare submitted and current values and approve the correct identity. Existing attendance stays with the student. Enrollment itself never grants hours.
-4. **Close session** ends submissions; **Replace link** invalidates the old QR/link, not earlier submissions. Pending reviews remain available after closure or expiry. The Enrollment subtab History menu retains the submission decisions. The Pending badge includes both attendance and enrollment reviews; each subtab has its own count.
+4. **Close session** ends submissions; **Replace link** invalidates the old QR/link, not earlier submissions. Pending reviews remain available after closure or expiry. The Enrollment subtab History button retains the submission decisions. The Pending badge includes both attendance and enrollment reviews; each subtab has its own count.
 
 If enrollment shows a possible reused student ID, verify the names and graduation years against the school roster. If both differ and the existing student is inactive, approving creates a new student without changing the previous student's attendance. An active ID conflict cannot be approved; verify the old record first. No IDs expire automatically.
 
 ## Missed checkouts
 
-Open **Pending**. A check-in still open from an earlier Central day earns zero until reviewed. A student still checked in today is not yet pending. Choose **Approve** to award 1–8 whole hours after reviewing the check-in and any earlier completed sessions. Select multiple rows and **Approve selected** for the same amount across those sessions. Select **Dismiss** only for a stray check-in that should earn zero; dismissed sessions do not count toward participation. Use the review History menu to see who decided what and when.
+Open **Pending**. A check-in still open from an earlier Central day earns zero until reviewed. A student still checked in today is not yet pending. Choose **Approve** to award 1–8 whole hours after reviewing the check-in and any earlier completed sessions. Select multiple rows and **Approve selected** for the same amount across those sessions. Select **Dismiss** only for a stray check-in that should earn zero; dismissed sessions do not count toward participation. Use the review History button to see who decided what and when.
 
 A student who forgot to check in earns no credited hours. There is no create/backdate-attendance, direct adjustment or review reversal tool in v1. Review carefully before confirming.
 

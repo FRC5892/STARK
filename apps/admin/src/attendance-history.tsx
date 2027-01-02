@@ -1,8 +1,6 @@
 import { Flex, Text } from '@radix-ui/themes';
-import { useId, useState, useRef } from 'react';
-import { AdminButton, AdminDetails, AdminRecordTitle } from './admin-controls.js';
-import { AdminDialog } from './admin-dialog.js';
-import { AdminHistoryContent, AdminHistoryList, HistoryPagination, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
+import { AdminDetails, AdminRecordTitle } from './admin-controls.js';
+import { AdminHistoryButton, AdminHistoryContent, AdminHistoryList, HistoryPagination, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { adminJson } from './admin-api.js';
 import type { ReportRange } from './admin-date.js';
 import { CentralTime, displayDayRange, displayReportDay, formatReportHours } from './admin-format.js';
@@ -35,14 +33,8 @@ function AttendanceHistory({studentId,range}:{studentId:string;range:ReportRange
 }
 
 export function AttendanceHistoryButton({studentId,studentName,range}:{studentId:string;studentName:string;range:ReportRange}){
-  const id=useId();
-  const trigger=useRef<HTMLButtonElement>(null);
-  const [open,setOpen]=useState(false);
-  return <>
-    <AdminButton ref={trigger} aria-label={'Attendance history for '+studentName} onClick={()=>setOpen(true)}><Text wrap="nowrap">History</Text></AdminButton>
-    {open&&<AdminDialog id={id} title={studentName} description={'Attendance history · '+displayDayRange(range.from,range.to)+' (Central)'}
-      fixedHeader closeButtonLabel="Close" onDismiss={()=>setOpen(false)} restoreFocus={()=>trigger.current}>
-      <AttendanceHistory studentId={studentId} range={range}/>
-    </AdminDialog>}
-  </>;
+  return <AdminHistoryButton compact label={'Attendance history for '+studentName} title={studentName}
+    description={'Attendance history · '+displayDayRange(range.from,range.to)+' (Central)'}>
+    <AttendanceHistory studentId={studentId} range={range}/>
+  </AdminHistoryButton>;
 }

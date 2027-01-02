@@ -3,18 +3,12 @@ import {rosterPage} from './roster-fixture';
 import { expect, test, type Locator } from '@playwright/test';
 
 const avery={id:'avery',studentName:'Avery Example',firstName:'Avery',lastName:'Example',externalId:'0007401',preferredName:null,graduationYear:2028,active:true,completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
-async function expectActionsAligned(table:Locator){
+async function expectActionsHeader(table:Locator){
   await expectCenteredTableRows(table);
   const header=table.getByRole('columnheader',{name:'Actions',exact:true});
   await expect(header).toBeVisible();
-  const textRight=await header.evaluate(el=>{
-    const range=document.createRange();range.selectNodeContents(el);
-    return range.getBoundingClientRect().right;
-  });
-  const action=table.getByRole('button',{name:/Attendance history for/}).first();
-  await expect(action).toBeVisible();
-  const box=(await action.boundingBox())!;
-  expect(Math.abs(textRight-box.x-box.width)).toBeLessThanOrEqual(1);
+  await expect(header).toHaveText('');
+  await expect(table.getByRole('button',{name:/Attendance history for/}).first()).toBeVisible();
 }
 const sage={id:'sage',studentName:'Sage Example',firstName:'Sage',lastName:'Example',externalId:'0007402',preferredName:null,graduationYear:2029,active:true,completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0};
 
@@ -255,7 +249,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   expect(Math.abs(firstBadge.x-dateBounds.x)).toBeLessThanOrEqual(1);
   if(width>=900){
     const table=latest.getByRole('table');
-    await expectActionsAligned(table);
+    await expectActionsHeader(table);
     await expect(table.getByRole('button',{name:'Sort by Hours descending'})).toBeVisible();
     await expect(table.getByRole('columnheader',{name:'Scale: 0–2.50 h'})).toBeVisible();
     const bars=table.locator('[data-slot="relative-value-bar"]');

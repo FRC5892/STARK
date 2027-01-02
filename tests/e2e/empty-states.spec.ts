@@ -31,8 +31,7 @@ test('empty Admin lists and histories expose an empty state but no review action
   await expect(page.getByRole('region',{name:'Enrollment reviews'}).locator('[data-admin-empty]')).toBeVisible();
   await pendingTabs.getByRole('radio',{name:'Attendance',exact:true}).click();
   await expect(page.getByRole('region',{name:'Scans not recorded'})).toHaveCount(0);
-  await page.getByRole('button',{name:'Review actions menu',exact:true}).click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
+  await page.getByRole('button',{name:'Review history',exact:true}).click();
   await expect(page.getByRole('dialog').locator('[data-admin-empty]')).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-review-audit.png'});
   await show('admins','empty-users');

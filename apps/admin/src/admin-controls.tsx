@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useRef, useState, type ChangeEvent, type ComponentProps, type ReactNode } from 'react';
-import { Badge, Box, Button, Card, Checkbox, DataList, DropdownMenu, Flex, Grid, Heading, IconButton, SegmentedControl, Spinner, Switch, Table, Text, useThemeContext } from '@radix-ui/themes';
+import { Badge, Box, Button, Card, Checkbox, DataList, Flex, Grid, Heading, IconButton, SegmentedControl, Spinner, Switch, Table, Text, useThemeContext } from '@radix-ui/themes';
 
 import { useMediaQuery } from './use-media-query.js';
 import { adminFailure } from './admin-api.js';
@@ -94,6 +94,7 @@ const availabilityLabels={active:'Active',disabled:'Disabled'} as const;
 const statusBadgeProps={
   active:{label:availabilityLabels.active,color:'jade',variant:'soft'},
   inactive:{label:'Inactive',color:'gray',variant:'outline'},
+  incomplete:{label:'Details missing',color:'amber',variant:'soft',highContrast:true},
   disabled:{label:availabilityLabels.disabled,color:'gray',variant:'outline'},
   pending:{label:'Pending',color:'amber',variant:'soft',title:'Awaiting first sign-in'},
   revoked:{label:'Revoked',color:'red',variant:'outline'},
@@ -169,42 +170,17 @@ export function AdminAddButton({children,busy=false,onClick,...props}:ComponentP
   // Keep the trigger focusable while a confirmed write refreshes the list.
   return <AdminPrimaryButton {...props} size={size} aria-disabled={busy||undefined} onClick={event=>{if(!busy)onClick?.(event);}}><AdminPlusIcon/>{children}</AdminPrimaryButton>;
 }
-export function AdminHistoryIcon(){
+function AdminHistoryIcon(){
   return <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M1.75 7.5a6.25 6.25 0 1 1 1.5 4.6M1.75 3.5v4h4M8 5v3.25l2 1.25"/></svg>;
 }
 
-// Icons accompany visible labels; the stock Radix item handles spacing, focus and hover.
-export function AdminOperationItem({icon,children,...props}:ComponentProps<typeof DropdownMenu.Item>&{icon:'import'|'export'|'history'}) {
-  return <DropdownMenu.Item {...props}>
-    {icon==='history'?<AdminHistoryIcon/>:<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M2.5 10v3.5h11V10"/>
-        {icon==='import'?<path d="M8 2.5V10m-3-3 3 3 3-3"/>:<path d="M8 10V2.5m-3 3 3-3 3 3"/>}
-    </svg>}
-    {children}
-  </DropdownMenu.Item>;
+// Direct History actions share one accessible, stock Radix icon button.
+export function AdminHistoryIconButton({label,open,...props}:{label:string;open:boolean}&Omit<ComponentProps<typeof IconButton>,'children'|'aria-label'|'title'|'aria-haspopup'|'aria-expanded'>){
+  return <AdminIconButton {...props} aria-label={label} title={label} aria-haspopup="dialog" aria-expanded={open}><AdminHistoryIcon/></AdminIconButton>;
 }
 
-export function AdminOperationsMenu({label,children,triggerRef,onCloseAutoFocus}:{label:string;children:ReactNode;triggerRef?:ComponentProps<typeof IconButton>['ref'];onCloseAutoFocus?:ComponentProps<typeof DropdownMenu.Content>['onCloseAutoFocus']}) {
-  const size=useTabActionSize();
-  return <DropdownMenu.Root>
-    <DropdownMenu.Trigger>
-      <AdminIconButton ref={triggerRef} aria-label={label} size={size}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
-          <circle cx="8" cy="3" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="8" cy="13" r="1.5"/>
-        </svg>
-      </AdminIconButton>
-    </DropdownMenu.Trigger>
-    <DropdownMenu.Content align="end" size="2" variant="soft" color="gray" onCloseAutoFocus={onCloseAutoFocus}>
-      <Flex direction="column" gap="2">
-        {children}
-      </Flex>
-    </DropdownMenu.Content>
-  </DropdownMenu.Root>;
-}
-
-// Text can flow alongside and below the operations button. Contain the
+// Text can flow alongside and below the trailing button. Contain the
 // float so cards, table rows and forms always keep their full width.
 export function AdminMenuFlow({label,menu,children}:{label:string;menu:ReactNode;children:ReactNode}) {
   return <div className={"admin-menu-flow"+(menu?" admin-menu-has-button":"")} role="group" aria-label={label}>
@@ -353,9 +329,9 @@ export function AdminSortColumnHeader<T extends string>({label,sort,ascending,de
   </Table.ColumnHeaderCell>;
 }
 
-// Right-align the shared Actions header with the end-aligned controls.
+// Leave action columns visually unlabeled while keeping their accessible name.
 export function AdminActionsColumnHeader() {
-  return <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Actions</Text></Table.ColumnHeaderCell>;
+  return <Table.ColumnHeaderCell justify="end" aria-label="Actions"/>;
 }
 
 // All table rows (header and body) center their cell content vertically.

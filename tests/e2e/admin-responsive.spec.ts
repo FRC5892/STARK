@@ -122,9 +122,9 @@ for(const colorScheme of ['light','dark'] as const) {
         await expect(pendingRow.getByText('Pending',{exact:true})).toHaveAttribute('title','Awaiting first sign-in');
         expect(await pendingRow.evaluate(el=>el.scrollWidth)).toBeLessThanOrEqual((await pendingRow.boundingBox())!.width+1);
       }else{
-        await expect(accounts.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Account','Role','Status','Actions']);
+        await expect(accounts.getByRole('row').nth(1).getByRole('columnheader')).toHaveText(['Account','Role','Status','']);
+        await expect(accounts.getByRole('columnheader',{name:'Actions',exact:true})).toBeVisible();
         for(const label of [
-          accounts.getByRole('columnheader',{name:'Actions'}),
           ownRow.getByRole('cell',{name:'System Admin',exact:true}),
           ownRow.getByRole('button',{name:'Edit '+admin.email}),
         ]){

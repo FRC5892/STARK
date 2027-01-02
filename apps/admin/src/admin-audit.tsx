@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Flex, Separator, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { AdminButton, AdminIconButton, AdminHistoryIcon, useTabActionSize, AdminLoading, AdminEmptyState, AdminError, AdminOperationItem, AdminOperationsMenu, AdminRetryError } from './admin-controls.js';
+import { AdminButton, AdminHistoryIconButton, useTabActionSize, AdminLoading, AdminEmptyState, AdminError, AdminRetryError } from './admin-controls.js';
 import { AdminDialog } from './admin-dialog.js';
 
 export const auditKeys={kiosk:['admin','kiosk-audit'],security:['admin','security-audit']} as const;
@@ -70,23 +70,16 @@ function AuditEntries<T extends {id:string}>({kind,read,renderEntry}:Props<T>){
   </section></Flex>;
 }
 
-export function AdminHistoryMenu({label,title,description,disabled,children,actions,menuRef,direct=false}:{
-  label:string;title:string;description?:string;disabled?:boolean;children:ReactNode;actions?:ReactNode;menuRef?:RefObject<HTMLButtonElement|null>;direct?:boolean;
+export function AdminHistoryButton({label,title,description,disabled,children,triggerRef,compact=false}:{
+  label?:string;title:string;description?:string;disabled?:boolean;children:ReactNode;triggerRef?:RefObject<HTMLButtonElement|null>;compact?:boolean;
 }){
   const id=useId();
   const size=useTabActionSize();
   const internalTrigger=useRef<HTMLButtonElement>(null);
-  const trigger=menuRef??internalTrigger;
-  const opening=useRef(false);
+  const trigger=triggerRef??internalTrigger;
   const [open,setOpen]=useState(false);
   return <>
-    {direct?<AdminIconButton ref={trigger} aria-label={title} title={title} size={size} disabled={disabled}
-      aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><AdminHistoryIcon/></AdminIconButton>:<AdminOperationsMenu label={label} triggerRef={trigger} onCloseAutoFocus={event=>{
-      if(opening.current){event.preventDefault();opening.current=false;}
-    }}>
-      {actions}
-      <AdminOperationItem icon="history" disabled={disabled} onSelect={()=>{opening.current=true;setOpen(true);}}>History</AdminOperationItem>
-    </AdminOperationsMenu>}
+    <AdminHistoryIconButton ref={trigger} label={label??title} size={compact?'2':size} disabled={disabled} open={open} onClick={()=>setOpen(true)}/>
     {open&&<AdminDialog id={id} title={title} description={description} fixedHeader
       closeButtonLabel="Close"
       onDismiss={()=>setOpen(false)} restoreFocus={()=>trigger.current}>
@@ -98,7 +91,7 @@ export function AdminHistoryMenu({label,title,description,disabled,children,acti
 export function AdminAudit<T extends {id:string}>(props:Props<T>){
   const kiosk=props.kind==='kiosk';
   const title=kiosk?'Kiosk history':'User history';
-  return <AdminHistoryMenu direct label={title} title={title}>
+  return <AdminHistoryButton title={title}>
     <AuditEntries {...props}/>
-  </AdminHistoryMenu>;
+  </AdminHistoryButton>;
 }

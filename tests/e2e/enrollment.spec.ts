@@ -339,12 +339,11 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(reviews.locator('[data-admin-empty]')).toBeVisible();
   await expect(pending).toHaveAccessibleName('Pending 2');
   await expect(pendingTabs.getByRole('radio',{name:'Enrollment',exact:true})).toBeChecked();
-  const audit=reviews.getByRole('button',{name:'Enrollment review actions menu',exact:true});
+  const audit=reviews.getByRole('button',{name:'Enrollment history',exact:true});
   await expect(audit).toHaveAttribute('aria-expanded','false');
   await expect(audit).toBeFocused();
 
   await audit.click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
   const historyDialog=page.getByRole('dialog',{name:'Enrollment history'});
   const history=historyDialog.getByRole('region',{name:'Enrollment history entries'});
   await expect(history.getByRole('listitem')).toHaveCount(1);
