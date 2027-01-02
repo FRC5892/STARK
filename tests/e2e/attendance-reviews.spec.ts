@@ -53,8 +53,16 @@ for(const width of [320,1100]){
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
     await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
     if(width===1100){
-      await expectCenteredTableRows(notRecorded.getByRole('table'));
-      await expectCenteredTableRows(pendingSection.getByRole('table'));
+      const scansTable=notRecorded.getByRole('table');
+      const pendingTable=pendingSection.getByRole('table');
+      await expectCenteredTableRows(scansTable);
+      await expectCenteredTableRows(pendingTable);
+      await expect(scansTable.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
+      await expect(scansTable.getByRole('columnheader',{name:'Scans not recorded · 2'})).toHaveAttribute('colspan','5');
+      await expect(scansTable.getByText(/Last 14 days/)).toBeVisible();
+      await expect(pendingTable.getByRole('heading',{name:'Pending reviews · 3'})).toBeVisible();
+      await expect(pendingTable.getByRole('columnheader',{name:'Pending reviews · 3'})).toHaveAttribute('colspan','6');
+      await expect(pendingTable.getByRole('button',{name:'Review actions menu'})).toBeVisible();
       const textStart=async(locator:import('@playwright/test').Locator)=>locator.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft));
       const [heading,studentHeader,studentRow]=await Promise.all([
         textStart(notRecorded.getByRole('heading')),
@@ -110,6 +118,7 @@ for(const width of [320,1100]){
     await name.click();
     await expect(checkbox).toBeChecked();
     if(width===1100) {
+      await expect(pendingSection.getByRole('table').getByRole('button',{name:'Approve selected'})).toBeVisible();
       await expect(page.getByRole('checkbox',{name:'Select all on this page'})).toHaveAttribute('aria-checked','mixed');
       await page.getByRole('checkbox',{name:'Select all on this page'}).click();
     } else await page.getByRole('checkbox',{name:'Select Robin Example'}).check();

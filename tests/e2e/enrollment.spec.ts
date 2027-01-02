@@ -175,6 +175,7 @@ test('closed enrollment with pending review stays visible and history opens in a
     }).toBe(true);
   };
   await expectReviewHeadingSpacing(reviews.getByRole('list',{name:'Enrollment submissions'}));
+  await expect(sessions.getByRole('heading',{name:'Sessions',exact:true})).toHaveCount(1);
   await expect(sessions).toContainText('Another roster');
   await expect(sessions).toContainText('4 enrolled');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -186,11 +187,19 @@ test('closed enrollment with pending review stays visible and history opens in a
   // Both page sections use the same card/table breakpoints as the other Admin lists.
   await page.setViewportSize({width:951,height:844});
   await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
-  await expect(management.getByRole('table',{name:'Sessions',exact:true})).toBeVisible();
+  const sessionTable=management.getByRole('table',{name:'Sessions',exact:true});
+  await expect(sessionTable).toBeVisible();
+  await expect(sessions.getByRole('heading',{name:'Sessions',exact:true})).toHaveCount(1);
+  await expect(sessionTable.getByRole('heading',{name:'Sessions',exact:true})).toBeVisible();
+  await expect(sessionTable.getByRole('columnheader',{name:'Sessions',exact:true})).toHaveAttribute('colspan','5');
+  await expect(sessionTable.getByRole('columnheader',{name:'Name',exact:true})).toBeVisible();
   await expect(management.getByRole('table',{name:'Enrollment submissions'})).toBeVisible();
   await expectCenteredTableRows(management.getByRole('table',{name:'Enrollment submissions'}));
   await expectCenteredTableRows(management.getByRole('table',{name:'Sessions',exact:true}));
-  await expectReviewHeadingSpacing(management.getByRole('table',{name:'Enrollment submissions'}));
+  const reviewTable=management.getByRole('table',{name:'Enrollment submissions'});
+  await expect(reviewTable.getByRole('heading',{name:'Needs review'})).toBeVisible();
+  await expect(reviewTable.getByRole('columnheader',{name:'Needs review'})).toHaveAttribute('colspan','4');
+  await expect(reviews.getByRole('heading',{name:'Needs review'})).toHaveCount(1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment page wide.png',animations:'disabled'});
   await page.setViewportSize({width:1280,height:844});

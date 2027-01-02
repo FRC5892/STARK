@@ -1,7 +1,7 @@
 import { Card, Checkbox, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
-import { useState } from 'react';
+import { useState,type ReactNode } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminPageSection, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, useWideRecords } from './admin-controls.js';
+import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminPageSection, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminTableTitleRow, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, useWideRecords } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination } from './admin-audit.js';
 import { CentralTime, countLabel, displayReportDay } from './admin-format.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -85,13 +85,13 @@ function ReviewCard(props:RowProps) {
   </article></Card>;
 }
 
-function ReviewTable({entries,onSelectPage}:{
-  entries:RowProps[];onSelectPage:(checked:boolean)=>void;
+function ReviewTable({entries,onSelectPage,title,menu,selectionActions}:{
+  entries:RowProps[];onSelectPage:(checked:boolean)=>void;title:string;menu:ReactNode;selectionActions:ReactNode;
 }) {
   const picked=entries.filter(entry=>entry.selected).length;
   const checked=picked===entries.length?true:picked===0?false:'indeterminate';
   return <AdminDataTable caption="Pending reviews">
-    <Table.Header><AdminTableRow>
+    <Table.Header><AdminTableTitleRow title={title} columns={6} menu={menu} actions={selectionActions}/><AdminTableRow>
       <AdminLeadingColumnHeader><Flex asChild align="center" gap="2">
         <label>
           <Checkbox aria-label="Select all on this page" checked={checked} onCheckedChange={value=>onSelectPage(value===true)}/>
@@ -187,21 +187,24 @@ export function AttendanceReviews() {
     onSelection:()=>toggle(row.id),
     onReview:()=>choose('individual',[row]),onDismiss:()=>choose('stray_scan',[row]),
   }));
+  const title='Pending reviews'+(list.isPending||list.error?'':' · '+rows.length+(page>1||list.pageInfo?.hasNextPage?' on this page':''));
+  const table=wide&&!list.isPending&&!list.error&&rows.length>0;
+  const menu=<AdminHistoryMenu label="Review actions menu" title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryMenu>;
+  const selectionActions=chosen.length>0&&<Flex align="center" justify="between" gap="2" wrap="wrap">
+    <Text size="2" weight="regular">{chosen.length} selected</Text>
+    <Flex gap="2" wrap="wrap">
+      <AdminButton size="2" onClick={()=>clearSelection()}>Clear selection</AdminButton>
+      <AdminPrimaryButton size="2" onClick={()=>choose('bulk',chosen)}>Approve selected</AdminPrimaryButton>
+    </Flex>
+  </Flex>;
   return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reviews" data-reload-busy={busy} data-reload-dirty={draft!==null}>
-    <AdminPageSection label="Pending reviews" title={'Pending reviews'+(list.isPending||list.error?'':' · '+rows.length+(page>1||list.pageInfo?.hasNextPage?' on this page':''))}
-      menu={<AdminHistoryMenu label="Review actions menu" title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryMenu>}>
+    <AdminPageSection label="Pending reviews" title={table?undefined:title} menu={table?undefined:menu}>
       {list.isPending&&!list.error?<AdminLoading page>Loading reviews…</AdminLoading>:
         list.error?<AdminError page>Could not load reviews. Try reloading the app.</AdminError>:
         rows.length===0?<AdminEmptyState page>No missed checkouts to review</AdminEmptyState>:null}
-      {chosen.length>0&&<Card size="1"><Flex align="center" justify="between" gap="2" wrap="wrap">
-        <Text size="2">{chosen.length} selected</Text>
-        <Flex gap="2" wrap="wrap">
-          <AdminButton size="2" onClick={()=>clearSelection()}>Clear selection</AdminButton>
-          <AdminPrimaryButton size="2" onClick={()=>choose('bulk',chosen)}>Approve selected</AdminPrimaryButton>
-        </Flex>
-      </Flex></Card>}
+      {!table&&selectionActions&&<Card size="1">{selectionActions}</Card>}
       {!draft&&error&&<AdminError page>{error}</AdminError>}
-      {!list.isPending&&!list.error&&rows.length>0&&(wide?<ReviewTable entries={entries} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
+      {!list.isPending&&!list.error&&rows.length>0&&(table?<ReviewTable entries={entries} title={title} menu={menu} selectionActions={selectionActions} onSelectPage={checked=>checked?select(rows.map(row=>row.id)):clearSelection()}/>:
               entries.map(props=><ReviewCard key={props.row.id} {...props}/>))}
       <HistoryPagination page={page} busy={list.isFetching} hasNext={list.pageInfo?.hasNextPage}
         onPage={next=>{setPage(next);clearSelection();}}/>

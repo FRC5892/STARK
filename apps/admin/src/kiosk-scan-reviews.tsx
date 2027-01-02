@@ -1,6 +1,6 @@
 import { Flex, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
-import { AdminBadge, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminLoading, AdminPageSection, AdminRecordCard, AdminRecordList, AdminRetryError, AdminTableRow, useWideRecords } from './admin-controls.js';
+import { AdminBadge, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminLoading, AdminPageSection, AdminRecordCard, AdminRecordList, AdminRetryError, AdminTableRow, AdminTableTitleRow, useWideRecords } from './admin-controls.js';
 import { HistoryPagination } from './admin-audit.js';
 import { useKioskScanReviewPage } from './data-provider.js';
 import { CentralTime } from './admin-format.js';
@@ -45,10 +45,11 @@ export function KioskScanReviews() {
   if(list.isPending&&!list.error)return <AdminLoading page>Loading scans…</AdminLoading>;
   if(list.error)return <AdminRetryError page onRetry={()=>void list.refetch()}>Could not load scans</AdminRetryError>;
   if(!rows.length&&page===1)return null;
-  return <AdminPageSection label="Scans not recorded" title={'Scans not recorded · '+total} followsSection
-    description={<>Last {days} days. These scans earned no hours. For today’s scans, ask the student to scan again.</>}>
+  const title='Scans not recorded · '+total;
+  const description=<>Last {days} days. These scans earned no hours. For today’s scans, ask the student to scan again.</>;
+  return <AdminPageSection label="Scans not recorded" title={wide?undefined:title} followsSection description={wide?undefined:description}>
     {wide?<AdminDataTable caption="Scans not recorded">
-      <Table.Header><AdminTableRow>
+      <Table.Header><AdminTableTitleRow title={title} columns={5} description={description}/><AdminTableRow>
         <AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader>
         <Table.ColumnHeaderCell>Scanned</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Kiosk</Table.ColumnHeaderCell>

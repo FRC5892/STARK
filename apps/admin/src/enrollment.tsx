@@ -4,7 +4,7 @@ import { Flex, Heading, Table, Text } from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminMenuFlow, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords } from './admin-controls.js';
+import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminMenuFlow, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTableTitleRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords } from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
 import {AdminHistoryMenu,HistoryPagination,AdminHistoryContent,AdminHistoryList,useAdminHistoryPage,type HistoryPage} from './admin-audit.js';
@@ -221,7 +221,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
       {!dialogOpen&&error&&<AdminError page>{error}</AdminError>}
       {list.isError&&<AdminRetryError page onRetry={()=>void list.refetch()}>Could not load enrollment</AdminRetryError>}
       {!data&&list.isPending&&<AdminLoading page>Loading enrollment…</AdminLoading>}
-      {data&&data.pending.length>0&&<AdminPageSection label="Enrollment reviews" title="Needs review">
+      {data&&data.pending.length>0&&<AdminPageSection label="Enrollment reviews" title={compact?'Needs review':undefined}>
       {compact?
             <AdminRecordList label="Enrollment submissions">
               {data.pending.map(item=><AdminRecordCard key={item.id}>
@@ -233,7 +233,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 </Flex>
               </AdminRecordCard>)}
             </AdminRecordList>:<AdminDataTable caption="Enrollment submissions">
-              <Table.Header><AdminTableRow><AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
+              <Table.Header><AdminTableTitleRow title="Needs review" columns={4}/><AdminTableRow><AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><AdminActionsColumnHeader/></AdminTableRow></Table.Header>
               <Table.Body>{data.pending.map(item=><AdminTableRow key={item.id}>
                 <AdminRowHeaderCell><AdminWrapText>{officialStudentName(item)}</AdminWrapText></AdminRowHeaderCell>
@@ -243,7 +243,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
               </AdminTableRow>)}</Table.Body>
             </AdminDataTable>}
       </AdminPageSection>}
-      {data&&<AdminPageSection label="Enrollment sessions" title="Sessions" followsSection={data.pending.length>0}>
+      {data&&<AdminPageSection label="Enrollment sessions" title={compact||data.sessions.length===0?'Sessions':undefined} followsSection={data.pending.length>0}>
           {data.sessions.length===0?<AdminEmptyState page>No enrollment sessions yet</AdminEmptyState>:compact?
             <AdminRecordList label="Sessions">
               {data.sessions.map(session=><AdminRecordCard key={session.id}>
@@ -256,7 +256,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 </Flex>
               </AdminRecordCard>)}
             </AdminRecordList>:<AdminDataTable caption="Sessions">
-              <Table.Header><AdminTableRow><AdminLeadingColumnHeader>Session</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+              <Table.Header><AdminTableTitleRow title="Sessions" columns={5}/><AdminTableRow><AdminLeadingColumnHeader>Name</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Enrolled</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Date</Table.ColumnHeaderCell>
                 <AdminActionsColumnHeader/></AdminTableRow></Table.Header>
               <Table.Body>{data.sessions.map(session=><AdminTableRow key={session.id}>
