@@ -311,12 +311,18 @@ export function AdminLeadingColumnHeader(props:ComponentProps<typeof Table.Colum
 export function AdminTableTitleRow({title,columns,description,menu,actions}:{title:string;columns:number;description?:ReactNode;menu?:ReactNode;actions?:ReactNode}) {
   const headingId=useId();
   const descriptionId=useId();
-  return <AdminTableRow><AdminLeadingColumnHeader colSpan={columns} scope="colgroup" aria-labelledby={headingId} aria-describedby={description?descriptionId:undefined}>
+  // Pad the title group independently of its optional menu. A subtitle adds
+  // content height, not a different outer inset; a one-line title plus its
+  // padding is the same height as the standard large menu button.
+  return <AdminTableRow><AdminLeadingColumnHeader colSpan={columns} py="2" scope="colgroup" aria-labelledby={headingId} aria-describedby={description?descriptionId:undefined}>
     <Flex direction="column" gap="1">
       <Flex align="center" justify="between" gap="2">
-        <Heading id={headingId} as="h3" size="4">{title}</Heading>{menu}
+        <Flex direction="column" gap="1" py="2" minWidth="0">
+          <Heading id={headingId} as="h3" size="4">{title}</Heading>
+          {description&&<Text as="p" id={descriptionId} size="2" color="gray" weight="regular">{description}</Text>}
+        </Flex>
+        {menu}
       </Flex>
-      {description&&<Text as="p" id={descriptionId} size="2" color="gray" weight="regular">{description}</Text>}
       {actions}
     </Flex>
   </AdminLeadingColumnHeader></AdminTableRow>;
