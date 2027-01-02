@@ -4,7 +4,7 @@ import { Badge, Card, Flex, SegmentedControl, Spinner, TabNav, Text } from '@rad
 import { useMediaQuery } from './use-media-query.js';
 import '@radix-ui/themes/styles.css';
 import { adminRoleLabels, type AdminRole } from './role-labels.js';
-import { AdminButton, AdminError, AdminCheckbox, AdminIconButton, AdminSectionNavigation, AdminWrapText } from './admin-controls.js';
+import { AdminButton, AdminError, AdminCheckbox, AdminIconButton, AdminPendingCountBadge, AdminSectionNavigation, AdminWrapText } from './admin-controls.js';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useQuery } from '@tanstack/react-query';
@@ -224,7 +224,7 @@ function AuthHome() {
         if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
         event.preventDefault();
         navigate(section);
-      }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <Badge ml="1" color="amber" size="1">{reviewCount.data}</Badge></>}</TabNav.Link>;
+      }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <AdminPendingCountBadge ml="1">{reviewCount.data}</AdminPendingCountBadge></>}</TabNav.Link>;
   }
   const reload=()=>setReloadMessage(reloadApp() ? '' : 'Wait for the current action to finish before reloading');
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';

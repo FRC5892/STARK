@@ -1,6 +1,6 @@
-import {Badge, Flex, SegmentedControl} from '@radix-ui/themes';
+import {Flex, SegmentedControl} from '@radix-ui/themes';
 import {useState} from 'react';
-import {AdminPageText,AdminSectionNavigation} from './admin-controls.js';
+import {AdminPageText,AdminPendingCountBadge,AdminSectionNavigation} from './admin-controls.js';
 import {StudentManagement} from './students.js';
 import {EnrollmentManagement, useOpenEnrollments} from './enrollment.js';
 
@@ -18,7 +18,7 @@ export function StudentWorkspace({accountId,view,navigate}:{
     <AdminSectionNavigation label="Students" value={view} onValueChange={value=>{if(value==='students'||value==='enrollment')navigate(value);}}>
       <SegmentedControl.Item value="students">Roster</SegmentedControl.Item>
       <SegmentedControl.Item value="enrollment" aria-label={pending?'Enrollment, '+pending+' pending '+(pending===1?'review':'reviews'):'Enrollment'}>
-        <Flex align="center" gap="1">Enrollment{pending>0&&<Badge color="amber" size="1">{pending}</Badge>}</Flex>
+        <Flex align="center" gap="1">Enrollment{pending>0&&<AdminPendingCountBadge>{pending}</AdminPendingCountBadge>}</Flex>
       </SegmentedControl.Item>
     </AdminSectionNavigation>
     {summary.isError&&<AdminPageText size="2" color="gray">Can’t check enrollment status</AdminPageText>}
