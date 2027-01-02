@@ -8,7 +8,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   const token='A'.repeat(43);
   const mentor={id:'synthetic-mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'};
   const session={id:'demo-session',name:'January synthetic roster',createdAt:now.toISOString(),
-    expiresAt:new Date(now.getTime()+24*3600000).toISOString(),closedAt:null};
+    expiresAt:new Date(now.getTime()+3*24*3600000).toISOString(),closedAt:null};
   let opened=false,submitted=false;
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
@@ -16,7 +16,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await page.route('**/api/v1/admin/students/search',r=>r.fulfill({json:{students:[],total:0,matched:0,hasMore:false}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>{
     if(r.request().method()==='POST'){
-      expect(r.request().postDataJSON()).toEqual({name:session.name,expiresInHours:24});
+      expect(r.request().postDataJSON()).toEqual({name:session.name,expiresInHours:72});
       opened=true;
       return r.fulfill({status:201,json:{session,token}});
     }
@@ -45,8 +45,23 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   await expectStandardFields(addDialog,2);
   await expectLargeActions(addDialog);
   await expectEvenControlRows(addDialog,2);
+  const duration=addDialog.getByRole('spinbutton',{name:'Link valid for (days)'});
+  await expect(duration).toHaveValue('1');
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment add session.png',animations:'disabled'});
   await page.getByLabel('Session name').fill(session.name);
+  for(const value of ['0','8','1.5']){
+    await duration.fill(value);
+    expect(await duration.evaluate((el:HTMLInputElement)=>el.checkValidity())).toBe(false);
+  }
+  await duration.fill('3');
+  if(process.env.STARK_PREVIEW_DIR){
+    await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment add session three days.png',animations:'disabled'});
+    await page.setViewportSize({width:1100,height:844});
+    await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+    await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment add session wide.png',animations:'disabled'});
+    await page.setViewportSize({width:390,height:844});
+    await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  }
   await page.getByRole('button',{name:'Open session'}).click();
   const sharing=page.getByRole('dialog',{name:'Share enrollment'});
   const img=sharing.getByRole('img',{name:'Enrollment QR code'});

@@ -42,15 +42,26 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
   const publicCall=(path,body)=>call('/enrollment'+path,{body});
   const drafts=[{externalId:ids[0],firstName:'First',lastName:'Synthetic',preferredName:null,graduationYear:2030},
     {externalId:ids[1],firstName:'Casey',lastName:'Fixture',preferredName:'C',graduationYear:2029}];
-  let sessionId,reuseSessionId;
+  let sessionId,reuseSessionId,maxSessionId;
   try{
     assert.equal((await call('/admin/enrollment/sessions')).status,401);
     assert.equal((await call('/admin/enrollment/sessions/open')).status,401);
     const pendingBaseline=(await admin('/sessions/open')).value.pendingReviewCount;
     assert.equal((await call('/admin/enrollment/sessions',{mentor:true,body:{name:'Wrong origin',expiresInHours:24},requestOrigin:'https://wrong.test'})).status,403);
-    const create=await admin('/sessions',{name:'Synthetic January',expiresInHours:24});
+    for(const hours of [0,169,24.5])assert.equal((await admin('/sessions',{name:'Invalid duration',expiresInHours:hours})).status,400);
+    const maxStart=Date.now();
+    const maximum=await admin('/sessions',{name:'Synthetic maximum duration',expiresInHours:168});
+    assert.equal(maximum.status,201,JSON.stringify(maximum.value));
+    maxSessionId=maximum.value.session.id;
+    assert.ok(Date.parse(maximum.value.session.expiresAt)>=maxStart+168*3600000);
+    assert.ok(Date.parse(maximum.value.session.expiresAt)<=Date.now()+168*3600000);
+    assert.equal((await admin('/sessions/'+maxSessionId+'/close',{})).status,200);
+    const createStart=Date.now();
+    const create=await admin('/sessions',{name:'Synthetic January',expiresInHours:72});
     assert.equal(create.status,201,JSON.stringify(create.value));
     sessionId=create.value.session.id;
+    assert.ok(Date.parse(create.value.session.expiresAt)>=createStart+72*3600000);
+    assert.ok(Date.parse(create.value.session.expiresAt)<=Date.now()+72*3600000);
     const token=create.value.token;
     assert.match(token,/^[A-Za-z0-9_-]{43}$/);
     const list=await admin('/sessions');
@@ -64,6 +75,8 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     assert.equal(open.value.pendingReviewCount,pendingBaseline);
     await db.orm.public.EnrollmentSession.where({id:sessionId}).updateFirst({expiresAt:new Date(Date.now()-60_000)});
     assert.ok(!(await admin('/sessions/open')).value.sessions.some(s=>s.id===sessionId));
+    assert.equal((await publicCall('/session',{token})).status,404);
+    assert.equal((await admin('/sessions/'+sessionId+'/replace-link',{})).status,404);
     await db.orm.public.EnrollmentSession.where({id:sessionId}).updateFirst({expiresAt:new Date(create.value.session.expiresAt)});
     assert.deepEqual((await publicCall('/session',{token})).value,{name:'Synthetic January',expiresAt:create.value.session.expiresAt});
     assert.equal((await publicCall('/session',{token:'z'.repeat(43)})).status,404);
@@ -103,7 +116,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
     const replace=await admin('/sessions/'+sessionId+'/replace-link',{});
     assert.equal(replace.status,200);
     assert.equal((await publicCall('/session',{token})).status,404);
-    assert.equal((await publicCall('/session',{token:replace.value.token})).status,200);
+    assert.deepEqual((await publicCall('/session',{token:replace.value.token})).value,{name:'Synthetic January',expiresAt:create.value.session.expiresAt});
     assert.equal((await admin('/sessions/'+sessionId+'/close',{})).status,200);
     assert.ok(!(await admin('/sessions/open')).value.sessions.some(s=>s.id===sessionId));
     assert.equal((await admin('/sessions/open')).value.pendingReviewCount,pendingBaseline+2,'Reviews remain visible after closure');
@@ -185,7 +198,7 @@ test('temporary enrollment preserves provisional identity, avoids disclosure, an
   }finally{
     await new Promise(resolve=>server.close(resolve));
     try{
-      for(const id of [sessionId,reuseSessionId].filter(Boolean)){
+      for(const id of [sessionId,reuseSessionId,maxSessionId].filter(Boolean)){
         await db.orm.public.EnrollmentSubmission.where({sessionId:id}).deleteAll();
         await db.orm.public.EnrollmentSession.where({id}).deleteFirst();
       }

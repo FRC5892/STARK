@@ -1,4 +1,4 @@
-import {potentialIdReuse,similarStudentName} from '@stark/shared';
+import {maxEnrollmentSessionDays,potentialIdReuse,similarStudentName} from '@stark/shared';
 import { historyPage, historyPageSize, pageResult } from './history-pagination.js';
 import express from 'express';
 import {createHash,randomBytes} from 'node:crypto';
@@ -19,7 +19,8 @@ const details=z.strictObject({
   graduationYear:z.number().int().min(1900).max(2200),
 });
 const submit=details.extend({token,requestId:id});
-const sessionInput=z.strictObject({name,expiresInHours:z.number().int().min(1).max(24)});
+// Preserve the existing hours-based request for already-open Admin clients.
+const sessionInput=z.strictObject({name,expiresInHours:z.number().int().min(1).max(maxEnrollmentSessionDays*24)});
 const maximumSubmissionsPerSession=250;
 const approve=details.extend({externalId,decision:z.literal('approve'),
   expectedStudentId:id.nullable(),expectedUpdatedAt:z.iso.datetime().nullable()});

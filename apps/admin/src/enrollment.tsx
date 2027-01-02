@@ -11,8 +11,10 @@ import {AdminHistoryMenu,HistoryPagination,AdminHistoryContent,AdminHistoryList,
 import {FormGraduationYearField} from '../../../packages/shared/ui/radix-form.js';
 import {studentsResource} from './data-provider.js';
 import {officialStudentName,potentialIdReuse,similarStudentName} from '../../../packages/shared/src/student-identity.js';
+import {maxEnrollmentSessionDays} from '../../../packages/shared/src/enrollment-session.js';
 
 const base='/api/v1/admin/enrollment';
+const defaultDurationDays='1';
 type Session={id:string;name:string;createdAt:string;expiresAt:string;closedAt:string|null};
 type SessionWithCount=Session&{enrolledCount:number};
 type OpenSession=Pick<SessionWithCount,'id'|'name'|'expiresAt'|'enrolledCount'>;
@@ -128,7 +130,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   });
   const data=list.data;
   const [adding,setAdding]=useState(false);
-  const [name,setName]=useState(''),[hours,setHours]=useState('24');
+  const [name,setName]=useState(''),[days,setDays]=useState(defaultDurationDays);
   const [sharing,setSharing]=useState<Session|null>(null);
   const [selected,setSelected]=useState<Submission|null>(null);
   const addTrigger=useRef<HTMLButtonElement>(null);
@@ -148,19 +150,19 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   }
   function startAdd(){
     if(!canLeaveDraft())return false;
-    dialogTrigger.current=addTrigger.current;setName('');setHours('24');setError('');setAdding(true);
+    dialogTrigger.current=addTrigger.current;setName('');setDays(defaultDurationDays);setError('');setAdding(true);
   }
   function dismiss(){
     if(busy)return;
     // Sharing is read-only; dismissing it is intentional. Guard editable drafts.
     if(!sharing&&!canLeaveDraft())return;
-    setAdding(false);setSelected(null);setSharing(null);setName('');setHours('24');setError('');
+    setAdding(false);setSelected(null);setSharing(null);setName('');setDays(defaultDurationDays);setError('');
   }
   function openSession(e:FormEvent){
     e.preventDefault();
     run(async()=>{
-      const result=await request<{session:Session;token:string}>('/sessions',{name:name.trim(),expiresInHours:Number(hours)});
-      setTokens(t=>({...t,[result.session.id]:result.token}));setName('');setHours('24');setAdding(false);setSharing(result.session);
+      const result=await request<{session:Session;token:string}>('/sessions',{name:name.trim(),expiresInHours:Number(days)*24});
+      setTokens(t=>({...t,[result.session.id]:result.token}));setName('');setDays(defaultDurationDays);setAdding(false);setSharing(result.session);
       await refresh();
     });
   }
@@ -212,7 +214,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   const reviewAction=(item:Submission)=><AdminButton size="2" disabled={busy} onClick={()=>startReview(item)}>Review</AdminButton>;
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
   const dialogOpen=adding||!!selected||!!shareUrl;
-  return <AdminTabPage title="Enrollment" aria-label="Enrollment management" data-reload-busy={busy} data-reload-dirty={(adding&&(!!name||hours!=='24'))||!!sharing||!!confirmation}>
+  return <AdminTabPage title="Enrollment" aria-label="Enrollment management" data-reload-busy={busy} data-reload-dirty={(adding&&(!!name||days!==defaultDurationDays))||!!sharing||!!confirmation}>
       <AdminMenuFlow label="Enrollment actions" menu={<AdminHistoryMenu title="Enrollment history" label="Enrollment actions menu" disabled={busy} menuRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>
           <EnrollmentHistory/>
         </AdminHistoryMenu>}>
@@ -269,10 +271,10 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
       {dialogOpen&&<AdminDialog id="enrollment-dialog" formLayout={adding||!!selected}
         title={adding?'Add session':selected?'Review enrollment':'Share enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
         {adding?<AdminEvenControlForm onSubmit={openSession}
-          data-reload-dirty={!!name||hours!=='24'} data-reload-busy={busy}
+          data-reload-dirty={!!name||days!==defaultDurationDays} data-reload-busy={busy}
           actions={<AdminSubmitActions cancelDisabled={busy} onCancel={dismiss} submitDisabled={busy}>{busy?'Opening…':'Open session'}</AdminSubmitActions>}>
           <AdminTextField label="Session name" placeholder="January roster" maxLength={100} required value={name} disabled={busy} onChange={e=>setName(e.target.value)}/>
-          <AdminTextField label="Link valid for (hours)" type="number" min={1} max={24} step={1} required value={hours} disabled={busy} onChange={e=>setHours(e.target.value)}/>
+          <AdminTextField label="Link valid for (days)" type="number" min={1} max={maxEnrollmentSessionDays} step={1} required value={days} disabled={busy} onChange={e=>setDays(e.target.value)}/>
         </AdminEvenControlForm>:selected?<ReviewFields key={selected.id} item={selected} busy={busy} onApprove={d=>decide(selected,d)}
           onReject={()=>decide(selected,null)} onBack={dismiss}/>:
           shareUrl&&sharing?<ShareEnrollment url={shareUrl} name={sharing.name} onBack={dismiss}/>:null}
