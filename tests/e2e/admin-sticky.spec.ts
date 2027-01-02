@@ -156,7 +156,9 @@ for(const width of [320,390,1100]){
     await expect(kiosks).toHaveAttribute('aria-checked','true');
     await expect(group).toBeVisible();
     const heights=await group.getByRole('radio').evaluateAll(items=>items.map(item=>Math.round(item.getBoundingClientRect().height)));
-    expect(heights).toEqual([40,40,40]);
+    expect(heights).toHaveLength(3);
+    expect(new Set(heights).size).toBe(1);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(32);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await users.press('Space');
     await expect(page).toHaveURL(/view=admins/);

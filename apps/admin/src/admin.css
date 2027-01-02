@@ -6,6 +6,22 @@
   margin: 0 auto;
 }
 
+/* Use Radix's built-in desktop scale for every component, including portals.
+   Align only the native shell spacing and title with the same scale. */
+.admin-shell[data-scaling="90%"] {
+  max-width:1440px;
+  --stark-gutter:var(--space-5);
+  --stark-space-1:var(--space-1);
+  --stark-space-2:var(--space-2);
+  --stark-space-3:var(--space-3);
+  --stark-space-4:var(--space-4);
+  --stark-space-6:var(--space-5);
+  --stark-space-8:var(--space-6);
+  --admin-tab-leading-gap:var(--space-4);
+  --admin-tab-gap:var(--space-5);
+}
+.admin-shell[data-scaling="90%"] .stark-page-title {font-size:calc(2.25rem * var(--scaling));}
+
 .admin-shell .admin-heading {
   align-items:center;
   gap:var(--stark-space-2);
@@ -162,6 +178,9 @@ body:has([role="dialog"][data-state="open"]) .admin-notification-slot { visibili
    size dialog regions. Radix still owns each control's appearance. */
 .admin-section-navigation-control { width:100%; }
 .admin-data-badge { max-width:100%; }
+/* Column labels are ordinary words, not identifiers. Let multiword labels
+   wrap naturally rather than breaking a short word in a narrow table. */
+.admin-sort-heading { overflow-wrap:normal; word-break:normal; }
 .admin-import-preview { max-height:min(35vh, 20rem); }
 /* Radix's dialog overlay supplies top/bottom gutters; subtract those and its
    own content padding so only the records region scrolls. dvh where supported. */

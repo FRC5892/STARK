@@ -4,7 +4,7 @@ import { Flex, Heading, Table, Text } from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminMenuFlow, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords } from './admin-controls.js';
+import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminMenuFlow, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords } from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
 import {AdminHistoryMenu,HistoryPagination,AdminHistoryContent,AdminHistoryList,useAdminHistoryPage,type HistoryPage} from './admin-audit.js';
@@ -234,7 +234,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
               </AdminRecordCard>)}
             </AdminRecordList>:<AdminDataTable caption="Enrollment submissions">
               <Table.Header><Table.Row><Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
+                <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><AdminActionsColumnHeader/></Table.Row></Table.Header>
               <Table.Body>{data.pending.map(item=><AdminTableRow key={item.id} align="start">
                 <Table.RowHeaderCell><AdminWrapText>{officialStudentName(item)}</AdminWrapText></Table.RowHeaderCell>
                 <Table.Cell>{reasons[item.reason]??'Needs mentor review'}</Table.Cell>
@@ -258,7 +258,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
             </AdminRecordList>:<AdminDataTable caption="Sessions">
               <Table.Header><Table.Row><Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Enrolled</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Date</Table.ColumnHeaderCell>
-                <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell></Table.Row></Table.Header>
+                <AdminActionsColumnHeader/></Table.Row></Table.Header>
               <Table.Body>{data.sessions.map(session=><AdminTableRow key={session.id} align="start">
                 <Table.RowHeaderCell><AdminWrapText>{session.name}</AdminWrapText></Table.RowHeaderCell>
                 <Table.Cell>{statusBadge(session)}</Table.Cell><Table.Cell>{enrolledBadge(session)}</Table.Cell>

@@ -5,7 +5,8 @@
   .student-search { grid-column: 1 / -1; }
 }
 @container student-list (min-width:560px) {
-  .student-filters { grid-template-columns: minmax(0,2fr) minmax(8rem,1fr) minmax(11rem,1fr); }
+  .student-filters { grid-template-columns: minmax(0,2fr) minmax(8rem,1fr); }
+  .student-filters[data-mobile-sort] { grid-template-columns: minmax(0,2fr) minmax(8rem,1fr) minmax(11rem,1fr); }
   .student-search { grid-column: auto; }
 }
 

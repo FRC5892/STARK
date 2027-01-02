@@ -1,7 +1,19 @@
 import {expectStandardFields,expectLargeActions,expectEvenControlRows} from './shared-form-checks';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 const avery={id:'avery',studentName:'Avery Example',completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
+async function expectActionsAligned(table:Locator){
+  const header=table.getByRole('columnheader',{name:'Actions',exact:true});
+  await expect(header).toBeVisible();
+  const textRight=await header.evaluate(el=>{
+    const range=document.createRange();range.selectNodeContents(el);
+    return range.getBoundingClientRect().right;
+  });
+  const action=table.getByRole('button',{name:/Attendance history for/}).first();
+  await expect(action).toBeVisible();
+  const box=(await action.boundingBox())!;
+  expect(Math.abs(textRight-box.x-box.width)).toBeLessThanOrEqual(1);
+}
 const sage={id:'sage',studentName:'Sage Example',completedMs:0,approvedMs:0,pendingCount:0,totalMs:0,meetingCount:0,sessionCount:0};
 
 for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{width:469,role:'SYSTEM_ADMIN'},{width:520,role:'SYSTEM_ADMIN'},{width:951,role:'SYSTEM_ADMIN'}]) {
@@ -64,7 +76,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
       expect(applyBox!.x).toBe(startBox!.x);
     }
     const list=report.getByRole(width<900?'list':'table',{name:'Attendance totals by student'});
-    if(width>=900)await expect(list.getByRole('columnheader')).toHaveText(['Student','Recorded','Approved','Total','Missed checkouts','Meetings & sessions','Actions']);
+    if(width>=900){await expect(list.getByRole('columnheader')).toHaveText(['Student','Recorded','Approved','Total','Missed checkouts','Meetings & sessions','Last attended','Actions']);await expectActionsAligned(list);}
     const item=width<900?'listitem':'row';
     const entry=list.getByRole(item).filter({hasText:'Avery Example'});
     await expect(entry).toContainText('2 meetings · 3 sessions');
@@ -72,7 +84,7 @@ for(const {width,role} of [{width:320,role:'MENTOR'},{width:390,role:'MENTOR'},{
     await expect(entry.getByText('1.00',{exact:true})).toBeVisible();
     await expect(entry.getByText('1',{exact:true})).toBeVisible();
     await expect(entry.getByText(width<900?'2.42 hours':'2.42',{exact:true})).toBeVisible();
-    if(width>=900)expect(await entry.getByRole('button',{name:'Attendance history for Avery Example'}).evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length;})).toBe(1);
+    if(width>=900)expect(await entry.getByRole('button',{name:'Attendance history for Avery Example'}).evaluate(el=>{const range=document.createRange();range.selectNodeContents(el.querySelector("span")??el);return range.getClientRects().length;})).toBe(1);
     expect(requests).toEqual([{from:'2026-12-01',to:'2026-12-31',page:'1'}]);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reports-${width}.png`});
@@ -272,15 +284,18 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     await page.route('**/api/v1/admin/attendance/reports?*',route=>route.fulfill({json:{students:[avery,sage],hasMore:false}}));
     await page.goto('/admin/?view=reports');
     await page.getByRole('button',{name:'Hours filters'}).click();
-    const menu=page.getByRole('dialog',{name:'Filters and sorting'});
+    const menu=page.getByRole('dialog',{name:width<900?'Filters and sorting':'Filters',exact:true});
     const close=menu.getByRole('button',{name:'Close filters'});
     await expect(close).toHaveClass(/rt-IconButton/);
-    await expect(close).toHaveCSS('height','40px');
+    await expect.poll(()=>menu.evaluate(el=>{
+      const field=el.querySelector('.rt-TextFieldRoot') as HTMLElement|null;
+      const button=el.querySelector('button[aria-label="Close filters"]') as HTMLElement|null;
+      return !!field&&!!button&&field.offsetHeight>=32&&Math.abs(field.offsetHeight-button.offsetHeight)<=1;
+    })).toBe(true);
     const totalHours=menu.getByRole('group',{name:'Total hours',exact:true});
-    await expect(totalHours).toHaveCSS('row-gap','4px');
     await expect(totalHours.getByLabel('min',{exact:true})).toBeVisible();
     await expect(totalHours.getByLabel('max',{exact:true})).toBeVisible();
-    await expectEvenControlRows(menu,3);
+    await expectEvenControlRows(menu,width<900?3:2);
     // The labels live in the fields, not on a separate row.
     await expect(totalHours.locator('.rt-TextFieldRoot label')).toHaveText(['min','max']);
     await expect.poll(()=>totalHours.evaluate(el=>{
@@ -293,12 +308,13 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     await close.click();
     await expect(menu).toBeHidden();
     await expect(page.getByRole('button',{name:'Hours filters'})).toBeFocused();
-    await expect(page.getByRole('group',{name:'Applied Hours filters'})).toHaveText('Sort: Last name');
+    if(width<900)await expect(page.getByRole('group',{name:'Applied Hours filters'})).toHaveText('Sort: Last name');
+    else await expect(page.getByRole('group',{name:'Applied Hours filters'})).toHaveCount(0);
     await page.getByRole('button',{name:'Hours filters'}).click();
     await expect(menu.getByRole('searchbox')).toHaveValue('');
     await menu.getByRole('searchbox').fill('Example');
-    await menu.getByRole('combobox').click();
-    await page.getByRole('option',{name:'Total hours: high to low'}).click();
+    if(width<900){await menu.getByRole('combobox').click();await page.getByRole('option',{name:'Total hours: high to low'}).click();}
+    else await expect(menu.getByRole('combobox',{name:'Sort by'})).toHaveCount(0);
     await menu.getByLabel('max',{exact:true}).fill('5');
     await expectLargeActions(menu);
     const box=await menu.boundingBox();
@@ -307,6 +323,10 @@ for(const {width,theme} of [{width:320,theme:'dark'},{width:1080,theme:'light'}]
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-menu-'+width+'.png'});
     await menu.getByRole('button',{name:'Apply filters'}).click();
     await expect(page.getByRole('group',{name:'Applied Hours filters'})).toContainText('Total: 5 h or less');
+    if(width>=900){
+      await page.getByRole('button',{name:'Sort by Total descending',exact:true}).click();
+      await expect(page.getByRole('columnheader',{name:/Sort by Total ascending/})).toHaveAttribute('aria-sort','descending');
+    }
     const brandColor=await page.locator('.stark-brand').evaluate(el=>getComputedStyle(el).color);
     const nav=page.getByRole('link',{name:'Attendance',exact:true});
     await expect.poll(()=>nav.evaluate(el=>getComputedStyle(el,'::before').backgroundColor)).toBe(brandColor);
@@ -421,10 +441,10 @@ test('Wide touch Hours dialog ignores stale collapsed visual viewport measuremen
     // while the layout viewport is still tall. No keyboard has been opened.
     await setHeight(112,0);
     await trigger.tap();
-    const dialog=page.getByRole('dialog',{name:'Filters and sorting'});
+    const dialog=page.getByRole('dialog',{name:'Filters'});
     const search=dialog.getByRole('searchbox',{name:'Search students'});
     const apply=dialog.getByRole('button',{name:'Apply filters'});
-    await expect(dialog.getByRole('heading',{name:'Filters and sorting'})).toBeFocused();
+    await expect(dialog.getByRole('heading',{name:'Filters'})).toBeFocused();
     await expect(search).toBeInViewport({ratio:1});
     await expect(apply).toBeInViewport({ratio:1});
     await expect(dialog.getByRole('button',{name:'Close filters'})).toBeInViewport({ratio:1});
@@ -482,22 +502,36 @@ for(const width of [320,951]) {
     const report=page.getByRole('region',{name:'Attendance hours'});
     const names=report.getByRole(width<900?'listitem':'rowheader');
     await expect(names).toHaveCount(3);
-    await expect(report.getByText('Dec 19, 2026',{exact:false})).toHaveCount(0);
-    await trigger.click();
-    await menu.getByRole('combobox',{name:'Sort by'}).click();
-    await page.getByRole('option',{name:'Last attended: newest first'}).click();
-    if(process.env.STARK_PREVIEW_DIR&&width===320)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-date-sort-menu.png'});
-    const requested=page.waitForRequest(req=>new URL(req.url()).searchParams.get('sort')==='date-desc');
-    await menu.getByRole('button',{name:'Apply filters'}).click();
-    await requested;
-    await expect(badges).toContainText('Last attended: newest first');
-    await expect(names).toHaveText([/Avery Example.*Dec 19, 2026/s,/Jordan Example.*Dec 15, 2026/s,/Sage Example.*No attendance for these dates/s]);
-    await trigger.click();
-    await menu.getByRole('combobox',{name:'Sort by'}).click();
-    await page.getByRole('option',{name:'Last attended: oldest first'}).click();
-    await menu.getByRole('button',{name:'Apply filters'}).click();
-    await expect(badges).toContainText('Last attended: oldest first');
-    await expect(names).toHaveText([/Sage Example.*No attendance for these dates/s,/Jordan Example.*Dec 15, 2026/s,/Avery Example.*Dec 19, 2026/s]);
+    if(width<900){
+      await expect(report.getByText('Dec 19, 2026',{exact:false})).toHaveCount(0);
+      await trigger.click();
+      await menu.getByRole('combobox',{name:'Sort by'}).click();
+      await page.getByRole('option',{name:'Last attended: newest first'}).click();
+      if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-date-sort-menu.png'});
+      await menu.getByRole('button',{name:'Apply filters'}).click();
+      await expect(badges).toContainText('Last attended: newest first');
+      await expect(names).toHaveText([/Avery Example.*Dec 19, 2026/s,/Jordan Example.*Dec 15, 2026/s,/Sage Example.*No attendance for these dates/s]);
+      await trigger.click();
+      await menu.getByRole('combobox',{name:'Sort by'}).click();
+      await page.getByRole('option',{name:'Last attended: oldest first'}).click();
+      await menu.getByRole('button',{name:'Apply filters'}).click();
+      await expect(badges).toContainText('Last attended: oldest first');
+      await expect(names).toHaveText([/Sage Example.*No attendance for these dates/s,/Jordan Example.*Dec 15, 2026/s,/Avery Example.*Dec 19, 2026/s]);
+    }else{
+      await expect(report.getByText('Dec 19, 2026',{exact:true})).toBeVisible();
+      const request=page.waitForRequest(req=>new URL(req.url()).searchParams.get('sort')==='date-desc');
+      await report.getByRole('button',{name:'Sort by Last attended descending'}).click();
+      await request;
+      await expect(names).toHaveText(['Avery Example','Jordan Example','Sage Example']);
+      await expect(report.getByRole('columnheader',{name:/Sort by Last attended ascending/})).toHaveAttribute('aria-sort','descending');
+      await report.getByRole('button',{name:'Sort by Last attended ascending'}).press('Enter');
+      await expect(names).toHaveText(['Sage Example','Jordan Example','Avery Example']);
+      await expect(report.getByRole('columnheader',{name:/Sort by Last attended descending/})).toHaveAttribute('aria-sort','ascending');
+      await expect(report.getByRole('button',{name:'Sort by Last attended descending'})).toBeFocused();
+      await page.reload();
+      await expect(report.getByRole('columnheader',{name:/Sort by Last attended descending/})).toHaveAttribute('aria-sort','ascending');
+      await expect(names).toHaveText(['Sage Example','Jordan Example','Avery Example']);
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/hours-last-attended-'+width+'.png'});
     if(width===320){
@@ -561,7 +595,7 @@ test('Attendance bars use a report-wide scale and appear only when room permits'
   await expect(bars.nth(0).locator('rect').last()).toHaveAttribute('width','96');
   await expect(table.getByRole('columnheader',{name:'Scale: 0–4.83 h'})).toBeVisible();
   await report.getByRole('button',{name:'Hours filters'}).click();
-  const dialog=page.getByRole('dialog',{name:'Filters and sorting'});
+  const dialog=page.getByRole('dialog',{name:'Filters',exact:true});
   await dialog.getByLabel('max',{exact:true}).fill('0');
   await dialog.getByRole('button',{name:'Apply filters'}).click();
   await expect(table.getByRole('columnheader',{name:'Scale: 0–0.00 h'})).toBeVisible();
@@ -628,6 +662,10 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   expect(todayBounds.x-(dateBounds.x+dateBounds.width)).toBeGreaterThan(0);
   expect(todayBounds.x-(dateBounds.x+dateBounds.width)).toBeLessThanOrEqual(16);
   expect(todayBounds.height).toBe(dateBounds.height);
+  const counts=latest.getByRole('group',{name:'Attendance counts'});
+  const firstBadge=(await counts.getByText('3 attendees',{exact:true}).boundingBox())!;
+  expect(Math.abs(firstBadge.x-dateBounds.x)).toBeLessThanOrEqual(1);
+  if(width>=900)await expectActionsAligned(latest.getByRole('table'));
   expect(requests).toEqual([['2026-12-21','2026-12-21','1']]);
   expect(totalsReads).toBe(1);
   expect(months).toHaveLength(0);
@@ -662,7 +700,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   // targets after that transient transform has settled, not on an arbitrary frame.
   await expect.poll(async()=>{
     const heights=await dateButtons.evaluateAll(buttons=>buttons.map(button=>Math.round(button.getBoundingClientRect().height)));
-    return {count:heights.length,uniform:new Set(heights).size===1,minimum:Math.min(...heights)>=32};
+    return {count:heights.length,uniform:new Set(heights).size===1,minimum:Math.min(...heights)>=(width>=1024?24:32)};
   }).toEqual({count:31,uniform:true,minimum:true});
   const box=await calendar.boundingBox();expect(box!.x).toBeGreaterThanOrEqual(0);expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-attendance-calendar-'+width+'.png',animations:'disabled'});

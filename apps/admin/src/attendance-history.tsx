@@ -39,7 +39,7 @@ export function AttendanceHistoryButton({studentId,studentName,range}:{studentId
   const trigger=useRef<HTMLButtonElement>(null);
   const [open,setOpen]=useState(false);
   return <>
-    <AdminButton ref={trigger} aria-label={'Attendance history for '+studentName} onClick={()=>setOpen(true)}>History</AdminButton>
+    <AdminButton ref={trigger} aria-label={'Attendance history for '+studentName} onClick={()=>setOpen(true)}><Text wrap="nowrap">History</Text></AdminButton>
     {open&&<AdminDialog id={id} title={studentName} description={'Attendance history · '+displayDayRange(range.from,range.to)+' (Central)'}
       fixedHeader closeButtonLabel="Close" onDismiss={()=>setOpen(false)} restoreFocus={()=>trigger.current}>
       <AttendanceHistory studentId={studentId} range={range}/>

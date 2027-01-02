@@ -60,6 +60,14 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
       AND (${maxHours===undefined}::boolean OR
         coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0)<=${maxHours??0}::numeric)
     ORDER BY
+      CASE WHEN ${sort}::text='name-desc' THEN lower(u.last_name) END DESC NULLS LAST,
+      CASE WHEN ${sort}::text='name-desc' THEN lower(coalesce(u.preferred_name,u.first_name)) END DESC NULLS LAST,
+      CASE WHEN ${sort}::text='recorded-desc' THEN coalesce(t.completed_ms,0) END DESC,
+      CASE WHEN ${sort}::text='recorded-asc' THEN coalesce(t.completed_ms,0) END ASC,
+      CASE WHEN ${sort}::text='approved-desc' THEN coalesce(t.approved_ms,0) END DESC,
+      CASE WHEN ${sort}::text='approved-asc' THEN coalesce(t.approved_ms,0) END ASC,
+      CASE WHEN ${sort}::text='pending-desc' THEN coalesce(t.pending_count,0) END DESC,
+      CASE WHEN ${sort}::text='pending-asc' THEN coalesce(t.pending_count,0) END ASC,
       CASE WHEN ${sort}::text='total-desc' THEN coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0) END DESC,
       CASE WHEN ${sort}::text='total-asc' THEN coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0) END ASC,
       CASE WHEN ${sort}::text='participation-desc' THEN coalesce(t.meeting_count,0) END DESC,

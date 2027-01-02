@@ -1,7 +1,7 @@
 import { Box, Flex, Grid, Popover, Text } from '@radix-ui/themes';
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { isReportSort, reportHoursPattern, reportHoursToMs, reportSearchMaxLength, type ReportSort } from '@stark/shared';
-import { AdminDataBadge, AdminButton, AdminError, AdminEvenControlForm, AdminCloseButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
+import { AdminDataBadge, AdminDataBadgeGroup, AdminButton, AdminError, AdminEvenControlForm, AdminCloseButton, AdminPrimaryButton, AdminSelectField, AdminTextField } from './admin-controls.js';
 
 import { AdminDialog } from './admin-dialog.js';
 import { useMediaQuery } from './use-media-query.js';
@@ -12,6 +12,13 @@ export const defaultHoursBounds=():HoursBounds=>({min:'',max:''});
 export const defaultHoursFilters=():HoursFilters=>({...defaultHoursBounds(),search:'',sort:'name'});
 const sortLabels:Record<ReportSort,string>={
   name:'Last name',
+  'name-desc':'Last name: Z to A',
+  'recorded-desc':'Recorded hours: high to low',
+  'recorded-asc':'Recorded hours: low to high',
+  'approved-desc':'Approved hours: high to low',
+  'approved-asc':'Approved hours: low to high',
+  'pending-desc':'Missed checkouts: most first',
+  'pending-asc':'Missed checkouts: fewest first',
   'total-desc':'Total hours: high to low',
   'total-asc':'Total hours: low to high',
   'participation-desc':'Meetings: most first',
@@ -29,8 +36,9 @@ export function validHoursBounds(value:unknown):value is HoursBounds {
 export const validHoursSearch=(value:unknown):value is string=>typeof value==='string'&&value.length<=reportSearchMaxLength;
 export const hasHoursFilters=({search,min,max}:HoursFilters)=>Boolean(search||min||max);
 
-export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:(filters:HoursFilters)=>void}) {
+export function HoursFilterMenu({filters,onApply,showSort}:{filters:HoursFilters;onApply:(filters:HoursFilters)=>void;showSort:boolean}) {
   const boundsLabel=useId();
+  const title=showSort?'Filters and sorting':'Filters';
   const mobile=useMediaQuery('(max-width: 899px), (pointer: coarse)');
   const triggerRef=useRef<HTMLButtonElement>(null);
   const searchRef=useRef<HTMLInputElement>(null);
@@ -46,7 +54,7 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
       setError('Enter hours of 0 or more (up to 2 decimals). Max must be at least min.');
       return;
     }
-    onApply({...draft,search:draft.search.trim()});
+    onApply({...draft,sort:showSort?draft.sort:filters.sort,search:draft.search.trim()});
     setOpen(false);
   }
   function changeOpen(next:boolean){
@@ -63,14 +71,14 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
   const closeButton=<AdminCloseButton label="Close filters" onClick={()=>changeOpen(false)}/>;
   const form=<AdminEvenControlForm noValidate data-reload-dirty={dirty} onSubmit={apply}
       beforeActions={error&&<AdminError>{error}</AdminError>}
-      leading={<AdminButton onClick={()=>update(defaultHoursFilters())}>Reset</AdminButton>}
+      leading={<AdminButton onClick={()=>update({...defaultHoursFilters(),sort:showSort?'name':filters.sort})}>Reset</AdminButton>}
       actions={<AdminPrimaryButton type="submit">Apply filters</AdminPrimaryButton>}>
     <AdminTextField ref={searchRef} label="Search students" type="search" value={draft.search} placeholder="Name or ID"
       maxLength={reportSearchMaxLength} autoComplete="off" onChange={event=>update({...draft,search:event.target.value})}/>
-    <AdminSelectField label="Sort by" value={draft.sort}
+    {showSort&&<AdminSelectField label="Sort by" value={draft.sort}
       onValueChange={sort=>{if(isReportSort(sort))update({...draft,sort});}}>
       {Object.entries(sortLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-    </AdminSelectField>
+    </AdminSelectField>}
     <Flex role="group" aria-labelledby={boundsLabel} direction="column" gap="1">
       <Text id={boundsLabel} size="2" weight="medium">Total hours</Text>
       <Grid columns="2" gap="3">
@@ -83,27 +91,28 @@ export function HoursFilterMenu({filters,onApply}:{filters:HoursFilters;onApply:
   </AdminEvenControlForm>;
   if(mobile)return <>
     {button}
-    {open&&<AdminDialog id="hours-filter-dialog" title="Filters and sorting" keyboardSafe closeButtonLabel="Close filters"
+    {open&&<AdminDialog id="hours-filter-dialog" title={title} keyboardSafe closeButtonLabel="Close filters"
       restoreFocus={()=>triggerRef.current} onDismiss={()=>changeOpen(false)}>{form}</AdminDialog>}
   </>;
   return <Popover.Root open={open} onOpenChange={changeOpen}>
     <Popover.Trigger>{button}</Popover.Trigger>
-    <Popover.Content align="end" width="320px" maxWidth="calc(100vw - 24px)" size="3" aria-label="Filters and sorting"
+    <Popover.Content align="end" width="320px" maxWidth="calc(100vw - 24px)" size="3" aria-label={title}
       onOpenAutoFocus={event=>{event.preventDefault();searchRef.current?.focus();}}>
       <Flex direction="column" gap="3">
-        <Flex align="center" justify="between" gap="2"><Text weight="bold" size="3">Filters and sorting</Text>{closeButton}</Flex>
+        <Flex align="center" justify="between" gap="2"><Text weight="bold" size="3">{title}</Text>{closeButton}</Flex>
         {form}
       </Flex>
     </Popover.Content>
   </Popover.Root>;
 }
 
-export function HoursFilterBadges({filters}:{filters:HoursFilters}){
+export function HoursFilterBadges({filters,showSort}:{filters:HoursFilters;showSort:boolean}){
   const {search,sort,min,max}=filters;
   const bounds=min&&max?min+'–'+max+' h':min?min+' h or more':max?max+' h or less':null;
-  return <Flex wrap="wrap" align="center" gap="2" role="group" aria-label="Applied Hours filters">
-    <AdminDataBadge>Sort: {sortLabels[sort]}</AdminDataBadge>
+  if(!showSort&&!search&&!bounds)return null;
+  return <AdminDataBadgeGroup label="Applied Hours filters">
+    {showSort&&<AdminDataBadge>Sort: {sortLabels[sort]}</AdminDataBadge>}
     {search&&<Box maxWidth="100%" minWidth="0"><AdminDataBadge title={'Search: '+search}><Text truncate>Search: {search}</Text></AdminDataBadge></Box>}
     {bounds&&<AdminDataBadge>Total: {bounds}</AdminDataBadge>}
-  </Flex>;
+  </AdminDataBadgeGroup>;
 }
