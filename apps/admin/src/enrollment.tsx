@@ -4,7 +4,7 @@ import { Flex, Heading, Table, Text } from '@radix-ui/themes';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import qrcode from 'qrcode-generator';
 import {adminJson,mappedAdminError} from './admin-api.js';
-import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminMenuFlow, AdminOperationsMenu, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTableTitleRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords, useWideRecords } from './admin-controls.js';
+import { AdminBadge, AdminCardActions, AdminDetails, AdminPageSection, AdminPageText, AdminAddButton, AdminButton, AdminLoading, AdminEmptyState, AdminError, AdminFormActions, AdminEvenControlForm, AdminEvenControlPanel, AdminRetryError, AdminStatusText, AdminTabPage, AdminTableRow, AdminTableTitleRow, AdminTextField, AdminTimestamp, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminRecordCard, AdminSubmitActions, AdminWrapText, useAdminAction, useCompactRecords, useWideRecords } from './admin-controls.js';
 import {AdminDialog,AdminConfirmationDialog,useAdminConfirmation} from './admin-dialog.js';
 import {canLeaveDraft} from '../../../packages/shared/src/browser-update.js';
 import {AdminHistoryMenu,HistoryPagination,AdminHistoryContent,AdminHistoryList,useAdminHistoryPage,type HistoryPage} from './admin-audit.js';
@@ -197,15 +197,15 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
   </AdminCardActions>;
   const shareUrl=sharing&&tokens[sharing.id]?new URL('/enrollment/#'+tokens[sharing.id],location.origin).href:null;
   const dialogOpen=adding||!!shareUrl;
+  const table=!!data&&!compact&&data.sessions.length>0;
+  const add=<AdminAddButton ref={addTrigger} busy={busy} disabled={!data} onClick={startAdd}>Add session</AdminAddButton>;
   return <AdminTabPage title="Enrollment" aria-label="Enrollment management" data-reload-busy={busy} data-reload-dirty={(adding&&(!!name||days!==defaultDurationDays))||!!sharing||!!confirmation}>
-      <AdminMenuFlow label="Enrollment actions" menu={<AdminOperationsMenu label="Enrollment actions menu" triggerRef={addTrigger} addAction={{label:"Add session",disabled:busy||!data,onSelect:startAdd}}>{null}</AdminOperationsMenu>}>
-        <AdminPageText>Open a session and share the QR code or link with students. Review requests in Pending.</AdminPageText>
-      </AdminMenuFlow>
+      <AdminPageText>Open a session and share the QR code or link with students. Review requests in Pending.</AdminPageText>
       {!dialogOpen&&error&&<AdminError page>{error}</AdminError>}
       {list.isError&&<AdminRetryError page onRetry={()=>void list.refetch()}>Could not load enrollment</AdminRetryError>}
       {!data&&list.isPending&&<AdminLoading page>Loading enrollment…</AdminLoading>}
-      {data&&<AdminPageSection label="Enrollment sessions" title={compact||data.sessions.length===0?'Sessions':undefined}>
-          {data.sessions.length===0?<AdminEmptyState page>No enrollment sessions yet</AdminEmptyState>:compact?
+      <AdminPageSection label="Enrollment sessions" title={table?undefined:'Sessions'} menu={table?undefined:add}>
+          {data&&(data.sessions.length===0?<AdminEmptyState page>No enrollment sessions yet</AdminEmptyState>:compact?
             <AdminRecordList label="Sessions">
               {data.sessions.map(session=><AdminRecordCard key={session.id}>
                 <Flex direction="column" gap="2">
@@ -217,7 +217,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 </Flex>
               </AdminRecordCard>)}
             </AdminRecordList>:<AdminDataTable caption="Sessions">
-              <Table.Header><AdminTableTitleRow title="Sessions" columns={5}/><AdminTableRow><AdminLeadingColumnHeader>Name</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
+              <Table.Header><AdminTableTitleRow title="Sessions" columns={5} trailing={add}/><AdminTableRow><AdminLeadingColumnHeader>Name</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Enrolled</Table.ColumnHeaderCell><Table.ColumnHeaderCell>Date</Table.ColumnHeaderCell>
                 <AdminActionsColumnHeader/></AdminTableRow></Table.Header>
               <Table.Body>{data.sessions.map(session=><AdminTableRow key={session.id}>
@@ -225,8 +225,8 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
                 <Table.Cell>{statusBadge(session)}</Table.Cell><Table.Cell>{enrolledBadge(session)}</Table.Cell>
                 <Table.Cell><Text color="gray">{dateText(session)}</Text></Table.Cell><Table.Cell>{sessionActions(session)}</Table.Cell>
               </AdminTableRow>)}</Table.Body>
-            </AdminDataTable>}
-        </AdminPageSection>}
+            </AdminDataTable>)}
+        </AdminPageSection>
       {dialogOpen&&<AdminDialog id="enrollment-dialog" formLayout={adding}
         title={adding?'Add session':'Share enrollment'} onDismiss={dismiss} restoreFocus={restoreFocus}>
         {adding?<AdminEvenControlForm onSubmit={openSession}
@@ -301,7 +301,7 @@ export function EnrollmentReviews(){
                 </Flex>
               </AdminRecordCard>)}
             </AdminRecordList>:<AdminDataTable caption="Enrollment submissions">
-              <Table.Header><AdminTableTitleRow title={title} columns={4} menu={menu}/><AdminTableRow><AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
+              <Table.Header><AdminTableTitleRow title={title} columns={4} trailing={menu}/><AdminTableRow><AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
                 <Table.ColumnHeaderCell>Session</Table.ColumnHeaderCell><AdminActionsColumnHeader/></AdminTableRow></Table.Header>
               <Table.Body>{rows.map(item=><AdminTableRow key={item.id}>
                 <AdminRowHeaderCell><AdminWrapText>{officialStudentName(item)}</AdminWrapText></AdminRowHeaderCell>

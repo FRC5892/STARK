@@ -1,8 +1,8 @@
-import { Table, Text } from '@radix-ui/themes';
+import { Flex, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
 import { historyActionLabel } from './history-language.js';
 import { adminRoleLabels, type AdminRole as Role } from './role-labels.js';
-import { AdminDetails, AdminPageText, AdminMenuFlow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminError, AdminSelectField, AdminTabPage, AdminTextField, AdminTableRow, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminIdentityActionCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
+import { AdminDetails, AdminPageText, AdminPageSection, AdminAddButton, AdminTableTitleRow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminAvailabilityField, AdminEditButton, AdminRecordIdentity, AdminStatusBadge, AdminError, AdminSelectField, AdminTabPage, AdminTextField, AdminTableRow, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, AdminRecordList, AdminIdentityActionCard, AdminSubmitActions, useAdminAction, useCompactRecords } from './admin-controls.js';
 import { AdminAudit, auditKeys, type HistoryPage } from './admin-audit.js';
 import { AdminDialog, AdminConfirmationDialog, useAdminConfirmation } from './admin-dialog.js';
 import { useRef, useState, type FormEvent } from 'react';
@@ -54,7 +54,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
   const loaded=accounts!==undefined;
   const queryClient=useQueryClient();
   const [showAdd,setShowAdd] = useState(false);
-  const addMenu=useRef<HTMLButtonElement>(null);
+  const addTrigger=useRef<HTMLButtonElement>(null);
   const {confirmation,requestConfirmation,clearConfirmation}=useAdminConfirmation();
   const [draft,setDraft] = useState<{original:AdminAccount;role:Role;active:boolean}|null>(null);
   const editDirty=!!draft&&(draft.role!==draft.original.role||draft.active!==draft.original.active);
@@ -113,18 +113,21 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
     return <AdminEditButton target={user.email} aria-controls={draft?.original.id===user.id?'admin-edit-dialog':undefined}
       disabled={busy} onClick={()=>edit(user)}/>;
   }
+  const table=!compact&&users.length>0;
+  const title=loaded?users.length+(users.length===1?' User':' Users'):'User accounts';
+  const actions=!accessDenied&&<Flex align="center" gap="2">
+    <AdminAudit kind="security" read={readSecurityAudit} renderEntry={log=>
+      <AdminDetails compactLabels fields={[
+        ['Time',new Date(log.occurredAt).toLocaleString()],
+        ['Action',historyActionLabel(log.action)],
+        ['Changed by',name(log.actorId)],
+        ['Account',name(log.targetUserId)],
+      ]}/>}/>
+    <AdminAddButton ref={addTrigger} busy={busy} disabled={!loaded} onClick={()=>setShowAdd(true)}>Add user</AdminAddButton>
+  </Flex>;
   return <AdminTabPage title="Users" data-reload-busy={changingData} data-reload-dirty={!!email || role !== 'MENTOR' || editDirty || !!confirmation}>
-        <AdminMenuFlow label="User actions" menu={!accessDenied&&<AdminAudit kind="security" menuRef={addMenu} addAction={{label:"Add user",disabled:busy,onSelect:()=>setShowAdd(true)}} read={readSecurityAudit} renderEntry={log=>
-            <AdminDetails compactLabels fields={[
-              ['Time',new Date(log.occurredAt).toLocaleString()],
-              ['Action',historyActionLabel(log.action)],
-              ['Changed by',name(log.actorId)],
-              ['Account',name(log.targetUserId)],
-            ]}/>
-          }/>}>
-          <AdminPageText>Mentors manage students and attendance. System Admins also manage users, kiosks and Sync.</AdminPageText>
-        </AdminMenuFlow>
-      <section aria-label="User accounts">
+      <AdminPageText>Mentors manage students and attendance. System Admins also manage users, kiosks and Sync.</AdminPageText>
+      <AdminPageSection label="User accounts" title={table?undefined:title} menu={table?undefined:actions}>
         {listError&&!loaded&&!error&&<AdminError page>{accessDenied?'You no longer have access to users':'Could not load users. Try reloading the app.'}</AdminError>}
         {!loaded?(!listError&&(isFetching?<AdminLoading page>Loading users…</AdminLoading>:<AdminError page>Could not load users</AdminError>)):
           users.length===0?<AdminEmptyState page>No users yet</AdminEmptyState>:
@@ -133,7 +136,7 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               identity={<AdminAccountIdentity user={user} showRole/>} status={<AdminAccountStatus user={user}/>} action={editButton(user)}/>)}
           </AdminRecordList>:
           <AdminDataTable caption="User accounts">
-            <Table.Header><AdminTableRow>
+            <Table.Header><AdminTableTitleRow title={title} columns={4} trailing={actions}/><AdminTableRow>
               <AdminLeadingColumnHeader>Account</AdminLeadingColumnHeader><Table.ColumnHeaderCell>Role</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell><AdminActionsColumnHeader/>
             </AdminTableRow></Table.Header>
@@ -142,8 +145,8 @@ export function AdminAccountsManagement({ownId}:{ownId:string}) {
               <Table.Cell><AdminAccountStatus user={user}/></Table.Cell><Table.Cell justify="end">{editButton(user)}</Table.Cell>
             </AdminTableRow>)}</Table.Body>
           </AdminDataTable>}
-      </section>
-      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Enter a Google account email and choose a role. No invitation email is sent." onDismiss={closeAdd} restoreFocus={()=>addMenu.current}>
+      </AdminPageSection>
+      {showAdd&&<AdminDialog formLayout id="admin-add-dialog" title="Add user" description="Enter a Google account email and choose a role. No invitation email is sent." onDismiss={closeAdd} restoreFocus={()=>addTrigger.current}>
         <AdminEvenControlForm onSubmit={add} aria-labelledby="admin-add-dialog-title" feedback={feedback('approve')}
           actions={<AdminSubmitActions cancelDisabled={busy} onCancel={closeAdd} submitDisabled={busy||!loaded}>{busy?'Adding…':'Add'}</AdminSubmitActions>}>
           <AdminTextField label="Google account email" autoComplete="email" autoCapitalize="none" type="email" required maxLength={254} data-reload-value="" value={email} onChange={e=>setEmail(e.target.value)} disabled={busy} />

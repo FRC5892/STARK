@@ -36,13 +36,11 @@ test('empty Admin lists and histories expose an empty state but no review action
   await expect(page.getByRole('dialog').locator('[data-admin-empty]')).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-review-audit.png'});
   await show('admins','empty-users');
-  await page.getByRole('button',{name:'User actions menu',exact:true}).click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
+  await page.getByRole('button',{name:'User history',exact:true}).click();
   await expect(page.getByRole('dialog').locator('[data-admin-empty]')).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-account-audit.png'});
   await show('kiosks','empty-kiosks');
-  await page.getByRole('button',{name:'Kiosk actions menu',exact:true}).click();
-  await page.getByRole('menuitem',{name:'History',exact:true}).click();
+  await page.getByRole('button',{name:'Kiosk history',exact:true}).click();
   await expect(page.getByRole('dialog').locator('[data-admin-empty]')).toBeVisible();
   if(preview)await page.screenshot({path:preview+'/empty-kiosk-audit.png'});
   await show('students','empty-students');

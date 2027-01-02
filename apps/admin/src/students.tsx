@@ -4,7 +4,7 @@ import { historyActionLabel,studentHistoryValue } from './history-language.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminCardActions, AdminRecordCard, AdminPageText, AdminDetails, AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminRecordIdentity, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRowHeaderCell, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminStatusBadge, AdminSubmitActions, useWideRecords } from './admin-controls.js';
+import { AdminCardActions, AdminRecordCard, AdminPageText, AdminDetails, AdminPageSection, AdminAddButton, AdminTableTitleRow, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminRecordIdentity, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRowHeaderCell, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminStatusBadge, AdminSubmitActions, useWideRecords } from './admin-controls.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -77,12 +77,12 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const roomForBars=useMediaQuery('(min-width: 1280px)');
   const maxTotalMs=roomForBars&&validHoursMaximum(meta?.maxTotalMs)?meta.maxTotalMs:null;
   const editorTrigger=useRef<HTMLElement|null>(null);
-  const addMenu=useRef<HTMLButtonElement>(null);
+  const addTrigger=useRef<HTMLButtonElement>(null);
   const baseline=editing?toDraft(editing):empty;
   const dirty=editing!==undefined&&JSON.stringify(draft)!==JSON.stringify(baseline);
   function open(student:Student|null|undefined) {
     if(!canLeaveDraft())return false;
-    if(student===null)editorTrigger.current=addMenu.current;
+    if(student===null)editorTrigger.current=addTrigger.current;
     else if(student!==undefined)editorTrigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
     setEditing(student);setDraft(student?toDraft(student):empty);setError('');
   }
@@ -133,6 +133,10 @@ export function StudentManagement({accountId}:{accountId:string}) {
     </AdminEvenControlForm>;
   const query=search.trim().toLocaleLowerCase();
   const visible=students;
+  const table=!compact&&(visible.length>0||loading);
+  const title=loading||!roster?'Student roster':matched+" of "+total+" students";
+  const add=<AdminAddButton ref={addTrigger} busy={saving} disabled={accessDenied} onClick={()=>open(null)}>Add student</AdminAddButton>;
+  const columns=6+Number(wideDetails)+Number(maxTotalMs!==null);
   const status=(s:Student)=><AdminStatusBadge state={s.active?"active":"inactive"}/>;
   const identity=(s:Student)=><AdminRecordIdentity name={name(s)||"Student details missing"} details={[
     s.preferredName&&s.preferredName!==s.firstName&&<>Official name: {s.firstName} {s.lastName}</>,
@@ -157,12 +161,11 @@ export function StudentManagement({accountId}:{accountId:string}) {
         {dateError&&<AdminError>{dateError}</AdminError>}
         <HoursFilterBadges filters={filters} showSort={sort!=='name'}/>
         {rangeDirty&&<AdminPageText weight="medium">Showing {displayDayRange(range.from,range.to)}</AdminPageText>}
-        <AdminMenuFlow label="Student actions" menu={<AdminOperationsMenu label="Student roster operations" triggerRef={addMenu} addAction={{label:"Add student",disabled:saving||accessDenied,onSelect:()=>open(null)}}>{null}</AdminOperationsMenu>}>
-          {loading?<AdminLoading page>Loading students…</AdminLoading>:<AdminResultBadge>{matched+" of "+total+" students"}</AdminResultBadge>}
-        </AdminMenuFlow>
+        <AdminPageSection label="Student results" title={table?undefined:title} menu={table?undefined:add}>
+        {loading&&<AdminLoading page>Loading students…</AdminLoading>}
         {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
         {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page reason={total===0?'roster':query||bounds.min||bounds.max?'search':filter==='active'?'active':filter==='inactive'?'inactive':'filtered'}>{total===0?'No students yet':query||bounds.min||bounds.max?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
-        {(visible.length>0||(!compact&&loading))&&(compact?<AdminRecordList label="Students">
+        {(visible.length>0||table)&&(compact?<AdminRecordList label="Students">
           {visible.map(s=><AdminRecordCard key={s.id} aria-label={name(s)||'Student details missing'}>
             <Flex direction="column" gap="3">
               <Flex justify="between" align="start" gap="2">{identity(s)}{status(s)}</Flex>
@@ -174,7 +177,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
             </Flex>
           </AdminRecordCard>)}
         </AdminRecordList>:<AdminDataTable caption="Students">
-          <Table.Header><AdminTableRow>
+          <Table.Header><AdminTableTitleRow title={title} columns={columns} trailing={add}/><AdminTableRow>
             <AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/>
             <AdminSortColumnHeader {...sortable} label="Status" ascending="status" descending="status-desc"/>
             <AdminSortColumnHeader {...sortable} label="Hours" ascending="total-asc" descending="total-desc" first="descending" justify="end"/>
@@ -195,12 +198,13 @@ export function StudentManagement({accountId}:{accountId:string}) {
             <Table.Cell justify="end"><Flex justify="end" gap="2" wrap="nowrap">{actions(s)}</Flex></Table.Cell>
           </AdminTableRow>)}</Table.Body>
         </AdminDataTable>)}
+        </AdminPageSection>
         {opening&&<AdminLoading>Loading student details…</AdminLoading>}
         {error&&editing===undefined&&<AdminError>{error}</AdminError>}
         <HistoryPagination page={page} busy={isFetching} hasNext={meta?.hasMore===true} onPage={setPage}/>
       </Grid>
     {!accessDenied&&editing!==undefined&&<AdminDialog formLayout id={editing?"student-edit-dialog":"student-add-dialog"} title={editing?"Edit student":"Add student"} onDismiss={()=>open(undefined)}
-      restoreFocus={()=>editorTrigger.current?.isConnected?editorTrigger.current:document.getElementById("student-status-filter")}
+      restoreFocus={()=>editorTrigger.current?.isConnected?editorTrigger.current:addTrigger.current??document.getElementById("student-status-filter")}
       titleActions={editing?<AdminHistoryMenu key={editing.id} label="Student actions menu" title="Student history" description={name(editing)||"Student details missing"} disabled={saving}>
           <StudentHistory studentId={editing.id}/>
         </AdminHistoryMenu>:undefined}>
