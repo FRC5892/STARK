@@ -12,6 +12,7 @@ async function mockAdmin(page:Page, getAccount=()=>account) {
 }
 
 test('Admin restores the last applied filters per screen and per account',async({page})=>{
+  await page.setViewportSize({width:390,height:850});
   let signedIn=account;
   await mockAdmin(page,()=>signedIn);
   await page.goto('/admin/?view=students');
@@ -61,6 +62,7 @@ test('Admin restores the last applied filters per screen and per account',async(
 });
 
 test('Admin ignores invalid stored filters and works when saving filter settings is blocked',async({page})=>{
+  await page.setViewportSize({width:390,height:850});
   await mockAdmin(page);
   await page.goto('/admin/?view=students');
   await page.evaluate(key=>{
@@ -111,16 +113,18 @@ for(const width of [320,390,951]) {
     const search=group.getByRole('searchbox',{name:'Search students'}).locator('..');
     const status=group.getByRole('combobox',{name:'Status'});
     const sort=group.getByRole('combobox',{name:'Sort by'});
-    for(const control of [search,status,sort]){
+    for(const control of (width<700?[search,status,sort]:[search,status])){
       await expect(control).toBeVisible();
       expect((await control.boundingBox())!.height).toBe(height);
     }
-    const [searchBox,statusBox,sortBox]=await Promise.all([search.boundingBox(),status.boundingBox(),sort.boundingBox()]);
+    const [searchBox,statusBox]=await Promise.all([search.boundingBox(),status.boundingBox()]);
+    const sortBox=width<700?await sort.boundingBox():null;
     if(width===320){
       expect(statusBox!.y-searchBox!.y-searchBox!.height).toBeCloseTo(48,0);
       expect(sortBox!.y-statusBox!.y-statusBox!.height).toBeCloseTo(48,0);
     }else{
-      expect(sortBox!.y).toBe(statusBox!.y);
+      if(width===390){expect(sortBox!.y).toBe(statusBox!.y);}
+      else await expect(sort).toHaveCount(0);
       if(width===390)expect(statusBox!.y-searchBox!.y-searchBox!.height).toBeCloseTo(48,0);
       else expect(statusBox!.y).toBe(searchBox!.y);
     }

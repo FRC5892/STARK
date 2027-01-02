@@ -9,6 +9,13 @@ export function rosterPage(route:Route,records:readonly unknown[]){
   const result=students.filter(s=>(status==='all'||s.active===(status==='active'))&&
     [s.externalId,[s.firstName,s.lastName].join(' '),[s.lastName,s.firstName].join(' '),
       [s.preferredName||s.firstName,s.lastName].join(' '),String(s.graduationYear??'')].some(v=>v.toLowerCase().includes(q)))
-    .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||(a.lastName??'').localeCompare(b.lastName??''):(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??''));
+    .sort((a,b)=>{
+      const name=(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??'');
+      const direction=sort.endsWith('-desc')?-1:1;
+      if(sort.startsWith('id'))return direction*a.externalId.localeCompare(b.externalId)||name;
+      if(sort.startsWith('year'))return a.graduationYear===null?b.graduationYear===null?name:1:b.graduationYear===null?-1:direction*(a.graduationYear-b.graduationYear)||name;
+      if(sort.startsWith('status'))return direction*(Number(b.active)-Number(a.active))||name;
+      return direction*name;
+    });
   return route.fulfill({json:{students:result.slice((page-1)*25,page*25).map(s=>({...s,externalId:maskStudentId(s.externalId)})),total:students.length,matched:result.length,hasMore:result.length>page*25}});
 }

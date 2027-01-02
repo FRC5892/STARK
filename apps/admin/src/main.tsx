@@ -59,6 +59,7 @@ function SignInForm() {
 
 function AuthHome() {
   const narrowNavigation=useMediaQuery('(max-width: 359px)');
+  const compactDesktop=useMediaQuery('(min-width: 1024px) and (pointer: fine)');
   const reduceMotion=useMediaQuery('(prefers-reduced-motion: reduce)');
   const [state, setState] = useState<AuthState>({status:'loading'});
   const currentState=useRef(state);
@@ -227,7 +228,7 @@ function AuthHome() {
   }
   const reload=()=>setReloadMessage(reloadApp() ? '' : 'Wait for the current action to finish before reloading');
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';
-  return <StarkRadixTheme><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
+  return <StarkRadixTheme scaling={compactDesktop?'90%':'100%'}><main data-stark-radix className={showAuthLayout?'stark-ui admin-shell admin-shell-auth':'stark-ui admin-shell'} data-reload-busy={pending}>
     <header className={showAuthLayout?'stark-heading stark-heading-grid admin-heading admin-heading-auth':'stark-heading stark-heading-grid admin-heading'}>
       <StarkPageTitle app="Admin"/>
       <div className="stark-heading-actions" role="group" aria-label="App actions">

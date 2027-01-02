@@ -5,7 +5,7 @@ import { AttendanceHistoryButton } from './attendance-history.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Flex, Grid, SegmentedControl, Table, Text } from '@radix-ui/themes';
 import { useState, type FormEvent } from 'react';
-import { AdminCardActions, AdminDetails, AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminRecordTitle, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminRecordList, AdminRecordCard, AdminSectionNavigation, useWideRecords } from './admin-controls.js';
+import { AdminCardActions, AdminDetails, AdminPageText, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminRecordTitle, AdminTableRow, adminFilterLayoutProps, AdminDataTable, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminRecordCard, AdminSectionNavigation, useWideRecords } from './admin-controls.js';
 import { HistoryPagination } from './admin-audit.js';
 import {AttendanceCalendarPicker} from './attendance-calendar.js';
 import { AttendanceDayGroups,type DayAttendanceRow } from './attendance-days.js';
@@ -27,29 +27,29 @@ function Participation({row}:{row:ReportRow}) {
 // date conversion. Older cached API responses may not yet include this field.
 const lastAttendedLabel=(row:ReportRow)=>validDate(row.lastAttendedDay)?displayDay(row.lastAttendedDay):'No attendance for these dates';
 
-function ReportsTable({rows,showLastAttended,range,maxTotalMs}:{rows:ReportRow[];showLastAttended:boolean;range:ReportRange;maxTotalMs:number|null}) {
+function ReportsTable({rows,range,maxTotalMs,sort,onSort,loading=false}:{rows:ReportRow[];range:ReportRange;maxTotalMs:number|null;sort:ReportSort;onSort:(sort:ReportSort)=>void;loading?:boolean}) {
+  const sortable={sort,onSort};
   return <AdminDataTable caption="Attendance totals by student">
     <Table.Header><Table.Row>
-      <Table.ColumnHeaderCell>Student</Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Recorded</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Approved</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Total</Text></Table.ColumnHeaderCell>
+      <AdminSortColumnHeader {...sortable} label="Student" ascending="name" descending="name-desc"/>
+      <AdminSortColumnHeader {...sortable} label="Recorded" ascending="recorded-asc" descending="recorded-desc" first="descending" justify="end"/>
+      <AdminSortColumnHeader {...sortable} label="Approved" ascending="approved-asc" descending="approved-desc" first="descending" justify="end"/>
+      <AdminSortColumnHeader {...sortable} label="Total" ascending="total-asc" descending="total-desc" first="descending" justify="end"/>
       {maxTotalMs!==null&&<Table.ColumnHeaderCell><Text color="gray" size="1" weight="regular" wrap="nowrap">Scale: 0–{formatHours(maxTotalMs)} h</Text></Table.ColumnHeaderCell>}
-      <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Missed checkouts</Text></Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell>Meetings &amp; sessions</Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell>Actions</Table.ColumnHeaderCell>
+      <AdminSortColumnHeader {...sortable} label="Missed checkouts" ascending="pending-asc" descending="pending-desc" first="descending" justify="end"/>
+      <AdminSortColumnHeader {...sortable} label="Meetings & sessions" ascending="participation-asc" descending="participation-desc" first="descending"/>
+      <AdminSortColumnHeader {...sortable} label="Last attended" ascending="date-asc" descending="date-desc" first="descending"/>
+      <AdminActionsColumnHeader/>
     </Table.Row></Table.Header>
-    <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
-      <Table.RowHeaderCell>{showLastAttended?<Flex direction="column" gap="1">
-        <Text weight="bold">{row.studentName}</Text>
-        <Text color="gray" size="2">{validDate(row.lastAttendedDay)?'Last attended: '+lastAttendedLabel(row):lastAttendedLabel(row)}</Text>
-      </Flex>:<Text weight="bold">{row.studentName}</Text>}</Table.RowHeaderCell>
+    <Table.Body>{loading&&<Table.Row><Table.Cell colSpan={maxTotalMs===null?8:9}><AdminLoading>Loading attendance…</AdminLoading></Table.Cell></Table.Row>}{rows.map(row=><AdminTableRow key={row.id}>
+      <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text weight="bold" wrap="nowrap">{formatHours(row.totalMs)}</Text></Table.Cell>
       {maxTotalMs!==null&&<Table.Cell><RelativeValueBar value={row.totalMs} max={maxTotalMs}/></Table.Cell>}
       <Table.Cell justify="end">{row.pendingCount}</Table.Cell>
       <Table.Cell><Participation row={row}/></Table.Cell>
+      <Table.Cell><Text wrap="nowrap" title={validDate(row.lastAttendedDay)?undefined:'No attendance for these dates'}>{validDate(row.lastAttendedDay)?lastAttendedLabel(row):'—'}</Text></Table.Cell>
       <Table.Cell justify="end"><AttendanceHistoryButton studentId={row.id} studentName={row.studentName} range={range}/></Table.Cell>
     </AdminTableRow>)}</Table.Body>
   </AdminDataTable>;
@@ -142,18 +142,19 @@ export function AttendanceReports({accountId}:{accountId:string}) {
         </Grid>
         <AdminPrimaryButton type="submit" size="3" disabled={!dirty}>Apply</AdminPrimaryButton>
         <Flex ml="auto" align="center" gap="2">
-          <HoursFilterMenu filters={filters} onApply={applyFilters}/>
+          <HoursFilterMenu filters={filters} onApply={applyFilters} showSort={!wide}/>
         </Flex>
       </Flex>
       {dateError&&<AdminError>{dateError}</AdminError>}
     </form></Flex>}
-    {!byDay&&<HoursFilterBadges filters={filters}/>}
+    {!byDay&&<HoursFilterBadges filters={filters} showSort={!wide}/>}
     {!byDay&&dirty&&<AdminPageText weight="medium">Showing {displayDayRange(range.from,range.to)}</AdminPageText>}
-    {current.isPending&&!current.error?<AdminLoading page>Loading attendance…</AdminLoading>:
+    {!byDay&&wide&&!current.error&&(current.isPending||rows.length>0)?
+      <ReportsTable rows={current.isPending?[]:rows} range={range} maxTotalMs={maxTotalMs} sort={sort} onSort={next=>{setSort(next);setPage(1);}} loading={current.isPending}/>:current.isPending&&!current.error?<AdminLoading page>Loading attendance…</AdminLoading>:
       current.error?<AdminError page>Could not load attendance. Try reloading the app.</AdminError>:
         byDay?(daily.data?.length?<AttendanceDayGroups rows={daily.data} wide={wide}/>:<AdminEmptyState page>No attendance on this date</AdminEmptyState>):
         rows.length===0?<AdminEmptyState page>{hasHoursFilters(filters)?'No students match your filters':'No students to show for this date range'}</AdminEmptyState>:
-          wide?<ReportsTable rows={rows} showLastAttended={showLastAttended} range={range} maxTotalMs={maxTotalMs}/>:<ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
+          <ReportCards rows={rows} showLastAttended={showLastAttended} range={range}/>}
     <HistoryPagination page={page} busy={current.isFetching} hasNext={current.pageInfo?.hasNextPage} onPage={setPage}/>
   </section></Flex></>;
 }

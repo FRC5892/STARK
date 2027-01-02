@@ -4,7 +4,7 @@ import { parseRosterCsv, rosterCsv, RosterCsvValidationError } from './student-r
 import express from 'express';
 import { z } from 'zod';
 import {rateLimit} from 'express-rate-limit';
-import {maskStudentId,studentIdLength} from '@stark/shared';
+import {maskStudentId,studentIdLength,rosterSorts} from '@stark/shared';
 import { studentIdFormSchema } from './student-id-schema.js';
 import type { createDatabase } from './database.js';
 import { rosterLock } from './transaction-locks.js';
@@ -132,7 +132,7 @@ export function createStudentAdmin(db: Database, origin: string) {
   const rosterPage=z.strictObject({
     search:z.string().trim().max(200).default(''),
     status:z.enum(['active','inactive','all']).default('all'),
-    sort:z.enum(['name','id','year']).default('name'),
+    sort:z.enum(rosterSorts).default('name'),
     page:z.number().int().min(1).max(10000).default(1),
   });
   const pageSize=25;
@@ -155,8 +155,14 @@ export function createStudentAdmin(db: Database, origin: string) {
             strpos(coalesce(graduation_year::text,''),${search})>0)
       ), ordered AS (
         SELECT *,row_number() OVER (ORDER BY
+          CASE WHEN ${sort}='name-desc' THEN lower(last_name) END DESC NULLS LAST,
+          CASE WHEN ${sort}='name-desc' THEN lower(first_name) END DESC NULLS LAST,
           CASE WHEN ${sort}='id' THEN external_id END,
+          CASE WHEN ${sort}='id-desc' THEN external_id END DESC,
           CASE WHEN ${sort}='year' THEN graduation_year END NULLS LAST,
+          CASE WHEN ${sort}='year-desc' THEN graduation_year END DESC NULLS LAST,
+          CASE WHEN ${sort}='status' THEN active END DESC,
+          CASE WHEN ${sort}='status-desc' THEN active END ASC,
           coalesce(lower(last_name),''),coalesce(lower(first_name),''),id) AS position
         FROM matched
       ), chunk AS (

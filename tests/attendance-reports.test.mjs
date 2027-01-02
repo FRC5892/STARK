@@ -166,6 +166,13 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.deepEqual((await filtered('&minHours=2.01')).students,[]);
     assert.deepEqual((await filtered('&maxHours=0')).students.map(row=>row.id),[newStudent.id,provisional.id]);
     assert.deepEqual((await filtered('&sort=participation-desc')).students.slice(0,2).map(row=>row.id),[sage.id,robin.id]);
+    assert.deepEqual((await filtered('&sort=name-desc')).students.map(row=>row.id),[sage.id,robin.id,newStudent.id,provisional.id]);
+    for(const [criterion,property] of [['recorded','completedMs'],['approved','approvedMs'],['pending','pendingCount']]){
+      for(const direction of ['asc','desc']){
+        const values=(await filtered('&sort='+criterion+'-'+direction)).students.map(row=>row[property]);
+        assert.deepEqual(values,[...values].sort((a,b)=>direction==='asc'?a-b:b-a),criterion+' '+direction);
+      }
+    }
     assert.deepEqual((await filtered('&sort=date-desc')).students.map(row=>row.id),[sage.id,robin.id,newStudent.id,provisional.id]);
     assert.deepEqual((await filtered('&sort=date-asc')).students.map(row=>row.id),[newStudent.id,provisional.id,robin.id,sage.id]);
     assert.deepEqual((await filtered('&sort=date-desc&maxHours=0')).students.map(row=>row.id),[newStudent.id,provisional.id]);

@@ -1,7 +1,7 @@
 import { Card, Checkbox, Flex, Grid, Separator, Table, Text } from '@radix-ui/themes';
 import { useState } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
-import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminDataTable, useWideRecords } from './admin-controls.js';
+import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminResultBadge, AdminMenuFlow, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminDataTable, AdminActionsColumnHeader, useWideRecords } from './admin-controls.js';
 import { AdminHistoryMenu, HistoryPagination } from './admin-audit.js';
 import { CentralTime, countLabel, displayReportDay } from './admin-format.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -102,7 +102,7 @@ function ReviewTable({entries,onSelectPage}:{
       <Table.ColumnHeaderCell>Check-in</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Earlier that day</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell justify="end">Actions</Table.ColumnHeaderCell>
+      <AdminActionsColumnHeader/>
     </Table.Row></Table.Header>
     <Table.Body>{entries.map(props=>{
       const {row}=props;

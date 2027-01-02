@@ -9,7 +9,7 @@ type TextFieldProps = {label:string;labelDetail?:string;inlineLabel?:boolean;cla
 // Radix space 5 = 24px. Standard labeled 40px rows have a 24px label
 // track and a 24px group gap; the footer reserves the same label track.
 export const formSectionGap = '5';
-export const formControlHeight = '40px';
+export const formControlHeight = 'var(--space-7)';
 type EvenControlContent = {
   children:ReactNode;actions:ReactNode;header?:ReactNode;beforeActions?:ReactNode;feedback?:ReactNode;
 };
@@ -39,7 +39,7 @@ export function FormEvenControlPanel({children,actions,header,beforeActions,feed
 // A short hint can occupy the regular space between two fields. Let long
 // translations, names or larger text expand rather than clipping content.
 export function FormFieldHint({children}:{children?:ReactNode}) {
-  return <Flex align="center" minHeight="24px">{children}</Flex>;
+  return <Flex align="center" minHeight="var(--space-5)">{children}</Flex>;
 }
 
 // Optional read-only context stays next to the label without becoming the

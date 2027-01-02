@@ -25,7 +25,7 @@ Test mode is separate from official attendance. A System Admin can start it for 
 
 ## Attendance
 
-Use **Attendance → Total hours** to choose the inclusive From/To dates and Apply. Filters searches by name or ID, sorts by last name, total hours, participation or last attended, and sets a minimum/maximum total. Applied filters are shown as badges. Wide screens show comparison bars after the numeric total; they are relative values, not eligibility targets. Active students with zero hours are included. Check the applied date range before using any total.
+Use **Attendance → Total hours** to choose the inclusive From/To dates and Apply. Filters searches by name or ID and sets a minimum/maximum total. On wide screens, select a column heading to sort; select it again to reverse the order. On cards, use Sort by in Filters. Applied filters are shown as badges; the table heading shows the current sort. Wide screens show comparison bars after the numeric total; they are relative values, not eligibility targets. Active students with zero hours are included. Check the applied date range before using any total.
 
 Use **Attendance → By day** to answer who attended on a particular Central calendar day. Open the date picker; highlighted days have recorded, non-dismissed attendance, even if the hours are zero. Choose a date or select **Today** beside it. The view shows actual attendees, hours and status (including who is checked in today). It does not say who was absent, since STARK does not know who was expected.
 
@@ -33,7 +33,7 @@ Select **History** on a student's Total hours row/card for the applied range, or
 
 ## Students and enrollment
 
-Under **Students → Roster**, search by name or ID, filter by active status, and sort by name, student ID or graduation year. Use the kebab menu → **Add student** to create a known student. To correct details or change active status, open **Edit**; use History there to inspect changes. If a new check-in created a student with details missing, complete that existing record rather than adding a second student. The preferred first name replaces the first name in the displayed name, not the last name. Graduation year is required when adding or completing a student. Correct a changed school ID on the existing record to retain attendance. Graduation year helps verify identity but does not automatically expire a student ID.
+Under **Students → Roster**, search by name or ID, filter by active status, and sort by the student, student ID, graduation year or status column (use Sort by on cards). Use the kebab menu → **Add student** to create a known student. To correct details or change active status, open **Edit**; use History there to inspect changes. If a new check-in created a student with details missing, complete that existing record rather than adding a second student. The preferred first name replaces the first name in the displayed name, not the last name. Graduation year is required when adding or completing a student. Correct a changed school ID on the existing record to retain attendance. Graduation year helps verify identity but does not automatically expire a student ID.
 
 Use exactly seven digits in roster and enrollment forms. If pasting an ID, compare the displayed value to the original; the browser limits the field to seven characters and can truncate an oversized paste. The kiosk and submitted-value/CSV validation reject wrong lengths.
 

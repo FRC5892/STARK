@@ -208,9 +208,14 @@ export function AdminDataBadge(props:Omit<ComponentProps<typeof Badge>,'color'|'
   return <Badge {...props} className="admin-data-badge" color="orange" variant="soft" radius="full" size="2" highContrast/>;
 }
 
+// Applied filters and attendance counts use the same non-interactive badge row.
+export function AdminDataBadgeGroup({label,children}:{label:string;children:ReactNode}) {
+  return <Flex align="center" gap="2" wrap="wrap" role="group" aria-label={label}>{children}</Flex>;
+}
+
 export function AdminResultBadge({children}:{children:ReactNode}) {
   const menuSize=useTabActionSize();
-  return <Flex align="center" minHeight={menuSize==="2"?"32px":"40px"} minWidth="0">
+  return <Flex align="center" minHeight={menuSize==="2"?"var(--space-6)":"var(--space-7)"} minWidth="0">
     <AdminDataBadge><FormWrapText size="1" wrap="wrap">{children}</FormWrapText></AdminDataBadge>
   </Flex>;
 }
@@ -287,6 +292,30 @@ export function AdminRecordIdentity({name,details=[],heading=false,className}:{n
 }
 
 
+// Sort only via server-backed criteria. The header exposes the current order
+// semantically and the native Radix ghost button supplies keyboard/hover states.
+export function AdminSortColumnHeader<T extends string>({label,sort,ascending,descending,first='ascending',justify='start',onSort}:{
+  label:string;sort:T;ascending:T;descending:T;first?:'ascending'|'descending';justify?:'start'|'end';onSort:(sort:T)=>void;
+}) {
+  const direction=sort===ascending?'ascending':sort===descending?'descending':undefined;
+  const next=direction==='ascending'?descending:direction==='descending'?ascending:first==='ascending'?ascending:descending;
+  return <Table.ColumnHeaderCell justify={justify} aria-sort={direction}>
+    <Button type="button" size="2" variant="ghost" color="gray" highContrast onClick={()=>onSort(next)}
+      aria-label={'Sort by '+label+(next===ascending?' ascending':' descending')}>
+      <Text weight="bold" className="admin-sort-heading">{label}</Text>
+      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5"
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        {direction==='ascending'?<path d="m2 8 4-4 4 4"/>:direction==='descending'?<path d="m2 4 4 4 4-4"/>:<path d="m3 4 3-2 3 2M3 8l3 2 3-2"/>}
+      </svg>
+    </Button>
+  </Table.ColumnHeaderCell>;
+}
+
+// Right-align the shared Actions header with the end-aligned controls.
+export function AdminActionsColumnHeader() {
+  return <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Actions</Text></Table.ColumnHeaderCell>;
+}
+
 // Use one fixed alignment per listing. Dense tables can align stacked details
 // at the top without changing individual cells or overriding Radix spacing.
 export function AdminTableRow({align='center',...props}:ComponentProps<typeof Table.Row>) {
@@ -311,7 +340,8 @@ export function AdminIdentityActionCard({identity,status,action,...props}:Omit<C
   </Grid></AdminRecordCard>;
 }
 export function AdminDataTable({caption,children}:{caption:string;children:ReactNode}) {
-  return <Table.Root variant="surface" size="2"><caption className="admin-section-heading">{caption}</caption>{children}</Table.Root>;
+  const {scaling}=useThemeContext();
+  return <Table.Root variant="surface" size={scaling==='90%'?'1':'2'}><caption className="admin-section-heading">{caption}</caption>{children}</Table.Root>;
 }
 export function AdminSubmitActions({onCancel,cancelDisabled,submitDisabled,children}:{onCancel:()=>void;cancelDisabled?:boolean;submitDisabled?:boolean;children:ReactNode}) {
   return <><AdminButton disabled={cancelDisabled} onClick={onCancel}>Cancel</AdminButton>

@@ -1,5 +1,5 @@
 import {Flex,Table,Text} from '@radix-ui/themes';
-import {AdminBadge,AdminCardActions,AdminDataBadge,AdminDataTable,AdminDetails,AdminRecordCard,AdminRecordList,AdminRecordTitle,AdminTableRow} from './admin-controls.js';
+import {AdminBadge,AdminCardActions,AdminDataBadge,AdminDataBadgeGroup,AdminDataTable,AdminActionsColumnHeader,AdminDetails,AdminRecordCard,AdminRecordList,AdminRecordTitle,AdminTableRow} from './admin-controls.js';
 import {AttendanceHistoryButton} from './attendance-history.js';
 import {countLabel,displayReportDay,formatReportHours} from './admin-format.js';
 
@@ -22,7 +22,7 @@ function DayTable({rows,label}:{rows:DayAttendanceRow[];label:string}){
       <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end">Total hours</Table.ColumnHeaderCell>
       <Table.ColumnHeaderCell justify="end">Sessions</Table.ColumnHeaderCell>
-      <Table.ColumnHeaderCell>Actions</Table.ColumnHeaderCell>
+      <AdminActionsColumnHeader/>
     </Table.Row></Table.Header>
     <Table.Body>{rows.map(row=><AdminTableRow key={row.id}>
       <Table.RowHeaderCell><Text weight="bold">{row.studentName}</Text></Table.RowHeaderCell>
@@ -54,10 +54,10 @@ export function AttendanceDayGroups({rows,wide}:{rows:DayAttendanceRow[];wide:bo
   return <Flex direction="column" gap="5">{[...days].map(([date,entries])=>{
     const label=displayReportDay(date);
     return <Flex asChild direction="column" gap="3" key={date}><section aria-label={label}>
-      <Flex align="center" gap="3" wrap="wrap" px="4">
+      <AdminDataBadgeGroup label="Attendance counts">
         <AdminDataBadge>{countLabel(entries[0].attendeeCount,'attendee')}</AdminDataBadge>
         {entries[0].checkedInCount>0&&<AdminDataBadge>{entries[0].checkedInCount} checked in</AdminDataBadge>}
-      </Flex>
+      </AdminDataBadgeGroup>
       {wide?<DayTable rows={entries} label={'Attendees on '+label}/>:<DayCards rows={entries} label={'Attendees on '+label}/>}
     </section></Flex>;
   })}</Flex>;

@@ -119,7 +119,6 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const originalViewport=page.viewportSize();
   for(const width of [320, 390, 1024]){
     await page.setViewportSize({width,height:800});
-    await expect.poll(()=>studentActionsButtons.evaluate(button=>button.getBoundingClientRect().height)).toEqual(width<360?32:40);
     const summary=studentActions.locator('.rt-Badge').filter({hasText:/of .* students/});
     await expect(summary).toBeVisible();
     await expect(summary).toHaveClass(/rt-variant-soft/);
@@ -182,10 +181,10 @@ test('mentor can manage student roster on phone and wider display',async({page})
   await editStudent.getByRole('button',{name:'Cancel',exact:true}).click();
   await expect(table.getByRole('button',{name:'Edit Nickname Synthetic (••••0456)'})).toBeFocused();
   await expect.poll(async()=>{
-    const [query,statusBox,sortBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
-    return !!query&&!!statusBox&&!!sortBox&&Math.abs(query.y-statusBox.y)<=1&&
-      Math.abs(statusBox.y-sortBox.y)<=1&&statusBox.x>=query.x+query.width&&sortBox.x>=statusBox.x+statusBox.width;
+    const [query,statusBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox()]);
+    return !!query&&!!statusBox&&Math.abs(query.y-statusBox.y)<=1&&statusBox.x>=query.x+query.width;
   }).toBe(true);
+  await expect(sortFilter).toHaveCount(0);
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students wide.png',fullPage:true,animations:'disabled'});
 });

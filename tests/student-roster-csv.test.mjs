@@ -126,6 +126,15 @@ test('student roster CSV requires confirmation, preserves IDs, and audits additi
     assert.ok(!JSON.stringify(page1.value).includes(rosterIds[0]));
     const page2=await search({search:'Paged Fixture',status:'active',page:2,sort:'name'});
     assert.equal(page2.value.students.length,5);assert.equal(page2.value.hasMore,false);
+    for(const sort of ['name-desc','id-desc']){
+      const reverse=await search({search:'Paged Fixture',status:'active',page:1,sort});
+      assert.equal(reverse.status,200);
+      assert.equal(reverse.value.students[0].lastName,'Fixture 29');
+      assert.equal(reverse.value.students[0].externalId,'••••0029');
+      const following=await search({search:'Paged Fixture',status:'active',page:2,sort});
+      assert.equal(following.value.students.at(-1).lastName,'Fixture 00');
+      assert.equal(new Set([...reverse.value.students,...following.value.students].map(s=>s.id)).size,30);
+    }
     const exact=await search({search:rosterIds[29],status:'all',page:1,sort:'id'});
     assert.equal(exact.value.matched,1);assert.equal(exact.value.students[0].externalId,'••••0029');
     const detail=await call(root+'/'+exact.value.students[0].id,{role:'mentor'});

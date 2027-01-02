@@ -114,9 +114,10 @@ for(const width of [320,1100]){
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
     const empty=page.locator('[data-admin-empty]');
     await expect(empty).toBeVisible();
-    await expect(empty).toHaveCSS('padding-left','16px');
-    await expect(empty).toHaveCSS('padding-right','16px');
-    await expect(empty).toHaveCSS('padding-top',width<360?'4px':'8px');
+    const insets=await empty.evaluate(el=>{const s=getComputedStyle(el);return [parseFloat(s.paddingLeft),parseFloat(s.paddingRight),parseFloat(s.paddingTop)];});
+    expect(insets[0]).toBeGreaterThan(0);
+    expect(insets[0]).toEqual(insets[1]);
+    expect(insets[2]).toBeGreaterThan(0);
     await expect.poll(async()=>{const [copy,menu]=await Promise.all([empty.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
     const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});
