@@ -1,10 +1,10 @@
-import {isRosterSort, type RosterSort} from '@stark/shared';
+import {isStudentSort, type StudentSort} from '@stark/shared';
 import { StudentIdentityTextField, type StudentIdentityField } from '../../../packages/shared/ui/student-fields.js';
 import { historyActionLabel,studentHistoryValue } from './history-language.js';
 import { useAdminFilter } from './admin-filters.js';
 import { Flex, Grid, Table, Text } from '@radix-ui/themes';
 import { useAdminInfo } from './admin-notifications.js';
-import { AdminDetails, AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminRecordIdentity, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRowHeaderCell, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminIdentityActionCard, AdminStatusBadge, AdminSubmitActions, useCompactRecords } from './admin-controls.js';
+import { AdminCardActions, AdminRecordCard, AdminPageText, AdminDetails, AdminResultBadge, AdminMenuFlow, AdminOperationsMenu, AdminLoading, AdminEmptyState, AdminEvenControlForm, AdminError, AdminBinaryControl, AdminEditButton, AdminRecordIdentity, AdminTableRow, AdminSelectField, AdminTextField, adminFilterLayoutProps, AdminDataTable, AdminRowHeaderCell, AdminActionsColumnHeader, AdminSortColumnHeader, AdminRecordList, AdminStatusBadge, AdminSubmitActions, useWideRecords } from './admin-controls.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { AdminHistoryMenu, HistoryPagination, AdminHistoryContent, AdminHistoryList, useAdminHistoryPage, type HistoryPage } from './admin-audit.js';
 import { AdminDialog } from './admin-dialog.js';
@@ -14,10 +14,21 @@ import { canLeaveDraft } from '../../../packages/shared/src/browser-update.js';
 import { adminJson,adminFailure } from './admin-api.js';
 import { FormGraduationYearField, FormFieldHint } from '../../../packages/shared/ui/radix-form.js';
 import {displayStudentName as name} from '../../../packages/shared/src/student-identity.js';
+import {type ReportRange,defaultRange,validDate,validStoredRange,ReportDateField} from './admin-date.js';
+import {countLabel,displayDayRange,displayReportDay,formatReportHours} from './admin-format.js';
+import {AttendanceHoursScaleHeader,AttendanceHoursBarCell,validHoursMaximum} from './attendance-hours-bar.js';
+import {AttendanceHistoryButton} from './attendance-history.js';
+import {HoursFilterMenu,HoursFilterBadges,defaultHoursBounds,validHoursBounds,type HoursFilters} from './hours-report-filters.js';
+import {useMediaQuery} from './use-media-query.js';
 import './students.css';
 
 type StudentFields = {externalId:string;firstName:string|null;lastName:string|null;preferredName:string|null;graduationYear:number|null;active:boolean};
 type Student = StudentFields & {id:string;updatedAt:string;idSlot?:string|null};
+type StudentAttendance={completedMs:number;approvedMs:number;totalMs:number;pendingCount:number;meetingCount:number;sessionCount:number;lastAttendedDay:string|null};
+type StudentRow=Student&Partial<StudentAttendance>;
+const hours=(value:number|undefined)=>typeof value==='number'?formatReportHours(value):'—';
+const participation=(s:StudentRow)=>s.meetingCount===undefined||s.sessionCount===undefined?'—':countLabel(s.meetingCount,'meeting')+' · '+countLabel(s.sessionCount,'session');
+const lastAttended=(s:StudentRow)=>validDate(s.lastAttendedDay)?displayReportDay(s.lastAttendedDay):'—';
 type Draft = Omit<StudentFields,'firstName'|'lastName'|'preferredName'|'graduationYear'> & {firstName:string;lastName:string;preferredName:string;graduationYear:string};
 type Audit = {id:string;action:string;occurredAt:string;actor:string;before:StudentFields|null;after:StudentFields};
 const empty:Draft={externalId:'',firstName:'',lastName:'',preferredName:'',graduationYear:'',active:true};
@@ -36,15 +47,35 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const [draft,setDraft]=useState<Draft>(empty);
   const [search,setSearch]=useAdminFilter(accountId,'students.search',()=>'',(value):value is string=>typeof value==='string');
   const [filter,setFilter]=useAdminFilter(accountId,'students.status',()=>'active',(value):value is string=>value==='active'||value==='inactive'||value==='all');
-  const [sort,setSort]=useAdminFilter<RosterSort>(accountId,'students.sort',()=>'name',isRosterSort);
-  const {records:roster,meta,isFetching,error:listError,accessDenied,loading}=useStudentPage<Student>({search:search.trim(),status:filter,sort},page);
+  const [sort,setSort]=useAdminFilter<StudentSort>(accountId,'students.sort',()=>'name',isStudentSort);
+  const [range,setRange]=useAdminFilter(accountId,'hours.range',defaultRange,validStoredRange);
+  const [rangeDraft,setRangeDraft]=useState(range);
+  const [dateError,setDateError]=useState('');
+  const [bounds,setBounds]=useAdminFilter(accountId,'hours.bounds',defaultHoursBounds,validHoursBounds);
+  const filters:HoursFilters={...bounds,sort};
+  const rangeDirty=rangeDraft.from!==range.from||rangeDraft.to!==range.to;
+  const {records:roster,meta,isFetching,error:listError,accessDenied,loading}=useStudentPage<StudentRow>({
+    search:search.trim(),status:filter,sort,attendance:{...range,minHours:bounds.min||undefined,maxHours:bounds.max||undefined}
+  },page);
   const students=roster??[];
-  const updateSort=(value:RosterSort)=>{setPage(1);setSort(value);};
+  const updateSort=(value:StudentSort)=>{setPage(1);setSort(value);};
+  function updateRange(next:ReportRange){
+    setRangeDraft(next);
+    if(!validDate(next.from)||!validDate(next.to)||next.from>next.to){setDateError('Choose a valid date range');return;}
+    setDateError('');
+    if(next.from!==range.from||next.to!==range.to){setPage(1);setRange(next);}
+  }
+  function applyHoursFilters(next:HoursFilters){
+    if(next.sort!==sort||next.min!==bounds.min||next.max!==bounds.max){setSort(next.sort);setBounds({min:next.min,max:next.max});setPage(1);}
+  }
   const sortable={sort,onSort:updateSort};
   const total=typeof meta?.total==='number'?meta.total:0,matched=typeof meta?.matched==='number'?meta.matched:0;
   const [error,setError]=useState('');
   const showInfo=useAdminInfo();
-  const compact=useCompactRecords();
+  const compact=!useWideRecords();
+  const wideDetails=useMediaQuery('(min-width: 1100px)');
+  const roomForBars=useMediaQuery('(min-width: 1280px)');
+  const maxTotalMs=roomForBars&&validHoursMaximum(meta?.maxTotalMs)?meta.maxTotalMs:null;
   const editorTrigger=useRef<HTMLElement|null>(null);
   const addMenu=useRef<HTMLButtonElement>(null);
   const baseline=editing?toDraft(editing):empty;
@@ -105,32 +136,63 @@ export function StudentManagement({accountId}:{accountId:string}) {
   const status=(s:Student)=><AdminStatusBadge state={s.active?"active":"inactive"}/>;
   const identity=(s:Student)=><AdminRecordIdentity name={name(s)||"Student details missing"} details={[
     s.preferredName&&s.preferredName!==s.firstName&&<>Official name: {s.firstName} {s.lastName}</>,
-    compact&&<>{s.idSlot===null?'Previous ID: ':'ID: '}{s.externalId}{s.graduationYear?" · Class of "+s.graduationYear:""}</>,
+    <><Text wrap="nowrap">{s.idSlot===null?'Previous ID: ':'ID: '}{s.externalId}</Text>{s.graduationYear&&<> · <Text wrap="nowrap">Class of {s.graduationYear}</Text></>}</>,
   ]}/>;
   const editButton=(s:Student)=><AdminEditButton target={(name(s)||"Student details missing")+" ("+s.externalId+")"} disabled={saving||opening||accessDenied} onClick={()=>void openExisting(s)}/>;
-  return <Grid asChild gap="6"><section className="students" data-reload-busy={saving} data-reload-dirty={dirty} aria-label="Student roster">
+  const actions=(s:Student)=><><AttendanceHistoryButton studentId={s.id} studentName={name(s)||'Student details missing'} range={range}/>{editButton(s)}</>;
+  const hoursCell=(s:StudentRow)=><Flex direction="column" align="end" gap="1">
+    <Text weight="bold" wrap="nowrap">{hours(s.totalMs)}</Text>
+    {s.completedMs!==undefined&&s.approvedMs!==undefined&&<Flex gap="1" wrap="wrap" justify="end"><Text color="gray" size="1" wrap="nowrap">{hours(s.completedMs)} recorded</Text><Text color="gray" size="1" wrap="nowrap">{hours(s.approvedMs)} approved</Text></Flex>}
+  </Flex>;
+  return <Grid asChild gap="6"><section className="students" data-reload-busy={saving||opening} data-reload-dirty={dirty} aria-label="Student roster">
     <h2 className="admin-section-heading">Students</h2>
       <Grid className="student-list-area" columns="minmax(0, 1fr)" gap="4" align="start" minWidth="0">
-        <Grid {...adminFilterLayoutProps} className="student-filters" data-mobile-sort={compact||undefined} role="group" aria-label="Student filters">
+        <Grid {...adminFilterLayoutProps} className="student-filters" role="group" aria-label="Student filters">
+          <ReportDateField label="From" value={rangeDraft.from} onChange={event=>updateRange({...rangeDraft,from:event.target.value})}/>
+          <ReportDateField label="To" value={rangeDraft.to} onChange={event=>updateRange({...rangeDraft,to:event.target.value})}/>
           <AdminTextField className="student-search" label="Search students" type="search" value={search} maxLength={200} onChange={e=>{setPage(1);setSearch(e.target.value);}} placeholder="Name or ID" />
           <AdminSelectField label="Status" id="student-status-filter" value={filter} onValueChange={value=>{setPage(1);setFilter(value);}}><option value="active">Active</option><option value="inactive">Inactive</option><option value="all">All students</option></AdminSelectField>
-          {compact&&<AdminSelectField label="Sort by" id="student-sort" value={sort} onValueChange={value=>{if(isRosterSort(value))updateSort(value);}}><option value="name">Last name</option><option value="name-desc">Last name: Z to A</option><option value="id">Student ID</option><option value="id-desc">Student ID: high to low</option><option value="year">Graduation year</option><option value="year-desc">Graduation year: latest first</option><option value="status">Active first</option><option value="status-desc">Inactive first</option></AdminSelectField>}
+          <Flex className="student-extra-filters" justify="end" align="end"><HoursFilterMenu filters={filters} onApply={applyHoursFilters}/></Flex>
         </Grid>
+        {dateError&&<AdminError>{dateError}</AdminError>}
+        <HoursFilterBadges filters={filters} showSort={sort!=='name'}/>
+        {rangeDirty&&<AdminPageText weight="medium">Showing {displayDayRange(range.from,range.to)}</AdminPageText>}
         <AdminMenuFlow label="Student actions" menu={<AdminOperationsMenu label="Student roster operations" triggerRef={addMenu} addAction={{label:"Add student",disabled:saving||accessDenied,onSelect:()=>open(null)}}>{null}</AdminOperationsMenu>}>
           {loading?<AdminLoading page>Loading students…</AdminLoading>:<AdminResultBadge>{matched+" of "+total+" students"}</AdminResultBadge>}
         </AdminMenuFlow>
         {listError&&(!roster||accessDenied)&&<AdminError page>{accessDenied?'You no longer have access to students':'Could not load students. Try reloading the app.'}</AdminError>}
-        {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page reason={total===0?'roster':query?'search':filter==='active'?'active':filter==='inactive'?'inactive':'filtered'}>{total===0?'No students yet':query?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
+        {!loading&&roster!==undefined&&visible.length===0&&(!listError||!accessDenied)&&<AdminEmptyState page reason={total===0?'roster':query||bounds.min||bounds.max?'search':filter==='active'?'active':filter==='inactive'?'inactive':'filtered'}>{total===0?'No students yet':query||bounds.min||bounds.max?'No students match your filters':filter==='active'?'No active students':filter==='inactive'?'No inactive students':'No students match your filters'}</AdminEmptyState>}
         {(visible.length>0||(!compact&&loading))&&(compact?<AdminRecordList label="Students">
-          {visible.map(s=><AdminIdentityActionCard key={s.id} identity={identity(s)} status={status(s)} action={editButton(s)}/>)}
+          {visible.map(s=><AdminRecordCard key={s.id} aria-label={name(s)||'Student details missing'}>
+            <Flex direction="column" gap="3">
+              <Flex justify="between" align="start" gap="2">{identity(s)}{status(s)}</Flex>
+              <Flex align="center" justify="between" gap="2"><Text size="2" weight="medium">Total hours</Text>{hoursCell(s)}</Flex>
+              <AdminDetails orientation="horizontal" fields={[
+                ['Meetings & sessions',participation(s)],['Missed checkouts',s.pendingCount??'—'],['Last attended',lastAttended(s)],
+              ]}/>
+              <AdminCardActions>{actions(s)}</AdminCardActions>
+            </Flex>
+          </AdminRecordCard>)}
         </AdminRecordList>:<AdminDataTable caption="Students">
-          <Table.Header><AdminTableRow><AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/><AdminSortColumnHeader {...sortable} label="Student ID" ascending="id" descending="id-desc"/><AdminSortColumnHeader {...sortable} label="Graduation year" ascending="year" descending="year-desc"/><AdminSortColumnHeader {...sortable} label="Status" ascending="status" descending="status-desc"/><AdminActionsColumnHeader/></AdminTableRow></Table.Header>
+          <Table.Header><AdminTableRow>
+            <AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/>
+            <AdminSortColumnHeader {...sortable} label="Status" ascending="status" descending="status-desc"/>
+            <AdminSortColumnHeader {...sortable} label="Hours" ascending="total-asc" descending="total-desc" first="descending" justify="end"/>
+            {maxTotalMs!==null&&<AttendanceHoursScaleHeader max={maxTotalMs}/>}
+            <AdminSortColumnHeader {...sortable} label="Missed checkouts" ascending="pending-asc" descending="pending-desc" first="descending" justify="end"/>
+            <AdminSortColumnHeader {...sortable} label="Participation" ascending="participation-asc" descending="participation-desc" first="descending"/>
+            {wideDetails&&<AdminSortColumnHeader {...sortable} label="Last attended" ascending="date-asc" descending="date-desc" first="descending"/>}
+            <AdminActionsColumnHeader/>
+          </AdminTableRow></Table.Header>
           <Table.Body>{visible.map(s=><AdminTableRow key={s.id}>
             <AdminRowHeaderCell>{identity(s)}</AdminRowHeaderCell>
-            <Table.Cell>{s.externalId}{s.idSlot===null&&<Text as="div" size="1" color="gray">Previous ID</Text>}</Table.Cell>
-            <Table.Cell>{s.graduationYear??"—"}</Table.Cell>
             <Table.Cell>{status(s)}</Table.Cell>
-            <Table.Cell justify="end">{editButton(s)}</Table.Cell>
+            <Table.Cell justify="end">{hoursCell(s)}</Table.Cell>
+            {maxTotalMs!==null&&<AttendanceHoursBarCell value={s.totalMs??0} max={maxTotalMs}/>}
+            <Table.Cell justify="end">{s.pendingCount??'—'}</Table.Cell>
+            <Table.Cell><Flex direction="column" gap="1">{participation(s)}{!wideDetails&&<Text color="gray" size="1">{lastAttended(s)==='—'?'No attendance':'Last: '+lastAttended(s)}</Text>}</Flex></Table.Cell>
+            {wideDetails&&<Table.Cell><Text wrap="nowrap">{lastAttended(s)}</Text></Table.Cell>}
+            <Table.Cell justify="end"><Flex justify="end" gap="2" wrap="nowrap">{actions(s)}</Flex></Table.Cell>
           </AdminTableRow>)}</Table.Body>
         </AdminDataTable>)}
         {opening&&<AdminLoading>Loading student details…</AdminLoading>}

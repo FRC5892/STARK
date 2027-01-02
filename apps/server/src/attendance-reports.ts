@@ -6,7 +6,7 @@ import type { createDatabase } from './database.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
 import { csvTextCell } from './csv.js';
 import {historyPageSize,pageResult} from './history-pagination.js';
-import {creditedSessions} from './attendance-credit.js';
+import {attendanceTotals,creditedSessions} from './attendance-credit.js';
 
 type Database = ReturnType<typeof createDatabase>;
 const pageSize = 25;
@@ -30,13 +30,7 @@ async function loadAttendanceHours(db:Database,from:string,to:string,page:number
   const {search='',sort='name',minHours=0,maxHours}=filters;
   const today=meetingDay(clock());
   const rows=await db.query(db.raw.sql`
-    WITH credited AS (${creditedSessions(db,from,to)}), totals AS (
-      SELECT student_id,sum(completed_ms) AS completed_ms,sum(approved_ms) AS approved_ms,
-        count(*) FILTER(WHERE pending AND meeting_day < ${today}) AS pending_count,
-        count(DISTINCT meeting_day) AS meeting_count,
-        count(*) AS session_count,max(meeting_day) AS last_attended_day
-      FROM credited GROUP BY student_id
-    )
+    WITH totals AS (${attendanceTotals(db,from,to,today)})
     SELECT u.id::text AS id,u.external_id AS "studentId",
       CASE WHEN u.first_name IS NULL THEN u.external_id ELSE '' END AS "externalId",
       coalesce(u.first_name,'') AS "firstName",

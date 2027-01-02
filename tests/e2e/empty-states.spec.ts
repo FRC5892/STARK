@@ -9,7 +9,7 @@ test('empty Admin lists and histories expose an empty state but no review action
   await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:0}}));
   await page.route('**/api/v1/admin/attendance/reviews?*',r=>r.fulfill({json:{reviews:[],hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reviews/scans?*',r=>r.fulfill({json:{scans:[],hasMore:false,total:0,windowDays:14}}));
-  await page.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:[],hasMore:false}}));
+  await page.route('**/api/v1/admin/attendance/reports/days?*',r=>r.fulfill({json:{entries:[],hasMore:false}}));
   await page.route('**/api/v1/admin/users',r=>r.fulfill({json:{users:[]}}));
   await page.route('**/api/v1/admin/security-logs?*',r=>r.fulfill({json:{logs:[]}}));
   await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({json:{devices:[]}}));

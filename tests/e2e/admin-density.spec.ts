@@ -1,7 +1,8 @@
 import {expect,test} from '@playwright/test';
+import {rosterPage} from './roster-fixture';
 
 const rows=Array.from({length:24},(_,index)=>({
-  id:'demo-'+index,studentName:'Fictional Student '+String(index+1).padStart(2,'0'),
+  id:'demo-'+index,firstName:'Fictional',lastName:'Student '+String(index+1).padStart(2,'0'),externalId:String(9900000+index),graduationYear:2028,active:true,preferredName:null,
   completedMs:(index+1)*3_600_000,approvedMs:0,totalMs:(index+1)*3_600_000,
   pendingCount:index%4===0?1:0,meetingCount:index+1,sessionCount:index+1,lastAttendedDay:'2027-01-01',
 }));
@@ -12,14 +13,14 @@ test('Admin increases desktop density without reducing mobile or touch controls'
   const mock=async(p:typeof page)=>{
     await p.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'density-mentor',displayName,email,role:'MENTOR'}}}));
     await p.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:7}}));
-    await p.route('**/api/v1/admin/attendance/reports?*',r=>r.fulfill({json:{students:rows,hasMore:false,maxTotalMs:rows.at(-1)!.totalMs}}));
+    await p.route('**/api/v1/admin/students/search',r=>rosterPage(r,rows));
   };
   await mock(page);
   await page.emulateMedia({colorScheme:'dark'});
   await page.setViewportSize({width:951,height:850});
-  await page.goto('/admin/?view=reports');
+  await page.goto('/admin/?view=students');
   const shell=page.locator('.admin-shell');
-  const table=page.getByRole('table',{name:'Attendance totals by student'});
+  const table=page.getByRole('table',{name:'Students'});
   const row=table.getByRole('row').filter({hasText:'Fictional Student 01'});
   await expect(row).toBeVisible();
   await expect(shell).toHaveAttribute('data-scaling','100%');
@@ -55,7 +56,7 @@ test('Admin increases desktop density without reducing mobile or touch controls'
   await page.emulateMedia({colorScheme:'light'});
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/admin-density-light.png',animations:'disabled'});
   await menu.click();
-  const dialog=page.getByRole('dialog',{name:'Filters',exact:true});
+  const dialog=page.getByRole('dialog',{name:'Filters and sorting',exact:true});
   const apply=dialog.getByRole('button',{name:'Apply filters'});
   await expect(apply).toBeVisible();
   await expect.poll(()=>dialog.evaluate(el=>{
@@ -66,7 +67,7 @@ test('Admin increases desktop density without reducing mobile or touch controls'
   await dialog.getByRole('button',{name:'Close filters'}).click();
   await page.setViewportSize({width:390,height:850});
   await expect(shell).toHaveAttribute('data-scaling','100%');
-  await expect(page.getByRole('list',{name:'Attendance totals by student'})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Students'})).toBeVisible();
   await expect.poll(async()=>{
     const [who,buttons]=await Promise.all([identity.boundingBox(),actions.boundingBox()]);
     return !!who&&!!buttons&&who.y>=buttons.y+buttons.height;
@@ -91,7 +92,7 @@ test('Admin increases desktop density without reducing mobile or touch controls'
   try{
     const wideTouch=await touch.newPage();
     await mock(wideTouch);
-    await wideTouch.goto('/admin/?view=reports');
+    await wideTouch.goto('/admin/?view=students');
     await expect(wideTouch.locator('.admin-shell')).toHaveAttribute('data-scaling','100%');
     const touchHeader=wideTouch.locator('.admin-heading');
     await expect.poll(async()=>{

@@ -42,12 +42,9 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const filters=page.getByRole('group',{name:'Student filters'});
   const search=filters.getByRole('searchbox',{name:'Search students'});
   const statusFilter=filters.getByRole('combobox',{name:'Status',exact:true});
-  const sortFilter=filters.getByRole('combobox',{name:'Sort by',exact:true});
-  await expect.poll(async()=>{
-    const [query,status,sort]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox(),sortFilter.boundingBox()]);
-    return !!query&&!!status&&!!sort&&query.y+query.height<=status.y&&status.y+status.height<=sort.y&&
-      Math.abs(query.height-status.height)<=1&&Math.abs(status.height-sort.height)<=1;
-  }).toBe(true);
+  await expect(search).toBeVisible();
+  await expect(statusFilter).toBeVisible();
+  await expect(page.getByRole('button',{name:'Hours filters'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students phone.png',animations:'disabled'});
   await search.fill('0000123');
   await page.getByRole('button',{name:'Edit Test Student (••••0123)'}).click();
@@ -175,7 +172,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
   const table=page.getByRole('table',{name:'Students'});
   await expectCenteredTableRows(table);
   await expect(table).toBeVisible();
-  await expect(table.getByRole('columnheader')).toHaveText(['Student','Student ID','Graduation year','Status','Actions']);
+  await expect(table.getByRole('columnheader')).toHaveText(['Student','Status','Hours','Missed checkouts','Participation','Actions']);
   await expect(table.getByRole('row').filter({hasText:'Nickname Synthetic'}).getByText('Active',{exact:true})).toBeVisible();
   await table.getByRole('button',{name:'Edit Nickname Synthetic (••••0456)'}).click();
   await expect(editStudent).toBeVisible();
@@ -185,7 +182,7 @@ test('mentor can manage student roster on phone and wider display',async({page})
     const [query,statusBox]=await Promise.all([search.locator("..").boundingBox(),statusFilter.boundingBox()]);
     return !!query&&!!statusBox&&Math.abs(query.y-statusBox.y)<=1&&statusBox.x>=query.x+query.width;
   }).toBe(true);
-  await expect(sortFilter).toHaveCount(0);
+
   await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Radix Students wide.png',fullPage:true,animations:'disabled'});
 });

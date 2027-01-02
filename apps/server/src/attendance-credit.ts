@@ -26,3 +26,14 @@ export function creditedSessions(db:Database,from:string,to:string,studentId?:st
   `.returnsRow({id:'pg/uuid@1',student_id:'pg/uuid@1',meeting_day:'pg/text@1',completed_ms:'pg/int8@1',
     approved_ms:'pg/int8@1',pending:{codecId:'pg/bool@1',nullable:true}});
 }
+
+// Aggregate the same official credit for the student roster and legacy report.
+export function attendanceTotals(db:Database,from:string,to:string,today:string){
+  return db.raw.sql`
+    SELECT student_id,sum(completed_ms) AS completed_ms,sum(approved_ms) AS approved_ms,
+      count(*) FILTER(WHERE pending AND meeting_day < ${today}) AS pending_count,
+      count(DISTINCT meeting_day) AS meeting_count,count(*) AS session_count,max(meeting_day) AS last_attended_day
+    FROM (${creditedSessions(db,from,to)}) credited GROUP BY student_id
+  `.returnsRow({student_id:'pg/uuid@1',completed_ms:'pg/numeric@1',approved_ms:'pg/numeric@1',pending_count:'pg/int8@1',
+    meeting_count:'pg/int8@1',session_count:'pg/int8@1',last_attended_day:'pg/text@1'});
+}

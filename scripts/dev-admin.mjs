@@ -21,6 +21,7 @@ if (values.role !== 'system-admin' && values.role !== 'mentor') {
 // This handles requests only inside the preview browser, not on the Vite server.
 async function installFixtures(context, origin, role) {
   const now = () => new Date().toISOString();
+  const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const accounts = [
     {id:randomUUID(),email:'admin@example.test',displayName:'Casey Example',role:'SYSTEM_ADMIN',active:true,bound:true},
     {id:randomUUID(),email:'mentor@example.test',displayName:'Jordan Example',role:'MENTOR',active:true,bound:true},
@@ -36,6 +37,18 @@ async function installFixtures(context, origin, role) {
       checkInAt:'2026-12-18T21:15:00.000Z',checkOutAt:'2026-12-18T23:42:00.000Z',
     }],decision:null,
   }];
+  // Keep a recorded session in today's reporting range independently of the pending review.
+  const recorded = {studentId:students[0].id,meetingDay:today,completedMs:7200000,decision:{kind:'recorded',hours:0}};
+  const sessions=()=>[recorded,...reviews];
+  const countedSessions=(from,to)=>sessions().filter(row=>row.meetingDay>=from&&row.meetingDay<=to&&row.decision?.kind!=='stray_scan');
+  const totalsFor=(student,from,to)=>{
+    const counted=countedSessions(from,to).filter(row=>row.studentId===student.id);
+    const completedMs=counted.reduce((sum,row)=>sum+(row.completedMs??0),0);
+    const approvedMs=counted.reduce((sum,row)=>sum+(row.decision?.hours??0)*3600000,0);
+    return {completedMs,approvedMs,totalMs:completedMs+approvedMs,pendingCount:counted.filter(row=>!row.decision).length,
+      meetingCount:new Set(counted.map(row=>row.meetingDay)).size,sessionCount:counted.length,
+      lastAttendedDay:counted.map(row=>row.meetingDay).sort().at(-1)??null};
+  };
   const devices = [
     {id:randomUUID(),label:'Main kiosk',status:'active',registeredAt:now(),lastSeenAt:now(),revokedAt:null,activation:{id:randomUUID(),openedAt:now()},test:null},
     {id:randomUUID(),label:'Backup kiosk',status:'standby',registeredAt:now(),lastSeenAt:null,revokedAt:null,activation:null,test:null},
@@ -78,38 +91,32 @@ async function installFixtures(context, origin, role) {
     }
     if(path==='admin/attendance/reports/days/calendar'&&method==='GET'){
       const month=url.searchParams.get('month');
-      const days=[...new Set(reviews.filter(row=>row.meetingDay.startsWith(month)&&row.decision?.kind!=='stray_scan').map(row=>row.meetingDay))].sort();
+      const days=[...new Set(sessions().filter(row=>row.meetingDay.startsWith(month)&&row.decision?.kind!=='stray_scan').map(row=>row.meetingDay))].sort();
       return reply({days:days.map(day=>({id:day,day}))});
     }
     if(path==='admin/attendance/reports/days'&&method==='GET'){
       const from=url.searchParams.get('from'),to=url.searchParams.get('to');
       const grouped=new Map();
-      for(const session of reviews){
-        if(session.meetingDay<from||session.meetingDay>to||session.decision?.kind==='stray_scan')continue;
+      for(const session of countedSessions(from,to)){
         const id=session.meetingDay+':'+session.studentId;
         const student=students.find(row=>row.id===session.studentId);
         const row=grouped.get(id)??{id,studentId:session.studentId,studentName:[student.preferredName||student.firstName,student.lastName].filter(Boolean).join(' '),
           meetingDay:session.meetingDay,totalMs:0,sessionCount:0,status:'recorded'};
-        row.totalMs+=(session.decision?.hours??0)*3600000;
+        row.totalMs+=(session.completedMs??0)+(session.decision?.hours??0)*3600000;
         row.sessionCount++;
         if(!session.decision)row.status='missed_checkout';
         grouped.set(id,row);
       }
       const rows=[...grouped.values()].sort((a,b)=>b.meetingDay.localeCompare(a.meetingDay)||a.studentName.localeCompare(b.studentName));
       const page=Number(url.searchParams.get('page')??1);
-      const entries=rows.slice((page-1)*25,page*25).map(row=>({...row,attendeeCount:rows.filter(other=>other.meetingDay===row.meetingDay).length,checkedInCount:0}));
+      const entries=rows.slice((page-1)*25,page*25).map(row=>({...row,attendeeCount:rows.filter(other=>other.meetingDay===row.meetingDay).length,maxTotalMs:Math.max(0,...rows.filter(other=>other.meetingDay===row.meetingDay).map(other=>other.totalMs)),checkedInCount:0}));
       return reply({entries,hasMore:rows.length>page*25});
     }
     if(path==='admin/attendance/reports'&&method==='GET'){
       const from=url.searchParams.get('from'),to=url.searchParams.get('to');
       const rows=students.filter(student=>student.active).map(student=>{
-        const sessions=reviews.filter(row=>row.studentId===student.id&&row.meetingDay>=from&&row.meetingDay<=to);
-        const counted=sessions.filter(row=>row.decision?.kind!=='stray_scan');
-        const approvedMs=counted.reduce((sum,row)=>sum+(row.decision?.hours??0)*3600000,0);
         return {id:student.id,studentName:[student.preferredName||student.firstName,student.lastName].filter(Boolean).join(' '),
-          completedMs:0,approvedMs,pendingCount:counted.filter(row=>!row.decision).length,
-          meetingCount:new Set(counted.map(row=>row.meetingDay)).size,sessionCount:counted.length,totalMs:approvedMs,
-          lastAttendedDay:counted.map(row=>row.meetingDay).sort().at(-1)??null};
+          ...totalsFor(student,from,to)};
       });
       const sort=url.searchParams.get('sort');
       if(sort==='date-desc'||sort==='date-asc')rows.sort((a,b)=>{
@@ -163,14 +170,31 @@ async function installFixtures(context, origin, role) {
     if((path==='admin/students/export.csv'||path.startsWith('admin/students/import/'))&&actor.role!=='SYSTEM_ADMIN')return fail('forbidden',403);
     if(resource==='students'){
       if((!id&&method==='GET')||(id==='search'&&method==='POST')){
-        const {search='',status='all',sort='name',page=1}=body;
+        const {search='',status='all',sort='name',page=1,attendance}=body;
         const q=String(search).toLowerCase();
         const matches=students.filter(student=>(status==='all'||student.active===(status==='active'))&&
           [student.externalId,[student.firstName,student.lastName].join(' '),[student.lastName,student.firstName].join(' '),
             [student.preferredName||student.firstName,student.lastName].join(' '),String(student.graduationYear??'')].some(v=>v.toLowerCase().includes(q)))
-          .sort((a,b)=>sort==='id'?a.externalId.localeCompare(b.externalId):sort==='year'?(a.graduationYear??9999)-(b.graduationYear??9999)||(a.lastName??'').localeCompare(b.lastName??''):(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??''));
+          .map(student=>attendance?{...student,...totalsFor(student,attendance.from,attendance.to)}:student)
+          .filter(student=>!attendance||(student.totalMs>=Number(attendance.minHours??0)*3600000&&
+            (attendance.maxHours===undefined||student.totalMs<=Number(attendance.maxHours)*3600000)))
+          .sort((a,b)=>{
+            const name=(a.lastName??'').localeCompare(b.lastName??'')||(a.firstName??'').localeCompare(b.firstName??'');
+            const direction=sort.endsWith('-desc')?-1:1;
+            if(sort.startsWith('id'))return direction*a.externalId.localeCompare(b.externalId)||name;
+            if(sort.startsWith('year'))return direction*((a.graduationYear??9999)-(b.graduationYear??9999))||name;
+            if(sort.startsWith('status'))return direction*(Number(b.active)-Number(a.active))||name;
+            if(sort.startsWith('total'))return direction*(a.totalMs-b.totalMs)||name;
+            if(sort.startsWith('recorded'))return direction*(a.completedMs-b.completedMs)||name;
+            if(sort.startsWith('approved'))return direction*(a.approvedMs-b.approvedMs)||name;
+            if(sort.startsWith('pending'))return direction*(a.pendingCount-b.pendingCount)||name;
+            if(sort.startsWith('participation'))return direction*(a.meetingCount-b.meetingCount)||direction*(a.sessionCount-b.sessionCount)||name;
+            if(sort.startsWith('date'))return direction*(a.lastAttendedDay??'').localeCompare(b.lastAttendedDay??'')||name;
+            return direction*name;
+          });
         const rows=matches.slice((page-1)*25,page*25).map(s=>{const visible=Math.min(4,Math.max(0,s.externalId.length-2));return {...s,externalId:'••••'+(visible?s.externalId.slice(-visible):'')};});
-        return reply({students:rows,total:students.length,matched:matches.length,hasMore:matches.length>page*25});
+        return reply({students:rows,total:students.length,matched:matches.length,hasMore:matches.length>page*25,
+          ...(attendance?{maxTotalMs:Math.max(0,...matches.map(row=>row.totalMs))}:{})});
       }
       if(!id&&method==='POST'){
         if(students.some(s=>s.externalId===body.externalId))return fail('duplicate_id',409);
@@ -283,10 +307,17 @@ async function checkPreview(page, role) {
   await expect(graduationYear).toHaveText(year);
   await add.click();
   await expect(page.getByRole('button',{name:'Edit Morgan Fixture (••••0777)'})).toBeVisible();
+  const roster=page.getByRole('region',{name:'Student roster'});
+  const taylor=roster.getByRole('row').filter({has:page.getByText('Taylor Sample',{exact:true})});
+  await expect(taylor.getByText('2.00',{exact:true})).toBeVisible();
+  await expect(taylor.getByRole('button',{name:'Attendance history for Taylor Sample'})).toBeVisible();
   const reports=page.getByRole('link',{name:'Attendance',exact:true});
   await expect(reports).toHaveAttribute('href','/admin/?view=reports');
   await reports.click();
-  await expect(page.getByRole('region',{name:'Attendance hours'}).getByText('Taylor Sample',{exact:true})).toBeVisible();
+  const daily=page.getByRole('region',{name:'Attendance by day'});
+  const attendee=daily.getByRole('row').filter({has:page.getByText('Taylor Sample',{exact:true})});
+  await expect(attendee.getByText('2.00',{exact:true})).toBeVisible();
+  await expect(attendee.getByRole('button',{name:'Attendance history for Taylor Sample'})).toBeVisible();
   await page.getByRole('link',{name:'Students',exact:true}).click();
   if(role==='MENTOR'){
     await expect(page.getByRole('link',{name:'Settings',exact:true})).toHaveCount(0);

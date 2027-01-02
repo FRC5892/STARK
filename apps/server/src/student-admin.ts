@@ -4,9 +4,11 @@ import { parseRosterCsv, rosterCsv, RosterCsvValidationError } from './student-r
 import express from 'express';
 import { z } from 'zod';
 import {rateLimit} from 'express-rate-limit';
-import {maskStudentId,studentIdLength,rosterSorts} from '@stark/shared';
+import {maskStudentId,studentIdLength,studentSorts,reportHoursPattern,reportHoursToMs,isRosterSort} from '@stark/shared';
 import { studentIdFormSchema } from './student-id-schema.js';
 import type { createDatabase } from './database.js';
+import {attendanceTotals} from './attendance-credit.js';
+import {meetingDay} from './attendance.js';
 import { rosterLock } from './transaction-locks.js';
 import { hasPermission, type HumanPrincipal } from './human-identity.js';
 
@@ -66,7 +68,7 @@ function rosterPlan(csv:string, inputs:ReturnType<typeof parseRosterCsv>, studen
 
 const csvBody=z.strictObject({csv:z.string().min(1).max(65_536).refine(value=>Buffer.byteLength(value,'utf8')<=65_536)});
 const csvCommit=csvBody.extend({revision:z.string().regex(/^[0-9a-f]{64}$/),completeProvisional:z.boolean()});
-export function createStudentAdmin(db: Database, origin: string) {
+export function createStudentAdmin(db: Database, origin: string, clock=()=>new Date()) {
   const router = express.Router();
   router.use((req,res,next)=>{
     if (!req.user) { res.status(401).json({error:'not_authenticated'}); return; }
@@ -132,27 +134,39 @@ export function createStudentAdmin(db: Database, origin: string) {
   const rosterPage=z.strictObject({
     search:z.string().trim().max(200).default(''),
     status:z.enum(['active','inactive','all']).default('all'),
-    sort:z.enum(rosterSorts).default('name'),
+    sort:z.enum(studentSorts).default('name'),
+    attendance:z.strictObject({from:z.iso.date(),to:z.iso.date(),
+      minHours:z.string().regex(reportHoursPattern).transform(reportHoursToMs).optional(),
+      maxHours:z.string().regex(reportHoursPattern).transform(reportHoursToMs).optional(),
+    }).refine(({from,to,minHours,maxHours})=>from<=to&&(minHours===undefined||maxHours===undefined||minHours<=maxHours)).optional(),
     page:z.number().int().min(1).max(10000).default(1),
-  });
+  }).refine(({sort,attendance})=>attendance!==undefined||isRosterSort(sort));
   const pageSize=25;
   const listStudents:express.RequestHandler=async(req,res)=>{
     const parsed=rosterPage.safeParse(req.method==='POST'?req.body:{});
     if(!parsed.success){res.status(400).json({error:'invalid_input'});return;}
-    const {search,status,sort,page}=parsed.data;
+    const {search,status,sort,page,attendance}=parsed.data;
+    if(attendance&&!hasPermission(req.user as HumanPrincipal,'reports.read')){res.status(403).json({error:'forbidden'});return;}
+    const {from='',to='',minHours=0,maxHours}=attendance??{};
     // Never return the complete roster or full student IDs in a list.
     // Filter/order before the page boundary, preserve the user's total badge,
     // and keep the query and counts in one database snapshot.
     const [row]=await db.query(db.raw.sql`
-      WITH matched AS (
-        SELECT id,external_id,first_name,last_name,preferred_name,graduation_year,active,id_slot
-        FROM students
+      WITH totals AS (${attendanceTotals(db,from,to,meetingDay(clock()))}), matched AS (
+        SELECT id,external_id,first_name,last_name,preferred_name,graduation_year,active,id_slot,
+          coalesce(t.completed_ms,0) AS completed_ms,coalesce(t.approved_ms,0) AS approved_ms,
+          coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0) AS total_ms,
+          coalesce(t.pending_count,0) AS pending_count,coalesce(t.meeting_count,0) AS meeting_count,
+          coalesce(t.session_count,0) AS session_count,t.last_attended_day
+        FROM students LEFT JOIN totals t ON t.student_id=students.id AND ${!!attendance}
         WHERE (${status}='all' OR active=(${status}='active')) AND
           (${search}='' OR strpos(lower(external_id),lower(${search}))>0 OR
             strpos(lower(concat_ws(' ',first_name,last_name)),lower(${search}))>0 OR
             strpos(lower(concat_ws(' ',last_name,first_name)),lower(${search}))>0 OR
             strpos(lower(concat_ws(' ',coalesce(preferred_name,first_name),last_name)),lower(${search}))>0 OR
             strpos(coalesce(graduation_year::text,''),${search})>0)
+          AND coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0)>=${minHours}::numeric
+          AND (${maxHours===undefined}::boolean OR coalesce(t.completed_ms,0)+coalesce(t.approved_ms,0)<=${maxHours??0}::numeric)
       ), ordered AS (
         SELECT *,row_number() OVER (ORDER BY
           CASE WHEN ${sort}='name-desc' THEN lower(last_name) END DESC NULLS LAST,
@@ -163,18 +177,36 @@ export function createStudentAdmin(db: Database, origin: string) {
           CASE WHEN ${sort}='year-desc' THEN graduation_year END DESC NULLS LAST,
           CASE WHEN ${sort}='status' THEN active END DESC,
           CASE WHEN ${sort}='status-desc' THEN active END ASC,
+          CASE WHEN ${sort}='recorded-desc' THEN completed_ms END DESC,
+          CASE WHEN ${sort}='recorded-asc' THEN completed_ms END ASC,
+          CASE WHEN ${sort}='approved-desc' THEN approved_ms END DESC,
+          CASE WHEN ${sort}='approved-asc' THEN approved_ms END ASC,
+          CASE WHEN ${sort}='total-desc' THEN total_ms END DESC,
+          CASE WHEN ${sort}='total-asc' THEN total_ms END ASC,
+          CASE WHEN ${sort}='pending-desc' THEN pending_count END DESC,
+          CASE WHEN ${sort}='pending-asc' THEN pending_count END ASC,
+          CASE WHEN ${sort}='participation-desc' THEN meeting_count END DESC,
+          CASE WHEN ${sort}='participation-desc' THEN session_count END DESC,
+          CASE WHEN ${sort}='participation-asc' THEN meeting_count END ASC,
+          CASE WHEN ${sort}='participation-asc' THEN session_count END ASC,
+          CASE WHEN ${sort}='date-desc' THEN last_attended_day END DESC NULLS LAST,
+          CASE WHEN ${sort}='date-asc' THEN last_attended_day END ASC NULLS FIRST,
           coalesce(lower(last_name),''),coalesce(lower(first_name),''),id) AS position
         FROM matched
       ), chunk AS (
         SELECT * FROM ordered ORDER BY position LIMIT ${pageSize} OFFSET ${(page-1)*pageSize}
       )
       SELECT jsonb_build_object('total',(SELECT count(*) FROM students),'matched',(SELECT count(*) FROM matched),
+        'maxTotalMs',coalesce((SELECT max(total_ms) FROM matched),0),
         'students',coalesce((SELECT jsonb_agg(jsonb_build_object('id',id,'externalId',external_id,
           'firstName',first_name,'lastName',last_name,'preferredName',preferred_name,
-          'graduationYear',graduation_year,'active',active,'idSlot',id_slot) ORDER BY position) FROM chunk),'[]'::jsonb))::text AS result
+          'graduationYear',graduation_year,'active',active,'idSlot',id_slot)
+          || CASE WHEN ${!!attendance} THEN jsonb_build_object('completedMs',completed_ms,'approvedMs',approved_ms,
+            'totalMs',total_ms,'pendingCount',pending_count,'meetingCount',meeting_count,'sessionCount',session_count,'lastAttendedDay',last_attended_day)
+            ELSE '{}'::jsonb END ORDER BY position) FROM chunk),'[]'::jsonb))::text AS result
     `.returnsRow({result:'pg/text@1'}).build());
-    const value=JSON.parse(row!.result) as {total:number;matched:number;students:Array<StudentFieldsForList>};
-    res.json({...value,hasMore:page*pageSize<value.matched,students:value.students.map(s=>({...s,externalId:maskStudentId(s.externalId)}))});
+    const {total,matched,students,maxTotalMs}=JSON.parse(row!.result) as {total:number;matched:number;maxTotalMs:number;students:Array<StudentFieldsForList>};
+    res.json({total,matched,hasMore:page*pageSize<matched,students:students.map(s=>({...s,externalId:maskStudentId(s.externalId)})),...(attendance?{maxTotalMs}:{})});
   };
   // Search may contain school IDs or names. POST keeps it out of URLs.
   router.get('/',listStudents);

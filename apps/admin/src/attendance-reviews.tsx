@@ -5,7 +5,7 @@ import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminPage
 import { AdminHistoryMenu, HistoryPagination } from './admin-audit.js';
 import { CentralTime, countLabel, displayReportDay } from './admin-format.js';
 import { AdminDialog } from './admin-dialog.js';
-import { adminQueryClient, attendanceReportsResource, kioskScanReviewsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
+import { adminQueryClient, studentsResource, attendanceDaysResource, kioskScanReviewsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { KioskScanReviews } from './kiosk-scan-reviews.js';
 
 export const reviewCountKey=['attendance-review-count'] as const;
@@ -170,7 +170,8 @@ export function AttendanceReviews() {
       await Promise.all([
         adminQueryClient.invalidateQueries({queryKey:[pendingReviewsResource]}),
         adminQueryClient.invalidateQueries({queryKey:[resolvedReviewsResource]}),
-        adminQueryClient.invalidateQueries({queryKey:[attendanceReportsResource]}),
+        adminQueryClient.invalidateQueries({queryKey:[attendanceDaysResource]}),
+        adminQueryClient.invalidateQueries({queryKey:[studentsResource]}),
         adminQueryClient.invalidateQueries({queryKey:[kioskScanReviewsResource]}),
         adminQueryClient.invalidateQueries({queryKey:reviewCountKey}),
       ]);

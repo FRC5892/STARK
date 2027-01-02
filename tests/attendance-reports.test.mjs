@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import express from 'express';
 import { Pool } from 'pg';
+import {createStudentAdmin} from '../apps/server/dist/student-admin.js';
 import { createAttendanceReports } from '../apps/server/dist/attendance-reports.js';
 import {loadSeasonalSnapshot} from '../apps/server/dist/sheets-snapshot.js';
 import { createDatabase } from '../apps/server/dist/database.js';
@@ -54,6 +55,7 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       next();
     });
     app.use('/reports',createAttendanceReports(db,origin,clock));
+    app.use('/students',createStudentAdmin(db,origin,clock));
     server=app.listen(0,'127.0.0.1');
     await once(server,'listening');
     const base='http://127.0.0.1:'+server.address().port+'/reports';
@@ -81,6 +83,32 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     assert.equal(forStudent(provisional.id).lastAttendedDay,null);
     // Only the System Admin CSV export carries every full Student ID.
     assert.ok(rows.every(row=>!Object.hasOwn(row,'studentId')));
+    // The single student list preserves exact credit and roster identity while
+    // applying search, status, bounds and global sort before pagination.
+    const rosterUrl='http://127.0.0.1:'+server.address().port+'/students/search';
+    const roster=(body,role='MENTOR',requestOrigin=origin)=>fetch(rosterUrl,{method:'POST',headers:{'x-test-role':role,origin:requestOrigin,'content-type':'application/json'},body:JSON.stringify(body)});
+    const attendance={from:'2026-12-16',to:'2026-12-19'};
+    const rosterFilter={search:'Report Fixture',status:'all',sort:'total-desc',page:1,attendance};
+    assert.equal((await roster(rosterFilter,'OTHER')).status,403);
+    assert.equal((await roster(rosterFilter,'MENTOR','https://wrong.test')).status,403);
+    assert.equal((await roster({...rosterFilter,attendance:{...attendance,minHours:'3',maxHours:'2'}})).status,400);
+    const combinedResponse=await roster(rosterFilter);
+    assert.equal(combinedResponse.status,200,await combinedResponse.clone().text());
+    const combined=await combinedResponse.json();
+    assert.equal(combined.maxTotalMs,7_235_801);
+    assert.deepEqual(combined.students.map(row=>row.id),[sage.id,robin.id,newStudent.id]);
+    const combinedSage=combined.students[0];
+    assert.notEqual(combinedSage.externalId,sage.externalId);
+    assert.ok(combinedSage.externalId.endsWith(sage.externalId.slice(-4)));
+    for(const field of ['completedMs','approvedMs','pendingCount','totalMs','meetingCount','sessionCount','lastAttendedDay'])assert.equal(combinedSage[field],forStudent(sage.id)[field],field);
+    assert.equal(combined.students[1].active,false);
+    const bounded=await (await roster({...rosterFilter,attendance:{...attendance,minHours:'1'}})).json();
+    assert.equal(bounded.matched,1);assert.equal(bounded.students[0].id,sage.id);
+    const inactiveRows=await (await roster({...rosterFilter,status:'inactive'})).json();
+    assert.deepEqual(inactiveRows.students.map(row=>row.id),[robin.id]);
+    const legacy=await (await roster({search:'Report Fixture',status:'all',sort:'name',page:1})).json();
+    assert.ok(!('maxTotalMs' in legacy));assert.ok(legacy.students.every(row=>!('totalMs' in row)));
+
     // Day view answers who attended, not who was on the roster; group
     // multiple sessions per student and Central calendar day.
     const dayPath='/days', dayResult=await get(dayPath+query);
@@ -213,6 +241,13 @@ test('attendance totals use inclusive Central meeting days and exact credit with
       assert.equal((await exportCsv(bad,'SYSTEM_ADMIN')).status,400,bad);
     }
     for(let i=0;i<27;i++)await student('Export '+String(i).padStart(2,'0'));
+    const page1Roster=await (await roster({...rosterFilter,status:'all',page:1})).json();
+    const page2Roster=await (await roster({...rosterFilter,status:'all',page:2})).json();
+    assert.equal(page1Roster.students.length,25);assert.equal(page1Roster.hasMore,true);
+    assert.equal(page2Roster.maxTotalMs,page1Roster.maxTotalMs);
+    assert.equal(page2Roster.maxTotalMs,7_235_801);
+    assert.equal(new Set([...page1Roster.students,...page2Roster.students].map(row=>row.id)).size,page1Roster.matched);
+
     for(const name of ['=1+1','＝Sample','＋Sample','－Sample','＠Sample',"'Sample"])await student(name);
     await student('Comma, "Quote"');
     const csv=await exportCsv(query,'SYSTEM_ADMIN');
@@ -274,6 +309,10 @@ test('attendance totals use inclusive Central meeting days and exact credit with
     const inactive=await student('Inactive',false);
     const dismissed=await open(inactive.id,'2026-12-18','2026-12-18T22:00:00.000Z');
     await AttendanceReview.create({sessionId:dismissed.id,actorId:actor.id,kind:'stray_scan',hours:0});
+    const former=await (await roster({...rosterFilter,search:'Inactive Report Fixture',status:'all'})).json();
+    assert.equal(former.students.length,1);assert.equal(former.students[0].id,inactive.id);
+    assert.equal(former.students[0].totalMs,0);assert.equal(former.students[0].lastAttendedDay,null);
+
     await AttendanceReview.create({sessionId:missed.id,actorId:actor.id,kind:'individual',hours:1});
     await AttendanceReview.create({sessionId:todayOpen.id,actorId:actor.id,kind:'stray_scan',hours:0});
     const updated=await loadSeasonalSnapshot(db,'2026-12-16','2026-12-19');
