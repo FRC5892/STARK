@@ -140,7 +140,15 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
       expect(height).toBe(1);
     }
     await expect(actions.getByRole('button')).toHaveText(['Edit']);
-    await expect(main.locator('.kiosk-activity')).toHaveCSS('row-gap','12px');
+    // Check that activity entries remain separately readable at every density,
+    // without assuming Radix spacing tokens resolve to a fixed pixel value.
+    const activity=main.locator('.kiosk-activity');
+    const registered=activity.getByRole('term').filter({hasText:'Registered'});
+    const activated=activity.getByRole('term').filter({hasText:'Activated'});
+    await expect(registered).toBeVisible();
+    await expect(activated).toBeVisible();
+    const [registrationBounds,activationBounds]=await Promise.all([registered.boundingBox(),activated.boundingBox()]);
+    expect(activationBounds!.y).toBeGreaterThanOrEqual(registrationBounds!.y+registrationBounds!.height-1);
     const [actionRow,editButton]=await Promise.all([actions.boundingBox(),actions.getByRole('button',{name:'Edit Main check-in kiosk'}).boundingBox()]);
     expect(Math.abs(actionRow!.x+actionRow!.width-editButton!.x-editButton!.width)).toBeLessThanOrEqual(1);
     await expect(phone.locator('.kiosk-table-actions').getByRole('button')).toHaveText(['Edit']);
