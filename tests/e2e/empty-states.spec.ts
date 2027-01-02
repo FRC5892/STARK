@@ -25,6 +25,7 @@ test('empty Admin lists and histories expose an empty state but no review action
     if(preview)await page.screenshot({path:preview+'/'+filename+'.png'});
   }
   await show('reports','empty-hours');
+  await expect(page.getByRole('heading',{name:'0 attendees',exact:true})).toBeVisible();
   await show('reviews','empty-pending');
   const pendingTabs=page.getByRole('radiogroup',{name:'Pending section'});
   await pendingTabs.getByRole('radio',{name:'Enrollment',exact:true}).click();

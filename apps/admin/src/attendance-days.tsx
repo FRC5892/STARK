@@ -1,5 +1,5 @@
 import {Flex,Table,Text} from '@radix-ui/themes';
-import {AdminBadge,AdminCardActions,AdminDataBadge,AdminDataBadgeGroup,AdminDataTable,AdminSortColumnHeader,AdminSelectField,AdminLoading,AdminRowHeaderCell,AdminActionsColumnHeader,AdminDetails,AdminRecordCard,AdminRecordList,AdminRecordTitle,AdminTableRow} from './admin-controls.js';
+import {AdminBadge,AdminCardActions,AdminDataBadge,AdminDataTable,AdminPageSection,AdminTableTitleRow,AdminSortColumnHeader,AdminSelectField,AdminLoading,AdminRowHeaderCell,AdminActionsColumnHeader,AdminDetails,AdminRecordCard,AdminRecordList,AdminRecordTitle,AdminTableRow} from './admin-controls.js';
 import {isDayReportSort,type DayReportSort} from '@stark/shared';
 import {AttendanceHoursScaleHeader,AttendanceHoursBarCell,validHoursMaximum} from './attendance-hours-bar.js';
 import {AttendanceHistoryButton} from './attendance-history.js';
@@ -29,10 +29,10 @@ export function AttendanceDaySortField({sort,onSort}:DaySorting){
     {Object.entries(daySortLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}
   </AdminSelectField>;
 }
-function DayTable({rows,label,maxTotalMs,sort,onSort,loading=false}:{rows:DayAttendanceRow[];label:string;maxTotalMs:number|null;loading?:boolean}&DaySorting){
+function DayTable({rows,label,title,checkedIn,maxTotalMs,sort,onSort,loading=false}:{rows:DayAttendanceRow[];label:string;title:string;checkedIn?:number;maxTotalMs:number|null;loading?:boolean}&DaySorting){
   const sortable={sort,onSort};
   return <AdminDataTable caption={label}>
-    <Table.Header><AdminTableRow>
+    <Table.Header><AdminTableTitleRow title={title} columns={maxTotalMs===null?5:6} trailing={checkedIn?<AdminDataBadge>{checkedIn} checked in</AdminDataBadge>:undefined}/><AdminTableRow>
       <AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/>
       <AdminSortColumnHeader {...sortable} label="Status" ascending="status-asc" descending="status-desc"/>
       <AdminSortColumnHeader {...sortable} label="Hours" ascending="hours-asc" descending="hours-desc" first="descending" justify="end"/>
@@ -74,12 +74,10 @@ export function AttendanceDayGroups({rows,day,wide,roomForBars,sort,onSort,loadi
     const first=entries[0];
     const maximum=first?.maxTotalMs;
     const maxTotalMs=roomForBars&&validHoursMaximum(maximum)?maximum:null;
-    return <Flex asChild direction="column" gap="3" key={date}><section aria-label={label}>
-      {first&&<AdminDataBadgeGroup label="Attendance counts">
-        <AdminDataBadge>{countLabel(first.attendeeCount,'attendee')}</AdminDataBadge>
-        {first.checkedInCount>0&&<AdminDataBadge>{first.checkedInCount} checked in</AdminDataBadge>}
-      </AdminDataBadgeGroup>}
-      {wide?<DayTable rows={entries} label={'Attendees on '+label} maxTotalMs={maxTotalMs} sort={sort} onSort={onSort} loading={loading}/>:<DayCards rows={entries} label={'Attendees on '+label}/>}
-    </section></Flex>;
+    const title=first?countLabel(first.attendeeCount,'attendee'):'Attendees';
+    const checkedIn=first?.checkedInCount;
+    return <AdminPageSection key={date} label={label} title={wide?undefined:title} menu={!wide&&checkedIn?<AdminDataBadge>{checkedIn} checked in</AdminDataBadge>:undefined}>
+      {wide?<DayTable rows={entries} label={'Attendees on '+label} title={title} checkedIn={checkedIn} maxTotalMs={maxTotalMs} sort={sort} onSort={onSort} loading={loading}/>:<DayCards rows={entries} label={'Attendees on '+label}/>}
+    </AdminPageSection>;
   })}</Flex>;
 }

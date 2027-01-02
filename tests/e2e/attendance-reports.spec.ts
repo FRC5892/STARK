@@ -230,7 +230,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await page.goto('/admin/?view=reports');
   const report=page.getByRole('region',{name:'Attendance by day'});
   const latest=report.getByRole('region',{name:'Dec 21, 2026'});
-  await expect(latest.getByText('3 attendees',{exact:true})).toBeVisible();
+  await expect(latest.getByRole('heading',{name:'3 attendees',exact:true})).toBeVisible();
   await expect(latest.getByText('1 checked in',{exact:true})).toBeVisible();
   await expect(latest.getByText('Checked in',{exact:true})).toBeVisible();
   await expect(latest.getByText('Hours recorded',{exact:true})).toHaveCount(2);
@@ -244,12 +244,12 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   expect(todayBounds.x-(dateBounds.x+dateBounds.width)).toBeGreaterThan(0);
   expect(todayBounds.x-(dateBounds.x+dateBounds.width)).toBeLessThanOrEqual(16);
   expect(todayBounds.height).toBe(dateBounds.height);
-  const counts=latest.getByRole('group',{name:'Attendance counts'});
-  const firstBadge=(await counts.getByText('3 attendees',{exact:true}).boundingBox())!;
-  expect(Math.abs(firstBadge.x-dateBounds.x)).toBeLessThanOrEqual(1);
   if(width>=900){
     const table=latest.getByRole('table');
     await expectActionsHeader(table);
+    const titleRow=table.getByRole('row').first();
+    await expect(titleRow.getByRole('columnheader',{name:'3 attendees',exact:true})).toHaveAttribute('colspan','6');
+    await expect(titleRow.getByText('1 checked in',{exact:true})).toBeVisible();
     await expect(table.getByRole('button',{name:'Sort by Hours descending'})).toBeVisible();
     await expect(table.getByRole('columnheader',{name:'Scale: 0–2.50 h'})).toBeVisible();
     const bars=table.locator('[data-slot="relative-value-bar"]');
@@ -260,6 +260,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1100);
     await page.setViewportSize({width:951,height:900});
     await expect(bars).toHaveCount(0);
+    await expect(table.getByRole('row').first().getByRole('columnheader',{name:'3 attendees',exact:true})).toHaveAttribute('colspan','5');
     await expect(table.getByRole('button',{name:'Sort by Hours descending'})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
     await page.setViewportSize({width,height:900});
@@ -315,7 +316,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   await expect(picker).toBeFocused();
   await expect(report.getByRole('region',{name:'Dec 18, 2026'})).toBeVisible();
   await expect(report.getByText('Missed checkout',{exact:true})).toBeVisible();
-  await expect(report.getByText('26 attendees',{exact:true})).toBeVisible();
+  await expect(report.getByRole('heading',{name:'26 attendees',exact:true})).toBeVisible();
   if(width>=900){
     const priorTable=report.getByRole('region',{name:'Dec 18, 2026'}).getByRole('table');
     await expect(priorTable.getByRole('columnheader',{name:'Scale: 0–2.00 h'})).toBeVisible();
@@ -324,7 +325,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   }
   await report.getByRole('button',{name:'Next'}).click();
   await expect(report.getByText('Zed Example')).toBeVisible();
-  await expect(report.getByText('26 attendees')).toBeVisible();
+  await expect(report.getByRole('heading',{name:'26 attendees',exact:true})).toBeVisible();
   await expect(report.getByText('Page 2')).toBeVisible();
   const priorRegion=report.getByRole('region',{name:'Dec 18, 2026'});
   if(width>=900){
@@ -356,7 +357,7 @@ for(const width of [320,1280])test('Attendance by day calendar highlights actual
   if(width>=900)await expect(priorRegion.getByRole('rowheader').first()).toHaveText('Zed Example');
   else await expect(report.getByLabel('Sort by')).toHaveText('Hours: high to low');
   await report.getByRole('button',{name:'Today',exact:true}).click();
-  await expect(latest.getByText('3 attendees',{exact:true})).toBeVisible();
+  await expect(latest.getByRole('heading',{name:'3 attendees',exact:true})).toBeVisible();
   await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(page.getByRole('region',{name:'Student roster'}).getByLabel('From',{exact:true})).toHaveValue('2026-12-01');
   await expect(page.getByRole('button',{name:'Hours filters'})).toBeVisible();
