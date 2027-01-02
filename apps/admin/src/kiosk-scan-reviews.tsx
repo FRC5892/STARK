@@ -48,13 +48,13 @@ export function KioskScanReviews() {
   return <AdminPageSection label="Scans not recorded" title={'Scans not recorded · '+total} followsSection
     description={<>Last {days} days. These scans earned no hours. For today’s scans, ask the student to scan again.</>}>
     {wide?<AdminDataTable caption="Scans not recorded">
-      <Table.Header><Table.Row>
+      <Table.Header><AdminTableRow>
         <AdminLeadingColumnHeader>Student</AdminLeadingColumnHeader>
         <Table.ColumnHeaderCell>Scanned</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Kiosk</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Reason</Table.ColumnHeaderCell>
         <Table.ColumnHeaderCell>Attendance that day</Table.ColumnHeaderCell>
-      </Table.Row></Table.Header>
+      </AdminTableRow></Table.Header>
       <Table.Body>{rows.map(row=><AdminTableRow key={row.id} aria-label={row.studentName+' scan'}>
         <AdminRowHeaderCell><Text weight="bold">{row.studentName}</Text></AdminRowHeaderCell>
         <Table.Cell><Text wrap="nowrap"><Scanned row={row}/></Text></Table.Cell>

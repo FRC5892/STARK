@@ -1,4 +1,4 @@
-import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectAddDialogRhythm,expectEvenControlRows,expectHistoryHeader,expectCenteredTableRows} from './shared-form-checks';
 import { test,expect } from './kiosk-clock-fixture';
 import { type Page } from '@playwright/test';
 
@@ -97,6 +97,7 @@ for(const colorScheme of ['light','dark'] as const) {
       }else expect(identityBox!.y).toBeGreaterThanOrEqual(logoutBox!.y+logoutBox!.height);
       const compact=width<700;
       const accounts=page.getByRole(compact?'list':'table',{name:'User accounts'});
+      if(!compact)await expectCenteredTableRows(accounts);
       const ownRow=accounts.locator('[data-account-record]').filter({hasText:admin.email});
       await expect(ownRow.getByRole('switch',{name:'Account status'})).toHaveCount(0);
       await expect(ownRow.getByText(admin.displayName,{exact:true})).toBeVisible();

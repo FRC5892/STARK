@@ -30,7 +30,7 @@ const lastAttendedLabel=(row:ReportRow)=>validDate(row.lastAttendedDay)?displayD
 function ReportsTable({rows,range,maxTotalMs,sort,onSort,loading=false}:{rows:ReportRow[];range:ReportRange;maxTotalMs:number|null;sort:ReportSort;onSort:(sort:ReportSort)=>void;loading?:boolean}) {
   const sortable={sort,onSort};
   return <AdminDataTable caption="Attendance totals by student">
-    <Table.Header><Table.Row>
+    <Table.Header><AdminTableRow>
       <AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/>
       <AdminSortColumnHeader {...sortable} label="Recorded" ascending="recorded-asc" descending="recorded-desc" first="descending" justify="end"/>
       <AdminSortColumnHeader {...sortable} label="Approved" ascending="approved-asc" descending="approved-desc" first="descending" justify="end"/>
@@ -40,8 +40,8 @@ function ReportsTable({rows,range,maxTotalMs,sort,onSort,loading=false}:{rows:Re
       <AdminSortColumnHeader {...sortable} label="Meetings & sessions" ascending="participation-asc" descending="participation-desc" first="descending"/>
       <AdminSortColumnHeader {...sortable} label="Last attended" ascending="date-asc" descending="date-desc" first="descending"/>
       <AdminActionsColumnHeader/>
-    </Table.Row></Table.Header>
-    <Table.Body>{loading&&<Table.Row><Table.Cell colSpan={maxTotalMs===null?8:9}><AdminLoading>Loading attendance…</AdminLoading></Table.Cell></Table.Row>}{rows.map(row=><AdminTableRow key={row.id}>
+    </AdminTableRow></Table.Header>
+    <Table.Body>{loading&&<AdminTableRow><Table.Cell colSpan={maxTotalMs===null?8:9}><AdminLoading>Loading attendance…</AdminLoading></Table.Cell></AdminTableRow>}{rows.map(row=><AdminTableRow key={row.id}>
       <AdminRowHeaderCell><Text weight="bold">{row.studentName}</Text></AdminRowHeaderCell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.completedMs)}</Text></Table.Cell>
       <Table.Cell justify="end"><Text wrap="nowrap">{formatHours(row.approvedMs)}</Text></Table.Cell>

@@ -124,7 +124,7 @@ export function StudentManagement({accountId}:{accountId:string}) {
         {(visible.length>0||(!compact&&loading))&&(compact?<AdminRecordList label="Students">
           {visible.map(s=><AdminIdentityActionCard key={s.id} identity={identity(s)} status={status(s)} action={editButton(s)}/>)}
         </AdminRecordList>:<AdminDataTable caption="Students">
-          <Table.Header><Table.Row><AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/><AdminSortColumnHeader {...sortable} label="Student ID" ascending="id" descending="id-desc"/><AdminSortColumnHeader {...sortable} label="Graduation year" ascending="year" descending="year-desc"/><AdminSortColumnHeader {...sortable} label="Status" ascending="status" descending="status-desc"/><AdminActionsColumnHeader/></Table.Row></Table.Header>
+          <Table.Header><AdminTableRow><AdminSortColumnHeader {...sortable} leading label="Student" ascending="name" descending="name-desc"/><AdminSortColumnHeader {...sortable} label="Student ID" ascending="id" descending="id-desc"/><AdminSortColumnHeader {...sortable} label="Graduation year" ascending="year" descending="year-desc"/><AdminSortColumnHeader {...sortable} label="Status" ascending="status" descending="status-desc"/><AdminActionsColumnHeader/></AdminTableRow></Table.Header>
           <Table.Body>{visible.map(s=><AdminTableRow key={s.id}>
             <AdminRowHeaderCell>{identity(s)}</AdminRowHeaderCell>
             <Table.Cell>{s.externalId}{s.idSlot===null&&<Text as="div" size="1" color="gray">Previous ID</Text>}</Table.Cell>

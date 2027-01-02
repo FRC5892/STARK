@@ -334,10 +334,10 @@ export function AdminActionsColumnHeader() {
   return <Table.ColumnHeaderCell justify="end"><Text wrap="nowrap">Actions</Text></Table.ColumnHeaderCell>;
 }
 
-// Use one fixed alignment per listing. Dense tables can align stacked details
-// at the top without changing individual cells or overriding Radix spacing.
-export function AdminTableRow({align='center',...props}:ComponentProps<typeof Table.Row>) {
-  return <Table.Row {...props} align={align}/>;
+// All table rows (header and body) center their cell content vertically.
+// Stacked details stay grouped within each centered cell.
+export function AdminTableRow(props:Omit<ComponentProps<typeof Table.Row>,'align'>) {
+  return <Table.Row {...props} align="center"/>;
 }
 
 export function AdminLoading({children,page=false}:{children:ReactNode;page?:boolean}) {

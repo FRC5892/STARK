@@ -1,8 +1,9 @@
-import {expectStandardFields,expectLargeActions,expectEvenControlRows} from './shared-form-checks';
+import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectCenteredTableRows} from './shared-form-checks';
 import { expect, test, type Locator } from '@playwright/test';
 
 const avery={id:'avery',studentName:'Avery Example',completedMs:5_100_000,approvedMs:3_600_000,pendingCount:1,totalMs:8_700_000,meetingCount:2,sessionCount:3};
 async function expectActionsAligned(table:Locator){
+  await expectCenteredTableRows(table);
   const header=table.getByRole('columnheader',{name:'Actions',exact:true});
   await expect(header).toBeVisible();
   const textRight=await header.evaluate(el=>{

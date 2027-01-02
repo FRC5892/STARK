@@ -229,14 +229,14 @@ export function KioskManagement(){
             </AdminRecordCard>}</KioskListedTest>)}
           </AdminRecordList>:
           <AdminDataTable caption="Registered kiosks">
-            <Table.Header><Table.Row>
+            <Table.Header><AdminTableRow>
               <AdminLeadingColumnHeader>Kiosk</AdminLeadingColumnHeader>
               <Table.ColumnHeaderCell>Status</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Activity</Table.ColumnHeaderCell>
               <Table.ColumnHeaderCell>Test mode</Table.ColumnHeaderCell>
               <AdminActionsColumnHeader/>
-            </Table.Row></Table.Header>
-            <Table.Body>{devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><AdminTableRow align="start" data-kiosk-record={device.id}>
+            </AdminTableRow></Table.Header>
+            <Table.Body>{devices.map(device=><KioskListedTest key={device.id} device={device}>{test=><AdminTableRow data-kiosk-record={device.id}>
               <AdminRowHeaderCell><KioskIdentity device={device}/></AdminRowHeaderCell>
               <Table.Cell><KioskStatus device={device}/></Table.Cell>
               <Table.Cell><KioskActivity device={device}/></Table.Cell>
