@@ -138,8 +138,9 @@ test('Admin starts and ends a standby phone test while the main kiosk remains ac
     for(const timestamp of await dates.all()){
       await expect(timestamp).toHaveAttribute('datetime',now);
       await expect(timestamp).not.toContainText(new Date(now).getFullYear().toString());
-      const height=await timestamp.evaluate(el=>el.getClientRects().length);
-      expect(height).toBe(1);
+      const tops=await timestamp.evaluate(el=>Array.from(el.getClientRects(),rect=>rect.top));
+      expect(tops.length).toBeGreaterThan(0);
+      expect(Math.max(...tops)-Math.min(...tops)).toBeLessThanOrEqual(1);
     }
     await expect(actions.getByRole('button')).toHaveText(['Edit']);
     // Check that activity entries remain separately readable at every density,

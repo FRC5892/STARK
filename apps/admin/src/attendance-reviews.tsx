@@ -3,7 +3,7 @@ import { useState,type ReactNode } from 'react';
 import { HttpError, useNotify, useRecordSelection } from 'ra-core';
 import { AdminBadge, AdminCardActions, AdminDetails, AdminRecordTitle, AdminPageSection, AdminEmptyState, AdminLoading, AdminPrimaryButton, AdminButton, AdminError, AdminFormActions, AdminEvenControlPanel, AdminRetryError, AdminSelectField, AdminTableRow, AdminTableTitleRow, AdminDataTable, AdminLeadingColumnHeader, AdminRowHeaderCell, AdminActionsColumnHeader, useWideRecords } from './admin-controls.js';
 import { AdminHistoryButton, HistoryPagination } from './admin-audit.js';
-import {countedTitle, CentralTime, countLabel, displayReportDay } from './admin-format.js';
+import {countedTitle, CentralTime, countLabel, ReportDate } from './admin-format.js';
 import { AdminDialog } from './admin-dialog.js';
 import { adminQueryClient, studentsResource, attendanceDaysResource, kioskScanReviewsResource, pendingReviewsResource, resolveReviews, resolvedReviewsResource, useReviewPage } from './data-provider.js';
 import { KioskScanReviews } from './kiosk-scan-reviews.js';
@@ -26,7 +26,7 @@ type RowProps={
   row:ReviewRow;selected:boolean;onSelection:(checked:boolean)=>void;onReview:()=>void;onDismiss:()=>void;
 };
 
-const meetingDate=(row:ReviewRow)=>displayReportDay(row.meetingDay);
+const meetingDate=(row:ReviewRow)=><ReportDate value={row.meetingDay}/>;
 
 function ReviewIdentity({row,selected,onSelection,showDate=false}:Pick<RowProps,'row'|'selected'|'onSelection'>&{showDate?:boolean}) {
   const name=<Text weight="bold">{row.studentName}</Text>;
@@ -52,7 +52,7 @@ const ReviewTime=CentralTime;
 function EarlierSessions({row,compact=false}:{row:ReviewRow;compact?:boolean}) {
   if(!row.earlier.length) return <Text color="gray">{compact?'None':'No earlier checkouts'}</Text>;
   return <Flex direction="column" gap="1">{row.earlier.map(session=><Text key={session.checkInAt}>
-    In <ReviewTime value={session.checkInAt}/> · Out <ReviewTime value={session.checkOutAt}/>
+    <Text wrap="nowrap">In <ReviewTime value={session.checkInAt}/> ·</Text>{' '}<Text wrap="nowrap">Out <ReviewTime value={session.checkOutAt}/></Text>
   </Text>)}</Flex>;
 }
 
@@ -62,7 +62,7 @@ function ReviewAudit({decision}:{decision:NonNullable<ReviewRow['decision']>}) {
 }
 
 function ReviewActions({onDismiss,onReview}:Pick<RowProps,'onDismiss'|'onReview'>) {
-  return <AdminCardActions>
+  return <AdminCardActions wrap="nowrap">
     <AdminButton size="2" onClick={onDismiss}>Dismiss</AdminButton>
     <AdminButton size="2" onClick={onReview}>Approve</AdminButton>
   </AdminCardActions>;
@@ -193,10 +193,10 @@ export function AttendanceReviews() {
   const menu=<AdminHistoryButton title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryButton>;
   const selectionActions=chosen.length>0&&<Flex align="center" justify="between" gap="2" wrap="wrap">
     <Text size="2" weight="regular">{chosen.length} selected</Text>
-    <Flex gap="2" wrap="wrap">
+    <AdminCardActions wrap="nowrap">
       <AdminButton size="2" onClick={()=>clearSelection()}>Clear selection</AdminButton>
       <AdminPrimaryButton size="2" onClick={()=>choose('bulk',chosen)}>Approve selected</AdminPrimaryButton>
-    </Flex>
+    </AdminCardActions>
   </Flex>;
   return <Flex asChild direction="column" gap="4"><section aria-label="Pending attendance" data-reload-busy={busy} data-reload-dirty={draft!==null}>
     <AdminPageSection label="Attendance reviews" title={table?undefined:title} menu={table?undefined:menu}>

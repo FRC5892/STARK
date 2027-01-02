@@ -1,4 +1,4 @@
-import {expectSectionTitleAligned} from './shared-form-checks';
+import {expectTimestampGroups,expectSectionTitleAligned} from './shared-form-checks';
 import {expect,test,type Page} from '@playwright/test';
 import {rosterPage} from './roster-fixture';
 
@@ -39,6 +39,13 @@ for(const width of [320,390,820,900,951,1280])test('combined student roster and 
   await expect(badge).toHaveAttribute('data-accent-color','amber');
   await expect(incomplete.getByText('ID: ••••0063',{exact:true})).toBeVisible();
   await expect(incomplete.getByText('Active',{exact:true})).toBeVisible();
+  for(const group of ['1 meeting ·','1 session']){
+    const unit=incomplete.getByText(group,{exact:true});
+    await expect(unit).toBeVisible();
+    const lineTops=await unit.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return [...range.getClientRects()].map(rect=>rect.top);});
+    expect(lineTops.length).toBeGreaterThan(0);
+    expect(Math.max(...lineTops)-Math.min(...lineTops)).toBeLessThanOrEqual(1);
+  }
   await expect(incomplete.getByText('9900063',{exact:true})).toHaveCount(0);
   await expect(incomplete.getByRole('button',{name:'Edit Student details missing (••••0063)',exact:true})).toBeVisible();
   await expect(roster.getByText('Robin Example',{exact:true})).toHaveCount(0);
@@ -63,6 +70,7 @@ for(const width of [320,390,820,900,951,1280])test('combined student roster and 
     await history.click();
     await expect(page.getByRole('dialog',{name:'Avery Example'}).getByText('Dec 19, 2026',{exact:true})).toBeVisible();
     await expect(page.getByRole('dialog',{name:'Avery Example'}).getByText('3:00 PM',{exact:true})).toBeVisible();
+    await expectTimestampGroups(page.getByRole('dialog',{name:'Avery Example'}));
     if(width===951&&process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/combined-students-history.png',animations:'disabled'});
     await page.getByRole('dialog',{name:'Avery Example'}).getByRole('button',{name:'Close'}).click();
     await expect(history).toBeFocused();

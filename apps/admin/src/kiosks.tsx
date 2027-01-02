@@ -94,15 +94,16 @@ async function readKioskAudit(page:number,signal:AbortSignal) {
 }
 
 function KioskAudit({devices}:{devices:Device[]|undefined}){
-  return <AdminAudit kind="kiosk" read={readKioskAudit} renderEntry={log=>
-    <AdminDetails compactLabels fields={[
-      ['Time',new Date(log.occurredAt).toLocaleString()],
+  return <AdminAudit kind="kiosk" read={readKioskAudit} renderEntry={log=>{
+    const details=kioskHistoryDetails(log.action,log.detail);
+    return <AdminDetails compactLabels fields={[
+      ['Time',<AdminTimestamp value={log.occurredAt} full/>],
       ['Action',historyActionLabel(log.action)],
       ['Changed by',log.actor??log.actorId],
       ['Kiosk',devices?.find(device=>device.id===log.deviceId)?.label||log.deviceId],
-      !!kioskHistoryDetails(log.action,log.detail)&&['Details',kioskHistoryDetails(log.action,log.detail)],
-    ]}/>
-  }/>;
+      !!details&&['Details',typeof details==='string'?details:<>Expires <AdminTimestamp value={details.expiresAt} full/></>],
+    ]}/>;
+  }}/>;
 }
 
 export function KioskManagement(){

@@ -27,7 +27,7 @@ export function historyActionLabel(action:string):string {
   return words.charAt(0).toUpperCase()+words.slice(1);
 }
 
-export function kioskHistoryDetails(action:string,detail:string|null):string|null {
+export function kioskHistoryDetails(action:string,detail:string|null):string|{expiresAt:string}|null {
   if(!detail)return null;
   switch(action.toUpperCase()){
     case 'KIOSK_ACTIVATED':
@@ -47,7 +47,7 @@ export function kioskHistoryDetails(action:string,detail:string|null):string|nul
     case 'KIOSK_TEST_STARTED':
       if(detail.startsWith('Expires ')){
         const date=new Date(detail.slice(8));
-        if(Number.isFinite(date.getTime()))return 'Expires '+date.toLocaleString();
+        if(Number.isFinite(date.getTime()))return {expiresAt:date.toISOString()};
       }
       break;
   }

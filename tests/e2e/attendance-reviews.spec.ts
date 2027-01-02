@@ -1,5 +1,5 @@
-import {expectSectionTitleAligned,expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectCenteredTableRows} from './shared-form-checks';
-import { expect, test } from '@playwright/test';
+import {expectTimestampGroups,expectSectionTitleAligned,expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectCenteredTableRows} from './shared-form-checks';
+import { expect, test, type Locator } from '@playwright/test';
 
 const rows=[
   {id:'a',studentId:'sage',studentName:'Sage Example',meetingDay:'2026-12-18',checkInAt:'2026-12-18T23:44:00.000Z',
@@ -13,7 +13,16 @@ const scans=[
   {id:'s2',studentName:'ID 1234567',kiosk:'Main check-in kiosk',reason:'state_changed',
     capturedAt:'2026-12-18T23:51:00.000Z',receivedAt:'2026-12-18T23:59:00.000Z',attendedThatDay:null},
 ];
-for(const width of [320,1100]){
+// Individual and bulk pairs remain together, inside the visible list, at every layout.
+async function expectInlinePair(container:Locator,left:Locator,right:Locator){
+  await expect(left).toBeVisible();await expect(right).toBeVisible();
+  const [a,b,bounds]=await Promise.all([left.boundingBox(),right.boundingBox(),container.boundingBox()]);
+  expect(Math.abs(a!.y-b!.y)).toBeLessThanOrEqual(1);
+  expect(b!.x).toBeGreaterThanOrEqual(a!.x+a!.width);
+  expect(a!.x).toBeGreaterThanOrEqual(bounds!.x-1);
+  expect(b!.x+b!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width+1);
+}
+for(const width of [305,320,900,1100]){
   test(`a mentor can review earlier attendance at ${width}px`,async({page})=>{
     await page.setViewportSize({width,height:950});
     await page.emulateMedia({colorScheme:width===1100?'light':'dark'});
@@ -50,11 +59,12 @@ for(const width of [320,1100]){
     const pendingSection=page.getByRole('region',{name:'Attendance reviews'});
     await expect(pendingSection.getByRole('heading',{name:'Attendance reviews · 3'})).toBeVisible();
     await expect(pendingSection.getByRole('button',{name:'Review history'})).toBeVisible();
-    const entryRole=width===320?'article':'row';
+    const entryRole=width<900?'article':'row';
     // Scans the server sent to review have no session, so they are listed separately and read-only.
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
     await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
-    if(width===320){
+    await expectTimestampGroups(notRecorded);await expectTimestampGroups(pendingSection);
+    if(width<900){
       await expectSectionTitleAligned(pendingSection,pendingSection.getByRole('article').first());
       await expectSectionTitleAligned(notRecorded,notRecorded.getByRole('listitem').first());
     }
@@ -81,18 +91,18 @@ for(const width of [320,1100]){
       await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`,fullPage:true,animations:'disabled'});
       await notRecorded.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Scans not recorded '+width+'.png',animations:'disabled'});
     }
-    const scan=notRecorded.getByRole(width===320?'listitem':'row',{name:'Jordan Example scan'});
+    const scan=notRecorded.getByRole(width<900?'listitem':'row',{name:'Jordan Example scan'});
     await expect(scan.getByText('Kiosk turned off',{exact:true})).toBeVisible();
     await expect(scan.getByText('Attended',{exact:true})).toBeVisible();
     await expect(scan.getByText(/Dec 18, 5:50/)).toBeVisible();
     await expect(scan.getByRole('button')).toHaveCount(0);
-    await expect(notRecorded.getByRole(width===320?'listitem':'row',{name:'ID 1234567 scan'}).getByText('Unknown',{exact:true})).toBeVisible();
-    if(width===1100) await expect(page.getByRole('table',{name:'Attendance reviews'})).toBeVisible();
+    await expect(notRecorded.getByRole(width<900?'listitem':'row',{name:'ID 1234567 scan'}).getByText('Unknown',{exact:true})).toBeVisible();
+    if(width>=900) await expect(page.getByRole('table',{name:'Attendance reviews'})).toBeVisible();
     const sage=page.getByRole(entryRole,{name:/Sage Example/});
     await expect(sage.getByText('5:44 PM',{exact:true})).toBeVisible();
     await expect(sage.getByText(/Out 5:42 PM/)).toBeVisible();
     const approve=sage.getByRole('button',{name:'Approve',exact:true});
-    await expect(approve).toBeVisible();
+    await expectInlinePair(pendingSection,sage.getByRole('button',{name:'Dismiss',exact:true}),approve);
     if(width===1100){
       const centers=await Promise.all([
         sage.getByText('Sage Example',{exact:true}),sage.getByText('5:44 PM',{exact:true}),
@@ -123,11 +133,14 @@ for(const width of [320,1100]){
     expect(checkboxBox!.x+checkboxBox!.width).toBeLessThan(nameBox!.x);
     await name.click();
     await expect(checkbox).toBeChecked();
-    if(width===1100) {
+    if(width>=900) {
       await expect(pendingSection.getByRole('table').getByRole('button',{name:'Approve selected'})).toBeVisible();
       await expect(page.getByRole('checkbox',{name:'Select all on this page'})).toHaveAttribute('aria-checked','mixed');
       await page.getByRole('checkbox',{name:'Select all on this page'}).click();
     } else await page.getByRole('checkbox',{name:'Select Robin Example'}).check();
+    await expectInlinePair(pendingSection,pendingSection.getByRole('button',{name:'Clear selection'}),pendingSection.getByRole('button',{name:'Approve selected'}));
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-selected-${width}.png`,animations:'disabled'});
     await page.getByRole('button',{name:'Approve selected'}).click();
     const dialog=page.getByRole('dialog');
     await expectStandardFields(dialog,1);
@@ -152,6 +165,7 @@ for(const width of [320,1100]){
     await expect(history.getByRole('article',{name:/Sage Example/}).getByText('Dismissed',{exact:true})).toBeVisible();
     await expect(history.getByRole('article',{name:/Avery Example/}).getByText('Sample Mentor · Bulk approval')).toBeVisible();
     await expect(history.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0);
+    await expectTimestampGroups(history);
     if(process.env.STARK_PREVIEW_DIR&&width===1100) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-audit-open.png`});
     await history.getByRole('button',{name:'Next'}).click();
     await expect(history.getByRole('article',{name:/Robin Example/})).toBeVisible();

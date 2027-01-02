@@ -1,4 +1,4 @@
-import {expectLargeActions,expectStandardFields,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
+import {expectTimestampGroups,expectLargeActions,expectStandardFields,expectEvenControlRows,expectHistoryHeader} from './shared-form-checks';
 import { expect, test, type Page } from '@playwright/test';
 
 const sampleUser={id:'sample-admin',email:'admin@example.test',displayName:'Sample Admin',role:'SYSTEM_ADMIN',active:true,bound:true};
@@ -51,6 +51,7 @@ test('the kiosk audit opens a dialog and only loads when selected',async({page})
     await expect(activity.getByText('Sample Admin',{exact:true})).toHaveCount(2);
     await expect(activity.getByText('Kiosk renamed',{exact:true})).toBeVisible();
     await expect(activity.getByText('Old kiosk → Workshop kiosk',{exact:true})).toBeVisible();
+    await expectTimestampGroups(activity);
     await expect(activity.getByText('demo-active',{exact:true})).toHaveCount(0);
     if(preview)await page.screenshot({path:preview+'/Kiosk audit open.png',fullPage:true,animations:'disabled'});
     await page.keyboard.press('Escape');

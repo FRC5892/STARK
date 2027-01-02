@@ -1,6 +1,5 @@
 /* Content layout only: Radix owns the styling of its controls. */
 .kiosk-test-barcodes figure { margin:0; }
-.kiosk-activity time, .kiosk-device-name time { white-space:nowrap; }
 /* Square CSS pixels preserve crisp bars at common reader distances. */
 .kiosk-test-barcodes svg { display:block; width:213px; max-width:100%; height:auto; }
 @media (min-width:550px) { .kiosk-test-barcodes svg { width:426px; } }
