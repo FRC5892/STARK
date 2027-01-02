@@ -243,7 +243,7 @@ export function EnrollmentManagement({tokens,setTokens}:{tokens:Record<string,st
               </AdminTableRow>)}</Table.Body>
             </AdminDataTable>}
       </AdminPageSection>}
-      {data&&<AdminPageSection label="Enrollment sessions" title="Sessions">
+      {data&&<AdminPageSection label="Enrollment sessions" title="Sessions" followsSection={data.pending.length>0}>
           {data.sessions.length===0?<AdminEmptyState page>No enrollment sessions yet</AdminEmptyState>:compact?
             <AdminRecordList label="Sessions">
               {data.sessions.map(session=><AdminRecordCard key={session.id}>

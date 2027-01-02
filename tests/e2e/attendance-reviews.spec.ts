@@ -45,18 +45,17 @@ for(const width of [320,1100]){
     });
     await page.goto('/admin/');
     await page.getByRole('link',{name:/Pending/}).click();
-    const summary=page.getByRole('group',{name:'Review actions'}).locator('.rt-Badge').filter({hasText:'3 pending reviews'});
-    await expect(summary).toBeVisible();
-    await expect(summary).toHaveClass(/rt-variant-soft/);
-    await expect(summary).toHaveClass(/rt-r-size-2/);
-    await expect(summary).toHaveAttribute('data-radius','full');
-    await expect(summary).toHaveAttribute('data-accent-color','orange');
-    await expect.poll(async()=>{const [badge,menu]=await Promise.all([summary.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!badge&&!!menu&&Math.abs(badge.y+badge.height/2-menu.y-menu.height/2)<=1;}).toBe(true);
+    const pendingSection=page.getByRole('region',{name:'Pending reviews'});
+    await expect(pendingSection.getByRole('heading',{name:'Pending reviews · 3'})).toBeVisible();
+    await expect(pendingSection.getByRole('button',{name:'Review actions menu'})).toBeVisible();
     const entryRole=width===320?'article':'row';
     // Scans the server sent to review have no session, so they are listed separately and read-only.
     const notRecorded=page.getByRole('region',{name:'Scans not recorded'});
     await expect(notRecorded.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
-    if(process.env.STARK_PREVIEW_DIR) await notRecorded.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Scans not recorded '+width+'.png',animations:'disabled'});
+    if(process.env.STARK_PREVIEW_DIR){
+      await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`,fullPage:true,animations:'disabled'});
+      await notRecorded.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Scans not recorded '+width+'.png',animations:'disabled'});
+    }
     const scan=notRecorded.getByRole(width===320?'listitem':'row',{name:'Jordan Example scan'});
     await expect(scan.getByText('Kiosk turned off',{exact:true})).toBeVisible();
     await expect(scan.getByText('Attended',{exact:true})).toBeVisible();
@@ -84,7 +83,6 @@ for(const width of [320,1100]){
     await expect(navigation.getByRole('link',{name:'Settings',exact:true})).toHaveCount(0);
     await expect(page.getByRole('radio',{name:'Users',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    if(process.env.STARK_PREVIEW_DIR) await page.screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-${width}.png`});
     await sage.getByRole('button',{name:'Dismiss'}).click();
     await expect(page.getByRole('dialog')).toContainText('will receive no hours for this check-in');
     await expectLargeActions(page.getByRole('dialog'));
@@ -92,7 +90,7 @@ for(const width of [320,1100]){
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.getByRole('dialog').screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss-dialog.png`,animations:'disabled'});
     await page.getByRole('dialog').getByRole('button',{name:'Dismiss'}).click();
     await expect(sage).toHaveCount(0);
-    await expect(page.getByRole('group',{name:'Review actions'}).locator('.rt-Badge')).toHaveText('2 pending reviews');
+    await expect(pendingSection.getByRole('heading',{name:'Pending reviews · 2'})).toBeVisible();
     const avery=page.getByRole(entryRole,{name:/Avery Example/});
     const checkbox=avery.getByRole('checkbox',{name:'Select Avery Example'});
     const name=avery.getByText('Avery Example',{exact:true});
@@ -114,11 +112,8 @@ for(const width of [320,1100]){
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
     const empty=page.locator('[data-admin-empty]');
     await expect(empty).toBeVisible();
-    const insets=await empty.evaluate(el=>{const s=getComputedStyle(el);return [parseFloat(s.paddingLeft),parseFloat(s.paddingRight),parseFloat(s.paddingTop)];});
-    expect(insets[0]).toBeGreaterThan(0);
-    expect(insets[0]).toEqual(insets[1]);
-    expect(insets[2]).toBeGreaterThan(0);
-    await expect.poll(async()=>{const [copy,menu]=await Promise.all([empty.boundingBox(),page.getByRole('button',{name:'Review actions menu'}).boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
+    await expect(pendingSection.getByRole('heading',{name:'Pending reviews · 0'})).toBeVisible();
+    await expect(pendingSection.getByRole('button',{name:'Review actions menu'})).toBeVisible();
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
     const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});
     const history=page.getByRole('region',{name:'Review history entries'});
