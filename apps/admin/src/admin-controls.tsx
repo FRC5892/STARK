@@ -99,6 +99,11 @@ const statusBadgeProps={
 
 export const AdminBadge=(props:Omit<ComponentProps<typeof Badge>,'radius'>)=><Badge {...props} radius="full"/>;
 
+// Counts on navigation tabs call attention to outstanding review work.
+export function AdminPendingCountBadge(props:Pick<ComponentProps<typeof Badge>,'children'|'ml'>) {
+  return <Badge {...props} color="amber" variant="soft" size="1" highContrast/>;
+}
+
 export function AdminStatusBadge({state}:{state:keyof typeof statusBadgeProps}) {
   const {label,...props}=statusBadgeProps[state];
   return <AdminBadge {...props} size="1">{label}</AdminBadge>;
