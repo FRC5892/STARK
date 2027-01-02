@@ -14,17 +14,22 @@ test('empty Admin lists and histories expose an empty state but no review action
   await page.route('**/api/v1/admin/security-logs?*',r=>r.fulfill({json:{logs:[]}}));
   await page.route('**/api/v1/admin/kiosks',r=>r.fulfill({json:{devices:[]}}));
   await page.route('**/api/v1/admin/kiosks/audit?*',r=>r.fulfill({json:{logs:[]}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:[],pendingReviewCount:0}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[],pending:[],activity:[]}}));
   const preview=process.env.STARK_PREVIEW_DIR;
   async function show(view:string,filename:string){
     await page.goto('/admin/?view='+view);
-    const text=page.locator('[data-admin-empty]');
+    const text=page.locator('[data-admin-empty]').first();
     await expect(text).toBeVisible();
     await expect(text).not.toHaveText('');
     if(preview)await page.screenshot({path:preview+'/'+filename+'.png'});
   }
   await show('reports','empty-hours');
   await show('reviews','empty-pending');
+  const pendingTabs=page.getByRole('radiogroup',{name:'Pending section'});
+  await pendingTabs.getByRole('radio',{name:'Enrollment',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Enrollment reviews'}).locator('[data-admin-empty]')).toBeVisible();
+  await pendingTabs.getByRole('radio',{name:'Attendance',exact:true}).click();
   await expect(page.getByRole('region',{name:'Scans not recorded'})).toHaveCount(0);
   await page.getByRole('button',{name:'Review actions menu',exact:true}).click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();

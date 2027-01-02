@@ -1,6 +1,12 @@
 import {rosterPage} from './roster-fixture';
 import {expectStandardFields,expectLargeActions,expectEvenControlRows,expectHistoryHeader,expectStudentIdentityFields,expectCenteredTableRows} from './shared-form-checks';
-import {expect,test} from '@playwright/test';
+import {expect,test,type Page} from '@playwright/test';
+
+async function mockAttendance(page:Page,rows:unknown[]=[],scans:unknown[]=[]){
+  await page.route('**/api/v1/admin/attendance/reviews/count',r=>r.fulfill({json:{count:rows.length}}));
+  await page.route('**/api/v1/admin/attendance/reviews?*',r=>r.fulfill({json:{reviews:rows,hasMore:false}}));
+  await page.route('**/api/v1/admin/attendance/reviews/scans?*',r=>r.fulfill({json:{scans,hasMore:false,total:scans.length,windowDays:14}}));
+}
 
 test('a mentor shares a session QR and a student enrolls without signing in',async({page})=>{
   const now=new Date('2026-12-21T18:00:00Z');
@@ -23,6 +29,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
     return r.fulfill({json:{sessions:opened?[{...session,enrolledCount:0}]:[],pending:[],activity:[]}});
   });
   await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:opened?[{id:session.id,name:session.name,expiresAt:session.expiresAt,enrolledCount:0}]:[],pendingReviewCount:0}}));
+  await mockAttendance(page);
   await page.goto('/admin/?view=students');
   const nav=page.getByRole('radiogroup',{name:'Students section'});
   const roster=nav.getByRole('radio',{name:'Roster'});
@@ -38,7 +45,7 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   const add=page.getByRole('button',{name:'Enrollment actions menu'});
   await expect(page.getByRole('group',{name:'Enrollment actions'}).getByRole('button')).toHaveCount(1);
   await add.click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Add session','History']);
+  await expect(page.getByRole('menuitem',{name:'Add session'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment-operations-menu.png',animations:'disabled'});
   await page.getByRole('menuitem',{name:'Add session'}).click();
   const addDialog=page.getByRole('dialog',{name:'Add session',exact:true});
@@ -97,6 +104,10 @@ test('a mentor shares a session QR and a student enrolls without signing in',asy
   // Moving between the two sub-tabs preserves the issued QR token in memory.
   await roster.click();
   await expect(page.getByRole('heading',{name:'Students',exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Pending',exact:true}).click();
+  await page.getByRole('radiogroup',{name:'Pending section'}).getByRole('radio',{name:'Enrollment',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Enrollment reviews'})).toBeVisible();
+  await page.getByRole('link',{name:'Students',exact:true}).click();
   await enrollment.click();
   await sessions.getByRole('button',{name:'Share enrollment'}).click();
   await expect(sharing.getByLabel('Enrollment link')).toHaveValue(link);
@@ -164,72 +175,69 @@ test('closed enrollment with pending review stays visible and history opens in a
   await page.route('**/api/v1/admin/enrollment/submissions/review-demo/review',r=>{
     expect(r.request().postDataJSON()).toMatchObject({decision:'approve',graduationYear:2016,externalId:'0007401',expectedStudentId:'existing-fixture',expectedUpdatedAt:now.toISOString()});reviewed=true;return r.fulfill({json:{reviewed:true}});
   });
+  const attendanceRows=[
+    {id:'a',studentId:'sage',studentName:'Sage Example',meetingDay:'2026-12-18',checkInAt:'2026-12-18T23:44:00.000Z',earlier:[],decision:null},
+    {id:'b',studentId:'avery',studentName:'Avery Example',meetingDay:'2026-12-18',checkInAt:'2026-12-18T21:07:00.000Z',earlier:[],decision:null},
+  ];
+  await mockAttendance(page,attendanceRows,[{id:'s1',studentName:'Jordan Example',kiosk:'Main check-in kiosk',reason:'activation_closed',capturedAt:'2026-12-18T23:50:00.000Z',receivedAt:'2026-12-18T23:58:00.000Z',attendedThatDay:true}]);
   await page.goto('/admin/?view=students');
   const nav=page.getByRole('radiogroup',{name:'Students section'});
-  const enrollment=nav.getByRole('radio',{name:/Enrollment/});
-  await expect(enrollment).toHaveAccessibleName('Enrollment, 1 pending review');
+  const enrollment=nav.getByRole('radio',{name:'Enrollment',exact:true});
+  const pending=page.getByRole('navigation',{name:'Admin navigation'}).getByRole('link',{name:/Pending/});
+  await expect(pending).toHaveAccessibleName('Pending 3');
   await expect(page.getByRole('button',{name:'Edit Casey Previous (••••7401)'})).toBeVisible();
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Roster with enrollment badge.png',animations:'disabled'});
   await enrollment.click();
   const management=page.getByRole('region',{name:'Enrollment management'});
-  const reviews=management.getByRole('region',{name:'Enrollment reviews'});
+  const reviews=page.getByRole('region',{name:'Enrollment reviews'});
   const sessions=management.getByRole('region',{name:'Enrollment sessions'});
-  await expect(reviews).toContainText('Casey Fixture');
-  const reviewTitle=reviews.getByRole('heading',{name:'Needs review'});
-  const intro=management.locator('.admin-page-copy').first();
-  const menuTrigger=management.getByRole('button',{name:'Enrollment actions menu'});
-  await expect(intro).toBeVisible();
-  await expect(intro).toHaveCSS('padding-left','16px');
-  await expect(intro).toHaveCSS('padding-right','16px');
-  await expect(intro).toHaveCSS('padding-top','8px');
-  await expect.poll(async()=>{const [copy,menu]=await Promise.all([intro.boundingBox(),menuTrigger.boundingBox()]);return !!copy&&!!menu&&Math.abs(copy.y-menu.y)<=1;}).toBe(true);
-  const expectReviewHeadingSpacing=async(content:import('@playwright/test').Locator)=>{
-    await expect.poll(async()=>{
-      const [heading,next]=await Promise.all([reviewTitle.boundingBox(),content.boundingBox()]);
-      return !!heading&&!!next&&Math.abs(next.y-heading.y-heading.height-12)<=1;
-    }).toBe(true);
-  };
-  await expectReviewHeadingSpacing(reviews.getByRole('list',{name:'Enrollment submissions'}));
-  await expect(sessions.getByRole('heading',{name:'Sessions',exact:true})).toHaveCount(1);
+  await expect(reviews).toHaveCount(0);
   await expect(sessions).toContainText('Another roster');
   await expect(sessions).toContainText('4 enrolled');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.setViewportSize({width:320,height:844});
-  await expect(enrollment).toBeInViewport({ratio:1});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await page.setViewportSize({width:390,height:844});
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment page phone.png',fullPage:true,animations:'disabled'});
-  // Both page sections use the same card/table breakpoints as the other Admin lists.
   await page.setViewportSize({width:951,height:844});
   await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
   const sessionTable=management.getByRole('table',{name:'Sessions',exact:true});
   await expect(sessionTable).toBeVisible();
-  await expect(sessions.getByRole('heading',{name:'Sessions',exact:true})).toHaveCount(1);
-  await expect(sessionTable.getByRole('heading',{name:'Sessions',exact:true})).toBeVisible();
   await expect(sessionTable.getByRole('columnheader',{name:'Sessions',exact:true})).toHaveAttribute('colspan','5');
   await expect(sessionTable.getByRole('columnheader',{name:'Name',exact:true})).toBeVisible();
-  await expect(management.getByRole('table',{name:'Enrollment submissions'})).toBeVisible();
-  await expectCenteredTableRows(management.getByRole('table',{name:'Enrollment submissions'}));
-  await expectCenteredTableRows(management.getByRole('table',{name:'Sessions',exact:true}));
-  const reviewTable=management.getByRole('table',{name:'Enrollment submissions'});
-  await expect(reviewTable.getByRole('heading',{name:'Needs review'})).toBeVisible();
-  await expect(reviewTable.getByRole('columnheader',{name:'Needs review'})).toHaveAttribute('colspan','4');
-  await expect(reviews.getByRole('heading',{name:'Needs review'})).toHaveCount(1);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(951);
+  await expectCenteredTableRows(sessionTable);
   if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment page wide.png',animations:'disabled'});
-  await page.setViewportSize({width:1280,height:844});
-  await expectCenteredTableRows(management.getByRole('table',{name:'Enrollment submissions'}));
-  await expectCenteredTableRows(management.getByRole('table',{name:'Sessions',exact:true}));
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment centered desktop.png',animations:'disabled'});
+  await pending.click();
+  await expect(page).toHaveURL(/view=reviews/);
+  await expect(management).toHaveCount(0);
+  const pendingTabs=page.getByRole('radiogroup',{name:'Pending section'});
+  await expect(pendingTabs.getByRole('radio',{name:'Attendance, 2 pending reviews'})).toBeChecked();
+  const enrollmentTab=pendingTabs.getByRole('radio',{name:'Enrollment, 1 pending review'});
+  await expect(enrollmentTab).toBeVisible();
+  await expect(page.getByRole('region',{name:'Attendance reviews'}).getByRole('heading',{name:'Attendance reviews · 2'})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Scans not recorded'})).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Pending Attendance desktop.png',fullPage:true,animations:'disabled'});
+  await enrollmentTab.click();
+  await expect(reviews).toContainText('Casey Fixture');
+  await expect(reviews.getByRole('heading',{name:'Enrollment reviews · 1'})).toBeVisible();
+  const reviewTable=reviews.getByRole('table',{name:'Enrollment submissions'});
+  await expect(reviewTable.getByRole('columnheader',{name:'Enrollment reviews · 1'})).toHaveAttribute('colspan','4');
+  await expectCenteredTableRows(reviewTable);
+  await expect(page.getByRole('region',{name:'Attendance reviews'})).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Scans not recorded'})).toHaveCount(0);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Pending Enrollment desktop.png',fullPage:true,animations:'disabled'});
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'});
+  await expect(reviews.getByRole('list',{name:'Enrollment submissions'})).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Pending Enrollment phone.png',fullPage:true,animations:'disabled'});
+  await pendingTabs.getByRole('radio',{name:'Attendance, 2 pending reviews'}).click();
+  await expect(page.getByRole('region',{name:'Attendance reviews'})).toBeVisible();
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Pending Attendance phone.png',fullPage:true,animations:'disabled'});
+  await enrollmentTab.click();
+  await expect(reviews.getByRole('list',{name:'Enrollment submissions'})).toBeVisible();
+  await page.setViewportSize({width:320,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({width:390,height:844});
   anotherSessionOpen=false;
   await page.reload();
-  await expect(enrollment).toBeChecked();
-  await expect(enrollment).toHaveAccessibleName('Enrollment, 1 pending review');
-  await expect(sessions).not.toContainText('Another roster');
-  await expect(sessions).toContainText('Earlier roster');
-  await expect(reviews.getByRole('heading',{name:'Needs review',exact:true})).toBeVisible();
+  await expect(pending).toHaveAccessibleName('Pending 3');
+  await expect(reviews.getByRole('heading',{name:'Enrollment reviews · 1'})).toBeVisible();
   await reviews.getByRole('button',{name:'Review',exact:true}).click();
   const review=page.getByRole('dialog',{name:'Review enrollment'});
   await expectStandardFields(review,5);
@@ -320,14 +328,14 @@ test('closed enrollment with pending review stays visible and history opens in a
   await expect(year).toHaveText('2016');
   expect(reviewed).toBe(false);
   await review.getByRole('button',{name:'Approve',exact:true}).click();
-  await expect(reviews).toHaveCount(0);
-  await expect(management.getByRole('heading',{name:'Needs review'})).toHaveCount(0);
-  await expect(sessions).toContainText('Earlier roster');
-  await expect(enrollment).toHaveAccessibleName('Enrollment');
-  const audit=management.getByRole('button',{name:'Enrollment actions menu',exact:true});
+  await expect(reviews.getByRole('heading',{name:'Enrollment reviews · 0'})).toBeVisible();
+  await expect(reviews.locator('[data-admin-empty]')).toBeVisible();
+  await expect(pending).toHaveAccessibleName('Pending 2');
+  await expect(pendingTabs.getByRole('radio',{name:'Enrollment',exact:true})).toBeChecked();
+  const audit=reviews.getByRole('button',{name:'Enrollment review actions menu',exact:true});
   await expect(audit).toHaveAttribute('aria-expanded','false');
   await expect(audit).toBeFocused();
-  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment no pending phone.png',animations:'disabled'});
+
   await audit.click();
   await page.getByRole('menuitem',{name:'History',exact:true}).click();
   const historyDialog=page.getByRole('dialog',{name:'Enrollment history'});
@@ -340,9 +348,14 @@ test('closed enrollment with pending review stays visible and history opens in a
   await historyDialog.getByRole('button',{name:'Close',exact:true}).click();
   await expect(audit).toBeFocused();
   await expect(history).toHaveCount(0);
-  await nav.getByRole('radio',{name:'Roster'}).click();
+  await page.getByRole('link',{name:'Students',exact:true}).click();
   await expect(page.getByRole('button',{name:'Student roster operations'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Edit Casey Fixture (••••7401)'})).toBeVisible();
+  await enrollment.click();
+  await expect(sessions).toContainText('Earlier roster');
+  await expect(sessions).not.toContainText('Another roster');
+  await expect(reviews).toHaveCount(0);
+  if(process.env.STARK_PREVIEW_DIR)await page.screenshot({path:process.env.STARK_PREVIEW_DIR+'/Enrollment no pending phone.png',animations:'disabled'});
 });
 
 test('Enrollment deep link replaces and closes a session through guarded confirmations',async({page})=>{
@@ -407,7 +420,9 @@ test('review labels wrap long current values and omit comparisons for unmatched 
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:[],pendingReviewCount:2}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[session],pending:[matched,unmatched],activity:[]}}));
-  await page.goto('/admin/?view=enrollment');
+  await mockAttendance(page);
+  await page.goto('/admin/?view=reviews');
+  await page.getByRole('radiogroup',{name:'Pending section'}).getByRole('radio',{name:/Enrollment/}).click();
   const reviews=page.getByRole('region',{name:'Enrollment reviews'});
   await reviews.getByRole('listitem').filter({hasText:'Alex Sample'}).getByRole('button',{name:'Review',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Review enrollment'});
@@ -440,7 +455,9 @@ test('enrollment review warns about an inactive reused ID and permits independen
   await page.route('**/api/v1/auth/me',r=>r.fulfill({json:{user:{id:'mentor',role:'MENTOR',email:'mentor@example.test',displayName:'Sample Mentor'}}}));
   await page.route('**/api/v1/admin/enrollment/sessions/open',r=>r.fulfill({json:{sessions:[],pendingReviewCount:1}}));
   await page.route('**/api/v1/admin/enrollment/sessions',r=>r.fulfill({json:{sessions:[session],pending:[item],activity:[]}}));
-  await page.goto('/admin/?view=enrollment');
+  await mockAttendance(page);
+  await page.goto('/admin/?view=reviews');
+  await page.getByRole('radiogroup',{name:'Pending section'}).getByRole('radio',{name:/Enrollment/}).click();
   await page.getByRole('region',{name:'Enrollment reviews'}).getByRole('button',{name:'Review',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Review enrollment'});
   await expect(dialog.getByText('ID may belong to a different student',{exact:true})).toBeVisible();

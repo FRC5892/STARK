@@ -10,8 +10,10 @@ import { createRoot } from 'react-dom/client';
 import { useQuery } from '@tanstack/react-query';
 import { CoreAdminContext } from 'ra-core';
 import { AdminNotifications } from './admin-notifications.js';
-import { AttendanceReviews, reviewCountKey } from './attendance-reviews.js';
+import { reviewCountKey } from './attendance-reviews.js';
 import { AttendanceReports } from './attendance-reports.js';
+import { PendingWorkspace } from './pending-workspace.js';
+import { useOpenEnrollments } from './enrollment.js';
 import { StudentWorkspace, type StudentView } from './student-workspace.js';
 import { SyncManagement } from './sync.js';
 import { KioskManagement } from './kiosks.js';
@@ -55,6 +57,23 @@ function SignInForm() {
       <Text as="p" align="center" color="gray">Leave unchecked on shared devices</Text>
     </Flex>
   </form></Flex>;
+}
+
+// The authorized workspace owns enrollment links in memory across tabs.
+// Its account/role key and sign-out unmount clear them; reload still loses them.
+function AdminWorkspace({user,view,navigate,attendanceCount,enrollmentCount}:{user:HumanUser;view:AdminView;navigate:(view:AdminView)=>void;attendanceCount:number;enrollmentCount:number}){
+  const [tokens,setTokens]=useState<Record<string,string>>({});
+  return <>
+    {isManageView(view)&&<AdminSectionNavigation label="Settings" value={view}
+      onValueChange={value=>{if(value==='admins'||value==='kiosks'||value==='sync')navigate(value);}}>
+      {managementTabs.map(([section,label])=><SegmentedControl.Item key={section} value={section}>{label}</SegmentedControl.Item>)}
+    </AdminSectionNavigation>}
+    {view==='admins'?<AdminAccountsManagement ownId={user.id}/>:
+      view==='kiosks'?<KioskManagement/>:
+      view==='sync'?<SyncManagement accountId={user.id}/>:
+      view==='reports'?<AttendanceReports accountId={user.id}/>:
+      view==='reviews'?<PendingWorkspace accountId={user.id} attendanceCount={attendanceCount} enrollmentCount={enrollmentCount}/>:<StudentWorkspace accountId={user.id} view={view} navigate={navigate} tokens={tokens} setTokens={setTokens}/>}
+  </>;
 }
 
 function AuthHome() {
@@ -215,6 +234,10 @@ function AuthHome() {
 
   const reviewCount=useQuery({queryKey:[...reviewCountKey,state.status==='signed-in'?state.user.id+':'+state.user.role:'signed-out'],queryFn:({signal})=>getReviewCount(signal),
     enabled:state.status==='signed-in',retry:false,refetchOnWindowFocus:false,refetchOnReconnect:false});
+  const enrollmentSummary=useOpenEnrollments(state.status==='signed-in');
+  const attendanceCount=reviewCount.error?0:reviewCount.data??0;
+  const enrollmentCount=enrollmentSummary.error?0:enrollmentSummary.data?.pendingReviewCount??0;
+  const pendingCount=attendanceCount+enrollmentCount;
   const canManage=state.status==='signed-in'&&state.user.role==='SYSTEM_ADMIN';
   const shownView=!canManage&&isManageView(view)?'students':view;
   const managing=isManageView(shownView);
@@ -224,7 +247,7 @@ function AuthHome() {
         if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
         event.preventDefault();
         navigate(section);
-      }}>{label}{section==='reviews'&&!reviewCount.error&&!!reviewCount.data&&<> <AdminPendingCountBadge ml="1">{reviewCount.data}</AdminPendingCountBadge></>}</TabNav.Link>;
+      }}>{label}{section==='reviews'&&pendingCount>0&&<> <AdminPendingCountBadge ml="1">{pendingCount}</AdminPendingCountBadge></>}</TabNav.Link>;
   }
   const reload=()=>setReloadMessage(reloadApp() ? '' : 'Wait for the current action to finish before reloading');
   const showAuthLayout=state.status==='loading'||state.status==='signed-out';
@@ -266,15 +289,7 @@ function AuthHome() {
           </TabNav.Root>
         </div>
         <div className="admin-tab-content" key={state.user.id+':'+state.user.role}>
-          {managing&&<AdminSectionNavigation label="Settings" value={shownView}
-            onValueChange={value=>{if(value==='admins'||value==='kiosks'||value==='sync')navigate(value);}}>
-            {managementTabs.map(([section,label])=><SegmentedControl.Item key={section} value={section}>{label}</SegmentedControl.Item>)}
-          </AdminSectionNavigation>}
-          {shownView==='admins'?<AdminAccountsManagement ownId={state.user.id}/>:
-            shownView==='kiosks'?<KioskManagement/>:
-            shownView==='sync'?<SyncManagement accountId={state.user.id}/>:
-            shownView==='reports'?<AttendanceReports accountId={state.user.id}/>:
-            shownView==='reviews'?<AttendanceReviews/>:<StudentWorkspace accountId={state.user.id} view={shownView} navigate={navigate}/>}
+          <AdminWorkspace user={state.user} view={shownView} navigate={navigate} attendanceCount={attendanceCount} enrollmentCount={enrollmentCount}/>
         </div></> : null}
     </div>
   </main></StarkRadixTheme>;

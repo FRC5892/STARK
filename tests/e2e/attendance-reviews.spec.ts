@@ -43,10 +43,12 @@ for(const width of [320,1100]){
       pending=pending.filter(row=>!input.sessionIds.includes(row.id));
       await route.fulfill({json:{resolved:input.sessionIds.length}});
     });
+    await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:0}}));
+    await page.route('**/api/v1/admin/enrollment/sessions',route=>route.fulfill({json:{sessions:[],pending:[],activity:[]}}));
     await page.goto('/admin/');
     await page.getByRole('link',{name:/Pending/}).click();
-    const pendingSection=page.getByRole('region',{name:'Pending reviews'});
-    await expect(pendingSection.getByRole('heading',{name:'Pending reviews · 3'})).toBeVisible();
+    const pendingSection=page.getByRole('region',{name:'Attendance reviews'});
+    await expect(pendingSection.getByRole('heading',{name:'Attendance reviews · 3'})).toBeVisible();
     await expect(pendingSection.getByRole('button',{name:'Review actions menu'})).toBeVisible();
     const entryRole=width===320?'article':'row';
     // Scans the server sent to review have no session, so they are listed separately and read-only.
@@ -60,8 +62,8 @@ for(const width of [320,1100]){
       await expect(scansTable.getByRole('heading',{name:'Scans not recorded · 2'})).toBeVisible();
       await expect(scansTable.getByRole('columnheader',{name:'Scans not recorded · 2'})).toHaveAttribute('colspan','5');
       await expect(scansTable.getByText(/Last 14 days/)).toBeVisible();
-      await expect(pendingTable.getByRole('heading',{name:'Pending reviews · 3'})).toBeVisible();
-      await expect(pendingTable.getByRole('columnheader',{name:'Pending reviews · 3'})).toHaveAttribute('colspan','6');
+      await expect(pendingTable.getByRole('heading',{name:'Attendance reviews · 3'})).toBeVisible();
+      await expect(pendingTable.getByRole('columnheader',{name:'Attendance reviews · 3'})).toHaveAttribute('colspan','6');
       await expect(pendingTable.getByRole('button',{name:'Review actions menu'})).toBeVisible();
       const textStart=async(locator:import('@playwright/test').Locator)=>locator.evaluate(el=>el.getBoundingClientRect().left+parseFloat(getComputedStyle(el).paddingLeft));
       const [heading,studentHeader,studentRow]=await Promise.all([
@@ -81,7 +83,7 @@ for(const width of [320,1100]){
     await expect(scan.getByText(/Dec 18, 5:50/)).toBeVisible();
     await expect(scan.getByRole('button')).toHaveCount(0);
     await expect(notRecorded.getByRole(width===320?'listitem':'row',{name:'ID 1234567 scan'}).getByText('Unknown',{exact:true})).toBeVisible();
-    if(width===1100) await expect(page.getByRole('table',{name:'Pending reviews'})).toBeVisible();
+    if(width===1100) await expect(page.getByRole('table',{name:'Attendance reviews'})).toBeVisible();
     const sage=page.getByRole(entryRole,{name:/Sage Example/});
     await expect(sage.getByText('5:44 PM',{exact:true})).toBeVisible();
     await expect(sage.getByText(/Out 5:42 PM/)).toBeVisible();
@@ -109,7 +111,7 @@ for(const width of [320,1100]){
     if(process.env.STARK_PREVIEW_DIR&&width===320) await page.getByRole('dialog').screenshot({path:`${process.env.STARK_PREVIEW_DIR}/reviews-dismiss-dialog.png`,animations:'disabled'});
     await page.getByRole('dialog').getByRole('button',{name:'Dismiss'}).click();
     await expect(sage).toHaveCount(0);
-    await expect(pendingSection.getByRole('heading',{name:'Pending reviews · 2'})).toBeVisible();
+    await expect(pendingSection.getByRole('heading',{name:'Attendance reviews · 2'})).toBeVisible();
     const avery=page.getByRole(entryRole,{name:/Avery Example/});
     const checkbox=avery.getByRole('checkbox',{name:'Select Avery Example'});
     const name=avery.getByText('Avery Example',{exact:true});
@@ -132,7 +134,7 @@ for(const width of [320,1100]){
     await dialog.getByRole('button',{name:'Approve 1 hour'}).click();
     const empty=page.locator('[data-admin-empty]');
     await expect(empty).toBeVisible();
-    await expect(pendingSection.getByRole('heading',{name:'Pending reviews · 0'})).toBeVisible();
+    await expect(pendingSection.getByRole('heading',{name:'Attendance reviews · 0'})).toBeVisible();
     await expect(pendingSection.getByRole('button',{name:'Review actions menu'})).toBeVisible();
     expect(writes).toEqual([{sessionIds:['a'],hours:0,kind:'stray_scan'},{sessionIds:['b','c'],hours:1,kind:'bulk'}]);
     const trigger=page.getByRole('button',{name:'Review actions menu',exact:true});
@@ -163,16 +165,25 @@ for(const width of [305,320])test('all four tabs fit or scroll within the phone 
   await page.route('**/api/v1/admin/attendance/reviews/count',route=>route.fulfill({json:{count:25}}));
   await page.route('**/api/v1/admin/attendance/reviews?*',route=>route.fulfill({json:{reviews:[],hasMore:false}}));
   await page.route('**/api/v1/admin/attendance/reviews/scans?*',route=>route.fulfill({json:{scans:[],hasMore:false,total:0,windowDays:14}}));
+  await page.route('**/api/v1/admin/enrollment/sessions/open',route=>route.fulfill({json:{sessions:[],pendingReviewCount:4}}));
+  await page.route('**/api/v1/admin/enrollment/sessions',route=>route.fulfill({json:{sessions:[],pending:[],activity:[]}}));
   await page.goto('/admin/?view=reviews');
   const nav=page.getByRole('navigation',{name:'Admin navigation'});
   await expect(nav.getByRole('link')).toHaveCount(4);
-  for(const [index,name] of ['Attendance','Pending 25','Students','Settings'].entries()){
+  for(const [index,name] of ['Attendance','Pending 29','Students','Settings'].entries()){
     const link=nav.getByRole('link').nth(index);
     await expect(link).toBeVisible();
     await expect(link).toHaveAccessibleName(name);
   }
   await expect(page.getByRole('navigation',{name:'Settings navigation'})).toHaveCount(0);
-  await expect(nav.getByRole('link',{name:/Pending/})).toContainText('25');
+  await expect(nav.getByRole('link',{name:/Pending/})).toContainText('29');
+  const tabs=page.getByRole('radiogroup',{name:'Pending section'});
+  await expect(tabs.getByRole('radio',{name:'Attendance, 25 pending reviews'})).toBeVisible();
+  await expect(tabs.getByRole('radio',{name:'Enrollment, 4 pending reviews'})).toBeVisible();
+  for(const tab of await tabs.getByRole('radio').all()){
+    await tab.scrollIntoViewIfNeeded();
+    await expect(tab).toBeInViewport({ratio:0.99});
+  }
   // Font metrics vary by browser/OS. The stock tab bar may scroll
   // horizontally, but every link must be reachable in the viewport.
   const tabList=nav.getByRole('list');

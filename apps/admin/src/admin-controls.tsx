@@ -24,10 +24,12 @@ export function AdminLargeActions({children}:{children:ReactNode}) {
 }
 
 // Use one stock segmented navigation layout for nested Admin sections.
-export function AdminSectionNavigation({label,value,onValueChange,children}:{label:string;value:string;onValueChange:(value:string)=>void;children:ReactNode}){
-  return <Flex asChild direction="column" mb="5"><nav aria-label={label+' navigation'}>
-    <Box width={{initial:'100%',sm:'max-content'}}>
-      <SegmentedControl.Root aria-label={label+' section'} size="3" value={value} variant="surface"
+export function AdminSectionNavigation({label,value,onValueChange,children,compactAtNarrow=false}:{label:string;value:string;onValueChange:(value:string)=>void;children:ReactNode;compactAtNarrow?:boolean}){
+  const compactSize=useTabActionSize();
+  const size=compactAtNarrow?compactSize:'3';
+  return <Flex asChild direction="column" mb="5" minWidth="0"><nav aria-label={label+' navigation'}>
+    <Box width={{initial:'100%',sm:'max-content'}} maxWidth="100%" overflowX="auto">
+      <SegmentedControl.Root aria-label={label+' section'} size={size} value={value} variant="surface"
         onValueChange={onValueChange} className="admin-section-navigation-control">{children}</SegmentedControl.Root>
     </Box>
   </nav></Flex>;

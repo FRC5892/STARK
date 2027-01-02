@@ -90,7 +90,7 @@ function ReviewTable({entries,onSelectPage,title,menu,selectionActions}:{
 }) {
   const picked=entries.filter(entry=>entry.selected).length;
   const checked=picked===entries.length?true:picked===0?false:'indeterminate';
-  return <AdminDataTable caption="Pending reviews">
+  return <AdminDataTable caption="Attendance reviews">
     <Table.Header><AdminTableTitleRow title={title} columns={6} menu={menu} actions={selectionActions}/><AdminTableRow>
       <AdminLeadingColumnHeader><Flex asChild align="center" gap="2">
         <label>
@@ -187,7 +187,7 @@ export function AttendanceReviews() {
     onSelection:()=>toggle(row.id),
     onReview:()=>choose('individual',[row]),onDismiss:()=>choose('stray_scan',[row]),
   }));
-  const title='Pending reviews'+(list.isPending||list.error?'':' · '+rows.length+(page>1||list.pageInfo?.hasNextPage?' on this page':''));
+  const title='Attendance reviews'+(list.isPending||list.error?'':' · '+rows.length+(page>1||list.pageInfo?.hasNextPage?' on this page':''));
   const table=wide&&!list.isPending&&!list.error&&rows.length>0;
   const menu=<AdminHistoryMenu label="Review actions menu" title="Review history" disabled={busy}><ReviewHistory/></AdminHistoryMenu>;
   const selectionActions=chosen.length>0&&<Flex align="center" justify="between" gap="2" wrap="wrap">
@@ -197,8 +197,8 @@ export function AttendanceReviews() {
       <AdminPrimaryButton size="2" onClick={()=>choose('bulk',chosen)}>Approve selected</AdminPrimaryButton>
     </Flex>
   </Flex>;
-  return <Flex asChild direction="column" gap="4"><section aria-label="Attendance reviews" data-reload-busy={busy} data-reload-dirty={draft!==null}>
-    <AdminPageSection label="Pending reviews" title={table?undefined:title} menu={table?undefined:menu}>
+  return <Flex asChild direction="column" gap="4"><section aria-label="Pending attendance" data-reload-busy={busy} data-reload-dirty={draft!==null}>
+    <AdminPageSection label="Attendance reviews" title={table?undefined:title} menu={table?undefined:menu}>
       {list.isPending&&!list.error?<AdminLoading page>Loading reviews…</AdminLoading>:
         list.error?<AdminError page>Could not load reviews. Try reloading the app.</AdminError>:
         rows.length===0?<AdminEmptyState page>No missed checkouts to review</AdminEmptyState>:null}
